@@ -299,6 +299,18 @@ td.name button:hover { color: var(--link); }
   display: flex; align-items: center; justify-content: space-between;
   gap: 12px; margin-bottom: 14px;
 }
+.back-btn {
+  display: inline-flex; align-items: center; gap: 7px;
+  padding: 7px 15px; border-radius: 999px;
+  border: 1px solid var(--line); background: var(--panel);
+  color: var(--ink); font-size: 13px; font-weight: 600; text-decoration: none;
+  box-shadow: var(--shadow);
+  transition: border-color var(--fast) var(--ease), color var(--fast) var(--ease),
+              background var(--fast) var(--ease), transform var(--fast) var(--ease);
+}
+.back-btn svg { width: 14px; height: 14px; flex: none; }
+.back-btn:hover { border-color: var(--link); color: var(--link); background: var(--surface-2); transform: translateX(-2px); }
+.back-btn:focus-visible { outline: 2px solid var(--link); outline-offset: 2px; }
 .settings-page { display: flex; align-items: flex-start; gap: 20px; }
 .settings-nav {
   flex: 0 0 230px; position: sticky; top: 20px;
