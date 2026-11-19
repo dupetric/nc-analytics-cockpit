@@ -117,11 +117,11 @@ export function Nav() {
             {s.label}
           </a>
         ))}
+        <Link className="navto" href="/reports">
+          Reports
+        </Link>
       </div>
       <div className="navfoot">
-        <Link className="linkbtn" href="/reports">
-          Berichte
-        </Link>
         <form method="post" action="/api/auth/logout">
           <button className="linkbtn" type="submit">
             Abmelden

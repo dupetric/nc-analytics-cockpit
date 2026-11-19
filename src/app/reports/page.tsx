@@ -26,8 +26,8 @@ export default async function ReportsPage() {
     <>
       <header className="top reports-head">
         <h1>
-          Berichte
-          <small>Selbst erstellte MDX-Berichte mit Kennzahlen, Charts und Tabellen</small>
+          Reports
+          <small>Selbst erstellte MDX-Reports mit Kennzahlen, Charts und Tabellen</small>
         </h1>
         <div className="filters">
           <ThemeToggle />
@@ -36,8 +36,8 @@ export default async function ReportsPage() {
 
       {reports.length === 0 ? (
         <div className="card">
-          <h3>Noch keine Berichte</h3>
-          <p className="empty">Lege eine Datei unter <code>reports/&lt;slug&gt;.mdx</code> an – mit <code>title</code> und <code>team</code> im Vorspann erscheint sie hier automatisch.</p>
+          <h3>Noch keine Reports</h3>
+          <p className="empty">Lege eine Datei unter <code>reports/&lt;slug&gt;.mdx</code> an – mit <code>title</code> und <code>team</code> im Vorspann erscheint er hier automatisch.</p>
         </div>
       ) : (
         <div className="report-grid">

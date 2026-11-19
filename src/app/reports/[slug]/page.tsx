@@ -18,7 +18,7 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
   const { slug } = await params;
   const report = await loadReport(slug);
   return {
-    title: report ? `${report.meta.title} · netcup Analytics Cockpit` : "Bericht · netcup Analytics Cockpit",
+    title: report ? `${report.meta.title} · netcup Analytics Cockpit` : "Report · netcup Analytics Cockpit",
   };
 }
 
@@ -49,7 +49,7 @@ export default async function ReportPage({ params }: { params: Promise<{ slug: s
       </header>
 
       <p className="crumbs">
-        <Link href="/reports">Alle Berichte</Link> · {TEAM_LABEL[report.meta.team]}
+        <Link href="/reports">Alle Reports</Link> · {TEAM_LABEL[report.meta.team]}
       </p>
 
       <div className="mdx">

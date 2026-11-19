@@ -126,22 +126,22 @@ curl -fsS -X POST -H "Authorization: Bearer $REPORTS_TOKEN" https://<cockpit-hos
 
 In mock mode no report files are needed. The dashboard falls back to the sample data.
 
-### MDX-Berichte (Issue #6)
+### MDX-Reports (Issue #6)
 
 Neben dem Dashboard gibt es eine eigene Seite **`/reports`** mit selbst erstellten
-MDX-Berichten (Kennzahlen, Charts, Tabellen, Fließtext). Die Berichtsdateien liegen
+MDX-Reports (Kennzahlen, Charts, Tabellen, Fließtext). Die Report-Dateien liegen
 versioniert im Repo unter `reports/*.mdx` und werden serverseitig mit
-`next-mdx-remote/rsc` kompiliert. Ein eigener Bericht ist eine neue Datei
+`next-mdx-remote/rsc` kompiliert. Ein eigener Report ist eine neue Datei
 `reports/<slug>.mdx`:
 
 ```mdx
 ---
-title: Wochenbericht Team Basic
+title: Wochenreport Team Basic
 description: Kurzbeschreibung für die Übersicht
 team: basic              <!-- basic | technical – liefert den Snapshot für die Widgets -->
 ---
 
-# Wochenbericht
+# Wochenreport
 
 <KpiBand horizon="day" />
 
@@ -161,7 +161,7 @@ Erlaubte Bausteine (Allowlist in `src/lib/report/mdx/allowlist.tsx`):
 | `<Chart type="bar\|line" categories="…" values="…" … />` | einfaches Diagramm |
 | `<Callout type="info\|good\|warn\|bad" title="…">` | Markdown-Hinweisbox |
 
-**Sicherheit:** MDX ist Code. Berichte kommen ausschließlich aus dem VCS (nie vom LLM
+**Sicherheit:** MDX ist Code. Reports kommen ausschließlich aus dem VCS (nie vom LLM
 oder aus Nutzereingaben), JavaScript-Ausdrücke werden beim Kompilieren entfernt
 (`blockJS`), Imports/Exports sind im RSC-Modus verboten und
 `script`/`iframe`/`form`/`image`-Elemente werden herausgefiltert. Die Daten-Widgets

@@ -23,7 +23,7 @@ function SnapshotMissing({ what }: { what: string }) {
     <div className="card">
       <h3>{what}</h3>
       <p className="empty">
-        Für {data ? TEAM_LABEL[data.team] : "das Team"} ist noch kein Bericht vorhanden. Er entsteht automatisch über den geplanten Job.
+        Für {data ? TEAM_LABEL[data.team] : "das Team"} ist noch kein Report vorhanden. Er entsteht automatisch über den geplanten Job.
       </p>
     </div>
   );

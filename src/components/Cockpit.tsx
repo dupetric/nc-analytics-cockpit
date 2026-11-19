@@ -135,9 +135,9 @@ export function Cockpit({ snapshot, live, scope, scopes, scopeLabel, title, subt
         {!snapshot ? (
           <section className="zone">
             <div className="card">
-              <h3>Noch kein Bericht vorhanden</h3>
+              <h3>Noch kein Report vorhanden</h3>
               <p className="empty">
-                Für dieses Team wurde noch kein Tagesbericht aus TiDi erzeugt. Er entsteht automatisch über den geplanten Job –
+                Für dieses Team wurde noch kein Tagesreport aus TiDi erzeugt. Er entsteht automatisch über den geplanten Job –
                 Fragen im Feld oben funktionieren trotzdem.
               </p>
             </div>

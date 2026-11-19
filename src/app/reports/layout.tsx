@@ -3,8 +3,8 @@ import Link from "next/link";
 import "./reports.css";
 
 export const metadata: Metadata = {
-  title: "Berichte · netcup Analytics Cockpit",
-  description: "Selbst erstellte MDX-Berichte mit Kennzahlen, Charts und Tabellen",
+  title: "Reports · netcup Analytics Cockpit",
+  description: "Selbst erstellte MDX-Reports mit Kennzahlen, Charts und Tabellen",
 };
 
 /** Shared shell for the report list and single reports (same layout rules as the dashboard). */
@@ -17,13 +17,13 @@ export default function ReportsLayout({ children }: { children: React.ReactNode 
           <img src="/netcup-logo.png" alt="netcup" />
           <div>
             <b>netcup Analytics</b>
-            <small>Berichte</small>
+            <small>Reports</small>
           </div>
         </div>
         <div className="navlinks">
           <Link href="/">Überblick</Link>
           <Link href="/reports" data-active="true" aria-current="location">
-            Berichte
+            Reports
           </Link>
         </div>
         <div className="navfoot">
