@@ -209,6 +209,10 @@ Git is not set up yet.
   theme change (MutationObserver in `EChart.tsx`), so read colors only via `chartTheme()`.
 - Font: Titillium Web via `next/font/google`, self-hosted at build time. The browser
   must never request anything from Google (GDPR).
+- **Rule – full width (Anweisung):** the dashboard content always uses 100 % of the available
+  screen width. Never cap the content column (`<main>`) or an inner section with `max-width`;
+  there is no left/right centre column. On wide screens the sections stretch to fill the width.
+  This applies to every new or changed screen too. (Issue #1.)
 - Every screen must work on a phone (16px side gutter, no horizontal page scroll) and on
   a desktop. Below 760px the side nav becomes a wrapping top bar.
 - Page order: greeting with filters, question field with suggestion chips, then the
