@@ -167,6 +167,76 @@ oder aus Nutzereingaben), JavaScript-Ausdrücke werden beim Kompilieren entfernt
 `script`/`iframe`/`form`/`image`-Elemente werden herausgefiltert. Die Daten-Widgets
 lesen ihre Zahlen aus dem Team-Snapshot – nur `Stat`/`Chart` nehmen Werte direkt
 entgegen (review-bar in der `.mdx`). Kein rohes HTML, kein `dangerouslySetInnerHTML`.
+Der `QueryCube`-Baustein (siehe unten) unterliegt zusätzlich der Cube-Sandbox:
+Jede Query wird mit demselben Parser+Evaluator wie die API geprüft – nie SQL, nie
+Code, rein Schema-scoped (deutsche Fehlermeldungen).
+
+### Cube-Modell (MDX-Subset)
+
+Die Reporting-Ebene wird durch ein eazyBI-artiges _logisches Cube-Modell_ erweitert:
+Cubes sind Schemas (Dimensionen + Measures) über den vorhandenen Team-Snapshots,
+keine materialisierten OLAP-Lager. Eine MDX-Subset-Query aggregiert die
+extrahierten Fakten zur Laufzeit:
+
+```
+SELECT NON EMPTY {Measures.offene} ON COLUMNS,
+       NON EMPTY {[Alter].Members} ON ROWS
+FROM [tickets]
+WHERE [Queue].[Rootserver]
+```
+
+- **Registry:** `src/lib/cube/cubes.ts` – aktuell `[tickets]`, `[eingang]`,
+  `[mitarbeiter]`; ein neuer Cube = Schema + Fact-Extractor in `src/lib/cube/facts.ts`.
+  Ein Report darf **beliebig viele** Cubes nutzen: Jede Query referenziert genau einen
+  via `FROM [cubeId]`. (Mehrere Cubes pro Report, nicht auf zwei fixiert.)
+- **Engine:** Parser (`src/lib/cube/mdx.ts`) + Sandbox-Evaluator (`src/lib/cube/eval.ts`).
+  Der Parser ist deklarativ (kein Code), kennt nur `SELECT`/`{Measures.…}`/`ON COLUMNS`/
+  `ON ROWS`/`.Members`/`FROM`/`WHERE` und weist unbekannte Zeichen, offene Klammern und
+  falsche Referenzen ab; der Evaluator prüft zusätzlich, dass Dimensions-/Measure-/
+  Mitgliedsnamen wirklich im Cube-Schema stehen.
+- **Berechnete Measures:** Ein Measure mit `calculated` (z. B. `"eingang - geschlossen"`
+  oder `"geschlossen / eingang * 100"`) wird **nach der Zeilen-Aggregation** ausgewertet
+  (klassische MDX-Semantik) und darf Basis- **und** andere berechnete Measures
+  verketten. Ausdrücke sind auf `+ - * /` und Klammern beschränkt und werden von
+  `src/lib/cube/expr.ts` geparst – kein `eval`, kein Code. Unbekannte Referenzen und
+  zirkuläre Abhängigkeiten verhindern das Ausführen/Veröffentlichen (deutsche Fehler).
+- **Eingebunden:** Der `QueryCube`-Baustein (`src/lib/report/mdx/query-cube.tsx`)
+  rendert jede Query als Tabelle und optional als ECharts-Diagramm
+  (`chart="auto|bar|line|off"`) über denselben Pipeline-Einstieg wie die Engine-API
+  (`src/lib/cube/run.ts`, `runCubeQuery`/`validateCubeQuery`). Der Provider
+  (`src/lib/report/mdx/context.tsx`) löst Queries beliebig vieler Cubes pro Report
+  auf, keyed nach `cubeId`, und cached sie.
+- **Publish-Sicherheit:** dieselbe Sandbox validiert jede `QueryCube`-Query über
+  `queryCubeErrors` (`src/lib/cube/guard.ts`) – unbekannte Cubes/Measures/Dimensionen/
+  Mitglieder werden abgelehnt, bevor etwas gerendert oder veröffentlicht wird. Der
+  Report-Editor (Issue #3) bindet das als Publish-Guard ein; die Validierung selbst
+  liegt hier in der Engine.
+- **Check:** `npm run cube:check` führt Beispiel-Queries gegen die Mock-Snapshots aus
+  und zeigt die Raster (inkl. Fehlerbehandlung); `npm run guard:check` testet die
+  `<QueryCube … />`-Extraktion (gültig/kaputt/Code-Blöcke).
+
+### Cube-API (REST)
+
+Die Engine ist zusätzlich über HTTP erreichbar – lesende Metadaten-Endpunkte plus
+MDX-Ausführung, dieselbe Sandbox-Pipeline wie `QueryCube`. Damit können spätere
+Anwendungen (z. B. ein grafischer Report-Builder) Dimensionen/Measures dynamisch
+abfragen, ohne an interne Funktionen gebunden zu sein (nur angemeldete Benutzer;
+Schnittstelle siehe `src/app/api/cubes/*` und `src/app/api/mdx/execute/route.ts`):
+
+```text
+GET  /api/cubes                        → Liste (id, label, Beschreibung, Dim-/Measure-Keys)
+GET  /api/cubes/{cubeId}               → Weiterleitung auf …/metadata
+GET  /api/cubes/{cubeId}/metadata      → volles Schema (Dimensionen + Measures inkl. berechneter)
+GET  /api/cubes/{cubeId}/dimensions    → Dimensionen (Mitglieder + Labels)
+GET  /api/cubes/{cubeId}/measures      → Measures (aggregate, decimals, calculated)
+
+POST /api/mdx/execute                  → Body { cube, query, team } → Ergebnis-Raster
+     { cube, query, validateOnly: true } → Schema-Check wie Publish-Guard (ohne Snapshot)
+```
+
+Die Team-Berechtigung für `POST /api/mdx/execute` folgt den Report-View-Regeln
+(Mitglied des Teams bzw. Admin); die Serialisierung teilen sich Routen und Tests
+(`src/lib/cube/api.ts`).
 
 ## API & MCP (Issue #10)
 
