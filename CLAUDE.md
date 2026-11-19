@@ -443,6 +443,11 @@ There is no test framework yet. Before handing over a change, run:
 
 For UI changes, also check the page in the browser at phone and desktop width.
 
+**Workflow (verbindlich):** Feature-/Codeänderungen landen auf einem Feature-Branch
+(`<issue>-<slug>`) und werden per Pull Request nach `main` gemergt – erst nach Rücksprache/
+Bestätigung. Direkte Commits auf `main` sind nur für triviale Docs-/Doku-Anpassungen ok.
+Nur die **von uns erstellten** PRs werden bearbeitet; fremde PRs werden ignoriert.
+
 ## Security and privacy
 
 - Never log tokens, secrets, cookies or LLM API keys. Questions and tool calls are
