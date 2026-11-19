@@ -3,11 +3,13 @@ import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { compileMDX } from "next-mdx-remote/rsc";
 import { ThemeToggle } from "@/components/ThemeToggle";
+import { PrintButton } from "@/components/report/PrintButton";
 import { getUser } from "@/lib/auth";
 import { mdReportComponents } from "@/lib/report/mdx/allowlist";
 import { ReportDataProvider } from "@/lib/report/mdx/context";
-import { loadReport } from "@/lib/report/mdx/load";
+import { loadViewReport } from "@/lib/report/reader";
 import { loadSnapshot } from "@/lib/report/store";
+import { renderReportError } from "@/lib/report/editor/validate";
 import { TEAM_LABEL } from "@/lib/teams";
 
 export const dynamic = "force-dynamic";
@@ -15,8 +17,9 @@ export const dynamic = "force-dynamic";
 const BERLIN = new Intl.DateTimeFormat("de-DE", { dateStyle: "medium", timeStyle: "short", timeZone: "Europe/Berlin" });
 
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {
+  const user = await getUser();
   const { slug } = await params;
-  const report = await loadReport(slug);
+  const report = user ? await loadViewReport(user, slug) : null;
   return {
     title: report ? `${report.meta.title} · netcup Analytics Cockpit` : "Report · netcup Analytics Cockpit",
   };
@@ -27,39 +30,62 @@ export default async function ReportPage({ params }: { params: Promise<{ slug: s
   if (!user) redirect("/api/auth/login");
 
   const { slug } = await params;
-  const report = await loadReport(slug);
+  const report = await loadViewReport(user, slug);
   if (!report) notFound();
 
+  const validationError = await renderReportError(report.content);
   const snapshot = await loadSnapshot(report.meta.team);
-  const { content } = await compileMDX({
-    source: report.content,
-    components: mdReportComponents,
-  });
+  let content: React.ReactNode = null;
+  if (!validationError) {
+    const compiled = await compileMDX({
+      source: report.content,
+      components: mdReportComponents,
+    });
+    content = compiled.content;
+  }
+
+  const sourceLine =
+    report.meta.source === "editor"
+      ? `Editor-Report${report.meta.ownerName ? ` · erstellt von ${report.meta.ownerName}` : ""}`
+      : "Gepflegter MDX-Report";
 
   return (
     <>
-      <header className="top reports-head">
+      <header className="top reports-head print-hide">
         <h1>
           {report.meta.title}
           <small>{report.meta.description ?? report.meta.title}</small>
         </h1>
         <div className="filters">
+          {report.meta.editable && (
+            <Link className="btn small" href={`/reports/editor/${report.meta.slug}`}>
+              ✎ Bearbeiten
+            </Link>
+          )}
+          <PrintButton />
           <ThemeToggle />
         </div>
       </header>
 
-      <p className="crumbs">
-        <Link href="/reports">Alle Reports</Link> · {TEAM_LABEL[report.meta.team]}
+      <p className="crumbs print-hide">
+        <Link href="/reports">Alle Reports</Link> · {TEAM_LABEL[report.meta.team]} · {sourceLine}
       </p>
 
-      <div className="mdx">
-        <ReportDataProvider team={report.meta.team} snapshot={snapshot}>
-          {content}
-        </ReportDataProvider>
-      </div>
+      {validationError ? (
+        <div className="card preview-error print-hide">
+          <h3>Report lässt sich aktuell nicht darstellen</h3>
+          <p className="empty">{validationError}</p>
+        </div>
+      ) : (
+        <div className="mdx">
+          <ReportDataProvider team={report.meta.team} snapshot={snapshot}>
+            {content}
+          </ReportDataProvider>
+        </div>
+      )}
 
       {snapshot && (
-        <p className="report-asof">
+        <p className="report-asof print-hide">
           Datenstand {BERLIN.format(new Date(snapshot.dataAsOf))} · erstellt {BERLIN.format(new Date(snapshot.generatedAt))}
           {snapshot.source === "mock" ? " · Beispieldaten" : ""}
         </p>

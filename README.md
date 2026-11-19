@@ -40,6 +40,7 @@ All settings are environment variables. `.env.example` lists every one with a co
 | `TIDI_MODE`, `TIDI_MCP_URL`, `TIDI_API_URL`, `TIDI_TOKEN` | TiDi MCP server and REST API (one personal access token for both) |
 | `TIDI_MCP_ALLOWED_TOOLS` | Allowlist of the MCP tools the LLM may call |
 | `REPORTS_TOKEN` | Bearer token for the report endpoint |
+| `REPORT_DEFINITIONS_DIR` | Where the report editor stores team reports (default `data/report-definitions`) |
 
 ## ADFS setup (for IT)
 
@@ -161,12 +162,35 @@ Erlaubte Bausteine (Allowlist in `src/lib/report/mdx/allowlist.tsx`):
 | `<Chart type="bar\|line" categories="…" values="…" … />` | einfaches Diagramm |
 | `<Callout type="info\|good\|warn\|bad" title="…">` | Markdown-Hinweisbox |
 
-**Sicherheit:** MDX ist Code. Reports kommen ausschließlich aus dem VCS (nie vom LLM
-oder aus Nutzereingaben), JavaScript-Ausdrücke werden beim Kompilieren entfernt
-(`blockJS`), Imports/Exports sind im RSC-Modus verboten und
-`script`/`iframe`/`form`/`image`-Elemente werden herausgefiltert. Die Daten-Widgets
-lesen ihre Zahlen aus dem Team-Snapshot – nur `Stat`/`Chart` nehmen Werte direkt
-entgegen (review-bar in der `.mdx`). Kein rohes HTML, kein `dangerouslySetInnerHTML`.
+**Sicherheit:** MDX ist Code, und es gilt die Allowlist-Regel (nur die Bausteine oben,
+siehe `src/lib/report/mdx/allowlist.tsx`). VCS-Reports kommen ausschließlich aus dem
+Repo (nie vom LLM), JavaScript-Ausdrücke werden beim Kompilieren entfernt (`blockJS`),
+Imports/Exports sind im RSC-Modus verboten und `script`/`iframe`/`form`/`image`-
+Elemente werden herausgefiltert. Die Daten-Widgets lesen ihre Zahlen aus dem Team-
+Snapshot – nur `Stat`/`Chart` nehmen Werte direkt entgegen (review-bar in der `.mdx`).
+Kein rohes HTML, kein `dangerouslySetInnerHTML`. Editor-Reports (Issue #3, unten) sind
+Nutzereingaben und unterliegen derselben Allowlist plus Publish-Guard.
+
+### Editor-Reports (Issue #3)
+
+Teams mit der Rolle `report_editor` (pro Team; global `admin` darf überall) können sich
+Reports selbst bauen – auf **Desktop** unter `/reports/editor` bzw. `/reports/editor/neu`:
+MDX-Quelltext links, Live-Vorschau rechts, dazu eine eazyBI-artige Insert-Toolbar
+(Baustein-Kacheln aus `src/lib/report/editor/blocks.ts`). Editor-Reports liegen als
+`REPORT_DEFINITIONS_DIR/<slug>.json` (Standard `data/report-definitions/`; bei gesetzter
+`DATABASE_URL` in der Postgres-Tabelle `report_definitions`) und erscheinen neben den
+VCS-Reports auf `/reports`. Entwürfe sehen nur die Editoren des Teams, veröffentlichte
+Reports das ganze Team. Für Handy/Laptop-Small-Screens gibt es keinen Editormodus.
+
+**Publish-Guard:** Beim Veröffentlichen wird der MDX gegen die _gleiche_ Allowlist
+geprüft wie im Issue #6-Modell: serverseitiges `compileMDX` gegen
+`src/lib/report/mdx/allowlist.tsx` plus ein deterministischer Tag-Scan
+(`src/lib/report/editor/validate.ts`), der an der Publish-Stelle keine
+Großbuchstaben-Komponenten außerhalb der Allowlist zulässt – `compileMDX` allein
+fiele bei unbekannten Komponenten erst beim Rendern auf (500 auf der Ansicht).
+Vorschau (`/preview/[slug]`) und Ansicht laufen über dieselbe Prüfung, sodass ein
+kaputter Entwurf eine Fehlerkarte statt eines 500ers zeigt. Die Deny-Listen-Regeln
+(`script`/`iframe`/`form`/`img`, `blockJS`, RSC ohne Imports) gelten unverändert.
 
 ## Deployment
 
@@ -196,6 +220,8 @@ src/lib/auth.ts, oidc.ts, session.ts   login, groups → teams, session cookie
 src/lib/llm.ts           netcup gateway client and tool-use loop
 src/lib/ask.ts           question field: prompt, answer format
 src/lib/tidi/            TiDi access: MCP client and mock
-src/lib/report/          report schema, sample data, generation, storage
+src/lib/report/          report schema, sample data, generation, storage, MDX editor
+src/lib/report/editor/   report editor: JSON store, blocks, allowlist tag-scan (validate.ts)
+src/lib/report/mdx/      server-side MDX render: allowlist, widgets, report context
 scripts/                 report generation CLI
 ```

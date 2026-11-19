@@ -66,6 +66,8 @@ const schema = z.object({
   ASK_TOOLS: z.enum(["mock", "api", "mcp"]).default("mock"),
 
   REPORTS_DIR: z.string().default("./data/reports"),
+  /** Editor-Berichte (Issue #3): JSON-Ablage je Slug, immer beschrieben (DB zusätzlich). */
+  REPORT_DEFINITIONS_DIR: z.string().default("./data/report-definitions"),
   REPORTS_TOKEN: optional,
 
   /** PostgreSQL history store. Empty = JSON file fallback (REPORTS_DIR). */
