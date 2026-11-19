@@ -70,6 +70,45 @@ Open points once the real TiDi tool list is known:
 - **Team scoping:** in mock mode the server enforces that a lead only sees their own team. With the real MCP, the team is only given to the LLM as context. For hard enforcement, wrap the TiDi tools (in `src/lib/tidi/mcp.ts`) so that the team or queue filter is always injected from the session.
 - **Deterministic KPIs:** the report job currently has the LLM collect the numbers and return them as JSON, which is validated against `src/lib/report/schema.ts`. Once the tool names are known, the KPI, queue, flow and team numbers should come from direct tool calls (or the TiDi API). The LLM should then only write the "Handlungsbedarf" texts and the forecast commentary.
 
+## Datenbank (PostgreSQL, Historienspeicher)
+
+Der Historienspeicher (Epic-Phase 1 „Fundament", Issue #4) speichert Tageswerte
+und stündliche Momentaufnahmen, damit TiDis 30-Tage-Fenster nicht zu
+Datenverlust führt. **Ohne `DATABASE_URL` läuft die App unverändert über die
+JSON-Dateien** (`REPORTS_DIR`); mit Datenbank wird zusätzlich geschrieben und
+beim Laden zuerst aus der DB gelesen (Zweischichtbetrieb – Rollback jederzeit
+möglich).
+
+Lokale Entwicklung (Docker):
+
+```bash
+docker compose -f docker-compose.yml up -d                      # PostgreSQL 17 auf :5432
+DATABASE_URL=postgres://cockpit:cockpit@localhost:5432/cockpit  # in .env.local setzen
+npm run db:migrate                                              # Schema anlegen/aktualisieren
+npm run db:import                                               # bestehende JSON-Reports einspielen
+```
+
+Der Stack startet außerdem **pgAdmin** (Web-UI unter `http://localhost:5555`,
+Login `cockpit@localhost` / `cockpit`; als Server-Host `db` angeben).
+
+Skripte:
+
+| Script | Zweck |
+|---|---|
+| `npm run db:migrate` | wendet ausstehende Migrationen aus `migrations/*.sql` in Transaktionen an (protokolliert in `_migrations`) |
+| `npm run db:status`  | zeigt, ob die DB aktiv ist, Verbindungs- und Migrationsstand |
+| `npm run db:smoke`   | Schema-Test gegen pg-mem (In-Memory), **ohne** echte DB |
+| `npm run db:import`  | importiert `REPORTS_DIR/<team>/latest.json` in die DB |
+
+Tabellen: `snapshots` (voller JSON-Dashboard-Stand), `metric_daily` (Tageswerte
+je Kennzahl/Team: day/7d/30d), `metric_hourly` (stündliche Momentaufnahmen),
+plus Grundtabellen `users` (Rollen), `data_sources` (Issue 5),
+`reports`/`report_runs` (Issues 3/6).
+
+Betrieb: regelmäßige PostgreSQL-Backups (`pg_dump`); die volle Anleitung liegt
+im Epic-Dokument (`docs/jira-epic-analytics-plattform.txt`, „Server und
+PostgreSQL inkl. Backup").
+
 ## Reports
 
 The dashboard reads `REPORTS_DIR/<team>/latest.json`. A dated copy is kept next to it.

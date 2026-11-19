@@ -59,6 +59,10 @@ const schema = z.object({
 
   REPORTS_DIR: z.string().default("./data/reports"),
   REPORTS_TOKEN: optional,
+
+  /** PostgreSQL history store. Empty = JSON file fallback (REPORTS_DIR). */
+  DATABASE_URL: optional,
+  DATABASE_POOL_MAX: z.coerce.number().int().positive().default(10),
 });
 
 export type Config = z.infer<typeof schema>;

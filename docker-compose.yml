@@ -1,0 +1,44 @@
+# Local PostgreSQL for development + pgAdmin (Issue 4). Start with:
+#   docker compose -f docker-compose.yml up -d
+# Then set DATABASE_URL (see .env.example) and run `npm run db:migrate`.
+services:
+  db:
+    image: postgres:17-alpine
+    container_name: cockpit-db
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: cockpit
+      POSTGRES_PASSWORD: cockpit
+      POSTGRES_DB: cockpit
+    ports:
+      - "5432:5432"
+    volumes:
+      - cockpit-db:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U cockpit -d cockpit"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  # Administration (Web-UI): http://localhost:5555
+  # Login:  cockpit@localhost  /  cockpit
+  # Innerhalb von pgAdmin als Server-Host "db" angeben (Docker-Netzwerkname).
+  pgadmin:
+    image: dpage/pgadmin4:latest
+    container_name: cockpit-pgadmin
+    restart: unless-stopped
+    environment:
+      PGADMIN_DEFAULT_EMAIL: cockpit@localhost
+      PGADMIN_DEFAULT_PASSWORD: cockpit
+      PGADMIN_CONFIG_SERVER_MODE: "False"
+    ports:
+      - "5555:80"
+    volumes:
+      - cockpit-pgadmin:/var/lib/pgadmin
+    depends_on:
+      db:
+        condition: service_healthy
+
+volumes:
+  cockpit-db:
+  cockpit-pgadmin:

@@ -10,6 +10,10 @@
     "lint": "next lint",
     "typecheck": "tsc --noEmit",
     "reports": "tsx scripts/generate-reports.ts",
+    "db:migrate": "tsx scripts/db-migrate.ts",
+    "db:status": "tsx scripts/db-status.ts",
+    "db:smoke": "tsx scripts/db-smoke.ts",
+    "db:import": "tsx scripts/db-import.ts",
     "mcp:inspect": "tsx scripts/mcp-inspect.ts",
     "tidi:check": "tsx scripts/tidi-check.ts"
   },
@@ -23,6 +27,7 @@
     "next": "^15.3.3",
     "openai": "^4.104.0",
     "openid-client": "^6.5.0",
+    "pg": "^8.23.1",
     "react": "^19.1.0",
     "react-dom": "^19.1.0",
     "zod": "^3.25.56"
@@ -31,10 +36,12 @@
     "@eslint/eslintrc": "^3.3.1",
     "@next/env": "^15.3.3",
     "@types/node": "^22.15.30",
+    "@types/pg": "^8.23.1",
     "@types/react": "^19.1.6",
     "@types/react-dom": "^19.1.6",
     "eslint": "^9.28.0",
     "eslint-config-next": "^15.3.3",
+    "pg-mem": "^3.0.14",
     "tsx": "^4.19.4",
     "typescript": "^5.8.3"
   }
