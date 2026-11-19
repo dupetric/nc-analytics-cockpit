@@ -470,7 +470,10 @@
         "to": "Target metric",
         "type": "Type",
         "add": "Add row",
-        "empty": "No mapping yet."
+        "empty": "No mapping yet.",
+        "cube": "Target cube",
+        "noCube": "(no cube)",
+        "cubeHint": "Which cube receives the facts from this source?"
       },
       "renameFor": "New name for {name}:"
     }

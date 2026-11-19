@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { useTranslations } from "next-intl";
 import { SourceIcon } from "./SourceIcon";
-import type { DataSource, SourceConfig, SourceMapping } from "@/lib/source-types";
+import { SOURCE_CUBE_IDS, type DataSource, type SourceConfig, type SourceMapping } from "@/lib/source-types";
 
 async function patchSource<T>(id: number, body: unknown): Promise<T> {
   const res = await fetch(`/api/admin/sources/${id}`, {
@@ -28,6 +28,7 @@ function norm(s: Partial<SourceConfig>): SourceConfig {
   return {
     connection: { baseUrl: "", token: "", username: "", password: "", ...(s.connection ?? {}) },
     script: s.script ?? "",
+    cube: s.cube ?? "",
     mapping: Array.isArray(s.mapping) ? s.mapping : [],
   };
 }
@@ -135,6 +136,18 @@ export function SourceDialog({
 
           {step === 3 && (
             <div>
+              <label className="field-row">
+                <span className="field-label">{t("mapping.cube")}</span>
+                <select className="field-input" value={draft.cube ?? ""} onChange={(e) => setDraft((d) => ({ ...d, cube: e.target.value }))}>
+                  <option value="">{t("mapping.noCube")}</option>
+                  {SOURCE_CUBE_IDS.map((c) => (
+                    <option key={c} value={c}>
+                      {c}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <p className="hint-text">{t("mapping.cubeHint")}</p>
               <div className="tablewrap">
                 <table className="admin-table">
                   <thead>

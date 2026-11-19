@@ -470,7 +470,10 @@
         "to": "Ziel-Kennzahl",
         "type": "Typ",
         "add": "Zeile hinzufügen",
-        "empty": "Noch kein Mapping."
+        "empty": "Noch kein Mapping.",
+        "cube": "Ziel-Cube",
+        "noCube": "(kein Cube)",
+        "cubeHint": "Welcher Cube bekommt die Fakten aus dieser Quelle?"
       },
       "renameFor": "Neuer Name für {name}:"
     }

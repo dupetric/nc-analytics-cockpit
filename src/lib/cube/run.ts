@@ -2,6 +2,7 @@ import { CUBES, getCube } from "./cubes";
 import { executeMdx, type CubeResult } from "./eval";
 import { extractFacts } from "./facts";
 import { MdxQueryError, parseMdx } from "./mdx";
+import type { CubeFact } from "./schema";
 import type { Snapshot } from "../report/schema";
 
 /**
@@ -25,8 +26,11 @@ export function knownCubeList(): string {
  * Validates + runs a query against a snapshot. A `null` snapshot means
  * schema-only validation (used by the publish guard): the parser and the
  * dimension/measure/member checks still run, only the aggregation is empty.
+ *
+ * `extraFacts` (Cube- ← -Datenquellen) werden unter die Snapshot-Fakten
+ * gemischt; der Snapshot bleibt die Standard-/Fallback-Quelle.
  */
-export function runCubeQuery(cubeId: string, query: string, snapshot: Snapshot | null): CubeRun {
+export function runCubeQuery(cubeId: string, query: string, snapshot: Snapshot | null, extraFacts: CubeFact[] = []): CubeRun {
   const cube = getCube(cubeId);
   if (!cube) {
     return { ok: false, error: `Unbekannter Cube „[${cubeId}]“. Bekannte Cubes: ${knownCubeList()}.` };
@@ -40,7 +44,7 @@ export function runCubeQuery(cubeId: string, query: string, snapshot: Snapshot |
   }
 
   try {
-    const facts = snapshot ? extractFacts(cube.id, snapshot) : [];
+    const facts = snapshot ? [...extractFacts(cube.id, snapshot), ...extraFacts] : extraFacts;
     return { ok: true, result: executeMdx(cube, facts, parsed) };
   } catch (e) {
     return { ok: false, error: e instanceof MdxQueryError ? e.message : String(e) };

@@ -11,6 +11,7 @@ import { ReportDataProvider } from "@/lib/report/mdx/context";
 import { loadViewReport } from "@/lib/report/reader";
 import { loadSnapshot } from "@/lib/report/store";
 import { renderReportError } from "@/lib/report/editor/validate";
+import { loadSourceFactsForReport } from "@/lib/cube/source-facts";
 import { TEAM_LABEL } from "@/lib/teams";
 
 export const dynamic = "force-dynamic";
@@ -36,6 +37,7 @@ export default async function ReportPage({ params }: { params: Promise<{ slug: s
 
   const validationError = await renderReportError(report.content);
   const snapshot = await loadSnapshot(report.meta.team);
+  const sourceFacts = await loadSourceFactsForReport(report.content);
   let content: React.ReactNode = null;
   if (!validationError) {
     const compiled = await compileMDX({
@@ -79,7 +81,7 @@ export default async function ReportPage({ params }: { params: Promise<{ slug: s
         </div>
       ) : (
         <div className="mdx">
-          <ReportDataProvider team={report.meta.team} snapshot={snapshot}>
+          <ReportDataProvider team={report.meta.team} snapshot={snapshot} sourceFacts={sourceFacts}>
             {content}
           </ReportDataProvider>
         </div>
