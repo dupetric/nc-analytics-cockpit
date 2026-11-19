@@ -100,7 +100,7 @@ button { font: inherit; }
 a:focus-visible, button:focus-visible, select:focus-visible, input:focus-visible { outline: 2px solid var(--link); outline-offset: 2px; }
 
 /* Layout */
-.app { display: grid; grid-template-columns: 240px minmax(0, 1fr); min-height: 100vh; }
+.app { display: grid; grid-template-columns: 240px minmax(0, 1fr); column-gap: 32px; padding: 26px 32px 48px; box-sizing: border-box; min-height: 100vh; }
 nav.side {
   background: var(--panel); border: 1px solid var(--line); border-radius: 14px;
   padding: 12px; display: flex; flex-direction: column; gap: 16px;
@@ -113,7 +113,17 @@ nav.side {
 /* Die Dashboard-Nav nutzt dasselbe nav-item-Design wie die Einstellungen (Shiryo). */
 .side .nav-group { gap: 3px; }
 .side .nav-item { text-decoration: none; }
-.navfoot { margin-top: auto; padding: 12px 2px 0; border-top: 1px solid var(--line); font-size: 12.5px; color: var(--ink-3); display: flex; flex-direction: column; gap: 6px; }
+.navfoot { margin-top: auto; padding-top: 12px; border-top: 1px solid var(--line); display: flex; flex-direction: column; gap: 4px; }
+.navfoot-item {
+  display: flex; align-items: center; gap: 10px; width: 100%; text-align: left;
+  padding: 8px 11px; border-radius: 10px; border: 0; background: none;
+  font: inherit; font-size: 13.5px; font-weight: 600; color: var(--ink-2);
+  text-decoration: none; cursor: pointer;
+  transition: background var(--fast) var(--ease), color var(--fast) var(--ease);
+}
+.navfoot-item svg { width: 16px; height: 16px; flex: none; }
+.navfoot-item:hover { background: var(--surface-2); color: var(--ink); }
+.navfoot-form { margin: 0; }
 .linkbtn { border: 0; background: none; color: var(--link); padding: 0; cursor: pointer; font-size: 12.5px; text-decoration: none; transition: opacity var(--fast) var(--ease); }
 .linkbtn:hover { opacity: 0.75; }
 /* Rule: the content always uses 100% of the available width – never cap <main> with max-width. */
@@ -419,7 +429,7 @@ td.name button:hover { color: var(--link); }
 
 @media (max-width: 1100px) { .grid { grid-template-columns: minmax(0, 1fr); } }
 @media (max-width: 760px) {
-  .app { grid-template-columns: minmax(0, 1fr); }
+  .app { grid-template-columns: minmax(0, 1fr); padding: 0; }
   nav.side { flex-direction: row; flex-wrap: wrap; padding: 10px 12px; gap: 6px; height: auto; position: sticky; top: 0; z-index: 10; box-shadow: 0 2px 10px rgba(30, 40, 85, 0.18); }
   .side .nav-group { flex-direction: row; flex-wrap: wrap; gap: 6px; }
   .side .nav-group-label { display: none; }
