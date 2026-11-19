@@ -422,25 +422,57 @@
       "none": "No data sources yet.",
       "addTitle": "New data source",
       "editTitle": "Edit data source",
+      "allTitle": "All data sources",
+      "type": "Type",
+      "settingsCol": "Settings",
       "col": {
         "key": "Key",
         "name": "Name",
-        "kind": "Kind",
+        "kind": "Type",
         "status": "Active"
       },
-      "label": {
-        "key": "Key",
-        "name": "Name",
-        "kind": "Kind",
-        "config": "Config (JSON)"
-      },
-      "edit": "Edit",
       "create": "Create",
-      "extra": "& config",
+      "rename": "Rename",
       "saved": "Data source saved.",
       "confirmDelete": "Really delete data source {name}?",
-      "hint": "TiDi is just one possible source – more can be added here. Collecting and deeper per-source wiring will follow later (collector).",
-      "allTitle": "All data sources"
+      "hint": "TiDi is just one possible source – more can be added here. Click the icon to open the settings.",
+      "types": {
+        "tidi": "TiDi",
+        "api": "API",
+        "mcp": "MCP",
+        "jira": "Jira",
+        "excel": "Excel",
+        "csv": "CSV"
+      },
+      "dialog": {
+        "title": "Settings: {name}",
+        "save": "Save",
+        "back": "Back",
+        "next": "Next",
+        "close": "Close",
+        "step1": "1 · Connection settings",
+        "step2": "2 · Additional JavaScript",
+        "step3": "3 · Data mapping"
+      },
+      "conn": {
+        "baseUrl": "URL / Server",
+        "token": "Token / API key",
+        "username": "User",
+        "password": "Password"
+      },
+      "script": {
+        "label": "Additional JavaScript",
+        "hint": "Runs server-side during collection (optional)."
+      },
+      "mapping": {
+        "title": "Data mapping",
+        "from": "Source field",
+        "to": "Target metric",
+        "type": "Type",
+        "add": "Add row",
+        "empty": "No mapping yet."
+      },
+      "renameFor": "New name for {name}:"
     }
   }
 }

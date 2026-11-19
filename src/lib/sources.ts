@@ -1,5 +1,5 @@
 import { getPool, query } from "./db/pool";
-import { SOURCE_KINDS, type DataSource, type SourceKind } from "./source-types";
+import { SOURCE_KINDS, type DataSource, type SourceConfig, type SourceKind } from "./source-types";
 
 /*
  * Datenquellen-CRUD (Issue #5): generische Quellen-Verwaltung. TiDi ist nur
@@ -22,8 +22,8 @@ function toSource(row: Record<string, unknown>): DataSource {
     id: Number(row.id),
     key: String(row.key),
     name: String(row.name),
-    kind: (SOURCE_KINDS as readonly string[]).includes(String(row.kind)) ? (String(row.kind) as SourceKind) : "custom",
-    config: typeof row.config === "object" && row.config !== null ? (row.config as Record<string, unknown>) : {},
+    kind: (SOURCE_KINDS as readonly string[]).includes(String(row.kind)) ? (String(row.kind) as SourceKind) : "api",
+    config: typeof row.config === "object" && row.config !== null ? (row.config as SourceConfig) : {},
     enabled: Boolean(row.enabled),
     createdAt: String(row.created_at),
     updatedAt: String(row.updated_at),
@@ -44,7 +44,7 @@ export async function createSource(input: DataSourceInput): Promise<DataSource> 
     throw new Error("Ungültiger Quell-Key (a-z, 0-9, _ und –, 1–64).");
   }
   if (!name) throw new Error("Name darf nicht leer sein.");
-  const kind: SourceKind = (SOURCE_KINDS as readonly string[]).includes(input.kind) ? input.kind : "custom";
+  const kind: SourceKind = (SOURCE_KINDS as readonly string[]).includes(input.kind) ? input.kind : "api";
 
   const dup = await query<{ n: string }>(`SELECT count(*)::text AS n FROM data_sources WHERE key = $1`, [key]);
   if (Number(dup[0]?.n ?? 0) > 0) throw new Error(`Quelle "${key}" existiert bereits.`);
@@ -70,7 +70,7 @@ export async function updateSource(id: number, patch: Partial<Pick<DataSourceInp
     push(`name = $${values.length + 1}`, patch.name.trim());
   }
   if (patch.kind !== undefined) {
-    const kind: SourceKind = (SOURCE_KINDS as readonly string[]).includes(patch.kind) ? patch.kind : "custom";
+    const kind: SourceKind = (SOURCE_KINDS as readonly string[]).includes(patch.kind) ? patch.kind : "api";
     push(`kind = $${values.length + 1}`, kind);
   }
   if (patch.config !== undefined) push(`config = $${values.length + 1}`, JSON.stringify(patch.config ?? {}));

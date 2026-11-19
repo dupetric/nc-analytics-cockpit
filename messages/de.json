@@ -422,25 +422,57 @@
       "none": "Keine Datenquellen vorhanden.",
       "addTitle": "Neue Datenquelle",
       "editTitle": "Datenquelle bearbeiten",
+      "allTitle": "Alle Datenquellen",
+      "type": "Typ",
+      "settingsCol": "Einstellungen",
       "col": {
         "key": "Key",
         "name": "Name",
         "kind": "Typ",
         "status": "Aktiv"
       },
-      "label": {
-        "key": "Key",
-        "name": "Name",
-        "kind": "Typ",
-        "config": "Konfiguration (JSON)"
-      },
-      "edit": "Bearbeiten",
       "create": "Anlegen",
-      "extra": "& Konfiguration",
+      "rename": "Umbenennen",
       "saved": "Datenquelle gespeichert.",
       "confirmDelete": "Datenquelle {name} wirklich löschen?",
-      "hint": "TiDi ist nur eine mögliche Quelle – hier lassen sich weitere ergänzen. Das Einsammeln und tiefere Konfigurieren je Quelle folgt später (Sammler).",
-      "allTitle": "Alle Datenquellen"
+      "hint": "TiDi ist nur eine mögliche Quelle – hier lassen sich weitere ergänzen. Klick auf das Symbol öffnet die Einstellungen.",
+      "types": {
+        "tidi": "TiDi",
+        "api": "API",
+        "mcp": "MCP",
+        "jira": "Jira",
+        "excel": "Excel",
+        "csv": "CSV"
+      },
+      "dialog": {
+        "title": "Einstellungen: {name}",
+        "save": "Speichern",
+        "back": "Zurück",
+        "next": "Weiter",
+        "close": "Schließen",
+        "step1": "1 · Verbindungseinstellungen",
+        "step2": "2 · Zusätzliches JavaScript",
+        "step3": "3 · Data Mapping"
+      },
+      "conn": {
+        "baseUrl": "URL / Server",
+        "token": "Token / API-Key",
+        "username": "Benutzer",
+        "password": "Passwort"
+      },
+      "script": {
+        "label": "Zusätzliches JavaScript",
+        "hint": "Wird serverseitig beim Sammeln ausgeführt (optional)."
+      },
+      "mapping": {
+        "title": "Data Mapping",
+        "from": "Quellfeld",
+        "to": "Ziel-Kennzahl",
+        "type": "Typ",
+        "add": "Zeile hinzufügen",
+        "empty": "Noch kein Mapping."
+      },
+      "renameFor": "Neuer Name für {name}:"
     }
   }
 }
