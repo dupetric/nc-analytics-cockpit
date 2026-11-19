@@ -65,7 +65,7 @@ function groupOf(section: Section): string | null {
   return section === "users" || section === "teams" ? "usersTeams" : null;
 }
 
-export function SettingsPage({ isAdmin = false, brandName, brandRepoUrl }: { isAdmin?: boolean; brandName?: string; brandRepoUrl?: string }) {
+export function SettingsPage({ isAdmin = false, brandName, brandLogo = "/logo.svg", brandRepoUrl }: { isAdmin?: boolean; brandName?: string; brandLogo?: string; brandRepoUrl?: string }) {
   const t = useTranslations("settings");
   const [tab, setTab] = useState<"user" | "admin">(isAdmin ? "admin" : "user");
   const [active, setActive] = useState<Section>("overview");
@@ -167,7 +167,7 @@ export function SettingsPage({ isAdmin = false, brandName, brandRepoUrl }: { isA
     if (active === "users") return <UsersSection />;
     if (active === "teams") return <TeamsSection />;
     if (active === "tokens") return <TokensSection />;
-    if (active === "about") return <AboutSection brandName={brandName} repoUrl={brandRepoUrl} />;
+    if (active === "about") return <AboutSection brandName={brandName} brandLogo={brandLogo} repoUrl={brandRepoUrl} />;
     if (active === "dev") return <DevSection />;
     if (active === "theme") return <DesignSection />;
     const key = PLACEHOLDER_KEY[active];

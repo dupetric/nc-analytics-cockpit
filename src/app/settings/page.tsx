@@ -33,7 +33,7 @@ export default async function Settings() {
           <h1 className="settings-title">{t("title")}</h1>
         </div>
       </div>
-      <SettingsPage isAdmin={isAdmin(user.role)} brandName={(await loadBrand()).name} brandRepoUrl={(await loadBrand()).repoUrl} />
+      <SettingsPage isAdmin={isAdmin(user.role)} brandName={(await loadBrand()).name} brandLogo={(await loadBrand()).logo} brandRepoUrl={(await loadBrand()).repoUrl} />
     </main>
   );
 }

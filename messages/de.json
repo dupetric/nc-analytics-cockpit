@@ -297,7 +297,30 @@
     "about": {
       "text": "Internes Analytics-Cockpit für die Teamleads des Kundensupports (Basic & Technical). Einfacher Login ohne ADFS, Rollen je Team, Subteams, API/MCP und die Einstellungsseite sind als erste Ausbaustufe umgesetzt.",
       "repository": "Repository",
-      "issues": "Issues & Backlog"
+      "issues": "Issues & Backlog",
+      "version": "Version",
+      "stackTitle": "Technik",
+      "stack": {
+        "next": "Next.js (Node)",
+        "react": "React",
+        "postgres": "PostgreSQL",
+        "llm": "netcup LLM (OpenAI-kompatibel)",
+        "mcp": "TiDi & Cockpit per MCP"
+      },
+      "buildTitle": "Build & Links",
+      "instanceStarted": "Instanz gestartet",
+      "source": "Quellcode",
+      "docs": "Dokumentation",
+      "notConfigured": "nicht konfiguriert",
+      "licenseTitle": "Lizenzen",
+      "licenseUnknown": "unbekannt",
+      "licenses": {
+        "next": "Next.js",
+        "react": "React",
+        "echarts": "Apache ECharts",
+        "postgres": "PostgreSQL",
+        "mcp": "MCP SDK (Model Context Protocol)"
+      }
     },
     "dev": {
       "apiTitle": "API (OpenAPI-Standard)",
