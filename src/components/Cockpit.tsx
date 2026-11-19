@@ -35,6 +35,10 @@ type Props = {
   canSeePerPerson?: boolean;
   /** Show the "Einstellungen" link in the side nav (admins only). */
   isAdmin?: boolean;
+  /** Whitelabel branding (Issue #17), from getBrand(). */
+  brandName?: string;
+  brandSub?: string;
+  brandLogo?: string;
   title: string;
   subtitle: string;
 };
@@ -61,7 +65,7 @@ function clock(iso: string): string {
   return new Intl.DateTimeFormat("de-DE", { timeStyle: "short", timeZone: "Europe/Berlin" }).format(new Date(iso));
 }
 
-export function Cockpit({ snapshot, live, scope, scopes, scopeLabel, canSeePerPerson = true, isAdmin = false, title, subtitle }: Props) {
+export function Cockpit({ snapshot, live, scope, scopes, scopeLabel, canSeePerPerson = true, isAdmin = false, brandName, brandSub, brandLogo, title, subtitle }: Props) {
   const router = useRouter();
   const [range, setRange] = useState<Range>("day");
   // The rise-in entrance runs once; afterwards it must not be able to replay (see globals.css)
@@ -89,7 +93,7 @@ export function Cockpit({ snapshot, live, scope, scopes, scopeLabel, canSeePerPe
 
   return (
     <div className="app">
-      <Nav isAdmin={isAdmin} />
+      <Nav isAdmin={isAdmin} brandName={brandName} brandSub={brandSub} brandLogo={brandLogo} />
       <main className={entering ? "entering" : undefined}>
         <header className="top">
           <h1>

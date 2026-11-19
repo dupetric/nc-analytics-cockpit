@@ -120,7 +120,7 @@ function groupOf(section: Section): string | null {
   return null;
 }
 
-export function SettingsPage() {
+export function SettingsPage({ brandName, brandRepoUrl }: { brandName?: string; brandRepoUrl?: string }) {
   const [active, setActive] = useState<Section>(() =>
     typeof window !== "undefined" ? sectionFromHash(window.location.hash) : "overview",
   );
@@ -151,10 +151,10 @@ export function SettingsPage() {
     if (active === "users") return <UsersSection />;
     if (active === "teams") return <TeamsSection />;
     if (active === "tokens") return <TokensSection />;
-    if (active === "about") return <AboutSection />;
+    if (active === "about") return <AboutSection brandName={brandName} repoUrl={brandRepoUrl} />;
     if (active === "dev") return <DevSection />;
     const placeholder = PLACEHOLDERS[active];
-    return placeholder ? <PlaceholderSection title={TITLES[active]} text={placeholder} /> : null;
+    return placeholder ? <PlaceholderSection title={TITLES[active]} text={placeholder} repoUrl={brandRepoUrl} /> : null;
   };
 
   return (

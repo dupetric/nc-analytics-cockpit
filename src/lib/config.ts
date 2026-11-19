@@ -71,6 +71,15 @@ const schema = z.object({
   /** PostgreSQL history store. Empty = JSON file fallback (REPORTS_DIR). */
   DATABASE_URL: optional,
   DATABASE_POOL_MAX: z.coerce.number().int().positive().default(10),
+
+  // ── Branding (Whitelabel, Issue #17) ────────────────────────────────────
+  BRAND_NAME: z.string().default("Analytics Cockpit"),
+  BRAND_SUB: z.string().default("Cockpit"),
+  BRAND_DESCRIPTION: z.string().default("Analytics und Berichte"),
+  /** Logo/Favicon (Pfad unter /public). */
+  BRAND_LOGO: z.string().default("/logo.svg"),
+  /** Optional: Repo-/Quellcode-URL; ohne Wert werden keine externen Links angezeigt. */
+  BRAND_REPO_URL: optional,
 });
 
 export type Config = z.infer<typeof schema>;

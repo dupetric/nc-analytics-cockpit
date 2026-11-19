@@ -21,7 +21,17 @@ function flash(target: HTMLElement | null) {
   window.setTimeout(() => el.classList.remove("flash"), 900);
 }
 
-export function Nav({ isAdmin = false }: { isAdmin?: boolean }) {
+export function Nav({
+  isAdmin = false,
+  brandName = "Analytics Cockpit",
+  brandSub = "Cockpit",
+  brandLogo = "/logo.svg",
+}: {
+  isAdmin?: boolean;
+  brandName?: string;
+  brandSub?: string;
+  brandLogo?: string;
+}) {
   const [active, setActive] = useState("lage");
   const navRef = useRef<HTMLElement>(null);
   // While a menu click scrolls the page, keep the clicked entry highlighted
@@ -95,10 +105,10 @@ export function Nav({ isAdmin = false }: { isAdmin?: boolean }) {
     <nav className="side" aria-label="Bereiche" ref={navRef}>
       <div className="brand">
         {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src="/netcup-logo.png" alt="netcup" />
+        <img src={brandLogo} alt="" />
         <div>
-          <b>netcup Analytics</b>
-          <small>Cockpit</small>
+          <b>{brandName}</b>
+          <small>{brandSub}</small>
         </div>
       </div>
       <div className="nav-group">

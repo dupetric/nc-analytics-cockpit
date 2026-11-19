@@ -1,13 +1,16 @@
+import { getBrand } from "@/lib/brand";
+
 export default async function Denied({ searchParams }: { searchParams: Promise<{ reason?: string }> }) {
   const { reason } = await searchParams;
+  const brand = getBrand();
   const text =
     reason === "logout"
-      ? { h: "Abgemeldet", p: "Du hast dich vom netcup Analytics Cockpit abgemeldet." }
+      ? { h: "Abgemeldet", p: `Du hast dich von ${brand.name} abgemeldet.` }
       : reason === "login"
         ? { h: "Anmeldung fehlgeschlagen", p: "Die Anmeldung über das Firmenkonto hat nicht geklappt. Bitte versuche es erneut." }
         : {
             h: "Kein Zugriff",
-            p: "Das Cockpit ist nur für ausgewählte Teamleads im Kundensupport freigegeben. Wenn du Zugriff brauchst, wende dich an die Supportleitung.",
+            p: `${brand.name} ist nur für ausgewählte Teamleads im Kundensupport freigegeben. Wenn du Zugriff brauchst, wende dich an die Supportleitung.`,
           };
 
   return (
