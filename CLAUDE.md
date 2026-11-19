@@ -286,7 +286,10 @@ Git is not set up yet.
   `WHERE`), sandbox evaluator in `eval.ts` which only aggregates facts by the declared
   dimensions/measures and rejects anything not in the cube schema. Every MDX query names
   one cube (`FROM [cubeId]`), and a report may embed queries against *any* number of
-  cubes. The single entry point `runCubeQuery`/`validateCubeQuery` (`run.ts`) is shared by
+  cubes. Measures may be `calculated` (`"eingang - geschlossen"`, `+ - * /` and
+  parentheses only, no eval) evaluated AFTER row aggregation, chaining base + other
+  calculated measures; unknown refs and cycles are rejected (`expr.ts`). The single
+  entry point `runCubeQuery`/`validateCubeQuery` (`run.ts`) is shared by
   the `QueryCube` widget (renders table + optional ECharts, `chart="auto|bar|line|off"`)
   and the publish guard (`renderReportError` validates every `QueryCube` query against
   the same sandbox – never SQL, never code, German errors). New cube = one schema entry

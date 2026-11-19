@@ -2,7 +2,7 @@ import { queryCubeErrors } from "../src/lib/cube/guard";
 
 const valid = [
   '<QueryCube cube="tickets" query="SELECT {Measures.offene} ON COLUMNS, {[Alter].Members} ON ROWS FROM [tickets]" />',
-  '<QueryCube cube="eingang" chart="line" query="SELECT {Measures.eingang, Measures.geschlossen, Measures.prognose} ON COLUMNS, {[Zeit].Members} ON ROWS FROM [eingang]" />',
+  '<QueryCube cube="eingang" chart="line" query="SELECT {Measures.eingang, Measures.geschlossen, Measures.saldo, Measures.schliessquote} ON COLUMNS, {[Zeit].Members} ON ROWS FROM [eingang]" />',
   '<QueryCube cube="mitarbeiter" query=\'SELECT {Measures.worklogs} ON COLUMNS, {[Mitglied].Members} ON ROWS FROM [mitarbeiter]\' />',
 ];
 

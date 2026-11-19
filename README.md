@@ -220,6 +220,12 @@ WHERE [Queue].[Rootserver]
   `ON ROWS`/`.Members`/`FROM`/`WHERE` und weist unbekannte Zeichen, offene Klammern und
   falsche Referenzen ab; der Evaluator prüft zusätzlich, dass Dimensions-/Measure-/
   Mitgliedsnamen wirklich im Cube-Schema stehen.
+- **Berechnete Measures:** Ein Measure mit `calculated` (z. B. `"eingang - geschlossen"`
+  oder `"geschlossen / eingang * 100"`) wird **nach der Zeilen-Aggregation** ausgewertet
+  (klassische MDX-Semantik) und darf Basis- **und** andere berechnete Measures
+  verketten. Ausdrücke sind auf `+ - * /` und Klammern beschränkt und werden von
+  `src/lib/cube/expr.ts` geparst – kein `eval`, kein Code. Unbekannte Referenzen und
+  zirkuläre Abhängigkeiten verhindern das Ausführen/Veröffentlichen (deutsche Fehler).
 - **Eingebunden:** Der `QueryCube`-Baustein (`src/lib/report/mdx/query-cube.tsx`)
   rendert jede Query als Tabelle und optional als ECharts-Diagramm
   (`chart="auto|bar|line|off"`) über denselben Pipeline-Einstieg wie der

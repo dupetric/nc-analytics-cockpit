@@ -35,6 +35,9 @@ export const EINGANG_CUBE: CubeDef = {
     { key: "eingang", label: "Eingang", aggregate: "sum" },
     { key: "geschlossen", label: "Geschlossen", aggregate: "sum" },
     { key: "prognose", label: "Prognose (Mitte)", aggregate: "sum" },
+    // Berechnete Measures: nach Zeilen-Aggregation ausgewertet, `+ - * /` only.
+    { key: "saldo", label: "Saldo (Eingang − Geschlossen)", calculated: "eingang - geschlossen", decimals: 0 },
+    { key: "schliessquote", label: "Schließquote (%)", calculated: "geschlossen / eingang * 100", decimals: 1 },
   ],
 };
 

@@ -34,9 +34,21 @@ export interface CubeMeasure {
   key: string;
   /** German label for the UI, e.g. "Offene Tickets". */
   label: string;
-  aggregate: CubeAggregate;
+  /**
+   * Base measures aggregate the extracted facts (sum | avg). Calculated
+   * measures instead carry `calculated` (see below) and need no aggregate.
+   */
+  aggregate?: CubeAggregate;
   /** Rounding for rendered values (sum: 0, avg: 1). */
   decimals?: number;
+  /**
+   * Optional arithmetic expression over OTHER measures of the same cube,
+   * e.g. `"eingang - geschlossen"` or `"geschlossen / eingang * 100"`.
+   * Evaluated AFTER row aggregation (classic MDX semantics), only `+ - * /`
+   * and parentheses – parsed by `expr.ts`, never evaluated as code. The
+   * expression may reference base AND calculated measures (chaining).
+   */
+  calculated?: string;
 }
 
 export interface CubeDef {

@@ -8,6 +8,7 @@
  */
 import { mockSnapshot } from "../src/lib/report/mock-data";
 import { CUBES, getCube } from "../src/lib/cube/cubes";
+import type { CubeDef } from "../src/lib/cube/schema";
 import { extractFacts } from "../src/lib/cube/facts";
 import { MdxQueryError, parseMdx } from "../src/lib/cube/mdx";
 import { executeMdx, type CubeResult } from "../src/lib/cube/eval";
@@ -54,6 +55,44 @@ async function main(): Promise<void> {
     if (!cube) continue;
     const result = executeMdx(cube, extractFacts(cube.id, snap), parseMdx(query));
     printGrid(`SELECT ${cube.dimensions.map((d) => `[${d.key}]`).join(" · ")}`, result);
+  }
+
+  // Berechnete Measures werden nach Zeilen-Aggregation ausgewertet (Saldo, Schließquote).
+  const calc = executeMdx(
+    getCube("eingang")!,
+    extractFacts("eingang", snap),
+    parseMdx(`SELECT {Measures.eingang, Measures.geschlossen, Measures.saldo, Measures.schliessquote} ON COLUMNS, {[Zeit].Members} ON ROWS FROM [eingang]`),
+  );
+  printGrid("Berechnete Measures (Eingang/Schließquote)", calc);
+
+  // Sandbox für berechnete Measures: unbekannter Measure-Ref in der Berechnung
+  // muss abgewiesen werden, auch wenn die Basis-Measures existieren.
+  const badRefCube: CubeDef = { ...getCube("eingang")!, measures: [
+    { key: "eingang", label: "Eingang", aggregate: "sum" },
+    { key: "geschlossen", label: "Geschlossen", aggregate: "sum" },
+    { key: "x", label: "X", calculated: "eingang - kaese" },
+  ] };
+  try {
+    executeMdx(badRefCube, extractFacts("eingang", snap), parseMdx(`SELECT {Measures.x} ON COLUMNS FROM [eingang]`));
+    console.error("FEHLER: berechnetes Measure mit unbekanntem Ref wurde NICHT abgewiesen!");
+    process.exitCode = 1;
+  } catch (e) {
+    if (e instanceof MdxQueryError) console.log(`Calc-Sandbox ok – abgewiesen: ${e.message}`);
+    else throw e;
+  }
+
+  // Zirkuläre Abhängigkeit zwischen berechneten Measures muss abgewiesen werden.
+  const cycleCube: CubeDef = { ...getCube("eingang")!, measures: [
+    { key: "a", label: "A", calculated: "b + 1" },
+    { key: "b", label: "B", calculated: "a * 2" },
+  ] };
+  try {
+    executeMdx(cycleCube, extractFacts("eingang", snap), parseMdx(`SELECT {Measures.a} ON COLUMNS FROM [eingang]`));
+    console.error("FEHLER: zirkulärer berechneter Measure wurde NICHT abgewiesen!");
+    process.exitCode = 1;
+  } catch (e) {
+    if (e instanceof MdxQueryError) console.log(`Calc-Sandbox ok – abgewiesen: ${e.message}`);
+    else throw e;
   }
 
   // No ROWS axis → single "Gesamt" row.

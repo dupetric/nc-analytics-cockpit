@@ -6,9 +6,15 @@
  * purely declarative: it only knows the dimension/measure names declared in the
  * cube schema and never executes code or touches any data beyond the extracted
  * facts passed in.
+ *
+ * Calculated measures (a cube measure with `calculated`) are evaluated AFTER
+ * row aggregation – classic MDX semantics – by resolving the referenced base
+ * (or calculated) measures for the same row. The expressions themselves are
+ * parsed by `expr.ts` (`+ - * /`, parentheses, measure references only).
  */
 
 import { ALL_ROWS_DIM, MdxQueryError, type MdxQuery } from "./mdx";
+import { calcRefs, evalCalcExpr, parseCalcExpr, type ExprNode } from "./expr";
 import type { CubeDef, CubeDimension, CubeFact } from "./schema";
 import { cubeDimension, cubeMeasure } from "./schema";
 
@@ -36,6 +42,12 @@ function memberLabel(dim: CubeDimension, key: string): string {
   return dim.memberLabels?.[key] ?? key;
 }
 
+function measureDecimals(cube: CubeDef, key: string): number {
+  const m = cubeMeasure(cube, key)!;
+  if (m.decimals !== undefined) return m.decimals;
+  return m.calculated ? 1 : m.aggregate === "avg" ? 1 : 0;
+}
+
 /** Distinct members of a dimension present in the facts, schema-discovered order first. */
 function discoveredMembers(dim: CubeDimension, facts: CubeFact[]): string[] {
   const seen = new Set<string>();
@@ -50,6 +62,38 @@ function discoveredMembers(dim: CubeDimension, facts: CubeFact[]): string[] {
 }
 
 /**
+ * Pre-parses all calculated measures of a cube and verifies the dependency
+ * graph is acyclic. Throws `MdxQueryError` on unknown measure references
+ * (done inside `parseCalcExpr`) or a cycle, so the publish guard blocks both.
+ */
+function computedMeasures(cube: CubeDef): Map<string, ExprNode> {
+  const ast = new Map<string, ExprNode>();
+  const defs = new Map<string, string[]>();
+  for (const m of cube.measures) {
+    if (!m.calculated) continue;
+    ast.set(m.key, parseCalcExpr(m.calculated, cube));
+    defs.set(m.key, calcRefs(ast.get(m.key)!));
+  }
+
+  const visiting = new Set<string>();
+  const visited = new Set<string>();
+  const visit = (key: string): void => {
+    if (visited.has(key)) return;
+    if (visiting.has(key)) {
+      throw new MdxQueryError(`Zirkuläre Abhängigkeit unter den berechneten Measures des Cubes „[${cube.id}]“.`);
+    }
+    visiting.add(key);
+    for (const dep of defs.get(key) ?? []) {
+      if (defs.has(dep)) visit(dep);
+    }
+    visiting.delete(key);
+    visited.add(key);
+  };
+  for (const key of defs.keys()) visit(key);
+  return ast;
+}
+
+/**
  * Validates the query against the cube schema and runs the aggregation.
  * Throws `MdxQueryError` on any unknown dim/measure/member so the same code can
  * serve as the publish guard for cube queries.
@@ -60,6 +104,8 @@ export function executeMdx(cube: CubeDef, facts: CubeFact[], q: MdxQuery): CubeR
       throw new MdxQueryError(`Unbekanntes Measure „{Measures.${key}}“ im Cube „[${cube.id}]“.`);
     }
   }
+
+  const calc = computedMeasures(cube);
 
   const dimAll = q.rows.dim === ALL_ROWS_DIM;
   const dim = dimAll ? undefined : cubeDimension(cube, q.rows.dim);
@@ -86,15 +132,16 @@ export function executeMdx(cube: CubeDef, facts: CubeFact[], q: MdxQuery): CubeR
 
   const whereFacts = q.where ? facts.filter((f) => f.dims[q.where!.dim] === q.where!.member) : facts;
 
-  const aggregate = (measureKey: string, rowKey: string): number | null => {
-    const rows = whereFacts.filter(
-      (f) => f.measure === measureKey && (dimAll || f.dims[dim!.key] === rowKey),
-    );
+  // Raw (unrounded) value of a measure for one row key. Calculated measures
+  // resolve their referenced measures for the SAME row key.
+  const raw = (measureKey: string, rowKey: string): number | null => {
+    if (calc.has(measureKey)) {
+      return evalCalcExpr(calc.get(measureKey)!, (ref) => raw(ref, rowKey));
+    }    const rows = whereFacts.filter((f) => f.measure === measureKey && (dimAll || f.dims[dim!.key] === rowKey));
     if (!rows.length) return null;
     const m = cubeMeasure(cube, measureKey)!;
-    const decimals = m.decimals ?? (m.aggregate === "avg" ? 1 : 0);
-    if (m.aggregate === "avg") return round(rows.reduce((s, f) => s + f.value, 0) / rows.length, decimals);
-    return round(rows.reduce((s, f) => s + f.value, 0), decimals);
+    if (m.aggregate === "avg") return rows.reduce((s, f) => s + f.value, 0) / rows.length;
+    return rows.reduce((s, f) => s + f.value, 0);
   };
 
   let rowKeys: string[];
@@ -109,7 +156,10 @@ export function executeMdx(cube: CubeDef, facts: CubeFact[], q: MdxQuery): CubeR
   const rows: CubeResultRow[] = rowKeys.map((key) => ({
     key,
     label: dimAll ? "Gesamt" : memberLabel(dim!, key),
-    values: q.measures.map((mk) => aggregate(mk, key)),
+    values: q.measures.map((mk) => {
+      const v = raw(mk, key);
+      return v === null ? null : round(v, measureDecimals(cube, mk));
+    }),
   }));
 
   return {

@@ -114,9 +114,9 @@ export const REPORT_BLOCKS: ReportBlock[] = [
     key: "cube-eingang",
     label: "Cube: Eingang & Prognose (Wochen)",
     group: "Cubes",
-    blurb: "MDX-Query über den Cube [eingang] – Eingang, geschlossen und Prognose je Kalenderwoche.",
+    blurb: "MDX-Query über den Cube [eingang] – Eingang, geschlossen, Prognose und berechnete Kennzahlen je Kalenderwoche.",
     insert:
-      '<QueryCube cube="eingang" chart="line" query="SELECT {Measures.eingang, Measures.geschlossen, Measures.prognose} ON COLUMNS, {[Zeit].Members} ON ROWS FROM [eingang]" />\n',
+      '<QueryCube cube="eingang" chart="line" query="SELECT {Measures.eingang, Measures.geschlossen, Measures.saldo, Measures.schliessquote} ON COLUMNS, {[Zeit].Members} ON ROWS FROM [eingang]" />\n',
   },
   {
     key: "cube-mitarbeiter",
