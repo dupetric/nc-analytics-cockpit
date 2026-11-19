@@ -34,8 +34,6 @@ type Props = {
   scopeLabel: string;
   /** false for employees – persons may not see per-person data (see src/lib/roles.ts) */
   canSeePerPerson?: boolean;
-  /** Show the "Einstellungen" link in the side nav (admins only). */
-  isAdmin?: boolean;
   /** Whitelabel branding (Issue #17), from getBrand(). */
   brandName?: string;
   brandSub?: string;
@@ -64,7 +62,7 @@ function Unavailable({ title, id }: { title: string; id?: string }) {
   );
 }
 
-export function Cockpit({ snapshot, live, scope, scopes, scopeLabel, canSeePerPerson = true, isAdmin = false, brandName, brandSub, brandLogo, title, subtitle }: Props) {
+export function Cockpit({ snapshot, live, scope, scopes, scopeLabel, canSeePerPerson = true, brandName, brandSub, brandLogo, title, subtitle }: Props) {
   const router = useRouter();
   const t = useTranslations("dashboard.cockpit");
   const tRange = useTranslations("dashboard.range");
@@ -95,7 +93,7 @@ export function Cockpit({ snapshot, live, scope, scopes, scopeLabel, canSeePerPe
 
   return (
     <div className="app">
-      <Nav isAdmin={isAdmin} brandName={brandName} brandSub={brandSub} brandLogo={brandLogo} />
+      <Nav brandName={brandName} brandSub={brandSub} brandLogo={brandLogo} />
       <main className={entering ? "entering" : undefined}>
         <header className="top">
           <h1>

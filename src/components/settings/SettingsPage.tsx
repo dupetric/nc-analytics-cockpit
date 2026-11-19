@@ -65,9 +65,9 @@ function groupOf(section: Section): string | null {
   return section === "users" || section === "teams" ? "usersTeams" : null;
 }
 
-export function SettingsPage({ brandName, brandRepoUrl }: { brandName?: string; brandRepoUrl?: string }) {
+export function SettingsPage({ isAdmin = false, brandName, brandRepoUrl }: { isAdmin?: boolean; brandName?: string; brandRepoUrl?: string }) {
   const t = useTranslations("settings");
-  const [tab, setTab] = useState<"user" | "admin">("admin");
+  const [tab, setTab] = useState<"user" | "admin">(isAdmin ? "admin" : "user");
   const [active, setActive] = useState<Section>("overview");
   const [open, setOpen] = useState<Record<string, boolean>>({ usersTeams: true });
 
@@ -75,18 +75,21 @@ export function SettingsPage({ brandName, brandRepoUrl }: { brandName?: string; 
     const sync = () => {
       const v = window.location.hash.replace(/^#/, "");
       if (v === "user") setTab("user");
-      else {
+      else if (isAdmin) {
         setTab("admin");
         const next = sectionFromHash(v);
         setActive(next);
         const g = groupOf(next);
         if (g) setOpen((o) => ({ ...o, [g]: true }));
+      } else {
+        // Nicht-Admins landen immer in den Benutzer-Einstellungen.
+        setTab("user");
       }
     };
     sync();
     window.addEventListener("hashchange", sync);
     return () => window.removeEventListener("hashchange", sync);
-  }, []);
+  }, [isAdmin]);
 
   const selectUser = () => {
     setTab("user");
@@ -94,6 +97,10 @@ export function SettingsPage({ brandName, brandRepoUrl }: { brandName?: string; 
   };
 
   const selectAdmin = (id?: Section) => {
+    if (!isAdmin) {
+      selectUser();
+      return;
+    }
     setTab("admin");
     const target = id ?? "overview";
     setActive(target);
@@ -175,12 +182,15 @@ export function SettingsPage({ brandName, brandRepoUrl }: { brandName?: string; 
           <button type="button" className={`nav-item${tab === "user" ? " active" : ""}`} onClick={selectUser}>
             {t("userSettingsTitle")}
           </button>
-          <button type="button" className={`nav-item${tab === "admin" ? " active" : ""}`} onClick={() => selectAdmin()}>
-            {t("adminSettingsTitle")}
-          </button>
+          {isAdmin && (
+            <button type="button" className={`nav-item${tab === "admin" ? " active" : ""}`} onClick={() => selectAdmin()}>
+              {t("adminSettingsTitle")}
+            </button>
+          )}
         </div>
 
-        {tab === "admin" &&
+        {isAdmin &&
+          tab === "admin" &&
           groups.map((g) => (
             <div key={g.label} className="nav-group">
               <div className="nav-group-label">{g.label}</div>

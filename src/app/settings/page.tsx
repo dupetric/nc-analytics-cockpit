@@ -13,20 +13,6 @@ export default async function Settings() {
   if (!user) redirect("/api/auth/login");
 
   const t = await getTranslations("settings");
-  if (!isAdmin(user.role)) {
-    return (
-      <div className="center">
-        <div className="card">
-          <h3>{t("noAccess.title")}</h3>
-          <p>{t("noAccess.text")}</p>
-          <Link className="btn" href="/">
-            {t("backToDashboard")}
-          </Link>
-        </div>
-      </div>
-    );
-  }
-
   return (
     <main className="settings-shell">
       <div className="settings-head">
@@ -47,7 +33,7 @@ export default async function Settings() {
           <h1 className="settings-title">{t("title")}</h1>
         </div>
       </div>
-      <SettingsPage brandName={(await loadBrand()).name} brandRepoUrl={(await loadBrand()).repoUrl} />
+      <SettingsPage isAdmin={isAdmin(user.role)} brandName={(await loadBrand()).name} brandRepoUrl={(await loadBrand()).repoUrl} />
     </main>
   );
 }

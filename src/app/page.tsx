@@ -2,7 +2,7 @@ import { redirect } from "next/navigation";
 import { getTranslations } from "next-intl/server";
 import { Cockpit, type Live } from "@/components/Cockpit";
 import { firstName, getUser } from "@/lib/auth";
-import { canSeePerPersonIn, isAdmin } from "@/lib/roles";
+import { canSeePerPersonIn } from "@/lib/roles";
 import { loadBrand } from "@/lib/brand";
 import { loadSnapshot } from "@/lib/report/store";
 import type { User } from "@/lib/session";
@@ -58,7 +58,6 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ t
       scopes={allowed.map((s) => ({ id: s, label: SCOPE_TAB[s] }))}
       scopeLabel={tDash(`scope.${scope}`)}
       canSeePerPerson={canSeePerPersonIn(user, scopeTeams(scope))}
-      isAdmin={isAdmin(user.role)}
       brandName={brand.name}
       brandSub={brand.sub}
       brandLogo={brand.logo}
