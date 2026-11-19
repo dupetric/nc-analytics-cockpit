@@ -1,0 +1,121 @@
+{
+  "common": {
+    "loading": "Loading…",
+    "error": "Error",
+    "save": "Save",
+    "cancel": "Cancel",
+    "delete": "Delete",
+    "remove": "Remove",
+    "reset": "Reset",
+    "close": "Close",
+    "saved": "Saved",
+    "enabled": "Active",
+    "disabled": "Inactive",
+    "back": "Back"
+  },
+  "nav": {
+    "group": "Dashboard",
+    "sections": {
+      "lage": "Overview",
+      "handlung": "Needs attention",
+      "fluss": "Ticket flow",
+      "team": "Team stats"
+    },
+    "reports": "Reports",
+    "settings": "Settings",
+    "logout": "Sign out",
+    "language": "Language"
+  },
+  "auth": {
+    "login": {
+      "title": "Sign in",
+      "username": "Username",
+      "password": "Password",
+      "submit": "Sign in",
+      "invalid": "Incorrect username or password. Please try again."
+    },
+    "logoutTitle": "Signed out",
+    "logoutText": "You have been signed out.",
+    "loginFailedTitle": "Sign-in failed",
+    "loginFailedText": "Sign-in with your company account did not work. Please try again.",
+    "deniedTitle": "No access",
+    "deniedText": "This tool is only available to selected support team leads. If you need access, contact the support management.",
+    "backToDashboard": "Back to overview",
+    "retry": "Try again"
+  },
+  "dashboard": {
+    "greeting": {
+      "morning": "Good morning",
+      "day": "Good day",
+      "evening": "Good evening"
+    },
+    "scope": {
+      "technical": "Team Technical",
+      "basic": "Team Basic",
+      "both": "Team Basic and Team Technical",
+      "all": "All teams"
+    },
+    "range": {
+      "day": "Today",
+      "7d": "7 days",
+      "30d": "30 days"
+    }
+  },
+  "ask": {
+    "placeholder": "Ask the cockpit …",
+    "send": "Ask",
+    "thinking": "Thinking…",
+    "maxReached": "Too many questions – please try again in a few minutes.",
+    "failNoKey": "The AI is not configured (LLM_API_KEY missing).",
+    "failGeneric": "The question could not be answered. Please try again.",
+    "suggestions": "Suggestions"
+  },
+  "settings": {
+    "title": "Settings",
+    "noAccess": {
+      "title": "No access",
+      "text": "Settings are only available to admins."
+    },
+    "groups": {
+      "start": "Start",
+      "admin": "Administration",
+      "system": "System",
+      "appearance": "Appearance",
+      "intelligence": "Intelligence",
+      "data": "Data",
+      "about": "About"
+    },
+    "sections": {
+      "overview": "Overview",
+      "basics": "General settings",
+      "usersTeams": "Users & Teams",
+      "users": "Users",
+      "teams": "Teams",
+      "tokens": "Access tokens",
+      "audit": "Audit log",
+      "retention": "Retention",
+      "notifications": "Notifications",
+      "search": "Search",
+      "automations": "Automations",
+      "theme": "Design",
+      "ai": "AI settings",
+      "backupExport": "Backup export",
+      "backupImport": "Backup import",
+      "aboutSection": "About",
+      "dev": "Developer info"
+    },
+    "backToDashboard": "Back to overview",
+    "logout": "Sign out",
+    "placeholders": {
+      "audit": "The audit log is currently only written to the logs. A searchable view will follow once persistence lands in the database.",
+      "retention": "Retention of historical data (e.g. automatic cleanup of old snapshots) will follow.",
+      "notifications": "Notifications (daily report, needs-attention alerts) are planned.",
+      "search": "Search over reports/metrics is currently not planned.",
+      "automations": "Automations (report scheduler, delivery) will follow.",
+      "ai": "LLM configuration is currently set via environment variables. UI management will follow with database persistence.",
+      "backupExport": "Data export (users, roles, teams, reports, metric history) will follow based on the database.",
+      "backupImport": "Data import will follow based on the database.",
+      "seeIssue": "See Issue #7 in the backlog."
+    }
+  }
+}

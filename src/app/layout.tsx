@@ -1,4 +1,6 @@
 import type { Metadata } from "next";
+import { NextIntlClientProvider } from "next-intl";
+import { getLocale, getMessages } from "next-intl/server";
 import { Titillium_Web } from "next/font/google";
 import { THEME_INIT_SCRIPT } from "@/lib/theme";
 import { loadBrand } from "@/lib/brand";
@@ -24,16 +26,20 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
-  const theme = await loadTheme();
+  const [theme, locale, messages] = await Promise.all([loadTheme(), getLocale(), getMessages()]);
   return (
     // data-theme is set by the init script before React hydrates, hence suppressHydrationWarning
-    <html lang="de" className={titillium.variable} suppressHydrationWarning>
+    <html lang={locale} className={titillium.variable} suppressHydrationWarning>
       <head>
         {/* Whitelabel-Markenfarben (Design) – überschreiben die Defaults in globals.css */}
         <style dangerouslySetInnerHTML={{ __html: themeCss(theme) }} />
         <script dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }} />
       </head>
-      <body>{children}</body>
+      <body>
+        <NextIntlClientProvider locale={locale} messages={messages}>
+          {children}
+        </NextIntlClientProvider>
+      </body>
     </html>
   );
 }

@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import { useTranslations } from "next-intl";
 import type { Answer } from "@/lib/ask";
 import type { Range } from "@/lib/ranges";
 import type { Scope } from "@/lib/teams";
@@ -16,6 +17,7 @@ type State =
   | { kind: "error"; question: string; message: string };
 
 export function Ask({ team, range, queue, suggestions }: Props) {
+  const t = useTranslations("ask");
   const [input, setInput] = useState("");
   const [state, setState] = useState<State>({ kind: "idle" });
   const box = useRef<HTMLDivElement>(null);
@@ -78,10 +80,10 @@ export function Ask({ team, range, queue, suggestions }: Props) {
           value={input}
           maxLength={500}
           onChange={(e) => setInput(e.target.value)}
-          placeholder="Frag das Cockpit – z. B. „Wer sind meine Top 5?“ oder „Wie sieht das Volumen in 2 Monaten aus?“"
-          aria-label="Frage eingeben"
+          placeholder={t("ask.placeholder")}
+          aria-label={t("ask.placeholder")}
         />
-        <button type="submit" aria-label="Frage senden" disabled={state.kind === "loading"}>
+        <button type="submit" aria-label={t("ask.send")} disabled={state.kind === "loading"}>
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round">
             <path d="M12 19V5" />
             <path d="M6 11l6-6 6 6" />
@@ -102,8 +104,8 @@ export function Ask({ team, range, queue, suggestions }: Props) {
       <div aria-live="polite">
         {state.kind === "loading" && (
           <div className="answer">
-            <div className="q">Deine Frage: {state.question}</div>
-            <span className="thinking" aria-label="Cockpit denkt nach">
+            <div className="q">{state.question}</div>
+            <span className="thinking" aria-label={t("ask.thinking")}>
               <i />
               <i />
               <i />
@@ -112,14 +114,14 @@ export function Ask({ team, range, queue, suggestions }: Props) {
         )}
         {state.kind === "error" && (
           <div className="answer error">
-            <div className="q">Deine Frage: {state.question}</div>
-            <h3>Das hat nicht geklappt</h3>
+            <div className="q">{state.question}</div>
+            <h3>{t("ask.failGeneric")}</h3>
             <p>{state.message}</p>
           </div>
         )}
         {state.kind === "answer" && (
           <div className="answer">
-            <div className="q">Deine Frage: {state.question}</div>
+            <div className="q">{state.question}</div>
             <h3>{state.answer.title}</h3>
             {state.answer.items.length > 0 && (
               <ol>

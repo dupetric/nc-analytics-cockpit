@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { useTranslations } from "next-intl";
 import { OverviewSection } from "./OverviewSection";
 import { BasicSettingsSection } from "./BasicSettingsSection";
 import { UsersSection } from "./UsersSection";
@@ -33,72 +34,22 @@ type Leaf = { id: Section; label: string };
 type Subgroup = { label: string; children: Leaf[] };
 type NavItem = Leaf | Subgroup;
 
-const NAV: { label: string; items: NavItem[] }[] = [
-  { label: "Start", items: [{ id: "overview", label: "Übersicht" }] },
-  {
-    label: "Verwaltung",
-    items: [
-      { id: "basics", label: "Grundeinstellungen" },
-      {
-        label: "Benutzer & Teams",
-        children: [
-          { id: "users", label: "Benutzer" },
-          { id: "teams", label: "Teams" },
-        ],
-      },
-      { id: "tokens", label: "Zugriffstokens" },
-    ],
-  },
-  {
-    label: "System",
-    items: [
-      { id: "audit", label: "Audit-Log" },
-      { id: "versionRetention", label: "Aufbewahrung" },
-      { id: "notifications", label: "Benachrichtigungen" },
-      { id: "search", label: "Suche" },
-      { id: "automations", label: "Automatisierungen" },
-    ],
-  },
-  { label: "Darstellung", items: [{ id: "theme", label: "Design" }] },
-  { label: "Intelligenz", items: [{ id: "ai", label: "KI-Einstellungen" }] },
-  {
-    label: "Daten",
-    items: [
-      { id: "backupExport", label: "Backup Export" },
-      { id: "backupImport", label: "Backup Import" },
-    ],
-  },
-  { label: "Über", items: [{ id: "about", label: "Über" }, { id: "dev", label: "Entwicklerinformationen" }] },
-];
+const SECTION_IDS = [
+  "overview", "basics", "users", "teams", "tokens", "audit", "versionRetention",
+  "notifications", "search", "automations", "theme", "ai", "backupExport",
+  "backupImport", "about", "dev",
+] as const;
 
-const TITLES: Record<Section, string> = {
-  overview: "Übersicht",
-  basics: "Grundeinstellungen",
-  users: "Benutzer",
-  teams: "Teams",
-  tokens: "Zugriffstokens",
-  audit: "Audit-Log",
-  versionRetention: "Aufbewahrung",
-  notifications: "Benachrichtigungen",
-  search: "Suche",
-  automations: "Automatisierungen",
-  theme: "Design",
-  ai: "KI-Einstellungen",
-  backupExport: "Backup Export",
-  backupImport: "Backup Import",
-  about: "Über",
-  dev: "Entwicklerinformationen",
-};
-
-const PLACEHOLDERS: Partial<Record<Section, string>> = {
-  audit: "Das Audit-Log wird aktuell nur in die Logs geschrieben (event/sub). Die durchsuchbare Ansicht folgt mit der Persistenz in der Datenbank (Issue #4).",
-  versionRetention: "Aufbewahrung historischer Daten (z. B. automatisches Löschen alter Snapshots) folgt.",
-  notifications: "Benachrichtigungen (täglicher Report, Alarme bei Handlungsbedarf) sind geplant.",
-  search: "Suche über Berichte/Kennzahlen – aktuell nicht vorgesehen.",
-  automations: "Automatisierungen (Scheduler für Reports, Versand) folgen.",
-  ai: "Die LLM-Konfiguration ist heute über Umgebungsvariablen gesetzt. Die Bedienung über die UI kommt mit der Datenbank-Persistenz (Issue #4).",
-  backupExport: "Export der Daten (Benutzer, Rollen, Teams, Berichte, Kennzahlverlauf) folgt basierend auf der Datenbank (Issue #4).",
-  backupImport: "Import der Daten folgt basierend auf der Datenbank (Issue #4).",
+/** id → Platzhalter-Key; fehlt = implementiert/kommt gesondert. */
+const PLACEHOLDER_KEY: Partial<Record<Section, string>> = {
+  audit: "audit",
+  versionRetention: "retention",
+  notifications: "notifications",
+  search: "search",
+  automations: "automations",
+  ai: "ai",
+  backupExport: "backupExport",
+  backupImport: "backupImport",
 };
 
 function isSubgroup(item: NavItem): item is Subgroup {
@@ -107,24 +58,21 @@ function isSubgroup(item: NavItem): item is Subgroup {
 
 function sectionFromHash(hash: string): Section {
   const v = hash.replace(/^#/, "");
-  return v in TITLES ? (v as Section) : "overview";
+  return (SECTION_IDS as readonly string[]).includes(v) ? (v as Section) : "overview";
 }
 
 /** Group whose children contain the section (if any) – to keep it open. */
 function groupOf(section: Section): string | null {
-  for (const g of NAV) {
-    for (const item of g.items) {
-      if (isSubgroup(item) && item.children.some((c) => c.id === section)) return item.label;
-    }
-  }
+  if (section === "users" || section === "teams") return "usersTeams";
   return null;
 }
 
 export function SettingsPage({ brandName, brandRepoUrl }: { brandName?: string; brandRepoUrl?: string }) {
+  const t = useTranslations("settings");
   const [active, setActive] = useState<Section>(() =>
     typeof window !== "undefined" ? sectionFromHash(window.location.hash) : "overview",
   );
-  const [open, setOpen] = useState<Record<string, boolean>>({ "Benutzer & Teams": true });
+  const [open, setOpen] = useState<Record<string, boolean>>({ usersTeams: true });
 
   useEffect(() => {
     const sync = () => {
@@ -146,6 +94,52 @@ export function SettingsPage({ brandName, brandRepoUrl }: { brandName?: string; 
 
   const toggle = (label: string) => setOpen((o) => ({ ...o, [label]: !o[label] }));
 
+  const nav: { label: string; items: NavItem[] }[] = [
+    { label: t("groups.start"), items: [{ id: "overview", label: t("sections.overview") }] },
+    {
+      label: t("groups.admin"),
+      items: [
+        { id: "basics", label: t("sections.basics") },
+        {
+          label: t("sections.usersTeams"),
+          children: [
+            { id: "users", label: t("sections.users") },
+            { id: "teams", label: t("sections.teams") },
+          ],
+        },
+        { id: "tokens", label: t("sections.tokens") },
+      ],
+    },
+    {
+      label: t("groups.system"),
+      items: [
+        { id: "audit", label: t("sections.audit") },
+        { id: "versionRetention", label: t("sections.retention") },
+        { id: "notifications", label: t("sections.notifications") },
+        { id: "search", label: t("sections.search") },
+        { id: "automations", label: t("sections.automations") },
+      ],
+    },
+    { label: t("groups.appearance"), items: [{ id: "theme", label: t("sections.theme") }] },
+    { label: t("groups.intelligence"), items: [{ id: "ai", label: t("sections.ai") }] },
+    {
+      label: t("groups.data"),
+      items: [
+        { id: "backupExport", label: t("sections.backupExport") },
+        { id: "backupImport", label: t("sections.backupImport") },
+      ],
+    },
+    {
+      label: t("groups.about"),
+      items: [
+        { id: "about", label: t("sections.aboutSection") },
+        { id: "dev", label: t("sections.dev") },
+      ],
+    },
+  ];
+
+  const sectionTitle = t(`sections.${active}`);
+
   const renderSection = () => {
     if (active === "overview") return <OverviewSection />;
     if (active === "basics") return <BasicSettingsSection />;
@@ -155,14 +149,14 @@ export function SettingsPage({ brandName, brandRepoUrl }: { brandName?: string; 
     if (active === "about") return <AboutSection brandName={brandName} repoUrl={brandRepoUrl} />;
     if (active === "dev") return <DevSection />;
     if (active === "theme") return <DesignSection />;
-    const placeholder = PLACEHOLDERS[active];
-    return placeholder ? <PlaceholderSection title={TITLES[active]} text={placeholder} repoUrl={brandRepoUrl} /> : null;
+    const key = PLACEHOLDER_KEY[active];
+    return key ? <PlaceholderSection title={sectionTitle} text={t(`placeholders.${key}`)} repoUrl={brandRepoUrl} /> : null;
   };
 
   return (
     <div className="settings-page">
       <aside className="settings-nav">
-        {NAV.map((g) => (
+        {nav.map((g) => (
           <div key={g.label} className="nav-group">
             <div className="nav-group-label">{g.label}</div>
             {g.items.map((item) =>
@@ -209,7 +203,7 @@ export function SettingsPage({ brandName, brandRepoUrl }: { brandName?: string; 
 
       <main className="settings-main">
         <div className="section-head">
-          <h2>{TITLES[active]}</h2>
+          <h2>{sectionTitle}</h2>
         </div>
         {renderSection()}
       </main>

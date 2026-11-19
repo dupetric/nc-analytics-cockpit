@@ -115,6 +115,16 @@ nav.side {
 .side .nav-item { text-decoration: none; }
 /* Extra page entry below the section anchors (e.g. the Reports page). */
 .side .nav-item.navto { margin-top: 10px; }
+.locale-switch {
+  display: inline-flex; gap: 2px; border: 1px solid var(--line); border-radius: 999px;
+  background: var(--panel); padding: 3px; align-self: flex-start;
+}
+.locale-switch button {
+  border: 0; background: transparent; color: var(--ink-2); font-size: 12.5px;
+  font-weight: 600; padding: 4px 10px; border-radius: 999px; cursor: pointer;
+  transition: background var(--fast) var(--ease), color var(--fast) var(--ease);
+}
+.locale-switch button.on { background: var(--link); color: var(--on-link); }
 .navfoot { margin-top: auto; padding-top: 12px; border-top: 1px solid var(--line); display: flex; flex-direction: column; gap: 4px; }
 .navfoot-item {
   display: flex; align-items: center; gap: 10px; width: 100%; text-align: left;

@@ -1,0 +1,121 @@
+{
+  "common": {
+    "loading": "Lädt …",
+    "error": "Fehler",
+    "save": "Speichern",
+    "cancel": "Abbrechen",
+    "delete": "Löschen",
+    "remove": "Entfernen",
+    "reset": "Zurücksetzen",
+    "close": "Schließen",
+    "saved": "Gespeichert",
+    "enabled": "Aktiv",
+    "disabled": "Inaktiv",
+    "back": "Zurück"
+  },
+  "nav": {
+    "group": "Dashboard",
+    "sections": {
+      "lage": "Überblick",
+      "handlung": "Handlungsbedarf",
+      "fluss": "Ticketfluss",
+      "team": "Teamstatistik"
+    },
+    "reports": "Reports",
+    "settings": "Einstellungen",
+    "logout": "Abmelden",
+    "language": "Sprache"
+  },
+  "auth": {
+    "login": {
+      "title": "Anmelden",
+      "username": "Benutzername",
+      "password": "Passwort",
+      "submit": "Anmelden",
+      "invalid": "Benutzername oder Passwort ist falsch. Versuche es erneut."
+    },
+    "logoutTitle": "Abgemeldet",
+    "logoutText": "Du hast dich von der Anwendung abgemeldet.",
+    "loginFailedTitle": "Anmeldung fehlgeschlagen",
+    "loginFailedText": "Die Anmeldung über das Firmenkonto hat nicht geklappt. Bitte versuche es erneut.",
+    "deniedTitle": "Kein Zugriff",
+    "deniedText": "Die Anwendung ist nur für ausgewählte Teamleads im Kundensupport freigegeben. Wenn du Zugriff brauchst, wende dich an die Supportleitung.",
+    "backToDashboard": "Zurück zur Übersicht",
+    "retry": "Erneut anmelden"
+  },
+  "dashboard": {
+    "greeting": {
+      "morning": "Guten Morgen",
+      "day": "Guten Tag",
+      "evening": "Guten Abend"
+    },
+    "scope": {
+      "technical": "Team Technical",
+      "basic": "Team Basic",
+      "both": "Team Basic und Team Technical",
+      "all": "Alle Teams"
+    },
+    "range": {
+      "day": "Tages",
+      "7d": "7 Tage",
+      "30d": "30 Tage"
+    }
+  },
+  "ask": {
+    "placeholder": "Frag das Cockpit …",
+    "send": "Fragen",
+    "thinking": "Denkt nach …",
+    "maxReached": "Zu viele Fragen – bitte in ein paar Minuten erneut versuchen.",
+    "failNoKey": "Die KI ist nicht konfiguriert (LLM_API_KEY fehlt).",
+    "failGeneric": "Die Frage konnte nicht beantwortet werden. Bitte versuche es erneut.",
+    "suggestions": "Vorschläge"
+  },
+  "settings": {
+    "title": "Einstellungen",
+    "noAccess": {
+      "title": "Kein Zugriff",
+      "text": "Die Einstellungen sind nur für Admin-Benutzer*innen freigegeben."
+    },
+    "groups": {
+      "start": "Start",
+      "admin": "Verwaltung",
+      "system": "System",
+      "appearance": "Darstellung",
+      "intelligence": "Intelligenz",
+      "data": "Daten",
+      "about": "Über"
+    },
+    "sections": {
+      "overview": "Übersicht",
+      "basics": "Grundeinstellungen",
+      "usersTeams": "Benutzer & Teams",
+      "users": "Benutzer",
+      "teams": "Teams",
+      "tokens": "Zugriffstokens",
+      "audit": "Audit-Log",
+      "retention": "Aufbewahrung",
+      "notifications": "Benachrichtigungen",
+      "search": "Suche",
+      "automations": "Automatisierungen",
+      "theme": "Design",
+      "ai": "KI-Einstellungen",
+      "backupExport": "Backup Export",
+      "backupImport": "Backup Import",
+      "aboutSection": "Über",
+      "dev": "Entwicklerinformationen"
+    },
+    "backToDashboard": "Zurück zur Übersicht",
+    "logout": "Abmelden",
+    "placeholders": {
+      "audit": "Das Audit-Log wird aktuell nur in die Logs geschrieben. Die durchsuchbare Ansicht folgt mit der Persistenz in der Datenbank.",
+      "retention": "Aufbewahrung historischer Daten (z. B. automatisches Löschen alter Snapshots) folgt.",
+      "notifications": "Benachrichtigungen (täglicher Report, Alarme bei Handlungsbedarf) sind geplant.",
+      "search": "Suche über Berichte/Kennzahlen – aktuell nicht vorgesehen.",
+      "automations": "Automatisierungen (Scheduler für Reports, Versand) folgen.",
+      "ai": "Die LLM-Konfiguration ist heute über Umgebungsvariablen gesetzt. Die Bedienung über die UI folgt mit der Datenbank-Persistenz.",
+      "backupExport": "Export der Daten (Benutzer, Rollen, Teams, Berichte, Kennzahlverlauf) folgt basierend auf der Datenbank.",
+      "backupImport": "Import der Daten folgt basierend auf der Datenbank.",
+      "seeIssue": "Siehe Issue #7 im Backlog."
+    }
+  }
+}

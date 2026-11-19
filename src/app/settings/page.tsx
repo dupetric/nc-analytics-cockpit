@@ -1,8 +1,10 @@
 import { redirect } from "next/navigation";
 import Link from "next/link";
+import { getTranslations } from "next-intl/server";
 import { getUser } from "@/lib/auth";
 import { isAdmin } from "@/lib/roles";
 import { loadBrand } from "@/lib/brand";
+import { LocaleSwitcher } from "@/components/LocaleSwitcher";
 import { SettingsPage } from "@/components/settings/SettingsPage";
 
 export const dynamic = "force-dynamic";
@@ -11,14 +13,15 @@ export default async function Settings() {
   const user = await getUser();
   if (!user) redirect("/api/auth/login");
 
+  const t = await getTranslations("settings");
   if (!isAdmin(user.role)) {
     return (
       <div className="center">
         <div className="card">
-          <h3>Kein Zugriff</h3>
-          <p>Die Einstellungen sind nur für Admin-Benutzer*innen freigegeben.</p>
+          <h3>{t("noAccess.title")}</h3>
+          <p>{t("noAccess.text")}</p>
           <Link className="btn" href="/">
-            Zurück zur Übersicht
+            {t("backToDashboard")}
           </Link>
         </div>
       </div>
@@ -39,10 +42,11 @@ export default async function Settings() {
               strokeLinejoin="round"
             />
           </svg>
-          Zurück zur Übersicht
+          {t("backToDashboard")}
         </Link>
         <div className="settings-title-row">
-          <h1 className="settings-title">Einstellungen</h1>
+          <h1 className="settings-title">{t("title")}</h1>
+          <LocaleSwitcher />
         </div>
       </div>
       <SettingsPage brandName={(await loadBrand()).name} brandRepoUrl={(await loadBrand()).repoUrl} />
