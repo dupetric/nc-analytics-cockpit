@@ -393,8 +393,19 @@ td.name button:hover { color: var(--link); }
 .teams-add { display: flex; flex-wrap: wrap; gap: 8px; align-items: flex-end; }
 .teams-add .field-row { flex: 1 1 140px; }
 
-/* ── Übersicht (Issue #7) – nach Shiryo OverviewSection ─────────────────── */
-.stat-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; }
+/* ── Design (Whitelabel, Issue #17) – nach shiryo ThemeSection ──────────── */
+.theme-columns { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 14px; }
+.color-row {
+  display: flex; align-items: center; justify-content: space-between; gap: 10px;
+  padding: 5px 0; font-size: 13px; color: var(--ink);
+}
+.color-row input[type="color"] {
+  width: 44px; height: 28px; padding: 0; border: 1px solid var(--line);
+  border-radius: 8px; background: var(--surface-2); cursor: pointer;
+}
+.color-row em { font-style: normal; }
+
+/* ── Übersicht (Issue #7) – nach Shiryo OverviewSection ─────────────────── */.stat-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; }
 .stat-card {
   display: flex; flex-direction: column; gap: 4px;
   background: var(--panel); border: 1px solid var(--line); border-radius: 14px;

@@ -8,6 +8,7 @@ import { TeamsSection } from "./TeamsSection";
 import { TokensSection } from "./TokensSection";
 import { AboutSection } from "./AboutSection";
 import { DevSection } from "./DevSection";
+import { DesignSection } from "./DesignSection";
 import { PlaceholderSection } from "./PlaceholderSection";
 
 type Section =
@@ -95,7 +96,6 @@ const PLACEHOLDERS: Partial<Record<Section, string>> = {
   notifications: "Benachrichtigungen (täglicher Report, Alarme bei Handlungsbedarf) sind geplant.",
   search: "Suche über Berichte/Kennzahlen – aktuell nicht vorgesehen.",
   automations: "Automatisierungen (Scheduler für Reports, Versand) folgen.",
-  theme: "Design-/Theme-Anpassung folgt.",
   ai: "Die LLM-Konfiguration ist heute über Umgebungsvariablen gesetzt. Die Bedienung über die UI kommt mit der Datenbank-Persistenz (Issue #4).",
   backupExport: "Export der Daten (Benutzer, Rollen, Teams, Berichte, Kennzahlverlauf) folgt basierend auf der Datenbank (Issue #4).",
   backupImport: "Import der Daten folgt basierend auf der Datenbank (Issue #4).",
@@ -154,6 +154,7 @@ export function SettingsPage({ brandName, brandRepoUrl }: { brandName?: string; 
     if (active === "tokens") return <TokensSection />;
     if (active === "about") return <AboutSection brandName={brandName} repoUrl={brandRepoUrl} />;
     if (active === "dev") return <DevSection />;
+    if (active === "theme") return <DesignSection />;
     const placeholder = PLACEHOLDERS[active];
     return placeholder ? <PlaceholderSection title={TITLES[active]} text={placeholder} repoUrl={brandRepoUrl} /> : null;
   };

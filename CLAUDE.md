@@ -173,6 +173,13 @@ DB-gestützte Rate-Limits/Sessions (#4) und die OIDC-User-Spiegelung.
   Issue #17) liegt so: `loadBrand()` = `BRAND_*`-Defaults gemerged mit der DB-Zeile
   `settings['brand']` (nie werfen, sonst Defaults); gepflegt über
   `/api/admin/settings/brand` (admin-only) in den Grundeinstellungen.
+- **Design (Whitelabel, Phase 2, nach shiryo ThemeSection):** die Markenfarben je Theme
+  (Dark/Light: `bg, panel, link, accent, lime`) liegen in `settings['theme']` (Standards in
+  `src/lib/theme-tokens.ts`, müssen mit `globals.css` übereinstimmen). `loadTheme()` mergt
+  den Standard mit der DB; `themeCss()` erzeugt CSS-Variablen, die `RootLayout` als
+  `<style>` in den `<head>` schreibt (Charts folgen über `chartTheme()` automatisch).
+  Gepflegt über `/api/admin/settings/theme` in der Design-Sektion. Text-/Kontrast-Tokens
+  bewusst nicht editierbar.
 - API unter `/api/admin/*` – jede Route prüft admin selbst. Validierung (im
   `src/lib/admin.ts`): non-admin braucht ≥ 1 Teammitgliedschaft, `admin` ist nie eine
   Team-Rolle, Team-Keys `/^[a-z0-9][a-z0-9_-]*/`, keine Zyklen beim Umhängen, kein Löschen
