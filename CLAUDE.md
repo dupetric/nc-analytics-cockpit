@@ -21,8 +21,32 @@ External systems:
 - **ADFS**: single sign-on via OIDC. Entra ID works through configuration only.
 
 Runs as one Docker container (`output: "standalone"`) behind the internal reverse
-proxy, which terminates TLS. No database: reports are JSON files in `REPORTS_DIR`.
-Git is not set up yet.
+proxy, which terminates TLS. Database: PostgreSQL (optional; JSON-Fallback in `REPORTS_DIR`).
+Git: GitHub `dupetric/nc-analytics-cockpit`.
+
+## Architektur-Entscheidung: eine App, kein Front/Back-Split (verbindlich)
+
+Das Cockpit ist **eine** Next.js-App (UI + API + MCP in einem Prozess/Container) – bewusst,
+**nicht** in getrenntes Frontend und Backend gesplittet (anders als shiryo). Begründung, gültig
+bis neue Fakten kommen:
+
+- Das Backend ist dünn und read-only (Auth, TiDi-Proxy, LLM-Aufrufe, DB-Zugriff) – kein
+  eigener Skalierungs- oder Team-Bedarf.
+- Auth (Session-Cookies, `getUser()`) ist eng an die UI gekoppelt; ein Split erzwingt
+  CORS/Cookie/CSRF-Aufwand ohne Mehrwert.
+- Eine zentrale Code-Pfad-Regel für Rollen/Scopes (UI/API/MCP) trägt die Sicherheit;
+  zwei Applikationen hießen duplizierte Berechtigungslogik und Drift-Risiko.
+- Betrieb/Komplexität: ein Container, eine URL, `npm run dev` genügt.
+
+**Split-fähig bleiben (ohne Umbau-Programm):** Domain- und API-Logik bleiben sauber von
+den Next-Routen getrennt (`src/lib/api`, `src/lib/mcp`, `src/lib/tidi`, …); die öffentliche
+API hat einen stabilen OpenAPI-Vertrag (`/api/v1/openapi.json`). Falls je doch gesplittet
+werden soll, wäre das „neuer Einstiegspunkt, gleiche Module" – kein Rewrite.
+
+**Wiedervorlage (Trigger für einen Split):** öffentliche/mehrfach genutzte API mit eigenem
+Lastprofil, zweite Consumer-Frontends (z. B. Metabase), unabhängige Release-Tempi, oder ein
+eigener langlebiger MCP-Prozess. Voraussetzungen dafür (und für Multi-Instanz allgemein):
+DB-gestützte Rate-Limits/Sessions (#4) und die OIDC-User-Spiegelung.
 
 ## Stack
 
