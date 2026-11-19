@@ -295,6 +295,15 @@ Git is not set up yet.
   the same sandbox – never SQL, never code, German errors). New cube = one schema entry
   + one extractor. Smoke tests: `npm run cube:check` (engine + guard helpers +
   multi-cube runner) and `npm run guard:check` (QueryCube tag extraction).
+- Cube API (`src/app/api/cubes/*`, `src/app/api/mdx/execute/route.ts`): REST surface for
+  the engine – `GET /api/cubes`, `/api/cubes/{cubeId}/metadata|dimensions|measures` (and a
+  bare `{cubeId}` alias redirecting to metadata), plus `POST /api/mdx/execute` with body
+  `{ cube, query, team }` (or `validateOnly: true` for the same schema-check as the
+  publish guard, no snapshot). All routes require `getUser()`; executing needs team
+  membership (admin any), mirroring the report view rules in `reader.ts`. Serialization
+  is shared via `src/lib/cube/api.ts` so routes and `cube:check` agree. Metadata is
+  team-independent (pure schema); the executor runs the identical `runCubeQuery`
+  pipeline as the widget/guard – sandbox stays intact at the HTTP boundary.
 
 ## UI
 

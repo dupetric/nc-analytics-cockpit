@@ -13,6 +13,7 @@ import { extractFacts } from "../src/lib/cube/facts";
 import { MdxQueryError, parseMdx } from "../src/lib/cube/mdx";
 import { executeMdx, type CubeResult } from "../src/lib/cube/eval";
 import { runCubeQuery, validateCubeQuery } from "../src/lib/cube/run";
+import { cubeListEntry, cubeMetadata } from "../src/lib/cube/api";
 
 function fmt(v: number | null): string {
   return v === null ? "–" : String(v);
@@ -152,6 +153,32 @@ async function main(): Promise<void> {
     process.exitCode = 1;
   } else {
     console.log(`Multi-Cube runCubeQuery ok – ${runs.length} Cubes aufgelöst: ${runs.map((r) => (r as { result: CubeResult }).result.cubeLabel).join(" · ")}`);
+  }
+
+  // Cube-API serializers: every listed cube must serialize to a complete list
+  // entry, and the metadata endpoint must expose the calculated measures too.
+  const listEntries = CUBES.map(cubeListEntry);
+  if (listEntries.some((e) => !e.id || !e.label || e.dimensions.length === 0 || e.measures.length === 0)) {
+    console.error("FEHLER: ungültiger Cube-API Listeneintrag!");
+    process.exitCode = 1;
+  } else {
+    console.log(`Cube-API ok – ${listEntries.length} Listeneinträge (Dimension-/Measure-Keys)`);
+  }
+  const meta = cubeMetadata(getCube("eingang")!);
+  const calcInMeta = meta.measures.filter((m) => m.calculated).map((m) => m.key);
+  if (calcInMeta.includes("saldo") && calcInMeta.includes("schliessquote") && meta.dimensions.some((d) => d.key === "Zeit")) {
+    console.log(`Cube-API ok – Metadaten „[eingang]“ inkl. berechneter Measures (${calcInMeta.join(", ")})`);
+  } else {
+    console.error("FEHLER: cubeMetadata unvollständig (berechnete Measures fehlen)!");
+    process.exitCode = 1;
+  }
+
+  // validateOnly path of POST /api/mdx/execute: schema-only check, no snapshot.
+  if (validateCubeQuery("eingang", cases.eingang) !== null) {
+    console.error("FEHLER: validateOnly lehnt gültige Query ab!");
+    process.exitCode = 1;
+  } else {
+    console.log("Cube-API ok – validateOnly (Schema-Check) akzeptiert gültige Query");
   }
 
   console.log(`\nCubes in der Registry: ${CUBES.map((c) => `[${c.id}]`).join(", ")}`);

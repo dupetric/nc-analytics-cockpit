@@ -239,6 +239,30 @@ WHERE [Queue].[Rootserver]
   Teams aus und zeigt die Raster (inkl. Fehlerbehandlung); `npm run guard:check` testet
   die `<QueryCube … />`-Extraktion des Publish-Guards (gültig/kaputt/Code-Blöcke).
 
+### Cube-API (REST)
+
+Die fertige Engine ist zusätzlich über HTTP erreichbar – lesende Metadaten-Endpunkte
+plus MDX-Ausführung, dieselbe Sandbox-Pipeline wie `QueryCube` und Publish-Guard.
+Damit können spätere Anwendungen (z. B. ein grafischer Report-Builder) Dimensionen/
+Measures dynamisch abfragen, ohne an interne Funktionen gebunden zu sein (nur
+angemeldete Benutzer; Schnittstelle siehe `src/app/api/cubes/*` und
+`src/app/api/mdx/execute/route.ts`):
+
+```text
+GET  /api/cubes                        → Liste (id, label, Beschreibung, Dim-/Measure-Keys)
+GET  /api/cubes/{cubeId}               → Weiterleitung auf …/metadata
+GET  /api/cubes/{cubeId}/metadata      → volles Schema (Dimensionen + Measures inkl. berechneter)
+GET  /api/cubes/{cubeId}/dimensions    → Dimensionen (Mitglieder + Labels)
+GET  /api/cubes/{cubeId}/measures      → Measures (aggregate, decimals, calculated)
+
+POST /api/mdx/execute                  → Body { cube, query, team } → Ergebnis-Raster
+     { cube, query, validateOnly: true } → Schema-Check wie Publish-Guard (ohne Snapshot)
+```
+
+Die Team-Berechtigung für `POST /api/mdx/execute` folgt den Report-View-Regeln
+(Mitglied des Teams bzw. Admin); die Serialisierung teilen sich Routen und Tests
+(`src/lib/cube/api.ts`).
+
 ## Deployment
 
 ```bash

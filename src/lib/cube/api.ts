@@ -1,0 +1,86 @@
+/**
+ * Cube API – serialization helpers for the REST endpoints under `/api/cubes`.
+ *
+ * The metadata endpoints are deliberately thin: they read the schema straight
+ * from the `CUBES` registry (no team data involved) and hand it on to the
+ * frontend / other apps without ever exposing internal DB structures. The
+ * serializers live here so every route and the smoke tests in
+ * `scripts/cube-check.ts` share exactly one implementation.
+ */
+
+import type { CubeDef, CubeDimension, CubeMeasure } from "./schema";
+
+export interface CubeListEntry {
+  id: string;
+  label: string;
+  description: string;
+  /** Dimension keys of the cube (e.g. ["Queue", "Alter"]). */
+  dimensions: string[];
+  /** Measure keys of the cube (e.g. ["offene"]). */
+  measures: string[];
+}
+
+export interface CubeDimensionInfo {
+  key: string;
+  label: string;
+  members?: string[];
+  memberLabels?: Record<string, string>;
+}
+
+export interface CubeMeasureInfo {
+  key: string;
+  label: string;
+  aggregate?: string;
+  decimals?: number;
+  /** Present only for calculated measures – the `+ - * /` expression (see schema.ts). */
+  calculated?: string;
+}
+
+export interface CubeMetadataResponse {
+  id: string;
+  label: string;
+  description: string;
+  dimensions: CubeDimensionInfo[];
+  measures: CubeMeasureInfo[];
+}
+
+export function dimensionInfo(d: CubeDimension): CubeDimensionInfo {
+  return {
+    key: d.key,
+    label: d.label,
+    ...(d.members ? { members: d.members } : {}),
+    ...(d.memberLabels ? { memberLabels: d.memberLabels } : {}),
+  };
+}
+
+export function measureInfo(m: CubeMeasure): CubeMeasureInfo {
+  return {
+    key: m.key,
+    label: m.label,
+    ...(m.aggregate ? { aggregate: m.aggregate } : {}),
+    ...(m.decimals !== undefined ? { decimals: m.decimals } : {}),
+    ...(m.calculated ? { calculated: m.calculated } : {}),
+  };
+}
+
+/** Lean list item for `GET /api/cubes`. */
+export function cubeListEntry(cube: CubeDef): CubeListEntry {
+  return {
+    id: cube.id,
+    label: cube.label,
+    description: cube.description,
+    dimensions: cube.dimensions.map((d) => d.key),
+    measures: cube.measures.map((m) => m.key),
+  };
+}
+
+/** Full schema for `GET /api/cubes/{cubeId}/metadata` (and the bare `{cubeId}` alias). */
+export function cubeMetadata(cube: CubeDef): CubeMetadataResponse {
+  return {
+    id: cube.id,
+    label: cube.label,
+    description: cube.description,
+    dimensions: cube.dimensions.map(dimensionInfo),
+    measures: cube.measures.map(measureInfo),
+  };
+}
