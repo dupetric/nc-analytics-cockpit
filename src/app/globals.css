@@ -438,6 +438,45 @@ td.name button:hover { color: var(--link); }
 .license-name { color: var(--ink-3); }
 .about-link { word-break: break-all; }
 
+/* ── Datenquellen (Issue #5): Icons, Typ-Picker, Einstellungs-Dialog ─────── */
+.source-icon { width: 18px; height: 18px; flex: none; }
+.source-icon-btn {
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 32px; height: 32px; border-radius: 8px; border: 1px solid var(--line);
+  background: var(--surface-2); color: var(--ink-2); cursor: pointer;
+  transition: border-color var(--fast) var(--ease), color var(--fast) var(--ease);
+}
+.source-icon-btn:hover { border-color: var(--link); color: var(--link); }
+.source-type-picker { display: flex; flex-wrap: wrap; gap: 8px; }
+.source-type { display: inline-flex; align-items: center; gap: 6px; }
+.source-type .source-icon { width: 16px; height: 16px; }
+
+.modal-backdrop {
+  position: fixed; inset: 0; z-index: 50; background: rgba(3, 6, 20, 0.55);
+  display: grid; place-items: center; padding: 20px;
+}
+.modal {
+  width: 100%; max-width: 620px; max-height: calc(100dvh - 48px); overflow: auto;
+  background: var(--panel); border: 1px solid var(--border-strong, var(--line));
+  border-radius: 14px; box-shadow: var(--shadow); padding: 16px 20px;
+  display: flex; flex-direction: column; gap: 14px;
+}
+.modal-head { display: flex; align-items: center; gap: 12px; }
+.modal-head h3 { margin: 0; font-size: 16px; color: var(--heading); flex: 1; }
+.icon-close {
+  border: 0; background: none; color: var(--ink-2); cursor: pointer;
+  font-size: 15px; width: 28px; height: 28px; border-radius: 8px;
+}
+.icon-close:hover { background: var(--surface-2); color: var(--ink); }
+.modal-steps { display: flex; flex-wrap: wrap; gap: 6px; }
+.modal-steps .step {
+  border: 1px solid var(--line); background: var(--surface-2); color: var(--ink-2);
+  border-radius: 999px; padding: 5px 12px; font-size: 12.5px; font-weight: 600; cursor: pointer;
+}
+.modal-steps .step.active { border-color: var(--link); color: var(--link); }
+.modal-body { display: flex; flex-direction: column; gap: 10px; }
+.modal-foot { display: flex; justify-content: flex-end; gap: 8px; }
+
 /* ── Übersicht (Issue #7) – nach Shiryo OverviewSection ─────────────────── */.stat-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; }
 .stat-card {
   display: flex; flex-direction: column; gap: 4px;
