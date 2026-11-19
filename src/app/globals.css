@@ -114,6 +114,8 @@ nav.side {
 .navlinks a { position: relative; z-index: 1; color: var(--nav-ink); text-decoration: none; padding: 9px 14px; border-radius: 999px; font-size: 14px; font-weight: 600; transition: color var(--fast) var(--ease); }
 .navlinks a:hover { color: var(--link); }
 .navlinks a[data-active="true"] { color: var(--on-link); }
+/* Extra page entry below the section anchors (e.g. the Reports page). */
+.navlinks a.navto { margin-top: 10px; }
 /* Sliding highlight behind the active item (menu and time-range switch) */
 .pill { position: absolute; left: 0; top: 0; z-index: 0; border-radius: 999px; background: var(--link); pointer-events: none;
   box-shadow: 0 4px 14px rgba(0, 200, 190, 0.25);

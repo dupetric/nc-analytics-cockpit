@@ -1,0 +1,132 @@
+/* MDX reports – list page and rendered report bodies.
+ * Follows the dashboard design system: CSS variables only, full width (no max-width on
+ * the content column), usable on phones (the .app/.side grid handles the top-bar switch). */
+
+/* --- Report overview ------------------------------------------------------ */
+
+.reports-head { margin-bottom: 10px; }
+
+.report-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+  gap: 14px;
+  width: 100%;
+}
+
+.report-card {
+  display: block;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  padding: 18px 20px;
+  box-shadow: var(--shadow);
+  text-decoration: none;
+  color: inherit;
+  transition: border-color var(--fast) var(--ease), transform var(--fast) var(--ease);
+}
+
+.report-card:hover { border-color: var(--border-strong); transform: translateY(-2px); }
+
+.report-card .team {
+  display: block;
+  color: var(--link);
+  font-size: 11.5px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  margin-bottom: 8px;
+}
+
+.report-card h3 { font-size: 16px; font-weight: 700; margin: 0 0 4px; color: var(--heading); }
+.report-card p { color: var(--ink-2); font-size: 13.5px; margin: 0; }
+.report-card:hover h3 { color: var(--link); }
+
+.crumbs { color: var(--ink-2); font-size: 13px; margin: -4px 0 14px; }
+.crumbs a { color: var(--link); text-decoration: none; }
+.crumbs a:hover { text-decoration: underline; }
+
+.report-asof { color: var(--ink-3); font-size: 12.5px; margin: 26px 0 0; }
+
+/* --- Rendered report body (scoped under .mdx) ----------------------------- */
+
+.mdx { min-width: 0; }
+
+.mdx h1, .mdx h2, .mdx h3, .mdx h4 {
+  color: var(--heading);
+  font-weight: 700;
+  line-height: 1.2;
+  margin: 30px 0 10px;
+}
+
+.mdx h1 { font-size: 21px; }
+.mdx h2 {
+  font-size: 18px;
+  margin-top: 28px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--line);
+}
+.mdx h3 { font-size: 16px; margin-top: 22px; }
+.mdx h4 { font-size: 14.5px; margin-top: 18px; }
+
+.mdx p { margin: 10px 0; }
+.mdx a { color: var(--link); text-decoration: none; }
+.mdx a:hover { text-decoration: underline; }
+
+.mdx ul, .mdx ol { margin: 10px 0; padding-left: 22px; }
+.mdx li { margin: 3px 0; }
+
+.mdx blockquote {
+  margin: 14px 0;
+  padding: 2px 16px;
+  border-left: 3px solid var(--line);
+  color: var(--ink-2);
+}
+
+.mdx code {
+  background: var(--surface-2);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  padding: 1px 6px;
+  font-size: 0.9em;
+}
+
+.mdx pre {
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 14px 16px;
+  overflow-x: auto;
+  margin: 14px 0;
+}
+
+.mdx pre code { border: 0; background: none; padding: 0; }
+
+.mdx hr { border: 0; border-top: 1px solid var(--line); margin: 26px 0; }
+
+.mdx table { margin-top: 8px; }
+.mdx .card { margin-top: 14px; }
+.mdx .kpis { margin-top: 14px; margin-bottom: 14px; }
+
+/* --- Callout -------------------------------------------------------------- */
+
+.callout {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  border: 1px solid var(--line);
+  border-left: 3px solid var(--accent);
+  background: var(--surface-2);
+  border-radius: 12px;
+  padding: 12px 16px;
+  margin: 16px 0;
+}
+
+.callout.good { border-left-color: var(--good); }
+.callout.warn { border-left-color: var(--warn); }
+.callout.bad { border-left-color: var(--bad); }
+
+.callout b { color: var(--heading); font-size: 14px; font-weight: 700; }
+.callout div { color: var(--ink-2); font-size: 13.5px; }
+.callout div > :first-child { margin-top: 0; }
+.callout div > :last-child { margin-bottom: 0; }
+.callout code { background: var(--panel); }
