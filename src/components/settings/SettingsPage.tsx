@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { OverviewSection } from "./OverviewSection";
+import { BasicSettingsSection } from "./BasicSettingsSection";
 import { UsersSection } from "./UsersSection";
 import { TeamsSection } from "./TeamsSection";
 import { TokensSection } from "./TokensSection";
@@ -89,7 +90,6 @@ const TITLES: Record<Section, string> = {
 };
 
 const PLACEHOLDERS: Partial<Record<Section, string>> = {
-  basics: "Grundeinstellungen (App-Name, Standard-Theme, Zeitzone, Standard-Team-Scope) folgen später.",
   audit: "Das Audit-Log wird aktuell nur in die Logs geschrieben (event/sub). Die durchsuchbare Ansicht folgt mit der Persistenz in der Datenbank (Issue #4).",
   versionRetention: "Aufbewahrung historischer Daten (z. B. automatisches Löschen alter Snapshots) folgt.",
   notifications: "Benachrichtigungen (täglicher Report, Alarme bei Handlungsbedarf) sind geplant.",
@@ -148,6 +148,7 @@ export function SettingsPage({ brandName, brandRepoUrl }: { brandName?: string; 
 
   const renderSection = () => {
     if (active === "overview") return <OverviewSection />;
+    if (active === "basics") return <BasicSettingsSection />;
     if (active === "users") return <UsersSection />;
     if (active === "teams") return <TeamsSection />;
     if (active === "tokens") return <TokensSection />;

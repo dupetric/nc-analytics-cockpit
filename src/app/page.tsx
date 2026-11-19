@@ -2,7 +2,7 @@ import { redirect } from "next/navigation";
 import { Cockpit, type Live } from "@/components/Cockpit";
 import { firstName, getUser } from "@/lib/auth";
 import { canSeePerPersonIn, isAdmin } from "@/lib/roles";
-import { getBrand } from "@/lib/brand";
+import { loadBrand } from "@/lib/brand";
 import { loadSnapshot } from "@/lib/report/store";
 import type { User } from "@/lib/session";
 import { allowedScopes, isScope, SCOPE_LABEL, SCOPE_TAB, scopeTeams, type Scope } from "@/lib/teams";
@@ -47,7 +47,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ t
   const scope = isScope(requested) && allowed.includes(requested) ? requested : await defaultScope(user, allowed);
   // Sections below "Aktuelle Lage" still use the sample report of the first selected team
   const [snapshot, live] = await Promise.all([loadSnapshot(scopeTeams(scope)[0] ?? user.teams[0]), loadLive(scope)]);
-  const now = new Date();
+  const [brand, now] = await Promise.all([loadBrand(), Promise.resolve(new Date())]);
 
   return (
     <Cockpit
@@ -58,9 +58,9 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ t
       scopeLabel={SCOPE_LABEL[scope]}
       canSeePerPerson={canSeePerPersonIn(user, scopeTeams(scope))}
       isAdmin={isAdmin(user.role)}
-      brandName={getBrand().name}
-      brandSub={getBrand().sub}
-      brandLogo={getBrand().logo}
+      brandName={brand.name}
+      brandSub={brand.sub}
+      brandLogo={brand.logo}
       title={`${greeting(now)}, ${firstName(user)}!`}
       subtitle={`${SCOPE_LABEL[scope]} · ${new Intl.DateTimeFormat("de-DE", { weekday: "long", day: "numeric", month: "long", year: "numeric", timeZone: "Europe/Berlin" }).format(now)}`}
     />

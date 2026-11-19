@@ -2,7 +2,7 @@ import { redirect } from "next/navigation";
 import Link from "next/link";
 import { getUser } from "@/lib/auth";
 import { isAdmin } from "@/lib/roles";
-import { getBrand } from "@/lib/brand";
+import { loadBrand } from "@/lib/brand";
 import { SettingsPage } from "@/components/settings/SettingsPage";
 
 export const dynamic = "force-dynamic";
@@ -45,7 +45,7 @@ export default async function Settings() {
           <h1 className="settings-title">Einstellungen</h1>
         </div>
       </div>
-      <SettingsPage brandName={getBrand().name} brandRepoUrl={getBrand().repoUrl} />
+      <SettingsPage brandName={(await loadBrand()).name} brandRepoUrl={(await loadBrand()).repoUrl} />
     </main>
   );
 }

@@ -1,8 +1,8 @@
-import { getBrand } from "@/lib/brand";
+import { loadBrand } from "@/lib/brand";
 
 export default async function Denied({ searchParams }: { searchParams: Promise<{ reason?: string }> }) {
   const { reason } = await searchParams;
-  const brand = getBrand();
+  const brand = await loadBrand();
   const text =
     reason === "logout"
       ? { h: "Abgemeldet", p: `Du hast dich von ${brand.name} abgemeldet.` }

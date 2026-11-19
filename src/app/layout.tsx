@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { Titillium_Web } from "next/font/google";
 import { THEME_INIT_SCRIPT } from "@/lib/theme";
-import { getBrand } from "@/lib/brand";
+import { loadBrand } from "@/lib/brand";
 import "./globals.css";
 
 // Self-hosted at build time – no requests to Google from the browser.
@@ -12,14 +12,15 @@ const titillium = Titillium_Web({
   display: "swap",
 });
 
-const brand = getBrand();
-
-export const metadata: Metadata = {
-  title: brand.name,
-  description: brand.description,
-  robots: { index: false, follow: false },
-  icons: { icon: brand.logo },
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const brand = await loadBrand();
+  return {
+    title: brand.name,
+    description: brand.description,
+    robots: { index: false, follow: false },
+    icons: { icon: brand.logo },
+  };
+}
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
