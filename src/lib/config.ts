@@ -14,6 +14,8 @@ const optional = z
 const schema = z.object({
   APP_URL: z.string().url().default("http://localhost:3000"),
   SESSION_SECRET: z.string().min(32, "SESSION_SECRET must be at least 32 characters"),
+  /** Optionale Schlüsselquelle für Secret-Encryption at rest (AES-256-GCM). Leer = SESSION_SECRET. */
+  SECRETS_ENCRYPTION_KEY: optional,
 
   // oidc = Single Sign-On mit ADFS/Entra · local = einfacher Login (Benutzer + Passwort, users-Tabelle)
   // dev  = fester Dev-User (nur lokal, in production verweigert)

@@ -25,3 +25,6 @@ export type AiConfig = {
 export function newProviderId(): string {
   return `p_${Math.random().toString(36).slice(2, 10)}`;
 }
+
+/** Sentinel anstelle eines echten API-Keys in der API-Anwort/Bearbeitung. */
+export const API_KEY_MASK = "••••";

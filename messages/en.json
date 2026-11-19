@@ -414,7 +414,7 @@
       },
       "none": "(none – env)",
       "saveHint": "Changes take effect on the next question-field request.",
-      "keyNote": "Note: API keys are stored unencrypted in the database. Only use keys you intend for this.",
+      "keyNote": "API keys are stored encrypted in the database (AES-256-GCM).",
       "envHint": "Without an assignment the app uses the env config (LLM_API_KEY/LLM_MODEL_ASK etc.)."
     }
   }

@@ -1,5 +1,6 @@
 import { getPool, isDatabaseConfigured, query } from "./db/pool";
 import { getConfig } from "./config";
+import { decryptSecret, encryptSecret, isEncrypted } from "./secrets";
 import { AI_KINDS, AI_TASKS, type AiConfig } from "./ai-types";
 
 export { AI_KINDS, AI_TASKS, newProviderId, type AiConfig, type AiKind, type AiTask, type AiProvider, type AiAssignment } from "./ai-types";
@@ -22,7 +23,17 @@ export async function loadAiConfig(): Promise<AiConfig> {
       ? (v.providers.filter(
           (p): p is NonNullable<AiConfig["providers"]>[number] =>
             !!p && typeof p === "object" && typeof (p as { id?: unknown }).id === "string" && typeof (p as { name?: unknown }).name === "string",
-        ) as AiConfig["providers"])
+        ).map((p) => {
+          const apiKey = typeof p.apiKey === "string" && p.apiKey ? p.apiKey : undefined;
+          return {
+            id: p.id,
+            name: p.name,
+            kind: p.kind,
+            baseUrl: p.baseUrl,
+            // Gespeicherte (verschlüsselte) Keys werden für die Laufzeit entschlüsselt.
+            apiKey: apiKey ? (isEncrypted(apiKey) ? decryptSecret(apiKey) ?? apiKey : apiKey) : undefined,
+          };
+        }) as AiConfig["providers"])
       : [];
     const assignments: AiConfig["assignments"] = {};
     for (const task of AI_TASKS) {
@@ -44,7 +55,8 @@ export async function saveAiConfig(config: AiConfig): Promise<void> {
       name: p.name.trim(),
       kind: (AI_KINDS as readonly string[]).includes(p.kind) ? p.kind : "custom",
       baseUrl: p.baseUrl?.trim() || undefined,
-      apiKey: p.apiKey?.trim() || undefined,
+      // Keys werden at rest verschlüsselt abgelegt.
+      apiKey: p.apiKey?.trim() ? (isEncrypted(p.apiKey) ? p.apiKey : encryptSecret(p.apiKey.trim())) : undefined,
     })),
     assignments: {},
   };

@@ -1,7 +1,8 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { getUser } from "@/lib/auth";
 import { isAdmin } from "@/lib/roles";
-import { loadAiConfig, saveAiConfig, AI_KINDS, type AiConfig } from "@/lib/ai-config";
+import { loadAiConfig, saveAiConfig } from "@/lib/ai-config";
+import { AI_KINDS, API_KEY_MASK, type AiConfig } from "@/lib/ai-types";
 
 export const dynamic = "force-dynamic";
 
@@ -48,15 +49,38 @@ function validate(input: unknown): AiConfig {
 
 export async function GET() {
   if (await forbidden()) return NextResponse.json({ error: "Kein Zugriff" }, { status: 403 });
-  return NextResponse.json(await loadAiConfig());
+  const config = await loadAiConfig();
+  // API-Key maskieren – der echte Wert existiert nur serverseitig (Laufzeit).
+  return NextResponse.json({
+    ...config,
+    providers: config.providers.map((p) => ({ ...p, apiKey: p.apiKey ? API_KEY_MASK : undefined })),
+  });
 }
 
 export async function PUT(req: NextRequest) {
   if (await forbidden()) return NextResponse.json({ error: "Kein Zugriff" }, { status: 403 });
   try {
-    const config = validate(await req.json().catch(() => null));
-    await saveAiConfig(config);
-    return NextResponse.json(await loadAiConfig());
+    const input = validate(await req.json().catch(() => null));
+    const existing = await loadAiConfig();
+    const existingKeys = new Map(existing.providers.map((p) => [p.id, p.apiKey]));
+
+    const merged: AiConfig = {
+      ...input,
+      providers: input.providers.map((p) => {
+        const stored = existingKeys.get(p.id);
+        // Leer oder Masken-Sentinel → vorhandenen (verschlüsselten) Key behalten.
+        const apiKey = p.apiKey !== undefined && p.apiKey !== "" && p.apiKey !== API_KEY_MASK ? p.apiKey : stored;
+        return { ...p, apiKey };
+      }),
+    };
+
+    await saveAiConfig(merged);
+    // Antwort wieder maskiert.
+    const config = await loadAiConfig();
+    return NextResponse.json({
+      ...config,
+      providers: config.providers.map((p) => ({ ...p, apiKey: p.apiKey ? API_KEY_MASK : undefined })),
+    });
   } catch (err) {
     return NextResponse.json({ error: err instanceof Error ? err.message : "Ungültige Anfrage" }, { status: 400 });
   }

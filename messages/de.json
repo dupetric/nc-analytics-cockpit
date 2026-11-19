@@ -414,7 +414,7 @@
       },
       "none": "(keine – Env)",
       "saveHint": "Änderungen wirken beim nächsten Fragefeld-Aufruf.",
-      "keyNote": "Achtung: API-Keys werden unverschlüsselt in der Datenbank gespeichert. Nutze nur dafür freigegebene Keys.",
+      "keyNote": "API-Keys werden in der Datenbank verschlüsselt gespeichert (AES-256-GCM).",
       "envHint": "Ohne Zuordnung verwendet die Anwendung die Env-Konfiguration (LLM_API_KEY/LLM_MODEL_ASK etc.)."
     }
   }
