@@ -39,6 +39,7 @@ function toUser(rows: MemberRow[]): User | null {
     role,
     memberships,
     teams: teams.length ? teams : [...TEAMS],
+    db: true,
   };
 }
 
@@ -68,19 +69,55 @@ function clearFailures(key: string): void {
   locks.delete(key);
 }
 
-async function rowsByUsername(username: string): Promise<MemberRow[]> {
+async function rowsBy(username: string, subject: string): Promise<MemberRow[]> {
   const lower = username.trim().toLowerCase();
-  if (!lower) return [];
+  const where = lower
+    ? `lower(u.username) = $1 AND u.is_active = true ORDER BY t.key`
+    : `u.subject = $1 ORDER BY t.key`;
+  if (!lower && !subject) return [];
   return query<MemberRow>(
     `SELECT u.id AS user_id, u.subject, u.name, u.email, u.role, u.password_hash, u.is_active,
             t.key AS team_key, ut.role AS team_role
        FROM users u
        LEFT JOIN user_teams ut ON ut.user_id = u.id
        LEFT JOIN teams  t   ON t.id = ut.team_id
-      WHERE lower(u.username) = $1 AND u.is_active = true
-      ORDER BY t.key`,
-    [lower],
+      WHERE ${where}`,
+    [lower || subject],
   );
+}
+
+/**
+ * Reloads a local user (role, teams, memberships, active flag) from the DB.
+ * Returns `null` when the user is gone or deactivated (session dead), or
+ * `undefined` when the DB is unavailable (keep the token data). Used by
+ * getUser() so role/team/activity changes take effect immediately.
+ */
+export async function refreshLocalUser(sub: string): Promise<User | null | undefined> {
+  let rows: MemberRow[];
+  try {
+    rows = await rowsBy("", sub);
+  } catch {
+    return undefined;
+  }
+  if (rows.length === 0) return null;
+  const base = rows[0];
+  const role: Role = isRole(base.role) ? base.role : "employee";
+  const memberships: Membership[] = rows.flatMap((r) => {
+    if (!r.team_key || !isRole(r.team_role) || r.team_role === "admin") return [];
+    return [{ team: r.team_key, role: r.team_role }];
+  });
+  const teams: Team[] = [...new Set(memberships.map((m) => m.team))].filter(isTeam);
+  if (role !== "admin" && teams.length === 0) return null;
+  if (!base.is_active) return null;
+  return {
+    sub: base.subject,
+    name: base.name || base.subject,
+    email: base.email ?? undefined,
+    role,
+    memberships,
+    teams: teams.length ? teams : [...TEAMS],
+    db: true,
+  };
 }
 
 /**
@@ -95,7 +132,7 @@ export async function verifyLocalCredentials(
 ): Promise<User | null> {
   if (isLocked(attemptKey)) return null;
   if (!username || !password) return null;
-  const rows = await rowsByUsername(username);
+  const rows = await rowsBy(username, "");
   const base = rows[0];
   if (!base || !base.password_hash) {
     registerFail(attemptKey);

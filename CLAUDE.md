@@ -86,7 +86,12 @@ Git is not set up yet.
 - Every API route that takes a `team` must also check `user.teams.includes(team)`.
 - Session: HS256-signed JWT in the httpOnly cookie `cockpit_session`, SameSite=Lax,
   `Secure` when `APP_URL` is https, valid 8 hours. Keep the cookie small: no ID token,
-  no group list, only `sub`, `name`, `email`, `teams`, `role`.
+  no group list, only `sub`, `name`, `email`, `teams`, `role`, `memberships`, `db`.
+- DB-backed (local) sessions carry `db: true`; `getUser()` then reloads role, teams,
+  memberships and the active flag from the DB on **every** request (`refreshLocalUser`),
+  so role/team/activity changes and deactivation take effect immediately. OIDC tokens
+  (no DB row) keep their claims. `updateUser` validates before writing – a 400 never
+  partially mutates (no role/membership change is applied on a rejected request).
 - OIDC login round trip (state, nonce, PKCE verifier in the signed `cockpit_login` cookie,
   10 minutes) applies to `AUTH_MODE=oidc` only. Post-login targets always go through
   `safeReturnTo` (relative paths only).

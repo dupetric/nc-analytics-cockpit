@@ -157,6 +157,25 @@ export async function updateUser(
     return Promise.reject(new Error("Ungültige globale Rolle (nur employee | admin)."));
   }
 
+  // Validate everything BEFORE writing, so a failed request never mutates.
+  const isAdminRole = isAdmin(role);
+  let membershipsPlan: { team: string; role: Exclude<Role, "admin"> }[] | "keep" = "keep";
+  if (isAdminRole) {
+    membershipsPlan = []; // admin braucht keine Mitgliedschaften
+  } else if (patch.memberships !== undefined) {
+    const known = await query<{ key: string }>(`SELECT key FROM teams`);
+    const resolved = await resolveMemberships(patch.memberships, known);
+    if (typeof resolved === "string") return Promise.reject(new Error(resolved));
+    membershipsPlan = resolved;
+  }
+  if (!isAdminRole) {
+    const currentHas = await userHasAnyTeam(id);
+    const teamsAfter = membershipsPlan !== "keep" ? membershipsPlan.length > 0 : currentHas;
+    if (teamsAfter === false) {
+      return Promise.reject(new Error("Nur admin darf ohne Teammitgliedschaft existieren."));
+    }
+  }
+
   const pool = getPool();
   const fields: string[] = [];
   const values: unknown[] = [];
@@ -173,23 +192,11 @@ export async function updateUser(
     await pool.query(`UPDATE users SET ${fields.join(", ")}, updated_at = now() WHERE id = $${values.length}`, values);
   }
 
-  const isAdminRole = isAdmin(role);
-  if (isAdminRole) {
+  if (membershipsPlan !== "keep") {
     await pool.query(`DELETE FROM user_teams WHERE user_id = $1`, [id]);
-  } else if (patch.memberships !== undefined) {
-    const known = await query<{ key: string }>(`SELECT key FROM teams`);
-    const resolved = await resolveMemberships(patch.memberships, known);
-    if (typeof resolved === "string") return Promise.reject(new Error(resolved));
-    if (resolved.length === 0 && !(await userHasAnyTeam(id))) {
-      return Promise.reject(new Error("Nur admin darf ohne Teammitgliedschaft existieren."));
-    }
-    await pool.query(`DELETE FROM user_teams WHERE user_id = $1`, [id]);
-    for (const m of resolved) {
+    for (const m of membershipsPlan) {
       await pool.query(`INSERT INTO user_teams (user_id, team_id, role) SELECT $1, t.id, $2 FROM teams t WHERE t.key = $3`, [id, m.role, m.team]);
     }
-  } else if (!isAdminRole) {
-    // role change without explicit memberships: keep existing, but must stay valid
-    if (!(await userHasAnyTeam(id))) return Promise.reject(new Error("Nur admin darf ohne Teammitgliedschaft existieren."));
   }
 
   const user = (await listUsers()).find((u) => u.id === id);

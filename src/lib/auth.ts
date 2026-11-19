@@ -1,5 +1,6 @@
 import { cookies } from "next/headers";
 import { getConfig } from "./config";
+import { refreshLocalUser } from "./local-auth";
 import { readSessionToken, SESSION_COOKIE, type User } from "./session";
 import { isTeam, TEAMS, type Team } from "./teams";
 
@@ -18,7 +19,15 @@ export async function getUser(): Promise<User | null> {
     return { sub: "dev-user", name: cfg.DEV_USER_NAME, teams, role, memberships };
   }
   const jar = await cookies();
-  return readSessionToken(jar.get(SESSION_COOKIE)?.value);
+  const user = await readSessionToken(jar.get(SESSION_COOKIE)?.value);
+  if (!user) return null;
+  // DB-backed (local login) sessions reload role/teams/memberships on every
+  // request: role/team/activity changes and deactivation take effect immediately.
+  if (user.db) {
+    const fresh = await refreshLocalUser(user.sub);
+    return fresh === undefined ? user : fresh;
+  }
+  return user;
 }
 
 export function firstName(user: User): string {

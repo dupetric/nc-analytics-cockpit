@@ -20,6 +20,12 @@ export type User = {
   memberships: Membership[];
   /** Cockpit teams the user belongs to (admin: all cockpit teams). */
   teams: Team[];
+  /**
+   * `true` for local-login sessions that are backed by the `users` table.
+   * gettUser() then reloads role/teams/memberships from the DB on every request,
+   * so role/team/active changes and deactivation take effect immediately.
+   */
+  db?: boolean;
 };
 
 function key(): Uint8Array {
@@ -71,6 +77,7 @@ export async function readSessionToken(token: string | undefined): Promise<User 
     teams: teams.length ? teams : [...TEAMS],
     role,
     memberships,
+    db: p.db === true,
   };
 }
 
