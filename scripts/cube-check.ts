@@ -1,0 +1,92 @@
+/**
+ * Cube-engine check: `npm run cube:check`
+ *
+ * Runs representative MDX-subset queries against the mock snapshots for both
+ * teams and prints the resulting grids – including an invalid query to show
+ * the sandbox rejecting it. Uses the exact same parse + evaluate pipeline as
+ * the publish guard / report render.
+ */
+import { mockSnapshot } from "../src/lib/report/mock-data";
+import { CUBES, getCube } from "../src/lib/cube/cubes";
+import { extractFacts } from "../src/lib/cube/facts";
+import { MdxQueryError, parseMdx } from "../src/lib/cube/mdx";
+import { executeMdx, type CubeResult } from "../src/lib/cube/eval";
+
+function fmt(v: number | null): string {
+  return v === null ? "–" : String(v);
+}
+
+function printGrid(label: string, r: CubeResult): void {
+  const head = `  ${label}  (${r.cubeLabel})`;
+  const colW = Math.max(18, ...r.columns.map((c) => c.length + 2));
+  const rows = r.rows;
+  const rowW = Math.max(10, ...rows.map((x) => x.label.length + 4));
+  console.log(head);
+  console.log(`  ${"".padEnd(rowW)}${r.columns.map((c) => c.padStart(colW)).join("")}`);
+  for (const row of rows) {
+    console.log(
+      `  ${row.label.padEnd(rowW)}${row.values.map((v) => fmt(v).padStart(colW)).join("")}`,
+    );
+  }
+  console.log("");
+}
+
+async function main(): Promise<void> {
+  const snap = mockSnapshot("technical");
+  console.log(`Cube-Check gegen Team „${snap.team}“ (${snap.source})\n`);
+
+  const cases: Record<string, string> = {
+    tickets: `SELECT NON EMPTY {Measures.offene} ON COLUMNS,
+       NON EMPTY {[Alter].Members} ON ROWS
+       FROM [tickets]
+       WHERE [Queue].[Rootserver]`,
+    eingang: `SELECT {Measures.eingang, Measures.geschlossen, Measures.prognose} ON COLUMNS,
+       {[Zeit].Members} ON ROWS
+       FROM [eingang]`,
+    mitarbeiter: `SELECT {Measures.worklogs, Measures.reopen} ON COLUMNS,
+       {[Mitglied].Members} ON ROWS
+       FROM [mitarbeiter]`,
+  };
+
+  for (const [cubeId, query] of Object.entries(cases)) {
+    const cube = getCube(cubeId);
+    if (!cube) continue;
+    const result = executeMdx(cube, extractFacts(cube.id, snap), parseMdx(query));
+    printGrid(`SELECT ${cube.dimensions.map((d) => `[${d.key}]`).join(" · ")}`, result);
+  }
+
+  // No ROWS axis → single "Gesamt" row.
+  const total = executeMdx(
+    getCube("mitarbeiter")!,
+    extractFacts("mitarbeiter", snap),
+    parseMdx(`SELECT {Measures.worklogs} ON COLUMNS FROM [mitarbeiter]`),
+  );
+  printGrid("Gesamt (ohne ON ROWS)", total);
+
+  // Team-abhängige Dimension: Queue-Mitglieder stammen aus dem jeweiligen Snapshot.
+  const basicSnap = mockSnapshot("basic");
+  const basicQueues = executeMdx(
+    getCube("tickets")!,
+    extractFacts("tickets", basicSnap),
+    parseMdx(`SELECT {Measures.offene} ON COLUMNS, {[Queue].Members} ON ROWS FROM [tickets]`),
+  );
+  printGrid(`Team basic – Queues (dynamische Dimension)`, basicQueues);
+
+  // Sandbox: unknown measure must be rejected.
+  const bad = `SELECT {Measures.kaese} ON COLUMNS, {[Alter].Members} ON ROWS FROM [tickets]`;
+  try {
+    executeMdx(getCube("tickets")!, extractFacts("tickets", snap), parseMdx(bad));
+    console.error("FEHLER: ungültige Query wurde NICHT abgewiesen!");
+    process.exitCode = 1;
+  } catch (e) {
+    if (e instanceof MdxQueryError) {
+      console.log(`Sandbox ok – abgewiesen: ${e.message}`);
+    } else {
+      throw e;
+    }
+  }
+
+  console.log(`\nCubes in der Registry: ${CUBES.map((c) => `[${c.id}]`).join(", ")}`);
+}
+
+main();

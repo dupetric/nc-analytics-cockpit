@@ -195,6 +195,33 @@ Vorschau (`/preview/[slug]`) und Ansicht laufen über dieselbe Prüfung, sodass 
 kaputter Entwurf eine Fehlerkarte statt eines 500ers zeigt. Die Deny-Listen-Regeln
 (`script`/`iframe`/`form`/`img`, `blockJS`, RSC ohne Imports) gelten unverändert.
 
+### Cube-Modell (MDX-Subset)
+
+Der Editor wird um ein eazyBI-artiges _logisches Cube-Modell_ erweitert: Cubes sind
+Schemas (Dimensionen + Measures) über den vorhandenen Team-Snapshots, keine
+materialisierten OLAP-Lager. Eine MDX-Subset-Query aggregiert die extrahierten Fakten
+zur Laufzeit:
+
+```
+SELECT NON EMPTY {Measures.offene} ON COLUMNS,
+       NON EMPTY {[Alter].Members} ON ROWS
+FROM [tickets]
+WHERE [Queue].[Rootserver]
+```
+
+- **Registry:** `src/lib/cube/cubes.ts` – aktuell `[tickets]`, `[eingang]`,
+  `[mitarbeiter]`; ein neuer Cube = Schema + Fact-Extractor in `src/lib/cube/facts.ts`.
+  Ein Report darf **beliebig viele** Cubes nutzen: Jede Query referenziert genau einen
+  via `FROM [cubeId]`. (Mehrere Cubes pro Report, nicht fest auf zwei.)
+- **Engine:** Parser (`src/lib/cube/mdx.ts`) + Sandbox-Evaluator (`src/lib/cube/eval.ts`).
+  Der Parser ist deklarativ (kein Code), kennt nur `SELECT`/`{Measures.…}`/`ON COLUMNS`/
+  `ON ROWS`/`.Members`/`FROM`/`WHERE` und weist unbekannte Zeichen, offene Klammern und
+  falsche Referenzen ab; der Evaluator prüft zusätzlich, dass Dimensions-/Measure-/
+  Mitgliedsnamen wirklich im Cube-Schema stehen. Dieselbe Pipeline dient später als
+  Publish-Guard für Cube-Queries (kein SQL/JS, rein Schema-scoped).
+- **Check:** `npm run cube:check` führt Beispiel-Queries gegen die Mock-Snapshots beider
+  Teams aus und zeigt die Raster (inkl. Fehlerbehandlung).
+
 ## Deployment
 
 ```bash

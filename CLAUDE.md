@@ -280,6 +280,15 @@ Git is not set up yet.
   the view. View and preview pages run the same check so a broken draft shows an error
   card instead of a 500. Never render report source as HTML and never evaluate it on the
   client; drafts are visible only to that team's editors, published reports to the team.
+- Cube engine (`src/lib/cube/*`): a *logical* cube model over the per-team snapshots –
+  schema in `cubes.ts`, fact extraction in `facts.ts`, MDX-subset parser in `mdx.ts`
+  (declarative: only `SELECT`/`{Measures.…}`/`ON COLUMNS`/`ON ROWS`/`.Members`/`FROM`/
+  `WHERE`), sandbox evaluator in `eval.ts` which only aggregates facts by the declared
+  dimensions/measures and rejects anything not in the cube schema. Every MDX query names
+  one cube (`FROM [cubeId]`), and a report may embed queries against *any* number of
+  cubes. The same parse+evaluate pipeline is the publish guard for cube queries (never
+  SQL, never code). New cube = one schema entry + one extractor. Smoke test:
+  `npm run cube:check`.
 
 ## UI
 

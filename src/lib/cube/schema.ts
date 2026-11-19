@@ -1,0 +1,70 @@
+/**
+ * Issue #X – logical cube model for the report editor (eazyBI-inspired, OLAP-lite).
+ *
+ * A cube is a *logical* cube: a schema (dimensions + measures) plus a fact
+ * extractor that turns the per-team snapshot into a flat list of facts. The
+ * MDX evaluator aggregates those facts at request time – no materialized OLAP
+ * store is needed at team-scale data volumes.
+ *
+ * The design deliberately supports ANY number of cubes: every MDX query
+ * references exactly one cube via `FROM [cubeId]`, and a report may embed
+ * several such queries. Adding a cube means adding a schema (here) plus a fact
+ * extractor (see `facts.ts`) – nothing else changes.
+ */
+
+export type CubeAggregate = "sum" | "avg";
+
+export interface CubeDimension {
+  /** Identifier used in MDX, e.g. "Queue" → `[Queue]`. */
+  key: string;
+  /** German label for the UI, e.g. "Queue". */
+  label: string;
+  /**
+   * Known members in display order (optional). Dimensions whose members depend
+   * on the data (queues, calendar weeks, team members) leave this empty and the
+   * evaluator discovers the members from the facts.
+   */
+  members?: string[];
+  /** Optional display labels for member ids that differ from the raw id. */
+  memberLabels?: Record<string, string>;
+}
+
+export interface CubeMeasure {
+  /** Identifier used in MDX, e.g. "offene" → `{Measures.offene}`. */
+  key: string;
+  /** German label for the UI, e.g. "Offene Tickets". */
+  label: string;
+  aggregate: CubeAggregate;
+  /** Rounding for rendered values (sum: 0, avg: 1). */
+  decimals?: number;
+}
+
+export interface CubeDef {
+  /** Cube id used in MDX, e.g. "tickets" → `FROM [tickets]`. */
+  id: string;
+  /** German label for the UI. */
+  label: string;
+  description: string;
+  dimensions: CubeDimension[];
+  measures: CubeMeasure[];
+}
+
+/**
+ * One aggregate-able row for a cube. Every fact belongs to exactly one measure
+ * (`measure`) and carries the dimension members it is recorded against (`dims`).
+ * Facts of different grain (per queue, per week, per member) may mix freely in a
+ * cube – a dimension the fact does not know is simply absent from its `dims`.
+ */
+export interface CubeFact {
+  dims: Record<string, string>;
+  measure: string;
+  value: number;
+}
+
+export function cubeMeasure(cube: CubeDef, key: string): CubeMeasure | undefined {
+  return cube.measures.find((m) => m.key === key);
+}
+
+export function cubeDimension(cube: CubeDef, key: string): CubeDimension | undefined {
+  return cube.dimensions.find((d) => d.key === key);
+}
