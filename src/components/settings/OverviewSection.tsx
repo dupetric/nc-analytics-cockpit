@@ -71,7 +71,6 @@ export function OverviewSection() {
   ];
 
   const db = depState(deps.db.enabled, deps.db.healthy);
-  const tidi = depState(deps.tidi.enabled, deps.tidi.healthy);
   const llm = depState(deps.llm.enabled, deps.llm.healthy);
 
   return (
@@ -125,10 +124,6 @@ export function OverviewSection() {
           <div className="row">
             <span>Datenbank</span>
             <span className={`dep-state ${db.level}`}>{db.label}</span>
-          </div>
-          <div className="row">
-            <span>TiDi</span>
-            <span className={`dep-state ${tidi.level}`}>{tidi.label}</span>
           </div>
           <div className="row">
             <span>KI (LLM)</span>
