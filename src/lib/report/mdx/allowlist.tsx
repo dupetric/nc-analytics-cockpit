@@ -10,6 +10,7 @@ import {
   StatGrid,
   Ticketfluss,
 } from "./widgets";
+import { QueryCube } from "./query-cube";
 
 /**
  * The complete set of components an MDX report may use. Everything else is either a
@@ -31,6 +32,7 @@ export const mdReportComponents: MDXComponents = {
   StatGrid,
   Callout,
   Chart,
+  QueryCube,
 
   // Links jump out of the cockpit, never into it.
   a: (props) => <a {...props} target="_blank" rel="noreferrer noopener" />,

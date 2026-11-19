@@ -286,9 +286,12 @@ Git is not set up yet.
   `WHERE`), sandbox evaluator in `eval.ts` which only aggregates facts by the declared
   dimensions/measures and rejects anything not in the cube schema. Every MDX query names
   one cube (`FROM [cubeId]`), and a report may embed queries against *any* number of
-  cubes. The same parse+evaluate pipeline is the publish guard for cube queries (never
-  SQL, never code). New cube = one schema entry + one extractor. Smoke test:
-  `npm run cube:check`.
+  cubes. The single entry point `runCubeQuery`/`validateCubeQuery` (`run.ts`) is shared by
+  the `QueryCube` widget (renders table + optional ECharts, `chart="auto|bar|line|off"`)
+  and the publish guard (`renderReportError` validates every `QueryCube` query against
+  the same sandbox – never SQL, never code, German errors). New cube = one schema entry
+  + one extractor. Smoke tests: `npm run cube:check` (engine + guard helpers +
+  multi-cube runner) and `npm run guard:check` (QueryCube tag extraction).
 
 ## UI
 

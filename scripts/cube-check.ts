@@ -11,6 +11,7 @@ import { CUBES, getCube } from "../src/lib/cube/cubes";
 import { extractFacts } from "../src/lib/cube/facts";
 import { MdxQueryError, parseMdx } from "../src/lib/cube/mdx";
 import { executeMdx, type CubeResult } from "../src/lib/cube/eval";
+import { runCubeQuery, validateCubeQuery } from "../src/lib/cube/run";
 
 function fmt(v: number | null): string {
   return v === null ? "–" : String(v);
@@ -84,6 +85,34 @@ async function main(): Promise<void> {
     } else {
       throw e;
     }
+  }
+
+  // Publish-guard helper: valid queries pass, invalid ones get a German error.
+  const guardOk =
+    validateCubeQuery("tickets", cases.tickets) === null &&
+    validateCubeQuery("eingang", cases.eingang) === null &&
+    validateCubeQuery("mitarbeiter", cases.mitarbeiter) === null;
+  if (!guardOk) {
+    console.error("FEHLER: gültige Query wurde vom Publish-Guard abgelehnt!");
+    process.exitCode = 1;
+  } else {
+    console.log("Publish-Guard ok – gültige Queries durchgelassen");
+  }
+  const guardErr = validateCubeQuery("tickets", bad);
+  if (guardErr === null) {
+    console.error("FEHLER: ungültige Query wurde vom Publish-Guard NICHT abgelehnt!");
+    process.exitCode = 1;
+  } else {
+    console.log(`Publish-Guard ok – abgewiesen: ${guardErr}`);
+  }
+
+  // Multi-cube runner: any number of cubes resolves per cubeId over one snapshot.
+  const runs = ["tickets", "eingang", "mitarbeiter"].map((id) => runCubeQuery(id, cases[id], snap));
+  if (runs.some((r) => !r.ok)) {
+    console.error("FEHLER: multi-cube runCubeQuery fehlgeschlagen!");
+    process.exitCode = 1;
+  } else {
+    console.log(`Multi-Cube runCubeQuery ok – ${runs.length} Cubes aufgelöst: ${runs.map((r) => (r as { result: CubeResult }).result.cubeLabel).join(" · ")}`);
   }
 
   console.log(`\nCubes in der Registry: ${CUBES.map((c) => `[${c.id}]`).join(", ")}`);
