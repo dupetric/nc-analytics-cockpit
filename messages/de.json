@@ -200,7 +200,8 @@
       "backupExport": "Backup Export",
       "backupImport": "Backup Import",
       "aboutSection": "Über",
-      "dev": "Entwicklerinformationen"
+      "dev": "Entwicklerinformationen",
+      "sources": "Datenquellen"
     },
     "backToDashboard": "Zurück zur Übersicht",
     "logout": "Abmelden",
@@ -416,6 +417,30 @@
       "saveHint": "Änderungen wirken beim nächsten Fragefeld-Aufruf.",
       "keyNote": "API-Keys werden in der Datenbank verschlüsselt gespeichert (AES-256-GCM).",
       "envHint": "Ohne Zuordnung verwendet die Anwendung die Env-Konfiguration (LLM_API_KEY/LLM_MODEL_ASK etc.)."
+    },
+    "sources": {
+      "none": "Keine Datenquellen vorhanden.",
+      "addTitle": "Neue Datenquelle",
+      "editTitle": "Datenquelle bearbeiten",
+      "col": {
+        "key": "Key",
+        "name": "Name",
+        "kind": "Typ",
+        "status": "Aktiv"
+      },
+      "label": {
+        "key": "Key",
+        "name": "Name",
+        "kind": "Typ",
+        "config": "Konfiguration (JSON)"
+      },
+      "edit": "Bearbeiten",
+      "create": "Anlegen",
+      "extra": "& Konfiguration",
+      "saved": "Datenquelle gespeichert.",
+      "confirmDelete": "Datenquelle {name} wirklich löschen?",
+      "hint": "TiDi ist nur eine mögliche Quelle – hier lassen sich weitere ergänzen. Das Einsammeln und tiefere Konfigurieren je Quelle folgt später (Sammler).",
+      "allTitle": "Alle Datenquellen"
     }
   }
 }

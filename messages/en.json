@@ -200,7 +200,8 @@
       "backupExport": "Backup export",
       "backupImport": "Backup import",
       "aboutSection": "About",
-      "dev": "Developer info"
+      "dev": "Developer info",
+      "sources": "Data sources"
     },
     "backToDashboard": "Back to overview",
     "logout": "Sign out",
@@ -416,6 +417,30 @@
       "saveHint": "Changes take effect on the next question-field request.",
       "keyNote": "API keys are stored encrypted in the database (AES-256-GCM).",
       "envHint": "Without an assignment the app uses the env config (LLM_API_KEY/LLM_MODEL_ASK etc.)."
+    },
+    "sources": {
+      "none": "No data sources yet.",
+      "addTitle": "New data source",
+      "editTitle": "Edit data source",
+      "col": {
+        "key": "Key",
+        "name": "Name",
+        "kind": "Kind",
+        "status": "Active"
+      },
+      "label": {
+        "key": "Key",
+        "name": "Name",
+        "kind": "Kind",
+        "config": "Config (JSON)"
+      },
+      "edit": "Edit",
+      "create": "Create",
+      "extra": "& config",
+      "saved": "Data source saved.",
+      "confirmDelete": "Really delete data source {name}?",
+      "hint": "TiDi is just one possible source – more can be added here. Collecting and deeper per-source wiring will follow later (collector).",
+      "allTitle": "All data sources"
     }
   }
 }
