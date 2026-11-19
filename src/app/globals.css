@@ -126,6 +126,11 @@ nav.side {
 .navfoot-form { margin: 0; }
 .linkbtn { border: 0; background: none; color: var(--link); padding: 0; cursor: pointer; font-size: 12.5px; text-decoration: none; transition: opacity var(--fast) var(--ease); }
 .linkbtn:hover { opacity: 0.75; }
+/* Sliding highlight for the segmented controls (team/time-range/theme switch).
+   The dashboard section nav uses .nav-item.active and does not need this. */
+.pill { position: absolute; left: 0; top: 0; z-index: 0; border-radius: 999px; background: var(--link); pointer-events: none;
+  box-shadow: 0 4px 14px rgba(0, 200, 190, 0.25);
+  transition: transform var(--slow) var(--ease), width var(--slow) var(--ease), height var(--slow) var(--ease); }
 /* Rule: the content always uses 100% of the available width – never cap <main> with max-width. */
 main { padding: 26px 32px 48px; width: 100%; min-width: 0; }
 
