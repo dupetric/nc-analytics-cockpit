@@ -1,5 +1,5 @@
 import { getPool, query } from "./db/pool";
-import { isAdmin, isRole, isTeamRole, type Role } from "./roles";
+import { isAdmin, isGlobalRole, isRole, isTeamRole, type Role } from "./roles";
 import { hashPassword } from "./local-auth";
 import type { Membership } from "./session";
 
@@ -105,7 +105,7 @@ export async function createUser(input: {
   if (!input.name.trim()) return Promise.reject(new Error("Name darf nicht leer sein."));
   const pwErr = validatePassword(input.password);
   if (pwErr) return Promise.reject(new Error(pwErr));
-  const roleErr = isRole(input.role) ? null : "Ungültige globale Rolle.";
+  const roleErr = isGlobalRole(input.role) ? null : "Ungültige globale Rolle (nur employee | admin).";
   if (roleErr) return Promise.reject(new Error(roleErr));
   const role = input.role as Role;
 
@@ -153,7 +153,9 @@ export async function updateUser(
   const currentRole = toDbRole(rows[0].role);
 
   const role = patch.role !== undefined ? toDbRole(patch.role) : currentRole;
-  if (patch.role !== undefined && !isRole(patch.role)) return Promise.reject(new Error("Ungültige Rolle."));
+  if (patch.role !== undefined && !isGlobalRole(patch.role)) {
+    return Promise.reject(new Error("Ungültige globale Rolle (nur employee | admin)."));
+  }
 
   const pool = getPool();
   const fields: string[] = [];

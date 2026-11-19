@@ -22,7 +22,7 @@ import * as readline from "node:readline/promises";
 import { getConfig } from "../src/lib/config";
 import { closePool, getPool, query } from "../src/lib/db/pool";
 import { hashPassword } from "../src/lib/local-auth";
-import { isAdmin, isRole, isTeamRole, ROLE_LABEL, ROLES, type Role } from "../src/lib/roles";
+import { isAdmin, isGlobalRole, GLOBAL_ROLES, isTeamRole, ROLE_LABEL, ROLES, type Role } from "../src/lib/roles";
 
 loadEnvConfig(process.cwd());
 
@@ -123,10 +123,11 @@ async function ensureTeamsExist(memberships: MembershipInput[]): Promise<boolean
 async function cmdAdd(args: string[]): Promise<void> {
   const { args: rest, password: pwArg } = splitPasswordArg(args);
   const [username, name = "", globalRoleRaw = "", ...membershipRaw] = rest;
-  if (!username || !name || !isRole(globalRoleRaw)) {
+  if (!username || !name || !isGlobalRole(globalRoleRaw)) {
     console.error(
       "Nutzung: users add <username> <name> <globalRole> [team:role …] [--password=…]\n" +
-        `globalRole: ${ROLES.join(" | ")}. admin ohne Team; sonst >= 1 × team:role.`,
+        `globalRole: ${GLOBAL_ROLES.join(" | ")}. admin ohne Team; sonst >= 1 × team:role ` +
+        `(team-Rollen: ${ROLES.filter(isTeamRole).join(", ")}).`,
     );
     process.exitCode = 1;
     return;

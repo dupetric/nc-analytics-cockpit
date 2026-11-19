@@ -28,6 +28,16 @@ export function isTeamRole(value: unknown): value is Exclude<Role, "admin"> {
   return typeof value === "string" && (TEAM_ROLES as readonly string[]).includes(value);
 }
 
+/**
+ * Roles allowed as the *global* role (`users.role`): `admin` (full system access,
+ * needs no team) or `employee` (everything else lives in per-team memberships).
+ */
+export const GLOBAL_ROLES = ["employee", "admin"] as const;
+
+export function isGlobalRole(value: unknown): value is "employee" | "admin" {
+  return typeof value === "string" && (GLOBAL_ROLES as readonly string[]).includes(value);
+}
+
 export function isAdmin(role: Role): boolean {
   return role === "admin";
 }

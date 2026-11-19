@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { ROLE_LABEL, ROLES, isRole, isTeamRole, type Role } from "@/lib/roles";
+import { GLOBAL_ROLES, ROLE_LABEL, ROLES, isRole, isTeamRole, type Role } from "@/lib/roles";
 import type { AdminTeam, AdminUser } from "@/lib/admin";
 
 const TEAM_ROLES = ROLES.filter((r) => r !== "admin");
@@ -172,7 +172,7 @@ export function UsersSection() {
                         value={u.role}
                         onChange={(e) => isRole(e.target.value) && patchUser(u.id, { role: e.target.value })}
                       >
-                        {ROLES.map((r) => (
+                        {GLOBAL_ROLES.map((r) => (
                           <option key={r} value={r}>
                             {ROLE_LABEL[r]}
                           </option>
@@ -287,7 +287,7 @@ export function UsersSection() {
             <div className="field-row">
               <label className="field-label">Globale Rolle</label>
               <select className="field-input" value={form.role} onChange={(e) => isRole(e.target.value) && set("role", e.target.value as Role)}>
-                {ROLES.map((r) => (
+                {GLOBAL_ROLES.map((r) => (
                   <option key={r} value={r}>
                     {ROLE_LABEL[r]}
                   </option>
@@ -296,7 +296,7 @@ export function UsersSection() {
               <p className="hint-text">
                 {form.role === "admin"
                   ? "admin braucht keine Teams und sieht das komplette System."
-                  : "Einfache Rollen brauchen mindestens eine Teammitgliedschaft (siehe unten)."}
+                  : "Alle anderen Rollen (Teamlead, Leitung, Berichts-Editor*in) werden je Team vergeben – siehe unten."}
               </p>
             </div>
             <div className="field-row">
