@@ -3,7 +3,8 @@
 import { useState } from "react";
 import { useTranslations } from "next-intl";
 import { SourceIcon } from "./SourceIcon";
-import { SOURCE_CUBE_IDS, type DataSource, type SourceConfig, type SourceMapping } from "@/lib/source-types";
+import { SourceScheduleEditor } from "./SourceScheduleEditor";
+import { SOURCE_CUBE_IDS, DEFAULT_SOURCE_SCHEDULE, type DataSource, type SourceConfig, type SourceMapping } from "@/lib/source-types";
 
 async function patchSource<T>(id: number, body: unknown): Promise<T> {
   const res = await fetch(`/api/admin/sources/${id}`, {
@@ -30,6 +31,7 @@ function norm(s: Partial<SourceConfig>): SourceConfig {
     script: s.script ?? "",
     cube: s.cube ?? "",
     mapping: Array.isArray(s.mapping) ? s.mapping : [],
+    schedule: s.schedule ? { ...DEFAULT_SOURCE_SCHEDULE, ...s.schedule } : { ...DEFAULT_SOURCE_SCHEDULE },
   };
 }
 
@@ -185,6 +187,13 @@ export function SourceDialog({
                 <button type="button" className="btn small" onClick={() => setDraft((d) => ({ ...d, mapping: [...(d.mapping ?? []), emptyMappingRow()] }))}>
                   {t("mapping.add")}
                 </button>
+              </div>
+              <div className="schedule-sep">
+                <h4 className="schedule-title">{t("schedule.title")}</h4>
+                <SourceScheduleEditor
+                  value={draft.schedule ?? { ...DEFAULT_SOURCE_SCHEDULE }}
+                  onChange={(schedule) => setDraft((d) => ({ ...d, schedule }))}
+                />
               </div>
             </div>
           )}

@@ -13,6 +13,20 @@ export type SourceMapping = {
   type?: string;
 };
 
+/** Daten-Import-Zeitplan (Häufigkeit) einer Quelle. */
+export const SOURCE_SCHEDULE_MODES = ["hourly", "daily", "manual", "cron"] as const;
+export type SourceScheduleMode = (typeof SOURCE_SCHEDULE_MODES)[number];
+
+export type SourceSchedule = {
+  mode: SourceScheduleMode;
+  /** Nur bei mode "daily": Uhrzeit "HH:MM" (24 h). */
+  time?: string;
+  /** Nur bei mode "cron": Cron-Ausdruck (5 Felder). */
+  cron?: string;
+};
+
+export const DEFAULT_SOURCE_SCHEDULE: SourceSchedule = { mode: "manual" };
+
 /** config-Struktur einer Quelle (Step 1–3 des Einstellungsdialogs). */
 export type SourceConfig = {
   connection?: { baseUrl?: string; token?: string; username?: string; password?: string };
@@ -22,6 +36,8 @@ export type SourceConfig = {
   mapping?: SourceMapping[];
   /** Cube (Cube-ID) den diese Quelle mit Fakten beliefert (z. B. "tickets"). */
   cube?: string;
+  /** Wie oft die Quelle importiert werden soll (Sammler). */
+  schedule?: SourceSchedule;
 };
 
 export type DataSource = {

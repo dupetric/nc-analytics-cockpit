@@ -3,7 +3,16 @@
 import { useState } from "react";
 import { useTranslations } from "next-intl";
 import { SourceIcon } from "./SourceIcon";
-import { SOURCE_CUBE_IDS, SOURCE_KINDS, type DataSource, type SourceConfig, type SourceKind, type SourceMapping } from "@/lib/source-types";
+import { SourceScheduleEditor } from "./SourceScheduleEditor";
+import {
+  DEFAULT_SOURCE_SCHEDULE,
+  SOURCE_CUBE_IDS,
+  SOURCE_KINDS,
+  type DataSource,
+  type SourceConfig,
+  type SourceKind,
+  type SourceMapping,
+} from "@/lib/source-types";
 
 async function fetchJson<T>(url: string, init?: RequestInit): Promise<T> {
   const res = await fetch(url, { headers: { "Content-Type": "application/json" }, ...init });
@@ -27,7 +36,7 @@ type WizardState = {
   config: SourceConfig;
 };
 
-const STEPS = ["type", "basics", "connection", "script", "mapping", "finish"] as const;
+const STEPS = ["type", "basics", "connection", "script", "mapping", "schedule", "finish"] as const;
 
 function emptyMappingRow(): SourceMapping {
   return { from: "", to: "", type: "dims" };
@@ -48,7 +57,13 @@ export function SourceSetupWizard({
     kind: "tidi",
     key: "",
     name: "",
-    config: { connection: { baseUrl: "", token: "", username: "", password: "" }, script: "", cube: "", mapping: [] },
+    config: {
+      connection: { baseUrl: "", token: "", username: "", password: "" },
+      script: "",
+      cube: "",
+      mapping: [],
+      schedule: { ...DEFAULT_SOURCE_SCHEDULE },
+    },
   });
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -65,6 +80,16 @@ export function SourceSetupWizard({
   function canContinue(): boolean {
     if (step === "basics") return state.key.trim().length > 0 && state.name.trim().length > 0;
     return true;
+  }
+
+  /** Lesbare Anzeige des Import-Zeitplans für die Übersicht. */
+  function scheduleLabel(): string {
+    const sch = state.config.schedule;
+    if (!sch) return t("schedule.modes.manual");
+    const base = t(`schedule.modes.${sch.mode}`);
+    if (sch.mode === "daily") return `${base} · ${sch.time ?? "08:00"}`;
+    if (sch.mode === "cron") return `${base} · ${sch.cron || "0 8 * * *"}`;
+    return base;
   }
 
   function next() {
@@ -90,7 +115,12 @@ export function SourceSetupWizard({
 
   return (
     <div className="wizard-backdrop">
-      <div className="wizard" role="dialog" aria-modal="true" aria-label={wiz("titleCreate")}>
+      <div
+        className={`wizard${step === "mapping" ? " wizard--full" : ""}`}
+        role="dialog"
+        aria-modal="true"
+        aria-label={wiz("titleCreate")}
+      >
         <header className="wizard-head">
           <span className="wizard-icon">
             <SourceIcon kind={state.kind} className="source-icon" />
@@ -199,7 +229,7 @@ export function SourceSetupWizard({
           )}
 
           {step === "mapping" && (
-            <div className="wizard-card">
+            <div className="wizard-card wizard-card--mapping-wide">
               <h4>{wiz("mappingTitle")}</h4>
               <div className="field-row">
                 <label className="field-label">{t("mapping.cube")}</label>
@@ -257,6 +287,17 @@ export function SourceSetupWizard({
             </div>
           )}
 
+          {step === "schedule" && (
+            <div className="wizard-card wizard-card--mapping-wide">
+              <h4>{wiz("scheduleTitle")}</h4>
+              <p className="hint-text">{wiz("scheduleHint")}</p>
+              <SourceScheduleEditor
+                value={state.config.schedule ?? { ...DEFAULT_SOURCE_SCHEDULE }}
+                onChange={(schedule) => setState((s) => ({ ...s, config: { ...s.config, schedule } }))}
+              />
+            </div>
+          )}
+
           {step === "finish" && (
             <div className="wizard-card">
               <h4>{wiz("finishTitle")}</h4>
@@ -272,6 +313,8 @@ export function SourceSetupWizard({
                 <dd>{state.config.cube || t("mapping.noCube")}</dd>
                 <dt>{wiz("reviewMapping")}</dt>
                 <dd>{(state.config.mapping ?? []).length > 0 ? (state.config.mapping ?? []).length : 0}</dd>
+                <dt>{wiz("reviewSchedule")}</dt>
+                <dd>{scheduleLabel()}</dd>
               </dl>
             </div>
           )}

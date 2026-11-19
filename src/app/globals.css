@@ -528,6 +528,30 @@ td.name button:hover { color: var(--link); }
 .source-type-card span { font-size: 13px; font-weight: 600; }
 .wizard-foot { display: flex; align-items: center; gap: 8px; padding-top: 14px; border-top: 1px solid var(--line); }
 .wizard-foot-spacer { flex: 1; }
+
+/* Data-Mapping-Schritt nutzt die volle Bildschirmbreite. */
+.wizard--full { max-width: none; width: 100%; padding-left: 6vw; padding-right: 6vw; }
+.wizard-card--mapping-wide { max-width: none; }
+.wizard--full .wizard-card--mapping-wide { width: 100%; max-width: none; }
+.wizard--full .wizard-card--mapping-wide .admin-table { min-width: 720px; }
+.wizard--full .wizard-card--mapping-wide .field-input { max-width: none; }
+
+/* Import-Zeitplan (Häufigkeit) */
+.wizard-card .schedule-editor { max-width: none; width: 100%; }
+.schedule-editor { display: flex; flex-direction: column; gap: 12px; }
+.schedule-modes { display: flex; flex-wrap: wrap; gap: 8px; }
+.schedule-mode {
+  display: inline-flex; align-items: center; gap: 8px;
+  border: 1px solid var(--line); background: var(--surface-2); color: var(--ink-2);
+  border-radius: 999px; padding: 8px 14px; font-size: 13px; font-weight: 600; cursor: pointer;
+  transition: border-color var(--fast) var(--ease), color var(--fast) var(--ease);
+}
+.schedule-mode input { accent-color: var(--link); }
+.schedule-mode:hover { border-color: var(--ink-3); }
+.schedule-mode.on { border-color: var(--link); color: var(--link); background: color-mix(in srgb, var(--link) 8%, transparent); }
+.schedule-sep { border-top: 1px solid var(--line); padding-top: 12px; margin-top: 8px; display: flex; flex-direction: column; gap: 12px; }
+.schedule-title { margin: 0; font-size: 14px; color: var(--heading); }
+
 .wizard-review { display: grid; grid-template-columns: auto 1fr; gap: 8px 24px; margin: 0; }
 .wizard-review dt { font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.03em; color: var(--ink-3); }
 .wizard-review dd { margin: 0; font-size: 14px; color: var(--ink); }

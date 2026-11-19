@@ -489,7 +489,8 @@
           "connection": "Verbindung",
           "script": "JavaScript",
           "mapping": "Data Mapping",
-          "finish": "Fertigstellen"
+          "finish": "Fertigstellen",
+          "schedule": "Zeitplan"
         },
         "typeTitle": "Welche Datenquelle möchtest du anlegen?",
         "typeHint": "Wähle den Quellentyp. Die weiteren Schritte passen sich dem Typ an – Verbindung, Skript und Mapping sind für alle Typen identisch.",
@@ -507,9 +508,30 @@
         "reviewCube": "Ziel-Cube",
         "reviewMapping": "Mapping-Zeilen",
         "create": "Datenquelle anlegen",
-        "creating": "Wird angelegt…"
+        "creating": "Wird angelegt…",
+        "scheduleTitle": "Import-Zeitplan",
+        "scheduleHint": "Wie oft sollen die Daten dieser Quelle importiert werden?",
+        "reviewSchedule": "Import"
       },
-      "created": "Datenquelle „{name}“ angelegt."
+      "created": "Datenquelle „{name}“ angelegt.",
+      "schedule": {
+        "title": "Import-Zeitplan",
+        "modes": {
+          "hourly": "Einmal in der Stunde",
+          "daily": "Einmal am Tag",
+          "manual": "Nur manuell",
+          "cron": "Cron"
+        },
+        "timeLabel": "Uhrzeit",
+        "cronLabel": "Cron-Ausdruck",
+        "cronHint": "5 Felder, z. B. „0 8 * * *“ (täglich 08:00) oder „*/15 * * * *“ (alle 15 Minuten).",
+        "hints": {
+          "hourly": "Die Quelle wird jede volle Stunde importiert.",
+          "daily": "Die Quelle wird einmal am Tag zur angegebenen Uhrzeit importiert.",
+          "manual": "Die Quelle wird nur importiert, wenn du sie manuell anstößt.",
+          "cron": "Die Quelle wird nach dem Cron-Ausdruck importiert (Minute Stunde Tag Monat Wochentag)."
+        }
+      }
     }
   }
 }

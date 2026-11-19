@@ -489,7 +489,8 @@
           "connection": "Connection",
           "script": "JavaScript",
           "mapping": "Data mapping",
-          "finish": "Finish"
+          "finish": "Finish",
+          "schedule": "Schedule"
         },
         "typeTitle": "Which data source do you want to add?",
         "typeHint": "Pick the source type. The remaining steps adapt to it – connection, script and mapping are identical for all types.",
@@ -507,9 +508,30 @@
         "reviewCube": "Target cube",
         "reviewMapping": "Mapping rows",
         "create": "Create data source",
-        "creating": "Creating…"
+        "creating": "Creating…",
+        "scheduleTitle": "Import schedule",
+        "scheduleHint": "How often should this source be imported?",
+        "reviewSchedule": "Import"
       },
-      "created": "Data source \"{name}\" created."
+      "created": "Data source \"{name}\" created.",
+      "schedule": {
+        "title": "Import schedule",
+        "modes": {
+          "hourly": "Every hour",
+          "daily": "Once a day",
+          "manual": "Manual only",
+          "cron": "Cron"
+        },
+        "timeLabel": "Time",
+        "cronLabel": "Cron expression",
+        "cronHint": "5 fields, e.g. “0 8 * * *” (daily 08:00) or “*/15 * * * *” (every 15 minutes).",
+        "hints": {
+          "hourly": "The source is imported every full hour.",
+          "daily": "The source is imported once a day at the given time.",
+          "manual": "The source is only imported when you trigger it manually.",
+          "cron": "The source is imported according to the cron expression (minute hour day month weekday)."
+        }
+      }
     }
   }
 }
