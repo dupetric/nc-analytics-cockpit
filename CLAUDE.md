@@ -58,19 +58,23 @@ Git is not set up yet.
 
 ### Teams and access
 
-- There are exactly two teams: `basic` and `technical` (`src/lib/teams.ts`). The dashboard
-  shows a scope (`?team=technical|basic|both`). Someone with access to both teams gets a
-  team switch (Technical, Basic, Beide). The default is the team the person leads in TiDi
+- The dashboard operates on the two seeded cockpit teams `basic` and `technical`
+  (`src/lib/teams.ts`); the full team hierarchy (parent teams + subteams) lives in the
+  `teams` table (`key`, `name`, `parent_id`). The dashboard shows a scope
+  (`?team=technical|basic|both`). Someone with access to both teams gets a team switch
+  (Technical, Basic, Beide). The default is the team the person leads in TiDi
   (matched by email, `leadTeamOf`), else their first team. Allowed scopes come from
-  `allowedScopes(user.teams)`, checked on the server in the page and in `/api/ask`.
+  `allowedScopes(user)`, checked on the server in the page and in `/api/ask`.
 - "Beide" adds up the two teams' numbers. That is correct because Basic and Technical
   serve nearly disjoint Tickets (checked 2026-11-11: 1 of about 1,000 open Tickets in
   both). Team counts of other TiDi teams overlap heavily, so never add up arbitrary teams.
 - TiDi's own dashboard counts all Queues (`/dashboard`), so it shows more Tickets than one
   team or both cockpit teams together.
-- Access comes only from AD group membership in the OIDC token
-  (`AUTH_GROUP_BASIC`, `AUTH_GROUP_TECHNICAL`, `AUTH_GROUP_ALL`). The mapping lives in
-  `teamsFromClaims` in `src/lib/oidc.ts`. Nobody without at least one team gets a session.
+- With OIDC, access comes only from AD group membership
+  (`AUTH_GROUP_BASIC`, `AUTH_GROUP_TECHNICAL`, `AUTH_GROUP_ALL`, optional `AUTH_GROUP_ADMIN`).
+  The mapping lives in `teamsFromClaims` / `membershipsFromClaims` / `roleFromClaims` in
+  `src/lib/oidc.ts`. With the local login, memberships come from the `user_teams` table.
+  Nobody without at least one team (except `admin`) gets a session.
 - ADFS sends one group as a string and several as an array. Group names are compared
   case-insensitively. The claim name is configurable (`OIDC_GROUPS_CLAIM`).
 
@@ -82,13 +86,71 @@ Git is not set up yet.
 - Every API route that takes a `team` must also check `user.teams.includes(team)`.
 - Session: HS256-signed JWT in the httpOnly cookie `cockpit_session`, SameSite=Lax,
   `Secure` when `APP_URL` is https, valid 8 hours. Keep the cookie small: no ID token,
-  no group list, only `sub`, `name`, `email`, `teams`.
-- Login round trip: state, nonce and PKCE verifier in the signed cookie `cockpit_login`
-  (10 minutes). Post-login targets go through `safeReturnTo` (relative paths only).
+  no group list, only `sub`, `name`, `email`, `teams`, `role`, `memberships`, `db`.
+- DB-backed (local) sessions carry `db: true`; `getUser()` then reloads role, teams,
+  memberships and the active flag from the DB on **every** request (`refreshLocalUser`),
+  so role/team/activity changes and deactivation take effect immediately. OIDC tokens
+  (no DB row) keep their claims. `updateUser` validates before writing – a 400 never
+  partially mutates (no role/membership change is applied on a rejected request).
+- OIDC login round trip (state, nonce, PKCE verifier in the signed `cockpit_login` cookie,
+  10 minutes) applies to `AUTH_MODE=oidc` only. Post-login targets always go through
+  `safeReturnTo` (relative paths only).
 - The callback URL is rebuilt from `APP_URL`, never from the request host, because the
   app runs behind a proxy.
 - Logout is POST only and also ends the ADFS session (`OIDC_END_SESSION`).
-- `AUTH_MODE=dev` skips login and must stay refused when `NODE_ENV=production`.
+- `AUTH_MODE` is `oidc` | `local` | `dev`. `AUTH_MODE=dev` skips login and must stay
+  refused when `NODE_ENV=production`. `AUTH_MODE=local` requires `DATABASE_URL` and ships
+  the login page at `/login` (`POST /api/auth/login/local`).
+- **Local login (Issue #2):** users live in the `users` table (`username`,
+  `password_hash` as bcrypt via bcryptjs, `is_active`). Passwords are never stored in
+  plain text and never logged. `verifyLocalCredentials` in `src/lib/local-auth.ts` checks
+  the password and enforces an in-memory brute-force lockout (5 fails → 5 min), per
+  `ip|username`. Users are managed with `npm run users -- add|passwd|list|rm` (no UI yet,
+  that is Issue #7).
+
+### Rollen (Issue #2, Epic "Rollen")
+
+- Roles in `src/lib/roles.ts`: `employee`, `teamlead`, `head_of`, `report_editor`, `admin`
+  (`ROLE_LABEL` has the German names). `role` is part of every `User`/session and is read
+  back with `isRole` (invalid values degrade to `employee`).
+- **`admin` is global:** an admin needs **no** team membership and can see the whole
+  system (`allowedScopes` returns all scopes). Every other user **must** belong to at
+  least one team.
+- **Per-team roles:** a user's role is per team membership (DB: `user_teams`, columns
+  `team_id` + `role`; `TEAM_ROLES` excludes `admin`). The session carries `memberships:
+  { team, role }[]`; `roleInTeam(user, team)` resolves the role for a team and
+  `canSeePerPersonIn(user, teams)` combines it per scope. A user can have different
+  roles in different teams.
+- **No auto-granting anymore:** `head_of` does **not** automatically get all teams –
+  only `admin` does. Teams are explicit memberships.
+- Per-person data ("Teamstatistik" per member) is gated on the resolved per-team role –
+  `employee`/`report_editor` must never see person-by-person tables. Enforced where the
+  data is rendered (`TeamStats`) and must not be bypassed by another section.
+- **Teams hierarchy:** `teams` table (columns `key`, `name`, `parent_id`) models parent
+  teams and subteams generically; seeded: `support` (Kundensupport) with `basic` and
+  `technical` as children. The dashboard scopes still operate on the two seeded leaves;
+  subteams of other parents have no dedicated dashboard view yet.
+- Access comes from `user.teams`/memberships (`allowedScopes(user)`; admin → all). A
+  non-admin without a (cockpit) team gets no session.
+- OIDC users get their global role from AD groups (`roleFromClaims`; admin via
+  `AUTH_GROUP_ADMIN`) and their per-team memberships from `membershipsFromClaims`
+  (`AUTH_GROUP_ALL` → head_of for both teams, `AUTH_GROUP_BASIC`/`TECHNICAL` → teamlead).
+  Local users from `users.role` + `user_teams`. No role or team is ever taken from a
+
+### Einstellungen / Admin-UI (Issue #7)
+
+- Seite `/settings`, nur für `admin` (der Server checkt `getUser()` + `isAdmin(user.role)`;
+  non-admin sieht "Kein Zugriff"). Zielgruppe Sidebar-Nav im Stil von Shiryo
+  (`src/components/settings/`): Benutzer + Teams funktional, Audit/KI/Backup/
+  Benachrichtigungen/Grundeinstellungen sind als Platzhalter markiert.
+- API unter `/api/admin/*` – jede Route prüft admin selbst. Validierung (im
+  `src/lib/admin.ts`): non-admin braucht ≥ 1 Teammitgliedschaft, `admin` ist nie eine
+  Team-Rolle, Team-Keys `/^[a-z0-9][a-z0-9_-]*/`, keine Zyklen beim Umhängen, kein Löschen
+  von Teams mit Subteams oder Mitgliedern.
+- Die IDs aus pg (`bigint`) kommen als Strings – im Code und an der API-Grenze immer
+  `Number(...)` verwenden (z. B. bei `RETURNING id` und beim `find` gegen
+  `listTeams()/listUsers()`).
+  client request.
 
 ### TiDi access
 
@@ -224,6 +286,61 @@ Git is not set up yet.
   screen width. Never cap the content column (`<main>`) or an inner section with `max-width`;
   there is no left/right centre column. On wide screens the sections stretch to fill the width.
   This applies to every new or changed screen too. (Issue #1.)
+
+### Design-Guidelines (verbindlich – übernommen aus shiryo `/dev`, `frontend/public/dev/index.html` #design / #components)
+
+These rules **must** be followed for every UI change, new screen and new component. They adopt
+the shiryo design system onto the cockpit tokens – never use shiryo hex values, always the
+cockpit CSS variables (dark/light via `globals.css`, every new color in both blocks).
+
+**Prinzipien / Principles**
+- Hierarchie über Fläche + Farbe: Seiten-Hintergrund → erhabene Fläche (Cards) → Border;
+  primary (`--link`) für Aktionen/Betontes, accent (`--accent`) für Hervorhebungen/Hover,
+  danger (`--bad`) für Destruktives, muted (`--ink-2`/`--ink-3`) für Sekundärtext.
+- Einheitliche Interaktions-Zustände (hover, focus, active, disabled, loading, empty,
+  error/success) auf jeder Fläche.
+- Full width überall (siehe Regel oben); Settings-Shell = gruppierte linke Sidebar mit
+  Hash-Deep-Links (`#section`) + Abschnitts-Head, Inhalt als gestapelte Cards.
+- Ein Editor-/Bedien-Konzept; gleiche Oberflächen-Bausteine überall.
+
+**Token-Mapping (Cockpit → shiryo)**
+- page bg `--bg` · surface/Cards `--panel` · border `--line` · text `--ink` ·
+  muted `--ink-2`/`--ink-3` · primary `--link` (Text darauf `--on-link`) ·
+  accent `--accent` · danger `--bad` · success `--good` · Hover-Flächen `--surface-2`.
+
+**Komponenten / Components**
+- Buttons: Basis `.btn`; `.btn.primary` (primary bg, `--on-link`-Text), `.btn.small`,
+  `.btn.danger` (`--bad`); Icon-Buttons rund mit Border; Back-/Muted-Links (`.linkbtn`).
+- Inputs/Selects/Textareas: `--panel`-Fläche, 1px `--line`, Radius, `font: inherit`;
+  Fokus = `--link`-Border + dezenter Ring; disabled senkt Opacity.
+- Tabellen: 1px Borders, Kopf auf `--surface-2`, kompaktes Padding; für Listen/Audit.
+- Chips/Pills/Badges: radius 999px; Rollen-Badge, Label-Pills, Filter-Chips (aktiv =
+  `--link`-Border + `--link`-Text + semibold), Toggle-Chips (an = hervorgehoben).
+- Cards: `--panel`, 1px `--line`, Radius 14px, weicher Schatten (`--shadow`), Padding
+  ≈ 14–20px. Accordions für gruppierte Inhalte; Dialoge = Overlay + zentrierte Card.
+- Zustände: empty muted; loading „…“; error `--bad`; success `--good`; disabled senkt
+  Opacity und blockiert Klicks.
+
+**Harte Bedien-Regeln (Hard control rules, wie shiryo)**
+- Booleans in **Settings**-Oberflächen sind immer ein **Switch** (an/aus), nie eine
+  einfache Checkbox-Zeile. (Checkboxen bleiben für Filter/Tabellen ok.)
+- Multi-Select-Listen in Settings (Rollen, Team-Mitgliedschaften, Sichtbarkeit) nutzen
+  **Toggle-Chips** (`.chip.on`), kein natives Multi-Select.
+- Radio-Paare bleiben nativ.
+
+**Dashboard**
+- Tile-Board ist ein CSS-Grid; Tiles sind Surface-Cards mit Radius + weichem Schatten;
+  im Editier-Modus gestrichelter Border (accent). Feed-Zeilen kompakt; Listen werden so
+  gedeckelt, dass die letzte Zeile nie abgeschnitten wird.
+
+**Mobile / Responsive**
+- Jede Seite funktioniert am Telefon (16px Seiten-Gutter, kein horizontaler Scroll);
+  Settings-Shell stapelt unter ~900px (Nav über Inhalt); Touch-Ziele groß genug.
+
+**Umsetzung**
+- Controls sind global in `globals.css` definiert (single source). Komponenten dürfen das
+  Look der Controls nicht gescoped umdefinieren – nur Abstand/Größe über die globale Klasse.
+- Konsistente `:focus-visible`-Ringe; `prefers-reduced-motion` respektieren (global).
 - Every screen must work on a phone (16px side gutter, no horizontal page scroll) and on
   a desktop. Below 760px the side nav becomes a wrapping top bar.
 - Page order: greeting with filters, question field with suggestion chips, then the

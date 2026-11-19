@@ -2,7 +2,6 @@
 
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
-import { pillStyle, useSlidingPill } from "./motion";
 
 const SECTIONS = [
   { id: "lage", label: "Überblick" },
@@ -22,14 +21,12 @@ function flash(target: HTMLElement | null) {
   window.setTimeout(() => el.classList.remove("flash"), 900);
 }
 
-export function Nav() {
+export function Nav({ isAdmin = false }: { isAdmin?: boolean }) {
   const [active, setActive] = useState("lage");
   const navRef = useRef<HTMLElement>(null);
-  const linksRef = useRef<HTMLDivElement>(null);
   // While a menu click scrolls the page, keep the clicked entry highlighted
   // instead of flickering through every section on the way.
   const locked = useRef<string | null>(null);
-  const pill = useSlidingPill(linksRef, active);
 
   // Active = last section whose top has scrolled past the reading line (below the mobile top nav);
   // at the very bottom the last section wins even if it is short.
@@ -104,26 +101,40 @@ export function Nav() {
           <small>Cockpit</small>
         </div>
       </div>
-      <div className="navlinks" ref={linksRef}>
-        {pill && <span className="pill" aria-hidden="true" style={pillStyle(pill)} />}
+      <div className="nav-group">
+        <div className="nav-group-label">Dashboard</div>
         {SECTIONS.map((s) => (
           <a
             key={s.id}
+            className={`nav-item${active === s.id ? " active" : ""}`}
             href={`#${s.id}`}
-            data-active={active === s.id}
             aria-current={active === s.id ? "location" : undefined}
             onClick={() => go(s.id)}
           >
             {s.label}
           </a>
         ))}
-        <Link className="navto" href="/reports">
+        <Link className="nav-item navto" href="/reports">
           Reports
         </Link>
       </div>
       <div className="navfoot">
-        <form method="post" action="/api/auth/logout">
-          <button className="linkbtn" type="submit">
+        {isAdmin && (
+          <a className="navfoot-item" href="/settings">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <circle cx="12" cy="12" r="3" />
+              <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.01a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51h.01a1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.01a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z" />
+            </svg>
+            Einstellungen
+          </a>
+        )}
+        <form className="navfoot-form" method="post" action="/api/auth/logout">
+          <button className="navfoot-item" type="submit">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
+              <polyline points="16 17 21 12 16 7" />
+              <line x1="21" y1="12" x2="9" y2="12" />
+            </svg>
             Abmelden
           </button>
         </form>

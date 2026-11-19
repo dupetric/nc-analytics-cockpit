@@ -1,16 +1,31 @@
 import { SignJWT, jwtVerify, type JWTPayload } from "jose";
 import { getConfig } from "./config";
-import { isTeam, type Team } from "./teams";
+import { isRole, type Role } from "./roles";
+import { isTeam, TEAMS, type Team } from "./teams";
 
 export const SESSION_COOKIE = "cockpit_session";
 export const LOGIN_COOKIE = "cockpit_login";
 export const SESSION_HOURS = 8;
 
+/** A team membership with its role (per-team roles, Issue #2). */
+export type Membership = { team: string; role: Role };
+
 export type User = {
   sub: string;
   name: string;
   email?: string;
+  /** Global role. `admin` needs no team membership and sees the whole system. */
+  role: Role;
+  /** Role per team membership. Empty for admins. */
+  memberships: Membership[];
+  /** Cockpit teams the user belongs to (admin: all cockpit teams). */
   teams: Team[];
+  /**
+   * `true` for local-login sessions that are backed by the `users` table.
+   * gettUser() then reloads role/teams/memberships from the DB on every request,
+   * so role/team/active changes and deactivation take effect immediately.
+   */
+  db?: boolean;
 };
 
 function key(): Uint8Array {
@@ -40,16 +55,29 @@ export function createSessionToken(user: User): Promise<string> {
   return sign({ ...user }, "session", `${SESSION_HOURS}h`);
 }
 
+function unique<T>(items: T[]): T[] {
+  return [...new Set(items)];
+}
+
 export async function readSessionToken(token: string | undefined): Promise<User | null> {
   const p = await verify(token, "session");
   if (!p || typeof p.sub !== "string" || typeof p.name !== "string" || !Array.isArray(p.teams)) return null;
-  const teams = p.teams.filter(isTeam);
-  if (teams.length === 0) return null;
+  const role = isRole(p.role) ? p.role : "employee";
+  const teams = unique((p.teams as unknown[]).filter(isTeam));
+  const memberships = (Array.isArray(p.memberships) ? p.memberships : []).flatMap((m) => {
+    const r = m as Partial<Membership>;
+    return typeof r?.team === "string" && r.team && isRole(r.role) ? [{ team: r.team, role: r.role }] : [];
+  });
+  // Everyone except admin must belong to at least one (cockpit) team.
+  if (role !== "admin" && teams.length === 0) return null;
   return {
     sub: p.sub,
     name: p.name,
     email: typeof p.email === "string" ? p.email : undefined,
-    teams,
+    teams: teams.length ? teams : [...TEAMS],
+    role,
+    memberships,
+    db: p.db === true,
   };
 }
 

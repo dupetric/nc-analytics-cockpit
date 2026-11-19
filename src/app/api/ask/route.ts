@@ -36,7 +36,7 @@ export async function POST(req: NextRequest) {
   if (!parsed.success) return NextResponse.json({ error: "Ungültige Anfrage" }, { status: 400 });
   const input = parsed.data;
 
-  if (!allowedScopes(user.teams).includes(input.team)) {
+  if (!allowedScopes(user).includes(input.team)) {
     return NextResponse.json({ error: "Kein Zugriff auf dieses Team" }, { status: 403 });
   }
   if (rateLimited(user.sub)) {
