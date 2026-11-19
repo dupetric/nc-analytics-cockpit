@@ -67,35 +67,49 @@ function groupOf(section: Section): string | null {
 
 export function SettingsPage({ brandName, brandRepoUrl }: { brandName?: string; brandRepoUrl?: string }) {
   const t = useTranslations("settings");
-  const [active, setActive] = useState<Section>(() =>
-    typeof window !== "undefined" ? sectionFromHash(window.location.hash) : "overview",
-  );
+  const [tab, setTab] = useState<"user" | "admin">("admin");
+  const [active, setActive] = useState<Section>("overview");
   const [open, setOpen] = useState<Record<string, boolean>>({ usersTeams: true });
-  const [userSetting, setUserSetting] = useState<"language">("language");
 
   useEffect(() => {
     const sync = () => {
-      const next = sectionFromHash(window.location.hash);
-      setActive(next);
-      const g = groupOf(next);
-      if (g) setOpen((o) => ({ ...o, [g]: true }));
+      const v = window.location.hash.replace(/^#/, "");
+      if (v === "user") setTab("user");
+      else {
+        setTab("admin");
+        const next = sectionFromHash(v);
+        setActive(next);
+        const g = groupOf(next);
+        if (g) setOpen((o) => ({ ...o, [g]: true }));
+      }
     };
+    sync();
     window.addEventListener("hashchange", sync);
     return () => window.removeEventListener("hashchange", sync);
   }, []);
 
-  const select = (id: Section) => {
-    const g = groupOf(id);
+  const selectUser = () => {
+    setTab("user");
+    window.location.hash = "user";
+  };
+
+  const selectAdmin = (id?: Section) => {
+    setTab("admin");
+    const target = id ?? "overview";
+    setActive(target);
+    const g = groupOf(target);
     if (g) setOpen((o) => ({ ...o, [g]: true }));
-    window.location.hash = id;
-    setActive(id);
+    window.location.hash = target;
   };
 
   const toggle = (label: string) => setOpen((o) => ({ ...o, [label]: !o[label] }));
 
-  // Linke Menüleiste (gruppiert) – bleibt bestehen.
-  const nav: { label: string; items: NavItem[] }[] = [
-    { label: t("groups.start"), items: [{ id: "overview", label: t("sections.overview") }] },
+  // Linke Menüleiste: oben Benutzer-/Admin-Einstellungen, darunter gruppierte Admin-Nav.
+  const groups: { label: string; items: NavItem[] }[] = [
+    {
+      label: t("groups.start"),
+      items: [{ id: "overview", label: t("sections.overview") }],
+    },
     {
       label: t("groups.admin"),
       items: [
@@ -156,70 +170,57 @@ export function SettingsPage({ brandName, brandRepoUrl }: { brandName?: string; 
   return (
     <div className="settings-page">
       <aside className="settings-nav">
-        {nav.map((g) => (
-          <div key={g.label} className="nav-group">
-            <div className="nav-group-label">{g.label}</div>
-            {g.items.map((item) =>
-              isSubgroup(item) ? (
-                <div key={item.label}>
-                  <button
-                    type="button"
-                    className={`nav-item submenu${item.children.some((c) => c.id === active) ? " active" : ""}`}
-                    onClick={() => toggle(item.label)}
-                    aria-expanded={!!open[item.label]}
-                  >
-                    <span>{item.label}</span>
-                    <span className={`chevron${open[item.label] ? " open" : ""}`}>⌄</span>
+        <div className="nav-group">
+          <div className="nav-group-label">{t("title")}</div>
+          <button type="button" className={`nav-item${tab === "user" ? " active" : ""}`} onClick={selectUser}>
+            {t("userSettingsTitle")}
+          </button>
+          <button type="button" className={`nav-item${tab === "admin" ? " active" : ""}`} onClick={() => selectAdmin()}>
+            {t("adminSettingsTitle")}
+          </button>
+        </div>
+
+        {tab === "admin" &&
+          groups.map((g) => (
+            <div key={g.label} className="nav-group">
+              <div className="nav-group-label">{g.label}</div>
+              {g.items.map((item) =>
+                isSubgroup(item) ? (
+                  <div key={item.label}>
+                    <button
+                      type="button"
+                      className={`nav-item submenu${item.children.some((c) => c.id === active) ? " active" : ""}`}
+                      onClick={() => toggle(item.label)}
+                      aria-expanded={!!open[item.label]}
+                    >
+                      <span>{item.label}</span>
+                      <span className={`chevron${open[item.label] ? " open" : ""}`}>⌄</span>
+                    </button>
+                    {open[item.label] && (
+                      <div className="nav-sub">
+                        {item.children.map((leaf) => (
+                          <button key={leaf.id} type="button" className={`nav-item sub${active === leaf.id ? " active" : ""}`} onClick={() => selectAdmin(leaf.id)}>
+                            {leaf.label}
+                          </button>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                ) : (
+                  <button key={item.id} type="button" className={`nav-item${active === item.id ? " active" : ""}`} onClick={() => selectAdmin(item.id)}>
+                    {item.label}
                   </button>
-                  {open[item.label] && (
-                    <div className="nav-sub">
-                      {item.children.map((leaf) => (
-                        <button
-                          key={leaf.id}
-                          type="button"
-                          className={`nav-item sub${active === leaf.id ? " active" : ""}`}
-                          onClick={() => select(leaf.id)}
-                        >
-                          {leaf.label}
-                        </button>
-                      ))}
-                    </div>
-                  )}
-                </div>
-              ) : (
-                <button
-                  key={item.id}
-                  type="button"
-                  className={`nav-item${active === item.id ? " active" : ""}`}
-                  onClick={() => select(item.id)}
-                >
-                  {item.label}
-                </button>
-              ),
-            )}
-          </div>
-        ))}
+                ),
+              )}
+            </div>
+          ))}
       </aside>
 
       <main className="settings-main">
-        {/* Benutzer-Einstellungen oben – nur hier die Sprachauswahl */}
-        <div className="settings-block" style={{ marginBottom: 18 }}>
-          <h2 className="settings-block-title">{t("userSettingsTitle")}</h2>
-          <select
-            className="select settings-chooser"
-            value={userSetting}
-            onChange={(e) => setUserSetting(e.target.value as "language")}
-            aria-label={t("user.searchLabel")}
-          >
-            <option value="language">{t("user.language")}</option>
-          </select>
-          {userSetting === "language" && <UserSettingsSection />}
-        </div>
-
         <div className="section-head">
-          <h2>{sectionTitle}</h2>
+          <h2>{tab === "user" ? t("user.language") : sectionTitle}</h2>
         </div>
-        {renderSection()}
+        {tab === "user" ? <UserSettingsSection /> : renderSection()}
       </main>
     </div>
   );
