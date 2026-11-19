@@ -22,6 +22,8 @@ async function fetchJson<T>(url: string, init?: RequestInit): Promise<T> {
 
 export function BasicSettingsSection() {
   const [form, setForm] = useState<Brand>(EMPTY);
+  // Repo-URL wird nicht über die UI gepflegt, sondern bleibt Env-gesetzt (BRAND_REPO_URL).
+  const [repoUrl, setRepoUrl] = useState<string | undefined>(undefined);
   const [loaded, setLoaded] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -33,6 +35,7 @@ export function BasicSettingsSection() {
     fetchJson<Brand>("/api/admin/settings/brand")
       .then((b) => {
         setForm({ ...EMPTY, ...b });
+        setRepoUrl(b.repoUrl);
         setLoaded(true);
       })
       .catch((e) => setError(e instanceof Error ? e.message : String(e)));
@@ -45,9 +48,10 @@ export function BasicSettingsSection() {
     try {
       const saved = await fetchJson<Brand>("/api/admin/settings/brand", {
         method: "PUT",
-        body: JSON.stringify(form),
+        body: JSON.stringify({ ...form, repoUrl }), // repoUrl unverändert (Env)
       });
       setForm({ ...EMPTY, ...saved });
+      setRepoUrl(saved.repoUrl);
       setSuccess("Marken-Identity gespeichert – gilt nach dem Neuladen im ganzen Cockpit.");
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
@@ -64,8 +68,9 @@ export function BasicSettingsSection() {
       <div className="admin-card">
         <div className="card-title">Marken-Identity (Whitelabel)</div>
         <p className="hint-text">
-          Diese Werte erscheinen als App-Name, Untertitel, Beschreibung, Logo/Favicon und (optional)
-          als Repo-/Issue-Link. Sie überschreiben die Env-Defaults (<code>BRAND_*</code>).
+          Diese Werte erscheinen als App-Name, Untertitel, Beschreibung und Logo/Favicon. Sie
+          überschreiben die Env-Defaults (<code>BRAND_*</code>); der Repo-/Issue-Link wird weiterhin
+          über <code>BRAND_REPO_URL</code> gesetzt.
         </p>
 
         <div style={{ display: "flex", flexDirection: "column", gap: 12, maxWidth: 480 }}>
@@ -88,16 +93,6 @@ export function BasicSettingsSection() {
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img src={form.logo || "/logo.svg"} alt="" style={{ width: 36, height: 36, borderRadius: 8 }} />
             </div>
-          </div>
-          <div className="field-row">
-            <label className="field-label">Repo-/Quellcode-URL (leer = keine Links)</label>
-            <input
-              className="field-input"
-              type="url"
-              value={form.repoUrl ?? ""}
-              onChange={(e) => set("repoUrl", e.target.value)}
-              placeholder="https://…"
-            />
           </div>
           <div className="field-actions">
             <button type="button" className="btn primary" disabled={busy || !loaded || !form.name.trim()} onClick={save}>
