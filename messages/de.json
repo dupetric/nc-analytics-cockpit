@@ -1,0 +1,421 @@
+{
+  "common": {
+    "loading": "Lädt …",
+    "error": "Fehler",
+    "save": "Speichern",
+    "cancel": "Abbrechen",
+    "delete": "Löschen",
+    "remove": "Entfernen",
+    "reset": "Zurücksetzen",
+    "close": "Schließen",
+    "saved": "Gespeichert",
+    "enabled": "Aktiv",
+    "disabled": "Inaktiv",
+    "back": "Zurück",
+    "add": "Hinzufügen",
+    "password": "Passwort",
+    "name": "Name",
+    "scopes": "Scopes",
+    "created": "Erstellt",
+    "expires": "Läuft ab",
+    "lastUsed": "Zuletzt genutzt",
+    "revoked": "widerrufen",
+    "warn": "Warnung",
+    "unknown": "Unbekannt"
+  },
+  "nav": {
+    "group": "Dashboard",
+    "sections": {
+      "lage": "Überblick",
+      "handlung": "Handlungsbedarf",
+      "fluss": "Ticketfluss",
+      "team": "Teamstatistik"
+    },
+    "reports": "Reports",
+    "settings": "Einstellungen",
+    "logout": "Abmelden",
+    "language": "Sprache"
+  },
+  "auth": {
+    "login": {
+      "title": "Anmelden",
+      "username": "Benutzername",
+      "password": "Passwort",
+      "submit": "Anmelden",
+      "invalid": "Benutzername oder Passwort ist falsch. Versuche es erneut."
+    },
+    "logoutTitle": "Abgemeldet",
+    "logoutText": "Du hast dich von der Anwendung abgemeldet.",
+    "loginFailedTitle": "Anmeldung fehlgeschlagen",
+    "loginFailedText": "Die Anmeldung über das Firmenkonto hat nicht geklappt. Bitte versuche es erneut.",
+    "deniedTitle": "Kein Zugriff",
+    "deniedText": "Die Anwendung ist nur für ausgewählte Teamleads im Kundensupport freigegeben. Wenn du Zugriff brauchst, wende dich an die Supportleitung.",
+    "backToDashboard": "Zurück zur Übersicht",
+    "retry": "Erneut anmelden"
+  },
+  "dashboard": {
+    "greeting": {
+      "morning": "Guten Morgen",
+      "day": "Guten Tag",
+      "evening": "Guten Abend"
+    },
+    "scope": {
+      "technical": "Team Technical",
+      "basic": "Team Basic",
+      "both": "Team Basic und Team Technical",
+      "all": "Alle Teams"
+    },
+    "range": {
+      "day": "Letzter Werktag",
+      "7d": "7 Tage",
+      "30d": "30 Tage"
+    },
+    "actions": {
+      "title": "Handlungsbedarf",
+      "subtitle": "Automatisch erkannt, sortiert nach Dringlichkeit – jede Meldung mit direktem Einstieg",
+      "empty": "Aktuell nichts Auffälliges.",
+      "severity": {
+        "good": "positiv",
+        "bad": "dringend",
+        "watch": "beobachten"
+      },
+      "followUp": "Nachfragen"
+    },
+    "kpis": {
+      "today": "Heute",
+      "week": "7 Tage",
+      "month": "30 Tage"
+    },
+    "queues": {
+      "title": "Offene Tickets nach Queue",
+      "subtitle": "Bestand und Alter – wo der Rückstau tatsächlich liegt",
+      "empty": "Keine offenen Tickets in dieser Queue.",
+      "channel": "Eingang nach Kanal (letzter Werktag): {channels}",
+      "legend": {
+        "under24": "< 24 h",
+        "24to48": "24–48 h",
+        "over48": "> 48 h"
+      },
+      "aria": "{under} unter 24 h, {middle} 24–48 h, {over} über 48 h"
+    },
+    "teamStats": {
+      "title": "Teamstatistik",
+      "membersHint": "aktuelle Mitglieder. Beantwortet, Geschlossen und Reopen-Quote im gewählten Zeitraum; offene und wartende Tickets jetzt. Klick auf einen Namen fragt das Cockpit nach der Entwicklung.",
+      "noPerPerson": "Personenbezogene Auswertungen siehst du nicht – sie sind nur für Teamleads und höher. Von dir selbst werden Werte nur zusammengefasst angezeigt.",
+      "teamsHint": "Alle Teams im Vergleich, in Klammern die Mitgliederzahl. Keine Daten zu einzelnen Personen. Die Teams bedienen teils dieselben Queues, deshalb nicht zusammenzählen.",
+      "column": {
+        "member": "Mitarbeiter",
+        "team": "Team",
+        "status": "Status",
+        "open": "Offen jetzt",
+        "waiting": "Wartend",
+        "answered": "Beantwortet",
+        "closed": "Geschlossen",
+        "reopen": "Reopen"
+      },
+      "status": {
+        "online": "online",
+        "paused": "Pause",
+        "offline": "offline"
+      },
+      "empty": "Keine Mitglieder gefunden."
+    },
+    "weekly": {
+      "title": "Wochenfluss",
+      "incoming": "Eingang"
+    },
+    "ai": {
+      "title": "KI-Antworten",
+      "hint": "Gezählt werden die Antworten der aktuellen Mitglieder. Wer das Team verlassen hat, ist nicht enthalten.",
+      "ready": "wie generiert",
+      "edited": "leicht angepasst",
+      "prompted": "neu promptiert",
+      "posts": "Antworten"
+    },
+    "unavailable": "Die Datenquelle ist gerade nicht erreichbar. Bitte die Seite in ein paar Minuten neu laden.",
+    "cockpit": {
+      "teamAria": "Team",
+      "rangeAria": "Zeitraum",
+      "queueAria": "Queue",
+      "allQueues": "Alle Queues",
+      "noReportTitle": "Noch kein Report vorhanden",
+      "noReportText": "Für dieses Team wurde noch kein Tagesreport erzeugt. Er entsteht automatisch über den geplanten Job – Fragen im Feld oben funktionieren trotzdem.",
+      "situation": "Aktuelle Lage",
+      "liveAt": "Live · Stand {time} Uhr",
+      "tidiDown": "Datenquelle nicht erreichbar",
+      "tidiDownTitle": "Datenquelle ist gerade nicht erreichbar",
+      "tidiDownText": "Die aktuelle Lage konnte nicht geladen werden. Bitte die Seite in ein paar Minuten neu laden.",
+      "sample": "Beispieldaten",
+      "dataAsOf": "Datenstand {data} · erstellt {generated}",
+      "aiNote": "Gezählt werden die Antworten der aktuellen Mitglieder von {scopeLabel}. Wer das Team verlassen hat, ist nicht enthalten.",
+      "aiNoteAll": "Gezählt werden die Antworten aller Teams – dieselben Zahlen wie im Dashboard."
+    }
+  },
+  "ask": {
+    "placeholder": "Frag das Cockpit …",
+    "send": "Fragen",
+    "thinking": "Denkt nach …",
+    "maxReached": "Zu viele Fragen – bitte in ein paar Minuten erneut versuchen.",
+    "failNoKey": "Die KI ist nicht konfiguriert.",
+    "failGeneric": "Die Frage konnte nicht beantwortet werden. Bitte versuche es erneut.",
+    "suggestions": "Vorschläge"
+  },
+  "settings": {
+    "title": "Einstellungen",
+    "userSettingsTitle": "Benutzer-Einstellungen",
+    "adminSettingsTitle": "Administration",
+    "user": {
+      "userPlaceholder": "Benutzer-Einstellung…",
+      "searchLabel": "Benutzer-Einstellungen",
+      "language": "Sprache",
+      "languageHint": "Wähle hier die Anzeigesprache für das Cockpit."
+    },
+    "noAccess": {
+      "title": "Kein Zugriff",
+      "text": "Die Einstellungen sind nur für Admin-Benutzer*innen freigegeben."
+    },
+    "groups": {
+      "start": "Start",
+      "admin": "Verwaltung",
+      "system": "System",
+      "appearance": "Darstellung",
+      "intelligence": "Intelligenz",
+      "data": "Daten",
+      "about": "Über"
+    },
+    "sections": {
+      "overview": "Übersicht",
+      "basics": "Grundeinstellungen",
+      "usersTeams": "Benutzer & Teams",
+      "users": "Benutzer",
+      "teams": "Teams",
+      "tokens": "Zugriffstokens",
+      "audit": "Audit-Log",
+      "retention": "Aufbewahrung",
+      "notifications": "Benachrichtigungen",
+      "search": "Suche",
+      "automations": "Automatisierungen",
+      "theme": "Design",
+      "ai": "KI-Einstellungen",
+      "backupExport": "Backup Export",
+      "backupImport": "Backup Import",
+      "aboutSection": "Über",
+      "dev": "Entwicklerinformationen"
+    },
+    "backToDashboard": "Zurück zur Übersicht",
+    "logout": "Abmelden",
+    "placeholders": {
+      "audit": "Das Audit-Log wird aktuell nur in die Logs geschrieben. Die durchsuchbare Ansicht folgt mit der Persistenz in der Datenbank.",
+      "retention": "Aufbewahrung historischer Daten (z. B. automatisches Löschen alter Snapshots) folgt.",
+      "notifications": "Benachrichtigungen (täglicher Report, Alarme bei Handlungsbedarf) sind geplant.",
+      "search": "Suche über Berichte/Kennzahlen – aktuell nicht vorgesehen.",
+      "automations": "Automatisierungen (Scheduler für Reports, Versand) folgen.",
+      "ai": "Die LLM-Konfiguration ist heute über Umgebungsvariablen gesetzt. Die Bedienung über die UI folgt mit der Datenbank-Persistenz.",
+      "backupExport": "Export der Daten (Benutzer, Rollen, Teams, Berichte, Kennzahlverlauf) folgt basierend auf der Datenbank.",
+      "backupImport": "Import der Daten folgt basierend auf der Datenbank.",
+      "seeIssue": "Siehe Issue #7 im Backlog."
+    },
+    "users": {
+      "allUsers": "Alle Benutzer",
+      "noUsers": "Keine Benutzer vorhanden.",
+      "col": {
+        "user": "Benutzer",
+        "fullName": "Name",
+        "globalRole": "Globale Rolle",
+        "teamRoles": "Team-Rollen (Mitgliedschaften)",
+        "active": "Aktiv"
+      },
+      "noMembership": "(admin – kein Team)",
+      "editMemberships": "Rollen je Team bearbeiten",
+      "membershipTeam": "Team…",
+      "newUser": "Neuer Benutzer",
+      "manage": "Benutzerverwaltung",
+      "createUser": "Benutzer anlegen",
+      "label": {
+        "username": "Benutzername",
+        "fullName": "Name",
+        "email": "E-Mail (optional)",
+        "globalRole": "Globale Rolle",
+        "teamRoles": "Team-Rollen (Mitgliedschaften)",
+        "initialPassword": "Initiales Passwort"
+      },
+      "adminHint": "admin braucht keine Teams und sieht das komplette System.",
+      "otherHint": "Alle anderen Rollen (Teamlead, Leitung, Berichts-Editor*in) werden je Team vergeben – siehe unten.",
+      "create": "Anlegen",
+      "created": "Benutzer angelegt.",
+      "savedMemberships": "Mitgliedschaften gespeichert.",
+      "membershipAdd": "+ Mitgliedschaft",
+      "saveMemberships": "Speichern",
+      "pwFor": "Neues Passwort für {name} (mind. 8 Zeichen):",
+      "pwSet": "Passwort für {name} gesetzt.",
+      "confirmDelete": "Benutzer {name} wirklich löschen?"
+    },
+    "teams": {
+      "title": "Teams & Subteams",
+      "hint": "Ein Team kann ein Parent-Team haben (Subteam). Dashboard-Scopes betreffen vorerst nur basic und technical.",
+      "col": {
+        "team": "Team",
+        "members": "Mitglieder",
+        "subs": "Subteams",
+        "parent": "Parent"
+      },
+      "newNameFor": "Neuer Name für {name}:",
+      "confirmDelete": "Team {name} wirklich löschen?",
+      "noTeams": "Keine Teams vorhanden.",
+      "newTeam": "Neues Team",
+      "rename": "Umbenennen",
+      "key": "Key (basic, sla_2, …)",
+      "nameLabel": "Name",
+      "parentLabel": "Parent (Subteam von)",
+      "noParent": "− kein Parent (Parent-Team) −",
+      "create": "Anlegen",
+      "created": "Team angelegt."
+    },
+    "tokens": {
+      "new": "Neuer Token",
+      "user": "Benutzer",
+      "name": "Name",
+      "days": "Ablauf in Tagen (leer = kein Ablauf)",
+      "scopes": "Scopes",
+      "readAll": "read (alle Lese-Tools)",
+      "scopeHint": "Ein Token sieht maximal das, was der Benutzer selbst sehen darf (Rollen/Teams) – zusätzlich eingeschränkt durch diese Scopes.",
+      "create": "Token erstellen",
+      "created": "Token erstellt – Secret wird nur einmal angezeigt.",
+      "secretTitle": "Secret – nur jetzt sichtbar",
+      "secretHint": "Kopiere es sofort; es wird nur der Hash gespeichert.",
+      "all": "Alle Tokens",
+      "none": "Keine Tokens vorhanden.",
+      "revoke": "Widerrufen",
+      "confirmRevoke": "Token wirklich widerrufen? Er funktioniert ab sofort nicht mehr."
+    },
+    "basics": {
+      "title": "Marken-Identity (Whitelabel)",
+      "hint": "Diese Werte erscheinen als App-Name, Untertitel, Beschreibung und Logo/Favicon. Sie überschreiben die Env-Defaults (BRAND_*); der Repo-/Issue-Link wird weiterhin über BRAND_REPO_URL gesetzt.",
+      "field": {
+        "name": "Name",
+        "sub": "Untertitel",
+        "description": "Beschreibung",
+        "logo": "Logo / Favicon (Pfad unter /public)"
+      },
+      "savedHint": "Marken-Identity gespeichert – gilt nach dem Neuladen im ganzen Cockpit."
+    },
+    "design": {
+      "light": "Helles Theme",
+      "dark": "Dunkles Theme",
+      "hint": "Geändert werden nur die Markenfarben (Dark + Light). Text-/Kontrast-Tokens bleiben fest, damit die Lesbarkeit erhalten bleibt. Charts übernehmen die Farben automatisch. „Zurücksetzen“ stellt die Standardwerte wieder her.",
+      "colorLabels": {
+        "bg": "Seitenhintergrund",
+        "panel": "Flächen (Cards)",
+        "link": "Primärfarbe (Aktionen/Links)",
+        "accent": "Hervorhebung",
+        "lime": "Highlight (ok)"
+      }
+    },
+    "overview": {
+      "statCards": {
+        "users": "Benutzer",
+        "teams": "Teams",
+        "snapshots": "Snapshots",
+        "dataSources": "Datenquellen",
+        "reportRuns": "Report-Läufe"
+      },
+      "system": "System",
+      "deps": "Abhängigkeiten",
+      "messages": "Meldungen",
+      "noMessages": "Keine Meldungen.",
+      "versions": "Versionen",
+      "systemLabels": {
+        "ram": "Arbeitsspeicher",
+        "cpu": "CPU-Last",
+        "uptime": "Betriebszeit",
+        "cores": "Kerne",
+        "platform": "Plattform"
+      },
+      "depLabels": {
+        "db": "Datenbank",
+        "ai": "KI (LLM)"
+      },
+      "depStates": {
+        "ok": "OK",
+        "disabled": "nicht konfiguriert",
+        "down": "nicht erreichbar"
+      },
+      "versionRows": {
+        "app": "Cockpit",
+        "next": "Next.js",
+        "react": "React",
+        "node": "Node",
+        "postgres": "PostgreSQL"
+      },
+      "messagesKeys": {
+        "dbOk": "Datenbank verbunden.",
+        "dbDown": "Datenbank konfiguriert, aber nicht erreichbar.",
+        "dbOff": "Kein DATABASE_URL – JSON-Fallback (REPORTS_DIR).",
+        "snapshotsSome": "{n, plural, one {# Snapshot} other {# Snapshots}} in der Datenbank.",
+        "snapshotsNone": "Noch keine Snapshots in der Datenbank (npm run reports).",
+        "llmOk": "KI konfiguriert ({model}).",
+        "llmOff": "Kein LLM_API_KEY – das Fragefeld ist deaktiviert.",
+        "tidiMock": "Datenquelle im Mock-Modus – es werden Beispieldaten angezeigt.",
+        "tidiOn": "Quelle angebunden ({mode}).",
+        "tidiOff": "Keine Quelle konfiguriert."
+      }
+    },
+    "about": {
+      "text": "Internes Analytics-Cockpit für die Teamleads des Kundensupports (Basic & Technical). Einfacher Login ohne ADFS, Rollen je Team, Subteams, API/MCP und die Einstellungsseite sind als erste Ausbaustufe umgesetzt.",
+      "repository": "Repository",
+      "issues": "Issues & Backlog",
+      "version": "Version",
+      "stackTitle": "Technik",
+      "stack": {
+        "next": "Next.js (Node)",
+        "react": "React",
+        "postgres": "PostgreSQL",
+        "llm": "LLM (OpenAI-kompatibel)",
+        "mcp": "Cockpit-API & MCP"
+      },
+      "buildTitle": "Build & Links",
+      "instanceStarted": "Instanz gestartet",
+      "source": "Quellcode",
+      "docs": "Dokumentation",
+      "notConfigured": "nicht konfiguriert",
+      "licenseTitle": "Lizenzen",
+      "licenseUnknown": "unbekannt",
+      "licenses": {
+        "next": "Next.js",
+        "react": "React",
+        "echarts": "Apache ECharts",
+        "postgres": "PostgreSQL",
+        "mcp": "MCP SDK (Model Context Protocol)"
+      }
+    },
+    "dev": {
+      "apiTitle": "API (OpenAPI-Standard)",
+      "apiText": "Das Cockpit bietet eine öffentliche, dokumentierte Lese-API unter /api/v1/* – dieselben Funktionen wie die UI, per persönlichem Access-Token (Bearer). Die interaktive Dokumentation basiert auf Swagger UI und ist self-hosted (keine externen CDNs).",
+      "swagger": "Swagger-UI öffnen",
+      "spec": "OpenAPI-Spec (JSON)",
+      "mcpTitle": "MCP-Server",
+      "mcpText": "Der MCP-Server läuft unter /mcp (streamable HTTP, read-only) und bietet die gleichen Funktionen als Tools: get_situation, get_actions, get_team_stats, get_report, get_forecast. Authentifizierung ebenfalls mit einem persönlichen Token."
+    },
+    "ai": {
+      "providers": "Anbieter",
+      "providersNone": "Keine Anbieter konfiguriert.",
+      "addProvider": "Anbieter hinzufügen",
+      "name": "Name",
+      "kind": "Typ",
+      "baseUrl": "Base-URL (optional)",
+      "apiKey": "API-Key (optional)",
+      "assignmentsTitle": "Zuordnung (Aufgabe → Anbieter/Modell)",
+      "model": "Modell",
+      "task": {
+        "chat": "Chat / Fragefeld",
+        "image": "Bilder",
+        "embeddings": "Embeddings",
+        "speech": "Sprache"
+      },
+      "none": "(keine – Env)",
+      "saveHint": "Änderungen wirken beim nächsten Fragefeld-Aufruf.",
+      "keyNote": "API-Keys werden in der Datenbank verschlüsselt gespeichert (AES-256-GCM).",
+      "envHint": "Ohne Zuordnung verwendet die Anwendung die Env-Konfiguration (LLM_API_KEY/LLM_MODEL_ASK etc.)."
+    }
+  }
+}

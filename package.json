@@ -17,6 +17,7 @@
     "db:smoke": "tsx scripts/db-smoke.ts",
     "db:import": "tsx scripts/db-import.ts",
     "users": "tsx scripts/users.ts",
+    "tokens": "tsx scripts/tokens.ts",
     "mcp:inspect": "tsx scripts/mcp-inspect.ts",
     "tidi:check": "tsx scripts/tidi-check.ts"
   },
@@ -29,12 +30,14 @@
     "echarts": "^6.1.0",
     "jose": "^6.0.11",
     "next": "^15.3.3",
+    "next-intl": "^4.15.3",
     "next-mdx-remote": "^6.0.0",
     "openai": "^4.104.0",
     "openid-client": "^6.5.0",
     "pg": "^8.23.1",
     "react": "^19.1.0",
     "react-dom": "^19.1.0",
+    "swagger-ui-dist": "^5.35.1",
     "zod": "^3.25.56"
   },
   "devDependencies": {

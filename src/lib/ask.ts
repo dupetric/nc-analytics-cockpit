@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { getConfig } from "./config";
-import { parseJsonObject, runAgent } from "./llm";
+import { getChatConnection } from "./ai-config";
+import { parseJsonObject, runAgent, setLlmConnection } from "./llm";
 import { RANGE_LABEL, type Range } from "./report/schema";
 import type { User } from "./session";
 import { SCOPE_LABEL, scopeTeams, type Scope } from "./teams";
@@ -147,13 +148,15 @@ const FORECAST_QUESTION = /prognos|vorhers|zukunft|zukünftig|nächste[nr]? (woc
 
 export async function ask(user: User, input: AskInput): Promise<Answer> {
   const cfg = getConfig();
+  const conn = await getChatConnection(); // KI-Einstellungen, Fallback: Env (LLM_*)
+  setLlmConnection({ baseUrl: conn.baseUrl, apiKey: conn.apiKey });
   const tidi = await openAskTools(scopeTeams(input.team));
   const tools = await tidi.listTools();
   const forecastAvailable = tools.some((t) => t.name === "get_forecast");
   let serverChart: AnswerChart | undefined;
   try {
     const raw = await runAgent({
-      model: cfg.LLM_MODEL_ASK,
+      model: conn.model,
       reasoning: cfg.LLM_REASONING_ASK,
       system: systemPrompt(user, input),
       prompt: input.question,

@@ -1,4 +1,5 @@
 import type { NextConfig } from "next";
+import createNextIntlPlugin from "next-intl/plugin";
 
 const securityHeaders = [
   { key: "X-Frame-Options", value: "DENY" },
@@ -18,4 +19,5 @@ const nextConfig: NextConfig = {
   },
 };
 
-export default nextConfig;
+// i18n (next-intl, de+en) – Locale wird aus Cookie/Accept-Language bestimmt (kein URL-Präfix).
+export default createNextIntlPlugin("./src/i18n/request.ts")(nextConfig);

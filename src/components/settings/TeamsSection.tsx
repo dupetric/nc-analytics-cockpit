@@ -1,6 +1,7 @@
 "use client";
 
 import { Fragment, useEffect, useMemo, useState } from "react";
+import { useTranslations } from "next-intl";
 import type { AdminTeam } from "@/lib/admin";
 
 async function fetchJson<T>(url: string, init?: RequestInit): Promise<T> {
@@ -19,6 +20,8 @@ async function fetchJson<T>(url: string, init?: RequestInit): Promise<T> {
 }
 
 export function TeamsSection() {
+  const t = useTranslations("settings.teams");
+  const tc = useTranslations("common");
   const [teams, setTeams] = useState<AdminTeam[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
@@ -32,13 +35,13 @@ export function TeamsSection() {
   }
 
   useEffect(() => {
-    load().catch((e) => setError(e.message ?? String(e)));
+    load().catch((e) => setError(e instanceof Error ? e.message : String(e)));
   }, []);
 
-  const roots = useMemo(() => teams.filter((t) => !t.parentKey), [teams]);
+  const roots = useMemo(() => teams.filter((team) => !team.parentKey), [teams]);
 
   function childrenOf(key: string): AdminTeam[] {
-    return teams.filter((t) => t.parentKey === key);
+    return teams.filter((team) => team.parentKey === key);
   }
 
   async function addTeam() {
@@ -52,7 +55,7 @@ export function TeamsSection() {
       setNewKey("");
       setNewName("");
       setNewParent("");
-      setSuccess("Team angelegt.");
+      setSuccess(t("created"));
       await load();
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
@@ -61,56 +64,56 @@ export function TeamsSection() {
     }
   }
 
-  async function rename(t: AdminTeam) {
-    const name = window.prompt(`Neuer Name für "${t.name}":`, t.name);
-    if (!name || name === t.name) return;
+  async function rename(team: AdminTeam) {
+    const name = window.prompt(t("newNameFor", { name: team.name }), team.name);
+    if (!name || name === team.name) return;
     setError(null);
     try {
-      await fetchJson(`/api/admin/teams/${t.id}`, { method: "PATCH", body: JSON.stringify({ name }) });
+      await fetchJson(`/api/admin/teams/${team.id}`, { method: "PATCH", body: JSON.stringify({ name }) });
       await load();
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
     }
   }
 
-  async function reparent(t: AdminTeam, parentKey: string) {
+  async function reparent(team: AdminTeam, parentKey: string) {
     setError(null);
     try {
-      await fetchJson(`/api/admin/teams/${t.id}`, { method: "PATCH", body: JSON.stringify({ parentKey: parentKey || null }) });
+      await fetchJson(`/api/admin/teams/${team.id}`, { method: "PATCH", body: JSON.stringify({ parentKey: parentKey || null }) });
       await load();
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
     }
   }
 
-  async function removeTeam(t: AdminTeam) {
-    if (!window.confirm(`Team "${t.name}" (${t.key}) wirklich löschen?`)) return;
+  async function removeTeam(team: AdminTeam) {
+    if (!window.confirm(t("confirmDelete", { name: team.name }))) return;
     setError(null);
     try {
-      await fetchJson(`/api/admin/teams/${t.id}`, { method: "DELETE" });
+      await fetchJson(`/api/admin/teams/${team.id}`, { method: "DELETE" });
       await load();
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
     }
   }
 
-  const renderRow = (t: AdminTeam): React.ReactNode => (
-    <tr key={t.id}>
+  const renderRow = (team: AdminTeam): React.ReactNode => (
+    <tr key={team.id}>
       <td>
-        <b>{t.name}</b> <span className="hint-text">({t.key})</span>
+        <b>{team.name}</b> <span className="hint-text">({team.key})</span>
       </td>
-      <td>{t.memberCount}</td>
-      <td>{t.childCount}</td>
+      <td>{team.memberCount}</td>
+      <td>{team.childCount}</td>
       <td>
         <select
           className="field-input"
           style={{ maxWidth: 190 }}
-          value={t.parentKey ?? ""}
-          onChange={(e) => reparent(t, e.target.value)}
+          value={team.parentKey ?? ""}
+          onChange={(e) => reparent(team, e.target.value)}
         >
-          <option value="">− kein Parent −</option>
+          <option value="">{t("noParent")}</option>
           {teams
-            .filter((x) => x.id !== t.id)
+            .filter((x) => x.id !== team.id)
             .map((x) => (
               <option key={x.id} value={x.key}>
                 {x.name}
@@ -119,11 +122,11 @@ export function TeamsSection() {
         </select>
       </td>
       <td className="row-actions">
-        <button type="button" className="btn small" onClick={() => rename(t)}>
-          Umbenennen
+        <button type="button" className="btn small" onClick={() => rename(team)}>
+          {t("rename")}
         </button>
-        <button type="button" className="btn danger small" onClick={() => removeTeam(t)}>
-          Löschen
+        <button type="button" className="btn danger small" onClick={() => removeTeam(team)}>
+          {tc("delete")}
         </button>
       </td>
     </tr>
@@ -134,12 +137,12 @@ export function TeamsSection() {
     if (kids.length === 0) return null;
     return (
       <div className="tree-child">
-        {kids.map((k) => (
-          <div key={k.id}>
+        {kids.map((kid) => (
+          <div key={kid.id}>
             <table className="admin-table">
-              <tbody>{renderRow(k)}</tbody>
+              <tbody>{renderRow(kid)}</tbody>
             </table>
-            {renderChildren(k.key)}
+            {renderChildren(kid.key)}
           </div>
         ))}
       </div>
@@ -152,60 +155,57 @@ export function TeamsSection() {
       {success && <p className="success-text">{success}</p>}
 
       <div className="admin-card">
-        <div className="card-title">Teams & Subteams</div>
-        <p className="hint-text">
-          Ein Team kann ein Parent-Team haben (Subteam). Dashboard-Scopes betreffen vorerst die beiden
-          Seeds <code>basic</code> und <code>technical</code>.
-        </p>
+        <div className="card-title">{t("title")}</div>
+        <p className="hint-text">{t("hint")}</p>
         <div className="tablewrap">
           <table className="admin-table">
             <thead>
               <tr>
-                <th>Team</th>
-                <th>Mitglieder</th>
-                <th>Subteams</th>
-                <th>Parent</th>
+                <th>{t("col.team")}</th>
+                <th>{t("col.members")}</th>
+                <th>{t("col.subs")}</th>
+                <th>{t("col.parent")}</th>
                 <th className="row-actions" />
               </tr>
             </thead>
             <tbody>
-              {roots.map((r) => (
-                <Fragment key={r.id}>
-                  {renderRow(r)}
-                  {renderChildren(r.key)}
+              {roots.map((root) => (
+                <Fragment key={root.id}>
+                  {renderRow(root)}
+                  {renderChildren(root.key)}
                 </Fragment>
               ))}
             </tbody>
           </table>
         </div>
-        {teams.length === 0 && <p className="empty-text">Keine Teams vorhanden.</p>}
+        {teams.length === 0 && <p className="empty-text">{t("noTeams")}</p>}
       </div>
 
       <div className="admin-card">
-        <div className="card-title">Neues Team</div>
+        <div className="card-title">{t("newTeam")}</div>
         <div className="teams-add">
           <div className="field-row">
-            <label className="field-label">Key (basic, sla_2, …)</label>
+            <label className="field-label">{t("key")}</label>
             <input className="field-input" value={newKey} onChange={(e) => setNewKey(e.target.value)} placeholder="team-key" />
           </div>
           <div className="field-row">
-            <label className="field-label">Name</label>
+            <label className="field-label">{t("nameLabel")}</label>
             <input className="field-input" value={newName} onChange={(e) => setNewName(e.target.value)} placeholder="Team Name" />
           </div>
           <div className="field-row">
-            <label className="field-label">Parent (Subteam von)</label>
+            <label className="field-label">{t("parentLabel")}</label>
             <select className="field-input" value={newParent} onChange={(e) => setNewParent(e.target.value)}>
-              <option value="">− kein Parent (Parent-Team) −</option>
-              {teams.map((t) => (
-                <option key={t.id} value={t.key}>
-                  {t.name}
+              <option value="">{t("noParent")}</option>
+              {teams.map((team) => (
+                <option key={team.id} value={team.key}>
+                  {team.name}
                 </option>
               ))}
             </select>
           </div>
           <div className="field-actions">
             <button type="button" className="btn primary" disabled={busy || !newKey || !newName} onClick={addTeam}>
-              Anlegen
+              {t("create")}
             </button>
           </div>
         </div>

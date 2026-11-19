@@ -263,6 +263,40 @@ Die Team-Berechtigung für `POST /api/mdx/execute` folgt den Report-View-Regeln
 (Mitglied des Teams bzw. Admin); die Serialisierung teilen sich Routen und Tests
 (`src/lib/cube/api.ts`).
 
+## API & MCP (Issue #10)
+
+Jede Lese-Funktion ist über drei Wege erreichbar: **UI**, **OpenAPI-API** (`/api/v1/*`)
+und **MCP-Server** (`/mcp`). Alle nutzen denselben read-only Service
+(`src/lib/api/data.ts`) mit denselben Scope-/Rollen-Regeln wie die UI.
+
+- **Auth:** persönliche Access-Tokens (`pcp_…`) aus der `tokens`-Tabelle (nur der
+  SHA-256-Hash wird gespeichert). Ein Token gehört genau einem Benutzer; seine Rechte
+  sind die **Schnittmenge** aus den (frisch aus der DB geladenen) Rollen/Teams des
+  Benutzers und dem Token-Scope.
+- **Token vergeben** per CLI oder in den Einstellungen:
+
+  ```bash
+  npm run tokens -- create <username> --name="CI" --scopes=reports,forecast --days=90
+  npm run tokens -- list
+  npm run tokens -- revoke <id>
+  ```
+  Scopes: `read` bzw. `*` = alle Lese-Tools; sonst eine Liste aus
+  `situation, actions, teamstats, reports, forecast`.
+- **API (OpenAPI):** `/api/v1/me`, `/api/v1/situation`, `/api/v1/actions`,
+  `/api/v1/team-stats`, `/api/v1/reports`, `/api/v1/forecast`. Spec unter
+  `/api/v1/openapi.json`, **self-hosted Swagger UI** unter `/api/v1/docs`
+  (kein CDN). Aufruf:
+
+  ```bash
+  curl -H "Authorization: Bearer $TOKEN" "http://localhost:3000/api/v1/situation?scope=technical"
+  ```
+- **MCP:** streamable HTTP unter `/mcp` (stateless, JSON-Responses), Tools:
+  `get_situation`, `get_actions`, `get_team_stats`, `get_report`, `get_forecast`.
+  Gleicher `Authorization: Bearer`-Header.
+- **Risiko:** alle Tools sind read-only und team-/rollen-beschränkt. Neue Schreib-
+  oder LLM-Funktionen brauchen vor der Umsetzung eine Risikoeinschätzung und
+  explizite Freigabe (siehe `CLAUDE.md`).
+
 ## Deployment
 
 ```bash

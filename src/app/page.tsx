@@ -1,23 +1,25 @@
 import { redirect } from "next/navigation";
+import { getTranslations } from "next-intl/server";
 import { Cockpit, type Live } from "@/components/Cockpit";
 import { firstName, getUser } from "@/lib/auth";
-import { canSeePerPersonIn, isAdmin } from "@/lib/roles";
+import { canSeePerPersonIn } from "@/lib/roles";
+import { loadBrand } from "@/lib/brand";
 import { loadSnapshot } from "@/lib/report/store";
 import type { User } from "@/lib/session";
-import { allowedScopes, isScope, SCOPE_LABEL, SCOPE_TAB, scopeTeams, type Scope } from "@/lib/teams";
+import { allowedScopes, isScope, SCOPE_TAB, scopeTeams, type Scope } from "@/lib/teams";
 import { getSituation, leadTeamOf, liveDataConfigured } from "@/lib/tidi/situation";
 
 export const dynamic = "force-dynamic";
 
 /** Greeting by the hour in Berlin: Morgen until 11, Tag until 18, Abend after that. */
-function greeting(now: Date): string {
+function greetingOf(now: Date): "morning" | "day" | "evening" {
   // formatToParts: "de-DE" formats a bare hour as "12 Uhr", which is not a number
   const hour = Number(
     new Intl.DateTimeFormat("en-GB", { hour: "2-digit", hourCycle: "h23", timeZone: "Europe/Berlin" })
       .formatToParts(now)
       .find((p) => p.type === "hour")?.value,
   );
-  return hour >= 5 && hour < 11 ? "Guten Morgen" : hour >= 11 && hour < 18 ? "Guten Tag" : "Guten Abend";
+  return hour >= 5 && hour < 11 ? "morning" : hour >= 11 && hour < 18 ? "day" : "evening";
 }
 
 /** Live "Aktuelle Lage" from TiDi; null when the API is not configured (sample data only). */
@@ -46,7 +48,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ t
   const scope = isScope(requested) && allowed.includes(requested) ? requested : await defaultScope(user, allowed);
   // Sections below "Aktuelle Lage" still use the sample report of the first selected team
   const [snapshot, live] = await Promise.all([loadSnapshot(scopeTeams(scope)[0] ?? user.teams[0]), loadLive(scope)]);
-  const now = new Date();
+  const [brand, tDash, now] = await Promise.all([loadBrand(), getTranslations("dashboard"), Promise.resolve(new Date())]);
 
   return (
     <Cockpit
@@ -54,11 +56,13 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ t
       live={live}
       scope={scope}
       scopes={allowed.map((s) => ({ id: s, label: SCOPE_TAB[s] }))}
-      scopeLabel={SCOPE_LABEL[scope]}
+      scopeLabel={tDash(`scope.${scope}`)}
       canSeePerPerson={canSeePerPersonIn(user, scopeTeams(scope))}
-      isAdmin={isAdmin(user.role)}
-      title={`${greeting(now)}, ${firstName(user)}!`}
-      subtitle={`${SCOPE_LABEL[scope]} · ${new Intl.DateTimeFormat("de-DE", { weekday: "long", day: "numeric", month: "long", year: "numeric", timeZone: "Europe/Berlin" }).format(now)}`}
+      brandName={brand.name}
+      brandSub={brand.sub}
+      brandLogo={brand.logo}
+      title={`${tDash(`greeting.${greetingOf(now)}`)}, ${firstName(user)}!`}
+      subtitle={`${tDash(`scope.${scope}`)} · ${new Intl.DateTimeFormat("de-DE", { weekday: "long", day: "numeric", month: "long", year: "numeric", timeZone: "Europe/Berlin" }).format(now)}`}
     />
   );
 }

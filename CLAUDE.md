@@ -21,8 +21,32 @@ External systems:
 - **ADFS**: single sign-on via OIDC. Entra ID works through configuration only.
 
 Runs as one Docker container (`output: "standalone"`) behind the internal reverse
-proxy, which terminates TLS. No database: reports are JSON files in `REPORTS_DIR`.
-Git is not set up yet.
+proxy, which terminates TLS. Database: PostgreSQL (optional; JSON-Fallback in `REPORTS_DIR`).
+Git: GitHub `dupetric/nc-analytics-cockpit`.
+
+## Architektur-Entscheidung: eine App, kein Front/Back-Split (verbindlich)
+
+Das Cockpit ist **eine** Next.js-App (UI + API + MCP in einem Prozess/Container) – bewusst,
+**nicht** in getrenntes Frontend und Backend gesplittet (anders als shiryo). Begründung, gültig
+bis neue Fakten kommen:
+
+- Das Backend ist dünn und read-only (Auth, TiDi-Proxy, LLM-Aufrufe, DB-Zugriff) – kein
+  eigener Skalierungs- oder Team-Bedarf.
+- Auth (Session-Cookies, `getUser()`) ist eng an die UI gekoppelt; ein Split erzwingt
+  CORS/Cookie/CSRF-Aufwand ohne Mehrwert.
+- Eine zentrale Code-Pfad-Regel für Rollen/Scopes (UI/API/MCP) trägt die Sicherheit;
+  zwei Applikationen hießen duplizierte Berechtigungslogik und Drift-Risiko.
+- Betrieb/Komplexität: ein Container, eine URL, `npm run dev` genügt.
+
+**Split-fähig bleiben (ohne Umbau-Programm):** Domain- und API-Logik bleiben sauber von
+den Next-Routen getrennt (`src/lib/api`, `src/lib/mcp`, `src/lib/tidi`, …); die öffentliche
+API hat einen stabilen OpenAPI-Vertrag (`/api/v1/openapi.json`). Falls je doch gesplittet
+werden soll, wäre das „neuer Einstiegspunkt, gleiche Module" – kein Rewrite.
+
+**Wiedervorlage (Trigger für einen Split):** öffentliche/mehrfach genutzte API mit eigenem
+Lastprofil, zweite Consumer-Frontends (z. B. Metabase), unabhängige Release-Tempi, oder ein
+eigener langlebiger MCP-Prozess. Voraussetzungen dafür (und für Multi-Instanz allgemein):
+DB-gestützte Rate-Limits/Sessions (#4) und die OIDC-User-Spiegelung.
 
 ## Stack
 
@@ -141,8 +165,21 @@ Git is not set up yet.
 
 - Seite `/settings`, nur für `admin` (der Server checkt `getUser()` + `isAdmin(user.role)`;
   non-admin sieht "Kein Zugriff"). Zielgruppe Sidebar-Nav im Stil von Shiryo
-  (`src/components/settings/`): Benutzer + Teams funktional, Audit/KI/Backup/
-  Benachrichtigungen/Grundeinstellungen sind als Platzhalter markiert.
+  (`src/components/settings/`): Benutzer, Teams, Zugriffstokens, Grundeinstellungen und
+  Übersicht sind funktional; Audit/KI/Backup/Benachrichtigungen/Suche/Automatisierungen/
+  Design sind als Platzhalter markiert.
+- **Settings-DB (`settings`-Tabelle, key/value-jsonb):** pro Instanz überschreibbare
+  Konfiguration. Env-Werte sind Defaults, die DB überschreibt sie. Branding (Whitelabel,
+  Issue #17) liegt so: `loadBrand()` = `BRAND_*`-Defaults gemerged mit der DB-Zeile
+  `settings['brand']` (nie werfen, sonst Defaults); gepflegt über
+  `/api/admin/settings/brand` (admin-only) in den Grundeinstellungen.
+- **Design (Whitelabel, Phase 2, nach shiryo ThemeSection):** die Markenfarben je Theme
+  (Dark/Light: `bg, panel, link, accent, lime`) liegen in `settings['theme']` (Standards in
+  `src/lib/theme-tokens.ts`, müssen mit `globals.css` übereinstimmen). `loadTheme()` mergt
+  den Standard mit der DB; `themeCss()` erzeugt CSS-Variablen, die `RootLayout` als
+  `<style>` in den `<head>` schreibt (Charts folgen über `chartTheme()` automatisch).
+  Gepflegt über `/api/admin/settings/theme` in der Design-Sektion. Text-/Kontrast-Tokens
+  bewusst nicht editierbar.
 - API unter `/api/admin/*` – jede Route prüft admin selbst. Validierung (im
   `src/lib/admin.ts`): non-admin braucht ≥ 1 Teammitgliedschaft, `admin` ist nie eine
   Team-Rolle, Team-Keys `/^[a-z0-9][a-z0-9_-]*/`, keine Zyklen beim Umhängen, kein Löschen
@@ -253,7 +290,33 @@ Git is not set up yet.
   `npm run reports [-- basic|technical]`.
 - Generated reports are validated with zod. On failure the model gets the validation
   errors and one retry.
-- MDX reports (Issue #6): VCS reports live in `reports/*.mdx`, committed to VCS only –
+
+### API & MCP (Issue #10) – jede Funktion auf allen Wegen
+
+- **Every new read/query capability must be reachable over all three ways:** the UI, the
+  OpenAPI API (`/api/v1/*`) and the MCP server (`/mcp`). Building something that is only
+  reachable through one of them is a violation. UI, API and MCP use the same shared
+  read-only service (`src/lib/api/data.ts`) and the same scope/role checks as the UI.
+- **API:** OpenAPI 3.1 under `/api/v1` (spec at `/api/v1/openapi.json`, self-hosted
+  Swagger UI at `/api/v1/docs`). Never load docs assets from a CDN (GDPR) – swagger-ui
+  assets are served locally from `/api/v1/docs-assets/*`.
+- **MCP:** streamable HTTP at `/mcp` (stateless, JSON responses,
+  `WebStandardStreamableHTTPServerTransport`). Tools are registered in
+  `src/lib/mcp/index.ts`, are pure functions on the read service, and stay lightweight.
+- **Auth:** personal access tokens (PAT) from the `tokens` table (only a SHA-256 hash is
+  stored; the secret is shown once on creation). A token is bound to exactly one user;
+  the effective permission is the **intersection** of the user's roles/teams/memberships
+  (refreshed from the DB on every request, like the UI) and the token's `scopes`
+  (`read`/`*` = all read tools, or a group list: `situation, actions, teamstats, reports,
+  forecast`). Never trust a client-supplied scope or team.
+- **Risk protocol (verbindlich):** before implementing any function/tool, write a short
+  risk assessment: (a) mutates anything? (b) exposes personal data? (c) can it leak across
+  teams? (d) runs the LLM or costs money? Read-only, team-scoped, aggregated tools are
+  LOW risk and may be built directly. Any function that writes, returns raw per-person
+  data outside the owner's scope, runs the LLM, or widens the attack surface is HIGH
+  risk: **ask the human first** whether it should exist at all. Write tools never get
+  added to MCP/API without explicit per-tool approval.
+- MDX reports (Issue #6): definitions live in `reports/*.mdx`, committed to VCS only –
   never generated by the LLM and never from user input. They are compiled server-side
   with `compileMDX` from `next-mdx-remote/rsc` (RSC mode strips imports/exports, the
   `removeJavaScriptExpressions` plugin strips JS expressions). Reports render on
@@ -419,6 +482,11 @@ There is no test framework yet. Before handing over a change, run:
 - `npm run build` for changes that touch config, routes or dependencies
 
 For UI changes, also check the page in the browser at phone and desktop width.
+
+**Workflow (verbindlich):** Feature-/Codeänderungen landen auf einem Feature-Branch
+(`<issue>-<slug>`) und werden per Pull Request nach `main` gemergt – erst nach Rücksprache/
+Bestätigung. Direkte Commits auf `main` sind nur für triviale Docs-/Doku-Anpassungen ok.
+Nur die **von uns erstellten** PRs werden bearbeitet; fremde PRs werden ignoriert.
 
 ## Security and privacy
 

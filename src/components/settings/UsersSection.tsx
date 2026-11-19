@@ -1,10 +1,11 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { GLOBAL_ROLES, ROLE_LABEL, ROLES, isRole, isTeamRole, type Role } from "@/lib/roles";
+import { useTranslations } from "next-intl";
+import { GLOBAL_ROLES, ROLE_LABEL, isRole, isTeamRole, type Role } from "@/lib/roles";
 import type { AdminTeam, AdminUser } from "@/lib/admin";
 
-const TEAM_ROLES = ROLES.filter((r) => r !== "admin");
+const TEAM_ROLES = ["employee", "teamlead", "head_of", "report_editor"] as const;
 
 type Form = {
   username: string;
@@ -33,6 +34,8 @@ async function fetchJson<T>(url: string, init?: RequestInit): Promise<T> {
 }
 
 export function UsersSection() {
+  const t = useTranslations("settings.users");
+  const tc = useTranslations("common");
   const [users, setUsers] = useState<AdminUser[]>([]);
   const [teams, setTeams] = useState<AdminTeam[]>([]);
   const [error, setError] = useState<string | null>(null);
@@ -46,13 +49,13 @@ export function UsersSection() {
   const set = <K extends keyof Form>(key: K, value: Form[K]) => setForm((f) => ({ ...f, [key]: value }));
 
   async function load() {
-    const [u, t] = await Promise.all([fetchJson<AdminUser[]>("/api/admin/users"), fetchJson<AdminTeam[]>("/api/admin/teams")]);
+    const [u, team] = await Promise.all([fetchJson<AdminUser[]>("/api/admin/users"), fetchJson<AdminTeam[]>("/api/admin/teams")]);
     setUsers(u);
-    setTeams(t);
+    setTeams(team);
   }
 
   useEffect(() => {
-    load().catch((e) => setError(e.message ?? String(e)));
+    load().catch((e) => setError(e instanceof Error ? e.message : String(e)));
   }, []);
 
   async function createUser() {
@@ -73,7 +76,7 @@ export function UsersSection() {
       });
       setCreating(false);
       setForm(EMPTY_FORM);
-      setSuccess("Benutzer angelegt.");
+      setSuccess(t("created"));
       await load();
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
@@ -107,7 +110,7 @@ export function UsersSection() {
     try {
       await patchUser(id, { memberships: draft.filter((m) => m.team) });
       setEditMembershipsFor(null);
-      setSuccess("Mitgliedschaften gespeichert.");
+      setSuccess(t("savedMemberships"));
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
     } finally {
@@ -116,19 +119,19 @@ export function UsersSection() {
   }
 
   async function resetPassword(id: number, username: string) {
-    const pw = window.prompt(`Neues Passwort für "${username}" (mind. 8 Zeichen):`);
+    const pw = window.prompt(t("pwFor", { name: username }));
     if (!pw) return;
     setError(null);
     try {
       await fetchJson(`/api/admin/users/${id}/password`, { method: "POST", body: JSON.stringify({ password: pw }) });
-      setSuccess(`Passwort für "${username}" gesetzt.`);
+      setSuccess(t("pwSet", { name: username }));
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
     }
   }
 
   async function removeUser(u: AdminUser) {
-    if (!window.confirm(`Benutzer "${u.username ?? u.subject}" wirklich löschen?`)) return;
+    if (!window.confirm(t("confirmDelete", { name: u.username ?? u.subject }))) return;
     setError(null);
     try {
       await fetchJson(`/api/admin/users/${u.id}`, { method: "DELETE" });
@@ -144,19 +147,19 @@ export function UsersSection() {
       {success && <p className="success-text">{success}</p>}
 
       <div className="admin-card">
-        <div className="card-title">Alle Benutzer</div>
+        <div className="card-title">{t("allUsers")}</div>
         {users.length === 0 ? (
-          <p className="empty-text">Keine Benutzer vorhanden.</p>
+          <p className="empty-text">{t("noUsers")}</p>
         ) : (
           <div className="tablewrap">
             <table className="admin-table">
               <thead>
                 <tr>
-                  <th>Benutzer</th>
-                  <th>Name</th>
-                  <th>Globale Rolle</th>
-                  <th>Team-Rollen (Mitgliedschaften)</th>
-                  <th>Aktiv</th>
+                  <th>{t("col.user")}</th>
+                  <th>{t("col.fullName")}</th>
+                  <th>{t("col.globalRole")}</th>
+                  <th>{t("col.teamRoles")}</th>
+                  <th>{t("col.active")}</th>
                   <th className="row-actions" />
                 </tr>
               </thead>
@@ -181,7 +184,7 @@ export function UsersSection() {
                     </td>
                     <td>
                       {u.memberships.length === 0 ? (
-                        <em className="hint-text">(admin – kein Team)</em>
+                        <em className="hint-text">{t("noMembership")}</em>
                       ) : (
                         <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
                           {u.memberships.map((m) => (
@@ -193,7 +196,7 @@ export function UsersSection() {
                       )}
                       <div>
                         <button type="button" className="linkbtn" onClick={() => openMembershipEditor(u)}>
-                          Rollen je Team bearbeiten
+                          {t("editMemberships")}
                         </button>
                       </div>
                       {editMembershipsFor === u.id && (
@@ -202,11 +205,11 @@ export function UsersSection() {
                             <div key={i} style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
                               <select className="field-input" style={{ maxWidth: 160 }} value={m.team} onChange={(e) => changeDraft(i, { team: e.target.value })}>
                                 <option value="" disabled>
-                                  Team…
+                                  {t("membershipTeam")}
                                 </option>
-                                {teams.map((t) => (
-                                  <option key={t.id} value={t.key}>
-                                    {t.name}
+                                {teams.map((tm) => (
+                                  <option key={tm.id} value={tm.key}>
+                                    {tm.name}
                                   </option>
                                 ))}
                               </select>
@@ -218,40 +221,36 @@ export function UsersSection() {
                                 ))}
                               </select>
                               <button type="button" className="btn danger small" onClick={() => setDraft((d) => d.filter((_, j) => j !== i))}>
-                                Entfernen
+                                {tc("remove")}
                               </button>
                             </div>
                           ))}
                           <div>
-                            <button
-                              type="button"
-                              className="btn small"
-                              onClick={() => setDraft((d) => [...d, { team: "", role: "employee" }])}
-                            >
-                              + Mitgliedschaft
+                            <button type="button" className="btn small" onClick={() => setDraft((d) => [...d, { team: "", role: "employee" }])}>
+                              {t("membershipAdd")}
                             </button>{" "}
                             <button type="button" className="btn primary small" disabled={busy} onClick={() => saveMemberships(u.id)}>
-                              Speichern
+                              {t("saveMemberships")}
                             </button>{" "}
                             <button type="button" className="btn small" onClick={() => setEditMembershipsFor(null)}>
-                              Abbrechen
+                              {tc("cancel")}
                             </button>
                           </div>
                         </div>
                       )}
                     </td>
                     <td>
-                      <label className="switch" title={u.is_active ? "Aktiv" : "Inaktiv"}>
+                      <label className="switch" title={u.is_active ? tc("enabled") : tc("disabled")}>
                         <input type="checkbox" checked={u.is_active} onChange={() => patchUser(u.id, { is_active: !u.is_active })} />
                         <span className="track" />
                       </label>
                     </td>
                     <td className="row-actions">
                       <button type="button" className="btn small" onClick={() => resetPassword(u.id, u.username ?? u.subject)}>
-                        Passwort
+                        {tc("password")}
                       </button>
                       <button type="button" className="btn danger small" onClick={() => removeUser(u)}>
-                        Löschen
+                        {tc("delete")}
                       </button>
                     </td>
                   </tr>
@@ -263,29 +262,29 @@ export function UsersSection() {
       </div>
 
       <div className="admin-card">
-        <div className="card-title">{creating ? "Neuer Benutzer" : "Benutzer verwaltung"}</div>
+        <div className="card-title">{creating ? t("newUser") : t("manage")}</div>
         {!creating ? (
           <div className="field-actions">
             <button type="button" className="btn primary" onClick={() => setCreating(true)}>
-              + Benutzer anlegen
+              {t("createUser")}
             </button>
           </div>
         ) : (
           <div style={{ display: "flex", flexDirection: "column", gap: 12, maxWidth: 480 }}>
             <div className="field-row">
-              <label className="field-label">Benutzername</label>
+              <label className="field-label">{t("label.username")}</label>
               <input className="field-input" value={form.username} onChange={(e) => set("username", e.target.value)} />
             </div>
             <div className="field-row">
-              <label className="field-label">Name</label>
+              <label className="field-label">{t("label.fullName")}</label>
               <input className="field-input" value={form.name} onChange={(e) => set("name", e.target.value)} />
             </div>
             <div className="field-row">
-              <label className="field-label">E-Mail (optional)</label>
+              <label className="field-label">{t("label.email")}</label>
               <input className="field-input" type="email" value={form.email} onChange={(e) => set("email", e.target.value)} />
             </div>
             <div className="field-row">
-              <label className="field-label">Globale Rolle</label>
+              <label className="field-label">{t("label.globalRole")}</label>
               <select className="field-input" value={form.role} onChange={(e) => isRole(e.target.value) && set("role", e.target.value as Role)}>
                 {GLOBAL_ROLES.map((r) => (
                   <option key={r} value={r}>
@@ -293,23 +292,19 @@ export function UsersSection() {
                   </option>
                 ))}
               </select>
-              <p className="hint-text">
-                {form.role === "admin"
-                  ? "admin braucht keine Teams und sieht das komplette System."
-                  : "Alle anderen Rollen (Teamlead, Leitung, Berichts-Editor*in) werden je Team vergeben – siehe unten."}
-              </p>
+              <p className="hint-text">{form.role === "admin" ? t("adminHint") : t("otherHint")}</p>
             </div>
             <div className="field-row">
-              <label className="field-label">Team-Rollen (Mitgliedschaften)</label>
+              <label className="field-label">{t("label.teamRoles")}</label>
               {form.memberships.map((m, i) => (
                 <div key={`${i}-${m.team}-${m.role}`} style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
                   <select className="field-input" style={{ maxWidth: 160 }} value={m.team} onChange={(e) => set("memberships", form.memberships.map((mm, j) => (j === i ? { ...mm, team: e.target.value } : mm)))}>
                     <option value="" disabled>
-                      Team…
+                      {t("membershipTeam")}
                     </option>
-                    {teams.map((t) => (
-                      <option key={t.id} value={t.key}>
-                        {t.name}
+                    {teams.map((tm) => (
+                      <option key={tm.id} value={tm.key}>
+                        {tm.name}
                       </option>
                     ))}
                   </select>
@@ -321,26 +316,26 @@ export function UsersSection() {
                     ))}
                   </select>
                   <button type="button" className="btn danger small" onClick={() => set("memberships", form.memberships.filter((_, j) => j !== i))}>
-                    Entfernen
+                    {tc("remove")}
                   </button>
                 </div>
               ))}
               <div>
                 <button type="button" className="btn small" onClick={() => set("memberships", [...form.memberships, { team: "", role: "employee" }])}>
-                  + Mitgliedschaft
+                  {t("membershipAdd")}
                 </button>
               </div>
             </div>
             <div className="field-row">
-              <label className="field-label">Initiales Passwort</label>
+              <label className="field-label">{t("label.initialPassword")}</label>
               <input className="field-input" type="password" value={form.password} onChange={(e) => set("password", e.target.value)} autoComplete="new-password" />
             </div>
             <div className="field-actions">
               <button type="button" className="btn primary" disabled={busy} onClick={createUser}>
-                Anlegen
+                {t("create")}
               </button>
               <button type="button" className="btn" onClick={() => setCreating(false)}>
-                Abbrechen
+                {tc("cancel")}
               </button>
             </div>
           </div>

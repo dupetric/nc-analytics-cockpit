@@ -115,6 +115,16 @@ nav.side {
 .side .nav-item { text-decoration: none; }
 /* Extra page entry below the section anchors (e.g. the Reports page). */
 .side .nav-item.navto { margin-top: 10px; }
+.locale-switch {
+  display: inline-flex; gap: 2px; border: 1px solid var(--line); border-radius: 999px;
+  background: var(--panel); padding: 3px; align-self: flex-start;
+}
+.locale-switch button {
+  border: 0; background: transparent; color: var(--ink-2); font-size: 12.5px;
+  font-weight: 600; padding: 4px 10px; border-radius: 999px; cursor: pointer;
+  transition: background var(--fast) var(--ease), color var(--fast) var(--ease);
+}
+.locale-switch button.on { background: var(--link); color: var(--on-link); }
 .navfoot { margin-top: auto; padding-top: 12px; border-top: 1px solid var(--line); display: flex; flex-direction: column; gap: 4px; }
 .navfoot-item {
   display: flex; align-items: center; gap: 10px; width: 100%; text-align: left;
@@ -317,10 +327,12 @@ td.name button:hover { color: var(--link); }
 }
 .back-link svg { width: 16px; height: 16px; flex: none; }
 .back-link:hover { color: var(--accent); }
-.settings-title-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.settings-title-row { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
 .settings-title { margin: 0; font-size: 22px; font-weight: 700; color: var(--heading); }
-.settings-logout { margin: 0; }
 .settings-page { display: flex; align-items: flex-start; gap: 20px; }
+.settings-block { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.settings-block-title { margin: 0; font-size: 16px; font-weight: 700; color: var(--heading); }
+.settings-chooser { max-width: 520px; }
 .settings-nav {
   flex: 0 0 240px; position: sticky; top: 20px;
   background: var(--panel); border: 1px solid var(--line); border-radius: 14px;
@@ -394,8 +406,39 @@ td.name button:hover { color: var(--link); }
 .teams-add { display: flex; flex-wrap: wrap; gap: 8px; align-items: flex-end; }
 .teams-add .field-row { flex: 1 1 140px; }
 
-/* ── Übersicht (Issue #7) – nach Shiryo OverviewSection ─────────────────── */
-.stat-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; }
+/* ── Design (Whitelabel, Issue #17) – nach shiryo ThemeSection ──────────── */
+.theme-columns { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 14px; }
+.color-row {
+  display: flex; align-items: center; justify-content: space-between; gap: 10px;
+  padding: 5px 0; font-size: 13px; color: var(--ink);
+}
+.color-row input[type="color"] {
+  width: 44px; height: 28px; padding: 0; border: 1px solid var(--line);
+  border-radius: 8px; background: var(--surface-2); cursor: pointer;
+}
+.color-row em { font-style: normal; }
+
+/* ── Über (About) – nach shiryo AboutSection ────────────────────────────── */
+.about-panel { max-width: 560px; }
+.about-brand { display: flex; align-items: center; gap: 12px; }
+.about-logo { width: 40px; height: 40px; object-fit: contain; border-radius: 8px; }
+.about-name { font-size: 1.35rem; font-weight: 700; color: var(--heading); }
+.about-tag {
+  font-size: 12px; font-weight: 600; color: var(--link);
+  border: 1px solid color-mix(in srgb, var(--link) 40%, transparent);
+  background: color-mix(in srgb, var(--link) 10%, transparent);
+  border-radius: 999px; padding: 2px 10px;
+}
+.about-desc { color: var(--ink-2); font-size: 13.5px; margin: 0; }
+.about-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; font-size: 13.5px; }
+.about-copyright { color: var(--ink-3); font-size: 12.5px; margin: 0; }
+.license-table { width: 100%; border-collapse: collapse; font-size: 13.5px; }
+.license-table td { padding: 6px 8px 6px 0; border-bottom: 1px solid var(--line); }
+.license-table tr:last-child td { border-bottom: none; }
+.license-name { color: var(--ink-3); }
+.about-link { word-break: break-all; }
+
+/* ── Übersicht (Issue #7) – nach Shiryo OverviewSection ─────────────────── */.stat-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; }
 .stat-card {
   display: flex; flex-direction: column; gap: 4px;
   background: var(--panel); border: 1px solid var(--line); border-radius: 14px;

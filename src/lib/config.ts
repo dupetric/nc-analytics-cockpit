@@ -14,6 +14,8 @@ const optional = z
 const schema = z.object({
   APP_URL: z.string().url().default("http://localhost:3000"),
   SESSION_SECRET: z.string().min(32, "SESSION_SECRET must be at least 32 characters"),
+  /** Optionale Schlüsselquelle für Secret-Encryption at rest (AES-256-GCM). Leer = SESSION_SECRET. */
+  SECRETS_ENCRYPTION_KEY: optional,
 
   // oidc = Single Sign-On mit ADFS/Entra · local = einfacher Login (Benutzer + Passwort, users-Tabelle)
   // dev  = fester Dev-User (nur lokal, in production verweigert)
@@ -73,6 +75,15 @@ const schema = z.object({
   /** PostgreSQL history store. Empty = JSON file fallback (REPORTS_DIR). */
   DATABASE_URL: optional,
   DATABASE_POOL_MAX: z.coerce.number().int().positive().default(10),
+
+  // ── Branding (Whitelabel, Issue #17) ────────────────────────────────────
+  BRAND_NAME: z.string().default("Analytics Cockpit"),
+  BRAND_SUB: z.string().default("Cockpit"),
+  BRAND_DESCRIPTION: z.string().default("Analytics und Berichte"),
+  /** Logo/Favicon (Pfad unter /public). */
+  BRAND_LOGO: z.string().default("/logo.svg"),
+  /** Optional: Repo-/Quellcode-URL; ohne Wert werden keine externen Links angezeigt. */
+  BRAND_REPO_URL: optional,
 });
 
 export type Config = z.infer<typeof schema>;

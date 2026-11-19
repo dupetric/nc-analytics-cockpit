@@ -1,57 +1,55 @@
 "use client";
 
 import { useCallback } from "react";
+import { useTranslations } from "next-intl";
 import { RANGE_LABEL, type Range } from "@/lib/ranges";
 import type { MemberRow, TeamRow, TeamStats as Stats } from "@/lib/tidi/situation";
 import { askCockpit } from "./askBus";
 import { EChart, type ChartOption, type ChartTheme } from "./EChart";
 import { fmt } from "./format";
 
-const AVAILABILITY: Record<string, string> = { online: "online", paused: "Pause", offline: "offline" };
-
 type Props = { stats: Stats; range: Range; scopeLabel: string; canSeePerPerson?: boolean };
 
 /** "Teamstatistik": per person for a team selection, per TiDi team for "Alle Teams". */
 export function TeamStats({ stats, range, scopeLabel, canSeePerPerson = true }: Props) {
+  const trl = useTranslations("dashboard.teamStats");
   return (
     <div className="card" id="team">
-      <h3>Teamstatistik · {RANGE_LABEL[range]}</h3>
+      <h3>
+        {trl("title")} · {RANGE_LABEL[range]}
+      </h3>
       {stats.kind === "members" ? (
         canSeePerPerson ? (
-          <Members rows={stats.rows[range]} scopeLabel={scopeLabel} />
+          <Members rows={stats.rows[range]} scopeLabel={scopeLabel} translate={trl} />
         ) : (
-          <p className="empty">
-            Personenbezogene Auswertungen siehst du nicht – sie sind nur für Teamleads und höher. Von dir selbst werden
-            Werte nur zusammengefasst angezeigt.
-          </p>
+          <p className="empty">{trl("noPerPerson")}</p>
         )
       ) : (
-        <Teams rows={stats.rows[range]} range={range} />
+        <Teams rows={stats.rows[range]} range={range} translate={trl} />
       )}
     </div>
   );
 }
 
-function Members({ rows, scopeLabel }: { rows: MemberRow[]; scopeLabel: string }) {
+function Members({ rows, scopeLabel, translate: t }: { rows: MemberRow[]; scopeLabel: string; translate: (k: string) => string }) {
   const showTeam = rows.some((r) => r.team);
   return (
     <>
       <div className="sub">
-        {scopeLabel}, aktuelle Mitglieder. Beantwortet, Geschlossen und Reopen-Quote im gewählten Zeitraum; offene und wartende
-        Tickets jetzt. Klick auf einen Namen fragt das Cockpit nach der Entwicklung.
+        {scopeLabel}: {t("membersHint")}
       </div>
       <div className="tablewrap">
         <table>
           <thead>
             <tr>
-              <th>Mitarbeiter</th>
-              {showTeam && <th>Team</th>}
-              <th>Status</th>
-              <th>Offen jetzt</th>
-              <th className="n">Wartend</th>
-              <th className="n">Beantwortet</th>
-              <th className="n">Geschlossen</th>
-              <th className="n">Reopen</th>
+              <th>{t("column.member")}</th>
+              {showTeam && <th>{t("column.team")}</th>}
+              <th>{t("column.status")}</th>
+              <th>{t("column.open")}</th>
+              <th className="n">{t("column.waiting")}</th>
+              <th className="n">{t("column.answered")}</th>
+              <th className="n">{t("column.closed")}</th>
+              <th className="n">{t("column.reopen")}</th>
             </tr>
           </thead>
           <tbody>
@@ -66,7 +64,7 @@ function Members({ rows, scopeLabel }: { rows: MemberRow[]; scopeLabel: string }
                   </td>
                   {showTeam && <td>{m.team}</td>}
                   <td>
-                    <span className={`avail ${m.availability}`}>{AVAILABILITY[m.availability] ?? m.availability}</span>
+                    <span className={`avail ${m.availability}`}>{t(`status.${m.availability}`) ?? m.availability}</span>
                   </td>
                   <td>
                     <div className="loadcell" title={`${m.open} von maximal ${m.maxActive} aktiven Tickets`}>
@@ -89,63 +87,66 @@ function Members({ rows, scopeLabel }: { rows: MemberRow[]; scopeLabel: string }
           </tbody>
         </table>
       </div>
-      {rows.length === 0 && <p className="empty">Keine Mitglieder gefunden.</p>}
+      {rows.length === 0 && <p className="empty">{t("empty")}</p>}
     </>
   );
 }
 
-function Teams({ rows, range }: { rows: TeamRow[]; range: Range }) {
+function Teams({ rows, range, translate: t }: { rows: TeamRow[]; range: Range; translate: (k: string) => string }) {
   const build = useCallback(
-    (t: ChartTheme): ChartOption => ({
+    (th: ChartTheme): ChartOption => ({
       grid: { left: 8, right: 56, top: 8, bottom: 4, containLabel: true },
       tooltip: {
         trigger: "axis",
-        axisPointer: { type: "shadow", shadowStyle: { color: t.hover } },
+        axisPointer: { type: "shadow", shadowStyle: { color: th.hover } },
         formatter: (raw: unknown) => {
           const r = rows[(raw as { dataIndex: number }[])[0]?.dataIndex ?? 0];
           return [
-            `<b>${r.name}</b> <span style="color:${t.ink3}">${r.members} Mitglieder</span>`,
-            `Geschlossen: <b>${fmt(r.closed)}</b>`,
-            `Beantwortet: <b>${fmt(r.answered)}</b>`,
+            `<b>${r.name}</b> <span style="color:${th.ink3}">${r.members} ${t("column.member").toLowerCase()}</span>`,
+            `${t("column.closed")}: <b>${fmt(r.closed)}</b>`,
+            `${t("column.answered")}: <b>${fmt(r.answered)}</b>`,
           ].join("<br>");
         },
       },
-      xAxis: { type: "value", splitLine: { lineStyle: { color: t.line } }, axisLabel: { color: t.ink2, formatter: (v: number) => fmt(v) } },
+      xAxis: { type: "value", splitLine: { lineStyle: { color: th.line } }, axisLabel: { color: th.ink2, formatter: (v: number) => fmt(v) } },
       yAxis: {
         type: "category",
         inverse: true,
         data: rows.map((r) => `${r.name} (${r.members})`),
         axisLine: { show: false },
         axisTick: { show: false },
-        axisLabel: { color: t.ink2, fontSize: 12.5 },
+        axisLabel: { color: th.ink2, fontSize: 12.5 },
       },
       series: [
-        { key: "closed" as const, label: "Geschlossen", color: t.accent },
-        { key: "answered" as const, label: "Beantwortet", color: t.lime },
+        { key: "closed" as const, label: t("column.closed"), color: th.accent },
+        { key: "answered" as const, label: t("column.answered"), color: th.lime },
       ].map((s) => ({
         name: s.label,
         type: "bar" as const,
         barMaxWidth: 12,
         barGap: "20%",
         itemStyle: { color: s.color, borderRadius: [0, 4, 4, 0] },
-        label: { show: true, position: "right" as const, color: t.ink2, fontSize: 11.5, formatter: (p: unknown) => fmt((p as { value: number }).value) },
+        label: { show: true, position: "right" as const, color: th.ink2, fontSize: 11.5, formatter: (p: unknown) => fmt((p as { value: number }).value) },
         data: rows.map((r) => r[s.key]),
       })),
     }),
-    [rows],
+    [rows, t],
   );
 
   return (
     <>
-      <div className="sub">
-        Alle TiDi-Teams im Vergleich ({RANGE_LABEL[range]}), in Klammern die Mitgliederzahl. Keine Daten zu einzelnen Personen. Die
-        Teams bedienen teils dieselben Queues, deshalb nicht zusammenzählen.
-      </div>
+      <div className="sub">{t("teamsHint")}</div>
       <div className="legend">
-        <span><i style={{ background: "var(--accent)", height: 8 }} />Geschlossen</span>
-        <span><i style={{ background: "var(--lime)", height: 8 }} />Beantwortet</span>
+        <span>
+          <i style={{ background: "var(--accent)", height: 8 }} />
+          {t("column.closed")}
+        </span>
+        <span>
+          <i style={{ background: "var(--lime)", height: 8 }} />
+          {t("column.answered")}
+        </span>
       </div>
-      <EChart build={build} height={Math.max(160, rows.length * 44)} ariaLabel={`Geschlossene und beantwortete Tickets je TiDi-Team, ${RANGE_LABEL[range]}`} />
+      <EChart build={build} height={Math.max(160, rows.length * 44)} ariaLabel={`${t("column.closed")} und ${t("column.answered")} je Team, ${RANGE_LABEL[range]}`} />
     </>
   );
 }

@@ -1,4 +1,5 @@
 import { redirect } from "next/navigation";
+import { getTranslations } from "next-intl/server";
 import { getConfig } from "@/lib/config";
 import { getUser } from "@/lib/auth";
 import { safeReturnTo } from "@/lib/session";
@@ -13,6 +14,7 @@ export default async function LoginPage({
   const cfg = getConfig();
   const { returnTo, error } = await searchParams;
   const target = safeReturnTo(returnTo);
+  const t = await getTranslations("auth.login");
 
   // Only reachable in AUTH_MODE=local. Already signed in? Straight home.
   if (cfg.AUTH_MODE !== "local") redirect("/");
@@ -21,20 +23,20 @@ export default async function LoginPage({
   return (
     <div className="login-page">
       <form method="post" action="/api/auth/login/local" className="login-form">
-        <h1>Anmelden</h1>
+        <h1>{t("title")}</h1>
         <input type="hidden" name="returnTo" value={target} />
         <label>
-          Benutzername
+          {t("username")}
           <input type="text" name="username" autoComplete="username" required autoFocus />
         </label>
         <label>
-          Passwort
+          {t("password")}
           <input type="password" name="password" autoComplete="current-password" required />
         </label>
         <button type="submit" className="primary">
-          Anmelden
+          {t("submit")}
         </button>
-        {error === "1" && <p className="error">Benutzername oder Passwort ist falsch. Versuche es erneut.</p>}
+        {error === "1" && <p className="error">{t("invalid")}</p>}
       </form>
     </div>
   );
