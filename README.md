@@ -1,0 +1,120 @@
+# netcup Analytics Cockpit
+
+Analytics for the team leads of netcup customer support (Team Basic and Team Technical). It shows daily KPIs, a list of things that need attention, ticket flow with a forecast, and team performance. It also has a question field ("Frag das Cockpit") that answers in German, using live TiDi data.
+
+- **Login:** single sign-on through ADFS (or Entra ID) using OIDC. Only members of the configured AD groups get in.
+- **Data:** TiDi through its MCP server. A scheduled job pre-generates the dashboard report, and the question field queries TiDi live.
+- **LLM:** [netcup LLM inference](https://llm-landingpage.netcup.net/docs-en.html) through its OpenAI-compatible API. The browser never talks to the LLM or to TiDi; the server does.
+
+```
+Browser ──▶ Next.js (UI + API routes)
+              ├─ /api/auth/*          OIDC login against ADFS, AD group check, signed session cookie
+              ├─ /api/ask             question → LLM (Qwen3.6) ⇄ TiDi MCP tools → JSON answer
+              ├─ /api/reports/generate (cron, token) → LLM (DeepSeek V4) ⇄ TiDi MCP → data/reports/<team>/latest.json
+              └─ /                    dashboard, renders the latest report
+```
+
+## Quick start (local, with sample data)
+
+Requires Node.js 20.9 or newer.
+
+```bash
+cp .env.example .env.local      # AUTH_MODE=dev, TIDI_MODE=mock are preset
+npm install
+npm run dev                     # http://localhost:3000
+```
+
+Without `LLM_API_KEY` the dashboard still works, but the question field returns an error. To make it answer, create a key in the [LLM panel](https://llm-landingpage.netcup.net/docs-en.html) and put it in `.env.local`. In mock mode the LLM then uses built-in sample tools, so the full question loop runs without TiDi.
+
+## Configuration
+
+All settings are environment variables. `.env.example` lists every one with a comment. The most important ones:
+
+| Variable | Purpose |
+|---|---|
+| `AUTH_MODE` | `oidc` (production) or `dev` (no login; refused when `NODE_ENV=production`) |
+| `OIDC_ISSUER`, `OIDC_CLIENT_ID`, `OIDC_CLIENT_SECRET` | ADFS application group or Entra app registration |
+| `OIDC_GROUPS_CLAIM` | Name of the claim that carries the AD groups (ADFS: whatever your claim rule emits, usually `group`; Entra: `groups`) |
+| `AUTH_GROUP_BASIC`, `AUTH_GROUP_TECHNICAL`, `AUTH_GROUP_ALL` | Which AD groups give access to which team. Anyone in none of them gets "Kein Zugriff". |
+| `LLM_API_KEY`, `LLM_MODEL_ASK`, `LLM_MODEL_REPORTS` | netcup LLM gateway |
+| `TIDI_MODE`, `TIDI_MCP_URL`, `TIDI_API_URL`, `TIDI_TOKEN` | TiDi MCP server and REST API (one personal access token for both) |
+| `TIDI_MCP_ALLOWED_TOOLS` | Allowlist of the MCP tools the LLM may call |
+| `REPORTS_TOKEN` | Bearer token for the report endpoint |
+
+## ADFS setup (for IT)
+
+1. In ADFS management, create an **Application Group** of type *Server application accessing a web API*. If the cockpit is the only consumer, *Web browser accessing a web application* also works.
+2. Set the redirect URI to `https://<cockpit-host>/api/auth/callback`. For logout, also allow `https://<cockpit-host>/denied?reason=logout`.
+3. Generate a client secret and send `OIDC_CLIENT_ID` and `OIDC_CLIENT_SECRET` to the operators over a safe channel.
+4. Add issuance transform rules:
+   - **Send LDAP Attributes as Claims:** `Display-Name` → `name`, `E-Mail-Addresses` → `email`.
+   - **Send Group Membership as a Claim**, or a custom rule with `Token-Groups - Unqualified Names` → `group`.
+5. Grant the scopes `openid`, `profile`, `email` and `allatclaims`. ADFS puts the custom claims into the ID token only when `allatclaims` is requested.
+6. Create the AD groups (e.g. `CS-Cockpit-Basic`, `CS-Cockpit-Technical`, `CS-Cockpit-All`) and add the selected people.
+
+The issuer is `https://<adfs-host>/adfs`. The app reads `/.well-known/openid-configuration` from it.
+
+**Switching to Entra ID** is a configuration change only. Use the issuer `https://login.microsoftonline.com/<tenant>/v2.0` and enable the `groups` claim in the app registration's token configuration. Entra sends group **object IDs**, so put the IDs into `AUTH_GROUP_*`. Drop `allatclaims` from `OIDC_SCOPE`.
+
+## TiDi MCP
+
+Set `TIDI_MODE=mcp` and either:
+
+- **Remote (streamable HTTP):** `TIDI_MCP_URL` (`https://tidi.3si.anexia.dev/mcp`) plus `TIDI_TOKEN`, sent as a Bearer token, or
+- **Local process (stdio):** `TIDI_MCP_COMMAND` plus `TIDI_MCP_ARGS`.
+
+**Safety:** the LLM must never be able to change tickets. If `TIDI_MCP_ALLOWED_TOOLS` is set, only those tools are exposed. If it is empty, only tools that declare `readOnlyHint` or are named like lookups (`get_…`, `list_…`, `search_…` and so on) are exposed. The hidden tools are logged at connect time. **Set an explicit allowlist in production.**
+
+Open points once the real TiDi tool list is known:
+
+- **Team scoping:** in mock mode the server enforces that a lead only sees their own team. With the real MCP, the team is only given to the LLM as context. For hard enforcement, wrap the TiDi tools (in `src/lib/tidi/mcp.ts`) so that the team or queue filter is always injected from the session.
+- **Deterministic KPIs:** the report job currently has the LLM collect the numbers and return them as JSON, which is validated against `src/lib/report/schema.ts`. Once the tool names are known, the KPI, queue, flow and team numbers should come from direct tool calls (or the TiDi API). The LLM should then only write the "Handlungsbedarf" texts and the forecast commentary.
+
+## Reports
+
+The dashboard reads `REPORTS_DIR/<team>/latest.json`. A dated copy is kept next to it.
+
+```bash
+npm run reports              # local, both teams
+npm run reports -- basic     # one team
+```
+
+In production, a scheduler calls the endpoint, for example every workday at 06:00:
+
+```bash
+curl -fsS -X POST -H "Authorization: Bearer $REPORTS_TOKEN" https://<cockpit-host>/api/reports/generate
+```
+
+In mock mode no report files are needed. The dashboard falls back to the sample data.
+
+## Deployment
+
+```bash
+docker build -t netcup-analytics-cockpit .
+docker run -d -p 3000:3000 --env-file .env.production -v cockpit-data:/app/data netcup-analytics-cockpit
+```
+
+Run it behind the internal reverse proxy with HTTPS. `APP_URL` must be the public `https://` URL, because session cookies are then marked `Secure`. Run a single instance: the rate limiter for the question field lives in memory.
+
+## Security and privacy notes
+
+- Auth is checked in every page and API route (`getUser()`), not only in middleware.
+- Sessions are HS256-signed, httpOnly, SameSite=Lax cookies that last 8 hours. Logout is POST-only and also ends the ADFS session.
+- The login uses PKCE, state and nonce.
+- The question field allows at most 500 characters and 30 questions per 10 minutes per user. Every question and tool call is logged with the user's `sub`, as an audit trail.
+- The LLM's answers are rendered as plain text, never as HTML.
+- Fonts are self-hosted, so the browser makes no requests to Google.
+- **This cockpit evaluates individual employee performance.** Before go-live, clarify use and retention with the data protection officer and the works council. In Germany, technical systems that can monitor performance are subject to co-determination under §87(1) no. 6 BetrVG.
+
+## Project layout
+
+```
+src/app/                 pages (dashboard, denied) and API routes
+src/components/          UI, ported from the mockup
+src/lib/auth.ts, oidc.ts, session.ts   login, groups → teams, session cookie
+src/lib/llm.ts           netcup gateway client and tool-use loop
+src/lib/ask.ts           question field: prompt, answer format
+src/lib/tidi/            TiDi access: MCP client and mock
+src/lib/report/          report schema, sample data, generation, storage
+scripts/                 report generation CLI
+```

@@ -1,0 +1,126 @@
+h1. Epic: netcup Analytics Cockpit – unabhängige Auswertungsplattform (Start: Kundensupport)
+
+h2. Ausgangslage
+* Das netcup Analytics Cockpit (bisher „CS Analytics Cockpit“) zeigt Live-Daten aus *TiDi* (Lage, Handlungsbedarf, Ticketfluss, Teamstatistik, KI-Fragefeld mit Prognosen).
+* TiDi liefert viele Werte nur *jetzt* (aktive/wartende Tickets, Auslastung) oder nur für die *letzten 30 Tage* (Eingang). Ältere Daten gehen täglich verloren.
+* Mitarbeitende sehen ihre eigene Leistung heute in *eazyBI*. Jira und eazyBI werden in *2–3 Jahren abgelöst*.
+* Künftige Nutzer: Teamleads, Head of Customer Support, alle Mitarbeitenden (eigene Leistung), ggf. weitere Abteilungen.
+
+h2. Ziel
+Eine eigene, vom Ticketsystem unabhängige Analytics-Plattform:
+* Daten und Kennzahl-Definitionen gehören uns – ein Wechsel des Ticketsystems erfordert nur einen neuen Daten-Anbinder.
+* Historie bleibt erhalten (inkl. Jira-Historie vor der Ablösung).
+* Rollenbasierter Zugriff: jede Person sieht genau, was sie sehen darf.
+* Selbst erstellte Berichte ersetzen eazyBI rechtzeitig vor der Jira-Ablösung.
+
+h2. Zielarchitektur
+{noformat}
+Quellen (austauschbar)          Eigene Plattform (bleibt)                  Nutzung
+TiDi API (jetzt)        ─┐
+Jira (einmaliger Export) ┼─▶ Sammler ─▶ Historienspeicher ─▶ Kennzahl-Katalog ─▶ Cockpit: Heute, Team, Trends,
+Neues System (später)   ─┘   je Quelle   (PostgreSQL)         (eine Definition      Meine Leistung, Berichte, Fragen
+                                                              pro Kennzahl)     ─▶ optional Metabase/Superset
+{noformat}
+* *Sammler je Quelle:* wandelt Quelldaten in ein neutrales Format („Ticket geschlossen am X von Y in Team Z“).
+* *Historienspeicher (PostgreSQL):* Tageswerte und stündliche Momentaufnahmen.
+* *Kennzahl-Katalog:* definiert jede Kennzahl einmal, inkl. Sensibilität (System / Team / Person).
+* *Zentrale Berechtigungsprüfung:* gilt für Seiten, Fragefeld, Berichte und Exporte gleichermaßen.
+
+h2. Rollen
+||Rolle||Wer||Sieht||
+|Mitarbeiter|alle Support-Mitarbeitenden|eigene Zahlen vollständig; Team- und Systemzahlen nur zusammengefasst; Vergleich nur anonym (z. B. Team-Median)|
+|Teamlead|Leads Basic / Technical|eigenes Team inkl. pro Person, Systemzahlen|
+|Head of Customer Support|Supportleitung|alle Support-Teams inkl. pro Person|
+|Weitere Abteilungen|z. B. Management, QA, Produkt|System- und Team-Summen, keine Personendaten (je Abteilung festzulegen)|
+|Admin|Betrieb des Cockpits|Konfiguration, keine zusätzlichen Datenrechte|
+
+h2. Menüstruktur (Ziel)
+||Menü||Inhalt||
+|Heute|Kennzahlen, Handlungsbedarf, Fragefeld|
+|Meine Leistung|eigene Zahlen und Verlauf, anonymer Team-Vergleich (ersetzt eazyBI-Ansicht)|
+|Team|Mitglieder, Auslastung, Leistung pro Person (nur Leads / Head of CS)|
+|Trends|Ticketfluss, Reopen-Verlauf, KI-Antworten, Prognosen|
+|Tickets|Rückstau, älteste / VIP-Tickets, Suche (ohne Kundentexte)|
+|Berichte|gespeicherte Berichte, Berichtsbaukasten, Export, später zeitgesteuerter Versand|
+|Fragen|KI-Assistent mit Verlauf und „Als Bericht speichern“|
+
+h2. Phasen
+||Phase||Inhalt||Begründung||
+|1. Fundament|Historienspeicher, TiDi-Sammler, Kennzahl-Katalog, Rollen und Berechtigungsprüfung, neue Seitenstruktur|Ohne Speicher gehen täglich Daten verloren; alles Weitere baut darauf auf|
+|2. Historie sichern|Einmaliger Jira-Export in den Historienspeicher; Bestandsaufnahme der genutzten eazyBI-Berichte|Muss passieren, solange Jira und eazyBI existieren|
+|3. Mitarbeitende|„Meine Leistung“, Zuordnung AD-Login ↔ Benutzer, Audit-Protokoll|Ersetzt die wichtigste eazyBI-Nutzung|
+|4. Berichte|„Als Bericht speichern“ aus dem Fragefeld, Berichte-Seite, Export; Baukasten oder Metabase für Power-User|Self-Service ohne eazyBI|
+|5. Umstieg|Parallelbetrieb mit eazyBI, Zahlen abgleichen, eazyBI-Berichte abschalten|Vor der Jira-Ablösung abgeschlossen|
+|Später|Sammler für das neue Ticketsystem|Nur ein neuer Sammler nötig|
+
+h2. Voraussetzungen / Abhängigkeiten
+* *Betriebsrat und Datenschutz:* Zustimmung zu personenbezogenen Leistungsdaten (Zweck, wer sieht was, Aufbewahrungsdauer, Audit). Vor Phase 3 erforderlich.
+* *IT / ADFS:* AD-Gruppen je Rolle (z. B. CS-Cockpit-Mitarbeiter, CS-Cockpit-Lead-Technical, CS-Cockpit-Head, CS-Cockpit-Viewer-<Abteilung>), Anpassung des CORPIT-Tickets.
+* *Betrieb:* Server und PostgreSQL-Datenbank inkl. Backup; technischer TiDi-Zugang statt persönlichem Token.
+* *TiDi-Team:* Klärung offener Definitionen und ggf. Export / Lese-Replika.
+
+h2. Offene Fragen
+# Was löst Jira ab – wird TiDi selbst zum Ticketsystem?
+# Wie weit zurück soll die Jira-Historie übernommen werden?
+# Wer betreibt die Plattform (Team, IT, TiDi-Team)?
+# Welche weiteren Abteilungen brauchen Zugriff, und auf welche Daten?
+# Sollen Mitarbeitende nur einen anonymen Team-Median oder auch ihren Rang sehen?
+# Fragen an das TiDi-Team:
+## Gibt es eine echte Erstantwortzeit pro Ticket?
+## Wie wird „online“ gemessen, gibt es eine automatische Abmeldung?
+## Was zählt genau als „geschlossen“?
+## Welche Zahl gilt als „Eingang“, und kann es ihn pro Team geben?
+## Sind „Support Alpha“, „Support Beta“ und „testinger3000“ Testdaten?
+
+h2. Akzeptanzkriterien (Epic)
+* Historische Daten aus TiDi werden täglich gespeichert; keine Datenlücken mehr durch das 30-Tage-Fenster.
+* Jira-Historie ist vor der Ablösung im Historienspeicher.
+* Jede Kennzahl ist im Katalog einmal definiert und überall gleich berechnet.
+* Zugriffe sind rollenbasiert und serverseitig erzwungen; Zugriffe auf Personendaten werden protokolliert.
+* Alle aktiv genutzten eazyBI-Berichte sind ersetzt und im Parallelbetrieb abgeglichen.
+
+----
+
+h1. Vorgeschlagene Stories
+
+h3. Story 1: Historienspeicher und TiDi-Sammler
+*Als* Teamlead *möchte ich*, dass TiDi-Daten täglich gespeichert werden, *damit* ich Entwicklungen über Monate auswerten kann.
+* PostgreSQL-Schema: Tageswerte je Team und System, stündliche Momentaufnahmen (aktiv, wartend, Auslastung)
+* Sammler-Job (zeitgesteuert, per Token abgesichert)
+* Einmaliges Nachladen aller noch verfügbaren TiDi-Daten (seit KW 38, Eingang der letzten 30 Tage)
+
+h3. Story 2: Kennzahl-Katalog
+*Als* Nutzer *möchte ich*, dass jede Kennzahl überall gleich definiert ist, *damit* Zahlen in Seiten, Berichten und Fragefeld übereinstimmen.
+* Definition, Quelle, Berechnung und Sensibilität (System / Team / Person) je Kennzahl
+* Dokumentation für Fachbereich und Betriebsrat
+
+h3. Story 3: Rollen und Berechtigungsprüfung
+*Als* Head of CS *möchte ich*, dass jede Person nur die für sie freigegebenen Daten sieht.
+* Rollen aus AD-Gruppen (ADFS)
+* Zentrale serverseitige Prüfung für Seiten, Fragefeld, Berichte, Exporte
+* Audit-Protokoll für Zugriffe auf Personendaten
+
+h3. Story 4: Neue Seitenstruktur
+* Aufteilung in Heute, Team, Trends, Tickets, Berichte, Fragen (Meine Leistung in Story 6)
+* Menü abhängig von der Rolle
+
+h3. Story 5: Jira-Historie sichern
+*Als* Supportleitung *möchte ich* die Jira-Historie übernehmen, *damit* Trends nach der Jira-Ablösung nicht bei null beginnen.
+* Export abgeschlossener Tickets, Wiedereröffnungen, Bearbeiter, Worklogs
+* Abbildung ins neutrale Format des Historienspeichers
+* Bestandsaufnahme der genutzten eazyBI-Berichte
+
+h3. Story 6: Meine Leistung
+*Als* Mitarbeiter *möchte ich* meine eigenen Kennzahlen sehen, *damit* ich meine Entwicklung nachvollziehen kann.
+* Eigene Zahlen und Wochenverlauf, anonymer Team-Median
+* Zuordnung AD-Login ↔ TiDi-Benutzer über E-Mail
+* Voraussetzung: Freigabe Betriebsrat
+
+h3. Story 7: Berichte
+*Als* Teamlead *möchte ich* Antworten aus dem Fragefeld als Bericht speichern und teilen.
+* „Als Bericht speichern“ (gespeichert wird die Abfrage, nicht das Ergebnis; Ausführung immer mit den Rechten des Betrachters)
+* Berichte-Seite, CSV/PNG-Export
+* Später: Baukasten, zeitgesteuerter Versand, optional Metabase für Power-User
+
+h3. Story 8: Umstieg von eazyBI
+* Parallelbetrieb, Abgleich der Zahlen, Abschalten der ersetzten eazyBI-Berichte

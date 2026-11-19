@@ -1,0 +1,146 @@
+"use client";
+
+import { useEffect, useRef, useState } from "react";
+import { BarChart, LineChart } from "echarts/charts";
+import type { BarSeriesOption, LineSeriesOption } from "echarts/charts";
+import { GridComponent, LegendComponent, MarkLineComponent, TooltipComponent } from "echarts/components";
+import type {
+  GridComponentOption,
+  LegendComponentOption,
+  MarkLineComponentOption,
+  TooltipComponentOption,
+} from "echarts/components";
+import * as echarts from "echarts/core";
+import type { ComposeOption } from "echarts/core";
+import { SVGRenderer } from "echarts/renderers";
+import { prefersReducedMotion } from "./motion";
+
+// Tree-shaken: only what the cockpit uses. Add chart types here when needed.
+echarts.use([LineChart, BarChart, GridComponent, LegendComponent, MarkLineComponent, TooltipComponent, SVGRenderer]);
+
+export type ChartOption = ComposeOption<
+  | LineSeriesOption
+  | BarSeriesOption
+  | GridComponentOption
+  | LegendComponentOption
+  | MarkLineComponentOption
+  | TooltipComponentOption
+>;
+
+export type ChartTheme = {
+  ink: string;
+  ink2: string;
+  ink3: string;
+  line: string;
+  panel: string;
+  accent: string;
+  accent2: string;
+  nc: string;
+  bad: string;
+  warn: string;
+  good: string;
+  lime: string;
+  /** empty part of bars */
+  track: string;
+  /** axis-pointer shadow / hover background */
+  hover: string;
+  borderStrong: string;
+  font: string;
+};
+
+/** Charts use the same CSS custom properties as the rest of the page – no second color list. */
+export function chartTheme(): ChartTheme {
+  const css = getComputedStyle(document.documentElement);
+  const v = (name: string) => css.getPropertyValue(name).trim();
+  return {
+    ink: v("--ink"),
+    ink2: v("--ink-2"),
+    ink3: v("--ink-3"),
+    line: v("--line"),
+    panel: v("--panel"),
+    accent: v("--accent"),
+    accent2: v("--accent-2"),
+    nc: v("--nc"),
+    bad: v("--bad"),
+    warn: v("--warn"),
+    good: v("--good"),
+    lime: v("--lime"),
+    track: v("--track"),
+    hover: v("--hover"),
+    borderStrong: v("--border-strong"),
+    font: getComputedStyle(document.body).fontFamily,
+  };
+}
+
+/** Shared look: transparent background, page font, tooltip in the panel color of the current theme. */
+export function baseOption(t: ChartTheme): ChartOption {
+  return {
+    backgroundColor: "transparent",
+    textStyle: { fontFamily: t.font, color: t.ink2 },
+    tooltip: {
+      backgroundColor: t.panel,
+      borderColor: t.borderStrong,
+      textStyle: { color: t.ink, fontFamily: t.font, fontSize: 12.5 },
+      // the tooltip is a normal HTML element, so it can use the CSS variable directly
+      extraCssText: "border-radius: 10px; box-shadow: var(--shadow);",
+    },
+  };
+}
+
+/** Re-renders when the light/dark theme changes (data-theme on <html>). */
+function useThemeVersion(): number {
+  const [version, setVersion] = useState(0);
+  useEffect(() => {
+    const mo = new MutationObserver(() => setVersion((v) => v + 1));
+    mo.observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
+    return () => mo.disconnect();
+  }, []);
+  return version;
+}
+
+type Props = {
+  /** Builds the option from the page theme; memoize it, a new function re-renders the chart */
+  build: (theme: ChartTheme) => ChartOption;
+  height: number;
+  ariaLabel: string;
+};
+
+/** Thin React wrapper around an ECharts instance (SVG renderer, resizes with its container). */
+export function EChart({ build, height, ariaLabel }: Props) {
+  const el = useRef<HTMLDivElement>(null);
+  const chart = useRef<echarts.ECharts | null>(null);
+  const themeVersion = useThemeVersion();
+
+  useEffect(() => {
+    const node = el.current;
+    if (!node) return;
+    const c = echarts.init(node, null, { renderer: "svg" });
+    chart.current = c;
+    const ro = new ResizeObserver(() => c.resize());
+    ro.observe(node);
+    return () => {
+      ro.disconnect();
+      c.dispose();
+      chart.current = null;
+    };
+  }, []);
+
+  useEffect(() => {
+    const t = chartTheme();
+    const base = baseOption(t);
+    const option = build(t);
+    chart.current?.setOption({
+      ...base,
+      animation: !prefersReducedMotion(),
+      animationDuration: 700,
+      animationEasing: "cubicOut",
+      animationDurationUpdate: 480,
+      animationEasingUpdate: "cubicOut",
+      ...option,
+      // The chart's own tooltip settings extend the shared look instead of replacing it
+      tooltip: { ...(base.tooltip as object), ...(option.tooltip as object) },
+    });
+  }, [build, themeVersion]);
+
+  return <div ref={el} className="echart" style={{ height }} role="img" aria-label={ariaLabel} />;
+}

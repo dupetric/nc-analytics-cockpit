@@ -1,0 +1,90 @@
+import { z } from "zod";
+
+const csv = z
+  .string()
+  .optional()
+  .transform((v) => (v ?? "").split(",").map((s) => s.trim()).filter(Boolean));
+
+const optional = z
+  .string()
+  .optional()
+  .transform((v) => (v && v.trim() ? v.trim() : undefined));
+
+const schema = z.object({
+  APP_URL: z.string().url().default("http://localhost:3000"),
+  SESSION_SECRET: z.string().min(32, "SESSION_SECRET must be at least 32 characters"),
+
+  AUTH_MODE: z.enum(["oidc", "dev"]).default("oidc"),
+  DEV_USER_NAME: z.string().default("Dev User"),
+  DEV_USER_TEAMS: csv,
+
+  OIDC_ISSUER: optional,
+  OIDC_CLIENT_ID: optional,
+  OIDC_CLIENT_SECRET: optional,
+  OIDC_SCOPE: z.string().default("openid profile email"),
+  OIDC_GROUPS_CLAIM: z.string().default("groups"),
+  OIDC_END_SESSION: z
+    .string()
+    .optional()
+    .transform((v) => v !== "false"),
+
+  AUTH_GROUP_BASIC: optional,
+  AUTH_GROUP_TECHNICAL: optional,
+  AUTH_GROUP_ALL: optional,
+
+  LLM_BASE_URL: z.string().url().default("https://llm-gateway.netcup.net/v1"),
+  LLM_API_KEY: optional,
+  LLM_MODEL_ASK: z.string().default("Qwen3.6-35B-A3B"),
+  LLM_REASONING_ASK: optional,
+  LLM_MODEL_REPORTS: z.string().default("DeepSeek-V4-Flash-0731"),
+  LLM_REASONING_REPORTS: optional,
+
+  TIDI_MODE: z.enum(["mock", "mcp"]).default("mock"),
+  TIDI_MCP_URL: optional,
+  TIDI_MCP_COMMAND: optional,
+  TIDI_MCP_ARGS: z
+    .string()
+    .optional()
+    .transform((v) => (v ?? "").split(" ").filter(Boolean)),
+  TIDI_MCP_ALLOWED_TOOLS: csv,
+  TIDI_BASE_URL: optional,
+  TIDI_API_URL: optional,
+  /** Personal access token, Bearer for both the REST API and the MCP server */
+  TIDI_TOKEN: optional,
+  /** TiDi team ids of the two cockpit teams (`npm run tidi:check` lists them) */
+  TIDI_TEAM_ID_BASIC: optional,
+  TIDI_TEAM_ID_TECHNICAL: optional,
+  /** Data behind the question field: mock = sample data, api = TiDi REST API, mcp = TiDi MCP tools */
+  ASK_TOOLS: z.enum(["mock", "api", "mcp"]).default("mock"),
+
+  REPORTS_DIR: z.string().default("./data/reports"),
+  REPORTS_TOKEN: optional,
+});
+
+export type Config = z.infer<typeof schema>;
+
+let cached: Config | undefined;
+
+export function getConfig(): Config {
+  if (cached) return cached;
+  const parsed = schema.safeParse(process.env);
+  if (!parsed.success) {
+    const issues = parsed.error.issues.map((i) => `${i.path.join(".")}: ${i.message}`).join("; ");
+    throw new Error(`Invalid configuration – ${issues}`);
+  }
+  const cfg = parsed.data;
+  if (cfg.AUTH_MODE === "dev" && process.env.NODE_ENV === "production") {
+    throw new Error("AUTH_MODE=dev is not allowed in production");
+  }
+  if (cfg.AUTH_MODE === "oidc" && (!cfg.OIDC_ISSUER || !cfg.OIDC_CLIENT_ID)) {
+    throw new Error("AUTH_MODE=oidc requires OIDC_ISSUER and OIDC_CLIENT_ID");
+  }
+  if ((cfg.TIDI_MODE === "mcp" || cfg.ASK_TOOLS === "mcp") && !cfg.TIDI_MCP_URL && !cfg.TIDI_MCP_COMMAND) {
+    throw new Error("TIDI_MODE=mcp / ASK_TOOLS=mcp require TIDI_MCP_URL or TIDI_MCP_COMMAND");
+  }
+  if (cfg.ASK_TOOLS === "api" && (!cfg.TIDI_API_URL || !cfg.TIDI_TOKEN)) {
+    throw new Error("ASK_TOOLS=api requires TIDI_API_URL and TIDI_TOKEN");
+  }
+  cached = cfg;
+  return cfg;
+}
