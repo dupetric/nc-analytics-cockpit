@@ -66,13 +66,15 @@
       "all": "Alle Teams"
     },
     "range": {
-      "day": "Tages",
+      "day": "Letzter Werktag",
       "7d": "7 Tage",
       "30d": "30 Tage"
     },
     "actions": {
       "title": "Handlungsbedarf",
-      "subtitle": "Erkannte Empfehlungen mit Schwellenwert, dringlichste zuerst.",
+      "subtitle": "Automatisch erkannt, sortiert nach Dringlichkeit – jede Meldung mit direktem Einstieg",
+      "empty": "Aktuell nichts Auffälliges.",
+      "severity": { "good": "positiv", "bad": "dringend", "watch": "beobachten" },
       "followUp": "Nachfragen"
     },
     "kpis": {
@@ -82,7 +84,11 @@
     },
     "queues": {
       "title": "Offene Tickets nach Queue",
-      "unknown": "Keine Queues"
+      "subtitle": "Bestand und Alter – wo der Rückstau tatsächlich liegt",
+      "empty": "Keine offenen Tickets in dieser Queue.",
+      "channel": "Eingang nach Kanal (letzter Werktag): {channels}",
+      "legend": { "under24": "< 24 h", "24to48": "24–48 h", "over48": "> 48 h" },
+      "aria": "{under} unter 24 h, {middle} 24–48 h, {over} über 48 h"
     },
     "teamStats": {
       "title": "Teamstatistik",

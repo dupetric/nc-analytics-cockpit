@@ -66,13 +66,15 @@
       "all": "All teams"
     },
     "range": {
-      "day": "Today",
+      "day": "Last workday",
       "7d": "7 days",
       "30d": "30 days"
     },
     "actions": {
       "title": "Needs attention",
-      "subtitle": "Automated recommendations with their threshold, most urgent first.",
+      "subtitle": "Automatically detected, sorted by urgency – each with a direct entry point",
+      "empty": "Nothing currently stands out.",
+      "severity": { "good": "positive", "bad": "urgent", "watch": "watch" },
       "followUp": "Ask follow-up"
     },
     "kpis": {
@@ -82,7 +84,11 @@
     },
     "queues": {
       "title": "Open tickets by queue",
-      "unknown": "No queues"
+      "subtitle": "Backlog size and age – where the pile-up actually is",
+      "empty": "No open tickets in this queue.",
+      "channel": "Incoming by channel (last workday): {channels}",
+      "legend": { "under24": "< 24 h", "24to48": "24–48 h", "over48": "> 48 h" },
+      "aria": "{under} under 24 h, {middle} 24–48 h, {over} over 48 h"
     },
     "teamStats": {
       "title": "Team stats",

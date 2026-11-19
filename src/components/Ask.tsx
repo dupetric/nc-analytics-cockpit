@@ -80,10 +80,10 @@ export function Ask({ team, range, queue, suggestions }: Props) {
           value={input}
           maxLength={500}
           onChange={(e) => setInput(e.target.value)}
-          placeholder={t("ask.placeholder")}
-          aria-label={t("ask.placeholder")}
+          placeholder={t("placeholder")}
+          aria-label={t("placeholder")}
         />
-        <button type="submit" aria-label={t("ask.send")} disabled={state.kind === "loading"}>
+        <button type="submit" aria-label={t("send")} disabled={state.kind === "loading"}>
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round">
             <path d="M12 19V5" />
             <path d="M6 11l6-6 6 6" />
@@ -105,7 +105,7 @@ export function Ask({ team, range, queue, suggestions }: Props) {
         {state.kind === "loading" && (
           <div className="answer">
             <div className="q">{state.question}</div>
-            <span className="thinking" aria-label={t("ask.thinking")}>
+            <span className="thinking" aria-label={t("thinking")}>
               <i />
               <i />
               <i />
@@ -115,7 +115,7 @@ export function Ask({ team, range, queue, suggestions }: Props) {
         {state.kind === "error" && (
           <div className="answer error">
             <div className="q">{state.question}</div>
-            <h3>{t("ask.failGeneric")}</h3>
+            <h3>{t("failGeneric")}</h3>
             <p>{state.message}</p>
           </div>
         )}

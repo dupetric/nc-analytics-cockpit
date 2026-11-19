@@ -1,20 +1,22 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import type { Action } from "@/lib/report/schema";
 import { askCockpit } from "./askBus";
 
 export function Actions({ actions }: { actions: Action[] }) {
+  const t = useTranslations("dashboard.actions");
   return (
     <div className="card">
-      <h3>Handlungsbedarf</h3>
-      <div className="sub">Automatisch erkannt, sortiert nach Dringlichkeit – jede Meldung mit direktem Einstieg</div>
+      <h3>{t("title")}</h3>
+      <div className="sub">{t("subtitle")}</div>
       {actions.length === 0 ? (
-        <p className="empty">Aktuell nichts Auffälliges.</p>
+        <p className="empty">{t("empty")}</p>
       ) : (
         <div className="acts">
           {actions.map((a) => (
             <div className="act" key={a.title}>
-              <i className={a.severity} aria-label={a.severity === "good" ? "positiv" : a.severity === "bad" ? "dringend" : "beobachten"} />
+              <i className={a.severity} aria-label={t(`severity.${a.severity === "bad" ? "bad" : a.severity === "good" ? "good" : "watch"}`)} />
               <div>
                 <b>{a.title}</b>
                 <small>{a.detail}</small>
