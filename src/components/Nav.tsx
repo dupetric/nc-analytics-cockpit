@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { pillStyle, useSlidingPill } from "./motion";
 
@@ -118,6 +119,9 @@ export function Nav() {
         ))}
       </div>
       <div className="navfoot">
+        <Link className="linkbtn" href="/reports">
+          Berichte
+        </Link>
         <form method="post" action="/api/auth/logout">
           <button className="linkbtn" type="submit">
             Abmelden

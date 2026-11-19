@@ -118,7 +118,7 @@ nav.side {
 .pill { position: absolute; left: 0; top: 0; z-index: 0; border-radius: 999px; background: var(--link); pointer-events: none;
   box-shadow: 0 4px 14px rgba(0, 200, 190, 0.25);
   transition: transform var(--slow) var(--ease), width var(--slow) var(--ease), height var(--slow) var(--ease); }
-.navfoot { margin-top: auto; padding: 12px 4px 0; border-top: 1px solid var(--line); font-size: 12.5px; color: var(--ink-3); }
+.navfoot { margin-top: auto; padding: 12px 4px 0; border-top: 1px solid var(--line); font-size: 12.5px; color: var(--ink-3); display: flex; flex-direction: column; align-items: flex-start; gap: 8px; }
 .linkbtn { border: 0; background: none; color: var(--link); padding: 0; cursor: pointer; font-size: 12.5px; text-decoration: none; transition: opacity var(--fast) var(--ease); }
 .linkbtn:hover { opacity: 0.75; }
 /* Rule: the content always uses 100% of the available width – never cap <main> with max-width. */
