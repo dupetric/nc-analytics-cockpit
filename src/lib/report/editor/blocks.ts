@@ -7,7 +7,7 @@
  * server components.
  */
 
-export const BLOCK_GROUPS = ["Kennzahlen", "Tabellen", "Diagramme", "Cubes", "Inhalte"] as const;
+export const BLOCK_GROUPS = ["Kennzahlen", "Tabellen", "Diagramme", "Inhalte"] as const;
 export type BlockGroup = (typeof BLOCK_GROUPS)[number];
 
 export type ReportBlock = {
@@ -99,32 +99,6 @@ export const REPORT_BLOCKS: ReportBlock[] = [
     group: "Diagramme",
     blurb: "Eingang, geschlossen und Prognose aus dem Team-Snapshot.",
     insert: "<Ticketfluss />\n",
-  },
-
-  // ── Cubes (MDX-Subset-Queries über das Cube-Modell) ─────────────────────
-  {
-    key: "cube-tickets",
-    label: "Cube: offene Tickets nach Alter",
-    group: "Cubes",
-    blurb: "EazyBI-artige MDX-Query über den Cube [tickets] – Queue-bezogen filterbar.",
-    insert:
-      '<QueryCube cube="tickets" query="SELECT NON EMPTY {Measures.offene} ON COLUMNS, NON EMPTY {[Alter].Members} ON ROWS FROM [tickets]" />\n',
-  },
-  {
-    key: "cube-eingang",
-    label: "Cube: Eingang & Prognose (Wochen)",
-    group: "Cubes",
-    blurb: "MDX-Query über den Cube [eingang] – Eingang, geschlossen, Prognose und berechnete Kennzahlen je Kalenderwoche.",
-    insert:
-      '<QueryCube cube="eingang" chart="line" query="SELECT {Measures.eingang, Measures.geschlossen, Measures.saldo, Measures.schliessquote} ON COLUMNS, {[Zeit].Members} ON ROWS FROM [eingang]" />\n',
-  },
-  {
-    key: "cube-mitarbeiter",
-    label: "Cube: Mitarbeiter (Worklogs & Reopen)",
-    group: "Cubes",
-    blurb: "MDX-Query über den Cube [mitarbeiter] – Worklogs/Tag und Reopen-Rate je Mitglied.",
-    insert:
-      '<QueryCube cube="mitarbeiter" query="SELECT {Measures.worklogs, Measures.reopen} ON COLUMNS, {[Mitglied].Members} ON ROWS FROM [mitarbeiter]" />\n',
   },
 
   // ── Inhalte ─────────────────────────────────────────────────────────────────

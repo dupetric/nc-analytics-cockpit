@@ -27,7 +27,7 @@ export function knownCubeList(): string {
  * schema-only validation (used by the publish guard): the parser and the
  * dimension/measure/member checks still run, only the aggregation is empty.
  *
- * `extraFacts` (Cube- ← -Datenquellen) werden unter die Snapshot-Fakten
+ * `extraFacts` (Cube ← Datenquellen) werden unter die Snapshot-Fakten
  * gemischt; der Snapshot bleibt die Standard-/Fallback-Quelle.
  */
 export function runCubeQuery(cubeId: string, query: string, snapshot: Snapshot | null, extraFacts: CubeFact[] = []): CubeRun {

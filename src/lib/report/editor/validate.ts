@@ -1,6 +1,5 @@
 import { compileMDX } from "next-mdx-remote/rsc";
 import { mdReportComponents } from "@/lib/report/mdx/allowlist";
-import { queryCubeErrors } from "@/lib/cube/guard";
 
 /**
  * Issue #3 – allowlist validation for editor-authored MDX.
@@ -43,14 +42,6 @@ export function unknownJsxNames(source: string): string[] {
 }
 
 /**
- * Every `<QueryCube cube="…" query="…" />` is validated with the exact same
- * sandbox pipeline as the rendering widget (see `src/lib/cube/guard.ts` →
- * validateCubeQuery → parseMdx + executeMdx). The schema-level part is
- * snapshot-independent, so the publish guard can run it data-free (unknown
- * cube/measure/dimension/member are still caught).
- */
-
-/**
  * Full check for a report that is about to be rendered/published: server compile
  * plus the allowlist pass. Returns a German, short error message, or null when
  * the report is safe to render. Used by the publish guard AND by the view +
@@ -68,7 +59,5 @@ export async function renderReportError(source: string): Promise<string | null> 
   if (unknown.length > 0) {
     return `Nicht erlaubte Bausteine: ${unknown.join(", ")}.`;
   }
-  const cubeErr = queryCubeErrors(source);
-  if (cubeErr) return cubeErr;
   return null;
 }

@@ -191,18 +191,16 @@ geprüft wie im Issue #6-Modell: serverseitiges `compileMDX` gegen
 (`src/lib/report/editor/validate.ts`), der an der Publish-Stelle keine
 Großbuchstaben-Komponenten außerhalb der Allowlist zulässt – `compileMDX` allein
 fiele bei unbekannten Komponenten erst beim Rendern auf (500 auf der Ansicht).
-Derselbe Guard validiert außerdem jede `QueryCube`-Query mit der Cube-Sandbox
-(siehe unten). Vorschau (`/preview/[slug]`) und Ansicht laufen über dieselbe
-Prüfung, sodass ein kaputter Entwurf eine Fehlerkarte statt eines 500ers zeigt.
-Die Deny-Listen-Regeln (`script`/`iframe`/`form`/`img`, `blockJS`, RSC ohne Imports)
-gelten unverändert.
+Vorschau (`/preview/[slug]`) und Ansicht laufen über dieselbe Prüfung, sodass ein
+kaputter Entwurf eine Fehlerkarte statt eines 500ers zeigt. Die Deny-Listen-Regeln
+(`script`/`iframe`/`form`/`img`, `blockJS`, RSC ohne Imports) gelten unverändert.
 
 ### Cube-Modell (MDX-Subset)
 
-Der Editor wird um ein eazyBI-artiges _logisches Cube-Modell_ erweitert: Cubes sind
-Schemas (Dimensionen + Measures) über den vorhandenen Team-Snapshots, keine
-materialisierten OLAP-Lager. Eine MDX-Subset-Query aggregiert die extrahierten Fakten
-zur Laufzeit:
+Die Reporting-Ebene wird durch ein eazyBI-artiges _logisches Cube-Modell_ erweitert:
+Cubes sind Schemas (Dimensionen + Measures) über den vorhandenen Team-Snapshots,
+keine materialisierten OLAP-Lager. Eine MDX-Subset-Query aggregiert die
+extrahierten Fakten zur Laufzeit:
 
 ```
 SELECT NON EMPTY {Measures.offene} ON COLUMNS,
@@ -214,7 +212,7 @@ WHERE [Queue].[Rootserver]
 - **Registry:** `src/lib/cube/cubes.ts` – aktuell `[tickets]`, `[eingang]`,
   `[mitarbeiter]`; ein neuer Cube = Schema + Fact-Extractor in `src/lib/cube/facts.ts`.
   Ein Report darf **beliebig viele** Cubes nutzen: Jede Query referenziert genau einen
-  via `FROM [cubeId]`. (Mehrere Cubes pro Report, nicht fest auf zwei.)
+  via `FROM [cubeId]`. (Mehrere Cubes pro Report, nicht auf zwei fixiert.)
 - **Engine:** Parser (`src/lib/cube/mdx.ts`) + Sandbox-Evaluator (`src/lib/cube/eval.ts`).
   Der Parser ist deklarativ (kein Code), kennt nur `SELECT`/`{Measures.…}`/`ON COLUMNS`/
   `ON ROWS`/`.Members`/`FROM`/`WHERE` und weist unbekannte Zeichen, offene Klammern und
@@ -228,25 +226,26 @@ WHERE [Queue].[Rootserver]
   zirkuläre Abhängigkeiten verhindern das Ausführen/Veröffentlichen (deutsche Fehler).
 - **Eingebunden:** Der `QueryCube`-Baustein (`src/lib/report/mdx/query-cube.tsx`)
   rendert jede Query als Tabelle und optional als ECharts-Diagramm
-  (`chart="auto|bar|line|off"`) über denselben Pipeline-Einstieg wie der
-  Publish-Guard (`src/lib/cube/run.ts`). Der Provider (`src/lib/report/mdx/context.tsx`)
-  löst Queries beliebig vieler Cubes pro Report auf, keyed nach `cubeId`.
-- **Publish-Guard:** `renderReportError` validiert zusätzlich jede `QueryCube`-Query
-  (in `src/lib/report/editor/validate.ts`) mit der sandbox-Pipeline – unbekannte
-  Cubes/Measures/Dimensionen/Mitglieder verhindern das Veröffentlichen mit einer
-  deutschen Meldung. Never SQL, never code, rein Schema-scoped.
-- **Check:** `npm run cube:check` führt Beispiel-Queries gegen die Mock-Snapshots beider
-  Teams aus und zeigt die Raster (inkl. Fehlerbehandlung); `npm run guard:check` testet
-  die `<QueryCube … />`-Extraktion des Publish-Guards (gültig/kaputt/Code-Blöcke).
+  (`chart="auto|bar|line|off"`) über denselben Pipeline-Einstieg wie die Engine-API
+  (`src/lib/cube/run.ts`, `runCubeQuery`/`validateCubeQuery`). Der Provider
+  (`src/lib/report/mdx/context.tsx`) löst Queries beliebig vieler Cubes pro Report
+  auf, keyed nach `cubeId`, und cached sie.
+- **Publish-Sicherheit:** dieselbe Sandbox validiert jede `QueryCube`-Query über
+  `queryCubeErrors` (`src/lib/cube/guard.ts`) – unbekannte Cubes/Measures/Dimensionen/
+  Mitglieder werden abgelehnt, bevor etwas gerendert oder veröffentlicht wird. Der
+  Report-Editor (Issue #3) bindet das als Publish-Guard ein; die Validierung selbst
+  liegt hier in der Engine.
+- **Check:** `npm run cube:check` führt Beispiel-Queries gegen die Mock-Snapshots aus
+  und zeigt die Raster (inkl. Fehlerbehandlung); `npm run guard:check` testet die
+  `<QueryCube … />`-Extraktion (gültig/kaputt/Code-Blöcke).
 
 ### Cube-API (REST)
 
-Die fertige Engine ist zusätzlich über HTTP erreichbar – lesende Metadaten-Endpunkte
-plus MDX-Ausführung, dieselbe Sandbox-Pipeline wie `QueryCube` und Publish-Guard.
-Damit können spätere Anwendungen (z. B. ein grafischer Report-Builder) Dimensionen/
-Measures dynamisch abfragen, ohne an interne Funktionen gebunden zu sein (nur
-angemeldete Benutzer; Schnittstelle siehe `src/app/api/cubes/*` und
-`src/app/api/mdx/execute/route.ts`):
+Die Engine ist zusätzlich über HTTP erreichbar – lesende Metadaten-Endpunkte plus
+MDX-Ausführung, dieselbe Sandbox-Pipeline wie `QueryCube`. Damit können spätere
+Anwendungen (z. B. ein grafischer Report-Builder) Dimensionen/Measures dynamisch
+abfragen, ohne an interne Funktionen gebunden zu sein (nur angemeldete Benutzer;
+Schnittstelle siehe `src/app/api/cubes/*` und `src/app/api/mdx/execute/route.ts`):
 
 ```text
 GET  /api/cubes                        → Liste (id, label, Beschreibung, Dim-/Measure-Keys)

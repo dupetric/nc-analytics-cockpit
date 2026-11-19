@@ -1,6 +1,5 @@
 import type { Metadata } from "next";
-import Link from "next/link";
-import { getTranslations } from "next-intl/server";
+import { SideNav } from "@/components/SideNav";
 import { loadBrand } from "@/lib/brand";
 import "./reports.css";
 
@@ -12,35 +11,27 @@ export async function generateMetadata(): Promise<Metadata> {
   };
 }
 
-/** Shared shell for the report list and single reports (same layout rules as the dashboard). */
+/**
+ * Shared shell for the report list and single reports – the SAME side menu as
+ * the dashboard (SideNav), only the items link to pages instead of in-page
+ * sections. The reports area is always in the "Reports" section (active).
+ */
 export default async function ReportsLayout({ children }: { children: React.ReactNode }) {
   const brand = await loadBrand();
-  const t = await getTranslations("nav");
   return (
     <div className="app">
-      <nav className="side" aria-label="Bereiche">
-        <div className="brand">
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src={brand.logo} alt="" />
-          <div>
-            <b>{brand.name}</b>
-            <small>Reports</small>
-          </div>
-        </div>
-        <div className="navlinks">
-          <Link href="/">{t("sections.lage")}</Link>
-          <Link href="/reports" data-active="true" aria-current="location">
-            {t("reports")}
-          </Link>
-        </div>
-        <div className="navfoot">
-          <form method="post" action="/api/auth/logout">
-            <button className="linkbtn" type="submit">
-              {t("logout")}
-            </button>
-          </form>
-        </div>
-      </nav>
+      <SideNav
+        brandName={brand.name}
+        brandSub={brand.sub}
+        brandLogo={brand.logo}
+        items={[
+          { id: "lage", href: "/" },
+          { id: "handlung", href: "/#handlung" },
+          { id: "fluss", href: "/#fluss" },
+          { id: "team", href: "/#team" },
+          { id: "reports", href: "/reports", active: true, navto: true },
+        ]}
+      />
       <main>{children}</main>
     </div>
   );
