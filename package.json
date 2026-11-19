@@ -10,6 +10,8 @@
     "lint": "next lint",
     "typecheck": "tsc --noEmit",
     "reports": "tsx scripts/generate-reports.ts",
+    "cube:check": "tsx scripts/cube-check.ts",
+    "guard:check": "tsx scripts/guard-check.ts",
     "db:migrate": "tsx scripts/db-migrate.ts",
     "db:status": "tsx scripts/db-status.ts",
     "db:smoke": "tsx scripts/db-smoke.ts",

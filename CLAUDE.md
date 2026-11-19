@@ -327,6 +327,32 @@ DB-gestützte Rate-Limits/Sessions (#4) und die OIDC-User-Spiegelung.
   from the snapshot; only `Stat` and `Chart` accept literal values (reviewed in the
   `.mdx`). Never render report source as HTML and never evaluate it on the client; a new
   report needs a code review like any other file.
+- Cube engine (`src/lib/cube/*`): a *logical* cube model over the per-team snapshots –
+  schema in `cubes.ts`, fact extraction in `facts.ts`, MDX-subset parser in `mdx.ts`
+  (declarative: only `SELECT`/`{Measures.…}`/`ON COLUMNS`/`ON ROWS`/`.Members`/`FROM`/
+  `WHERE`), sandbox evaluator in `eval.ts` which only aggregates facts by the declared
+  dimensions/measures and rejects anything not in the cube schema. Every MDX query names
+  one cube (`FROM [cubeId]`), and a report may embed queries against *any* number of
+  cubes. Measures may be `calculated` (`"eingang - geschlossen"`, `+ - * /` and
+  parentheses only, no eval) evaluated AFTER row aggregation, chaining base + other
+  calculated measures; unknown refs and cycles are rejected (`expr.ts`). The single
+  entry point `runCubeQuery`/`validateCubeQuery` (`run.ts`) is shared by
+  the `QueryCube` widget (`src/lib/report/mdx/query-cube.tsx`; renders table + optional
+  ECharts, `chart="auto|bar|line|off"`) and the HTTP API – never SQL, never code,
+  German errors. `queryCubeErrors` (`guard.ts`) validates every `QueryCube` tag before
+  anything is published; the report editor (Issue #3) binds it as publish guard. New
+  cube = one schema entry + one extractor. Smoke tests: `npm run cube:check` (engine +
+  guard helpers + multi-cube runner) and `npm run guard:check` (QueryCube tag
+  extraction).
+- Cube API (`src/app/api/cubes/*`, `src/app/api/mdx/execute/route.ts`): REST surface for
+  the engine – `GET /api/cubes`, `/api/cubes/{cubeId}/metadata|dimensions|measures` (and a
+  bare `{cubeId}` alias redirecting to metadata), plus `POST /api/mdx/execute` with body
+  `{ cube, query, team }` (or `validateOnly: true` for the same schema-check as the
+  guard, no snapshot). All routes require `getUser()`; executing needs team membership
+  (admin any), mirroring the report view rules in `reader.ts`. Serialization is shared
+  via `src/lib/cube/api.ts` so routes and `cube:check` agree. Metadata is
+  team-independent (pure schema); the executor runs the identical `runCubeQuery`
+  pipeline as the widget/guard – sandbox stays intact at the HTTP boundary.
 
 ## UI
 

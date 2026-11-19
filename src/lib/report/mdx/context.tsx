@@ -1,16 +1,47 @@
 "use client";
 
-import { createContext, useContext } from "react";
+import { createContext, useCallback, useContext, useRef } from "react";
 import type { Snapshot } from "@/lib/report/schema";
 import type { Team } from "@/lib/teams";
+import { runCubeQuery, type CubeRun } from "@/lib/cube/run";
 
-export type ReportData = { team: Team; snapshot: Snapshot | null };
+export type ReportData = {
+  team: Team;
+  snapshot: Snapshot | null;
+  /**
+   * Runs a cube query (any number of cubes per report) against this report's
+   * snapshot, keyed by cubeId. Results are cached per (cubeId, query) so the
+   * same block never recomputes. The exact same pipeline is the publish guard,
+   * so preview and publication always agree.
+   */
+  runCube: (cubeId: string, query: string) => CubeRun;
+};
 
 /** Provides the report's team + snapshot to every allowlisted widget. */
 const ReportDataContext = createContext<ReportData | null>(null);
 
 export function ReportDataProvider({ team, snapshot, children }: { team: Team; snapshot: Snapshot | null; children: React.ReactNode }) {
-  return <ReportDataContext.Provider value={{ team, snapshot }}>{children}</ReportDataContext.Provider>;
+  // Results map keyed by cubeId → (query → result). A report may embed queries
+  // against ANY number of cubes; there is no fixed set of two.
+  const cache = useRef(new Map<string, Map<string, CubeRun>>());
+
+  const runCube = useCallback(
+    (cubeId: string, query: string): CubeRun => {
+      let byQuery = cache.current.get(cubeId);
+      if (!byQuery) {
+        byQuery = new Map();
+        cache.current.set(cubeId, byQuery);
+      }
+      const cached = byQuery.get(query);
+      if (cached) return cached;
+      const result = runCubeQuery(cubeId, query, snapshot);
+      byQuery.set(query, result);
+      return result;
+    },
+    [snapshot],
+  );
+
+  return <ReportDataContext.Provider value={{ team, snapshot, runCube }}>{children}</ReportDataContext.Provider>;
 }
 
 /** The snapshot the author picked via the front-matter "team" field; null outside a provider. */
