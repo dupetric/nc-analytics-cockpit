@@ -7,12 +7,21 @@ import { PlaceholderSection } from "./PlaceholderSection";
 
 type Section = "users" | "teams" | "audit" | "ai" | "backup" | "notifications" | "basic";
 
-const GROUPS: { label: string; items: { id: Section; label: string }[] }[] = [
+type Leaf = { id: Section; label: string };
+type Subgroup = { label: string; children: Leaf[] };
+type NavEntry = Leaf | Subgroup;
+
+const GROUPS: { label: string; items: NavEntry[] }[] = [
   {
     label: "Verwaltung",
     items: [
-      { id: "users", label: "Benutzer" },
-      { id: "teams", label: "Teams & Subteams" },
+      {
+        label: "Benutzer & Zugang",
+        children: [
+          { id: "users", label: "Benutzer" },
+          { id: "teams", label: "Teams & Subteams" },
+        ],
+      },
     ],
   },
   {
@@ -55,6 +64,10 @@ const PLACEHOLDERS: Partial<Record<Section, { text: string }>> = {
   },
 };
 
+function isSubgroup(entry: NavEntry): entry is Subgroup {
+  return "children" in entry;
+}
+
 function sectionFromHash(hash: string): Section {
   const v = hash.replace(/^#/, "");
   return v in TITLES ? (v as Section) : "users";
@@ -64,6 +77,7 @@ export function SettingsPage() {
   const [active, setActive] = useState<Section>(() =>
     typeof window !== "undefined" ? sectionFromHash(window.location.hash) : "users",
   );
+  const [open, setOpen] = useState<Record<string, boolean>>({ "Benutzer & Zugang": true });
 
   useEffect(() => {
     const sync = () => setActive(sectionFromHash(window.location.hash));
@@ -76,22 +90,52 @@ export function SettingsPage() {
     setActive(id);
   };
 
+  const toggle = (label: string) => setOpen((o) => ({ ...o, [label]: !o[label] }));
+
   return (
     <div className="settings-page">
       <aside className="settings-nav">
         {GROUPS.map((g) => (
           <div key={g.label} className="nav-group">
             <div className="nav-group-label">{g.label}</div>
-            {g.items.map((item) => (
-              <button
-                key={item.id}
-                type="button"
-                className={`nav-item${active === item.id ? " active" : ""}`}
-                onClick={() => select(item.id)}
-              >
-                {item.label}
-              </button>
-            ))}
+            {g.items.map((entry) =>
+              isSubgroup(entry) ? (
+                <div key={entry.label}>
+                  <button
+                    type="button"
+                    className={`nav-item submenu${entry.children.some((c) => c.id === active) ? " active" : ""}`}
+                    onClick={() => toggle(entry.label)}
+                    aria-expanded={!!open[entry.label]}
+                  >
+                    <span>{entry.label}</span>
+                    <span className={`chevron${open[entry.label] ? " open" : ""}`}>⌄</span>
+                  </button>
+                  {open[entry.label] && (
+                    <div className="nav-sub">
+                      {entry.children.map((leaf) => (
+                        <button
+                          key={leaf.id}
+                          type="button"
+                          className={`nav-item sub${active === leaf.id ? " active" : ""}`}
+                          onClick={() => select(leaf.id)}
+                        >
+                          {leaf.label}
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              ) : (
+                <button
+                  key={entry.id}
+                  type="button"
+                  className={`nav-item${active === entry.id ? " active" : ""}`}
+                  onClick={() => select(entry.id)}
+                >
+                  {entry.label}
+                </button>
+              ),
+            )}
           </div>
         ))}
       </aside>
