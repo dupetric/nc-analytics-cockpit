@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 
 const SECTIONS = [
@@ -113,6 +114,9 @@ export function Nav({ isAdmin = false }: { isAdmin?: boolean }) {
             {s.label}
           </a>
         ))}
+        <Link className="nav-item navto" href="/reports">
+          Reports
+        </Link>
       </div>
       <div className="navfoot">
         {isAdmin && (

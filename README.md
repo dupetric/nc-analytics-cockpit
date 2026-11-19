@@ -126,6 +126,48 @@ curl -fsS -X POST -H "Authorization: Bearer $REPORTS_TOKEN" https://<cockpit-hos
 
 In mock mode no report files are needed. The dashboard falls back to the sample data.
 
+### MDX-Reports (Issue #6)
+
+Neben dem Dashboard gibt es eine eigene Seite **`/reports`** mit selbst erstellten
+MDX-Reports (Kennzahlen, Charts, Tabellen, Fließtext). Die Report-Dateien liegen
+versioniert im Repo unter `reports/*.mdx` und werden serverseitig mit
+`next-mdx-remote/rsc` kompiliert. Ein eigener Report ist eine neue Datei
+`reports/<slug>.mdx`:
+
+```mdx
+---
+title: Wochenreport Team Basic
+description: Kurzbeschreibung für die Übersicht
+team: basic              <!-- basic | technical – liefert den Snapshot für die Widgets -->
+---
+
+# Wochenreport
+
+<KpiBand horizon="day" />
+
+<Ticketfluss />
+```
+
+Erlaubte Bausteine (Allowlist in `src/lib/report/mdx/allowlist.tsx`):
+
+| Baustein | Zweck |
+|---|---|
+| `<KpiBand horizon="day\|7d\|30d" />` | KPI-Zeile aus dem Team-Snapshot |
+| `<Handlungsbedarf />` | erkannte Auffälligkeiten aus dem Snapshot |
+| `<Ticketfluss />` | Ticketfluss-Chart mit Prognose |
+| `<OpenByQueueTable />` | offene Tickets nach Queue |
+| `<MembersTable />` | Teamstatistik |
+| `<Stat label="…" value="…" status="ok\|warn\|bad" … />` · `<StatGrid>` | eigene KPI-Karte(n) |
+| `<Chart type="bar\|line" categories="…" values="…" … />` | einfaches Diagramm |
+| `<Callout type="info\|good\|warn\|bad" title="…">` | Markdown-Hinweisbox |
+
+**Sicherheit:** MDX ist Code. Reports kommen ausschließlich aus dem VCS (nie vom LLM
+oder aus Nutzereingaben), JavaScript-Ausdrücke werden beim Kompilieren entfernt
+(`blockJS`), Imports/Exports sind im RSC-Modus verboten und
+`script`/`iframe`/`form`/`image`-Elemente werden herausgefiltert. Die Daten-Widgets
+lesen ihre Zahlen aus dem Team-Snapshot – nur `Stat`/`Chart` nehmen Werte direkt
+entgegen (review-bar in der `.mdx`). Kein rohes HTML, kein `dangerouslySetInnerHTML`.
+
 ## Deployment
 
 ```bash

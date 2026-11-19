@@ -113,6 +113,8 @@ nav.side {
 /* Die Dashboard-Nav nutzt dasselbe nav-item-Design wie die Einstellungen (Shiryo). */
 .side .nav-group { gap: 3px; }
 .side .nav-item { text-decoration: none; }
+/* Extra page entry below the section anchors (e.g. the Reports page). */
+.side .nav-item.navto { margin-top: 10px; }
 .navfoot { margin-top: auto; padding-top: 12px; border-top: 1px solid var(--line); display: flex; flex-direction: column; gap: 4px; }
 .navfoot-item {
   display: flex; align-items: center; gap: 10px; width: 100%; text-align: left;

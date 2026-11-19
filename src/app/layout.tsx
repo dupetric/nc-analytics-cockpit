@@ -13,7 +13,7 @@ const titillium = Titillium_Web({
 
 export const metadata: Metadata = {
   title: "netcup Analytics Cockpit",
-  description: "Analytics und Berichte für netcup",
+  description: "Analytics und Reports für netcup",
   robots: { index: false, follow: false },
   icons: { icon: "/netcup-logo.png" },
 };
