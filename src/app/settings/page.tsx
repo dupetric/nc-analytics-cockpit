@@ -24,5 +24,19 @@ export default async function Settings() {
     );
   }
 
-  return <SettingsPage />;
+  return (
+    <>
+      <div className="settings-bar">
+        <Link className="linkbtn" href="/">
+          ← Zurück zur Übersicht
+        </Link>
+        <form method="post" action="/api/auth/logout">
+          <button className="linkbtn" type="submit">
+            Abmelden
+          </button>
+        </form>
+      </div>
+      <SettingsPage />
+    </>
+  );
 }

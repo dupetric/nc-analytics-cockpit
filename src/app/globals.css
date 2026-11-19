@@ -295,6 +295,10 @@ td.name button:hover { color: var(--link); }
 .login-form .error { color: var(--accent); font-size: 0.875rem; text-align: center; margin: 0; }
 
 /* ── Einstellungen / Admin (Issue #7) – Layout angelehnt an Shiryo ───────── */
+.settings-bar {
+  display: flex; align-items: center; justify-content: space-between;
+  gap: 12px; margin-bottom: 14px;
+}
 .settings-page { display: flex; align-items: flex-start; gap: 20px; }
 .settings-nav {
   flex: 0 0 230px; position: sticky; top: 20px;
