@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { pillStyle, useSlidingPill } from "./motion";
 
 const SECTIONS = [
   { id: "lage", label: "Überblick" },
@@ -24,11 +23,9 @@ function flash(target: HTMLElement | null) {
 export function Nav({ isAdmin = false }: { isAdmin?: boolean }) {
   const [active, setActive] = useState("lage");
   const navRef = useRef<HTMLElement>(null);
-  const linksRef = useRef<HTMLDivElement>(null);
   // While a menu click scrolls the page, keep the clicked entry highlighted
   // instead of flickering through every section on the way.
   const locked = useRef<string | null>(null);
-  const pill = useSlidingPill(linksRef, active);
 
   // Active = last section whose top has scrolled past the reading line (below the mobile top nav);
   // at the very bottom the last section wins even if it is short.
@@ -103,13 +100,13 @@ export function Nav({ isAdmin = false }: { isAdmin?: boolean }) {
           <small>Cockpit</small>
         </div>
       </div>
-      <div className="navlinks" ref={linksRef}>
-        {pill && <span className="pill" aria-hidden="true" style={pillStyle(pill)} />}
+      <div className="nav-group">
+        <div className="nav-group-label">Dashboard</div>
         {SECTIONS.map((s) => (
           <a
             key={s.id}
+            className={`nav-item${active === s.id ? " active" : ""}`}
             href={`#${s.id}`}
-            data-active={active === s.id}
             aria-current={active === s.id ? "location" : undefined}
             onClick={() => go(s.id)}
           >
