@@ -74,7 +74,11 @@
       "title": "Handlungsbedarf",
       "subtitle": "Automatisch erkannt, sortiert nach Dringlichkeit – jede Meldung mit direktem Einstieg",
       "empty": "Aktuell nichts Auffälliges.",
-      "severity": { "good": "positiv", "bad": "dringend", "watch": "beobachten" },
+      "severity": {
+        "good": "positiv",
+        "bad": "dringend",
+        "watch": "beobachten"
+      },
       "followUp": "Nachfragen"
     },
     "kpis": {
@@ -87,14 +91,18 @@
       "subtitle": "Bestand und Alter – wo der Rückstau tatsächlich liegt",
       "empty": "Keine offenen Tickets in dieser Queue.",
       "channel": "Eingang nach Kanal (letzter Werktag): {channels}",
-      "legend": { "under24": "< 24 h", "24to48": "24–48 h", "over48": "> 48 h" },
+      "legend": {
+        "under24": "< 24 h",
+        "24to48": "24–48 h",
+        "over48": "> 48 h"
+      },
       "aria": "{under} unter 24 h, {middle} 24–48 h, {over} über 48 h"
     },
     "teamStats": {
       "title": "Teamstatistik",
       "membersHint": "aktuelle Mitglieder. Beantwortet, Geschlossen und Reopen-Quote im gewählten Zeitraum; offene und wartende Tickets jetzt. Klick auf einen Namen fragt das Cockpit nach der Entwicklung.",
       "noPerPerson": "Personenbezogene Auswertungen siehst du nicht – sie sind nur für Teamleads und höher. Von dir selbst werden Werte nur zusammengefasst angezeigt.",
-      "teamsHint": "Alle TiDi-Teams im Vergleich, in Klammern die Mitgliederzahl. Keine Daten zu einzelnen Personen. Die Teams bedienen teils dieselben Queues, deshalb nicht zusammenzählen.",
+      "teamsHint": "Alle Teams im Vergleich, in Klammern die Mitgliederzahl. Keine Daten zu einzelnen Personen. Die Teams bedienen teils dieselben Queues, deshalb nicht zusammenzählen.",
       "column": {
         "member": "Mitarbeiter",
         "team": "Team",
@@ -105,7 +113,11 @@
         "closed": "Geschlossen",
         "reopen": "Reopen"
       },
-      "status": { "online": "online", "paused": "Pause", "offline": "offline" },
+      "status": {
+        "online": "online",
+        "paused": "Pause",
+        "offline": "offline"
+      },
       "empty": "Keine Mitglieder gefunden."
     },
     "weekly": {
@@ -120,23 +132,23 @@
       "prompted": "neu promptiert",
       "posts": "Antworten"
     },
-    "unavailable": "TiDi ist gerade nicht erreichbar. Bitte die Seite in ein paar Minuten neu laden.",
+    "unavailable": "Die Datenquelle ist gerade nicht erreichbar. Bitte die Seite in ein paar Minuten neu laden.",
     "cockpit": {
       "teamAria": "Team",
       "rangeAria": "Zeitraum",
       "queueAria": "Queue",
       "allQueues": "Alle Queues",
       "noReportTitle": "Noch kein Report vorhanden",
-      "noReportText": "Für dieses Team wurde noch kein Tagesreport aus TiDi erzeugt. Er entsteht automatisch über den geplanten Job – Fragen im Feld oben funktionieren trotzdem.",
+      "noReportText": "Für dieses Team wurde noch kein Tagesreport erzeugt. Er entsteht automatisch über den geplanten Job – Fragen im Feld oben funktionieren trotzdem.",
       "situation": "Aktuelle Lage",
-      "liveAt": "Live aus TiDi · Stand {time} Uhr",
-      "tidiDown": "TiDi nicht erreichbar",
-      "tidiDownTitle": "TiDi ist gerade nicht erreichbar",
+      "liveAt": "Live · Stand {time} Uhr",
+      "tidiDown": "Datenquelle nicht erreichbar",
+      "tidiDownTitle": "Datenquelle ist gerade nicht erreichbar",
       "tidiDownText": "Die aktuelle Lage konnte nicht geladen werden. Bitte die Seite in ein paar Minuten neu laden.",
       "sample": "Beispieldaten",
       "dataAsOf": "Datenstand {data} · erstellt {generated}",
       "aiNote": "Gezählt werden die Antworten der aktuellen Mitglieder von {scopeLabel}. Wer das Team verlassen hat, ist nicht enthalten.",
-      "aiNoteAll": "Gezählt werden die Antworten aller Teams, gleiche Zahlen wie im TiDi-Dashboard."
+      "aiNoteAll": "Gezählt werden die Antworten aller Teams – dieselben Zahlen wie im Dashboard."
     }
   },
   "ask": {
@@ -144,7 +156,7 @@
     "send": "Fragen",
     "thinking": "Denkt nach …",
     "maxReached": "Zu viele Fragen – bitte in ein paar Minuten erneut versuchen.",
-    "failNoKey": "Die KI ist nicht konfiguriert (LLM_API_KEY fehlt).",
+    "failNoKey": "Die KI ist nicht konfiguriert.",
     "failGeneric": "Die Frage konnte nicht beantwortet werden. Bitte versuche es erneut.",
     "suggestions": "Vorschläge"
   },
@@ -206,14 +218,27 @@
     "users": {
       "allUsers": "Alle Benutzer",
       "noUsers": "Keine Benutzer vorhanden.",
-      "col": { "user": "Benutzer", "fullName": "Name", "globalRole": "Globale Rolle", "teamRoles": "Team-Rollen (Mitgliedschaften)", "active": "Aktiv" },
+      "col": {
+        "user": "Benutzer",
+        "fullName": "Name",
+        "globalRole": "Globale Rolle",
+        "teamRoles": "Team-Rollen (Mitgliedschaften)",
+        "active": "Aktiv"
+      },
       "noMembership": "(admin – kein Team)",
       "editMemberships": "Rollen je Team bearbeiten",
       "membershipTeam": "Team…",
       "newUser": "Neuer Benutzer",
       "manage": "Benutzerverwaltung",
       "createUser": "Benutzer anlegen",
-      "label": { "username": "Benutzername", "fullName": "Name", "email": "E-Mail (optional)", "globalRole": "Globale Rolle", "teamRoles": "Team-Rollen (Mitgliedschaften)", "initialPassword": "Initiales Passwort" },
+      "label": {
+        "username": "Benutzername",
+        "fullName": "Name",
+        "email": "E-Mail (optional)",
+        "globalRole": "Globale Rolle",
+        "teamRoles": "Team-Rollen (Mitgliedschaften)",
+        "initialPassword": "Initiales Passwort"
+      },
       "adminHint": "admin braucht keine Teams und sieht das komplette System.",
       "otherHint": "Alle anderen Rollen (Teamlead, Leitung, Berichts-Editor*in) werden je Team vergeben – siehe unten.",
       "create": "Anlegen",
@@ -228,7 +253,12 @@
     "teams": {
       "title": "Teams & Subteams",
       "hint": "Ein Team kann ein Parent-Team haben (Subteam). Dashboard-Scopes betreffen vorerst nur basic und technical.",
-      "col": { "team": "Team", "members": "Mitglieder", "subs": "Subteams", "parent": "Parent" },
+      "col": {
+        "team": "Team",
+        "members": "Mitglieder",
+        "subs": "Subteams",
+        "parent": "Parent"
+      },
       "newNameFor": "Neuer Name für {name}:",
       "confirmDelete": "Team {name} wirklich löschen?",
       "noTeams": "Keine Teams vorhanden.",
@@ -261,26 +291,62 @@
     "basics": {
       "title": "Marken-Identity (Whitelabel)",
       "hint": "Diese Werte erscheinen als App-Name, Untertitel, Beschreibung und Logo/Favicon. Sie überschreiben die Env-Defaults (BRAND_*); der Repo-/Issue-Link wird weiterhin über BRAND_REPO_URL gesetzt.",
-      "field": { "name": "Name", "sub": "Untertitel", "description": "Beschreibung", "logo": "Logo / Favicon (Pfad unter /public)" },
+      "field": {
+        "name": "Name",
+        "sub": "Untertitel",
+        "description": "Beschreibung",
+        "logo": "Logo / Favicon (Pfad unter /public)"
+      },
       "savedHint": "Marken-Identity gespeichert – gilt nach dem Neuladen im ganzen Cockpit."
     },
     "design": {
       "light": "Helles Theme",
       "dark": "Dunkles Theme",
       "hint": "Geändert werden nur die Markenfarben (Dark + Light). Text-/Kontrast-Tokens bleiben fest, damit die Lesbarkeit erhalten bleibt. Charts übernehmen die Farben automatisch. „Zurücksetzen“ stellt die Standardwerte wieder her.",
-      "colorLabels": { "bg": "Seitenhintergrund", "panel": "Flächen (Cards)", "link": "Primärfarbe (Aktionen/Links)", "accent": "Hervorhebung", "lime": "Highlight (ok)" }
+      "colorLabels": {
+        "bg": "Seitenhintergrund",
+        "panel": "Flächen (Cards)",
+        "link": "Primärfarbe (Aktionen/Links)",
+        "accent": "Hervorhebung",
+        "lime": "Highlight (ok)"
+      }
     },
     "overview": {
-      "statCards": { "users": "Benutzer", "teams": "Teams", "snapshots": "Snapshots", "dataSources": "Datenquellen", "reportRuns": "Report-Läufe" },
+      "statCards": {
+        "users": "Benutzer",
+        "teams": "Teams",
+        "snapshots": "Snapshots",
+        "dataSources": "Datenquellen",
+        "reportRuns": "Report-Läufe"
+      },
       "system": "System",
       "deps": "Abhängigkeiten",
       "messages": "Meldungen",
       "noMessages": "Keine Meldungen.",
       "versions": "Versionen",
-      "systemLabels": { "ram": "Arbeitsspeicher", "cpu": "CPU-Last", "uptime": "Betriebszeit", "cores": "Kerne", "platform": "Plattform" },
-      "depLabels": { "db": "Datenbank", "ai": "KI (LLM)" },
-      "depStates": { "ok": "OK", "disabled": "nicht konfiguriert", "down": "nicht erreichbar" },
-      "versionRows": { "app": "Cockpit", "next": "Next.js", "react": "React", "node": "Node", "postgres": "PostgreSQL" },
+      "systemLabels": {
+        "ram": "Arbeitsspeicher",
+        "cpu": "CPU-Last",
+        "uptime": "Betriebszeit",
+        "cores": "Kerne",
+        "platform": "Plattform"
+      },
+      "depLabels": {
+        "db": "Datenbank",
+        "ai": "KI (LLM)"
+      },
+      "depStates": {
+        "ok": "OK",
+        "disabled": "nicht konfiguriert",
+        "down": "nicht erreichbar"
+      },
+      "versionRows": {
+        "app": "Cockpit",
+        "next": "Next.js",
+        "react": "React",
+        "node": "Node",
+        "postgres": "PostgreSQL"
+      },
       "messagesKeys": {
         "dbOk": "Datenbank verbunden.",
         "dbDown": "Datenbank konfiguriert, aber nicht erreichbar.",
@@ -289,9 +355,9 @@
         "snapshotsNone": "Noch keine Snapshots in der Datenbank (npm run reports).",
         "llmOk": "KI konfiguriert ({model}).",
         "llmOff": "Kein LLM_API_KEY – das Fragefeld ist deaktiviert.",
-        "tidiMock": "TiDi im Mock-Modus – es werden Beispieldaten angezeigt.",
-        "tidiOn": "TiDi angebunden ({mode}).",
-        "tidiOff": "TiDi nicht konfiguriert."
+        "tidiMock": "Datenquelle im Mock-Modus – es werden Beispieldaten angezeigt.",
+        "tidiOn": "Quelle angebunden ({mode}).",
+        "tidiOff": "Keine Quelle konfiguriert."
       }
     },
     "about": {
@@ -304,8 +370,8 @@
         "next": "Next.js (Node)",
         "react": "React",
         "postgres": "PostgreSQL",
-        "llm": "netcup LLM (OpenAI-kompatibel)",
-        "mcp": "TiDi & Cockpit per MCP"
+        "llm": "LLM (OpenAI-kompatibel)",
+        "mcp": "Cockpit-API & MCP"
       },
       "buildTitle": "Build & Links",
       "instanceStarted": "Instanz gestartet",
@@ -329,6 +395,27 @@
       "spec": "OpenAPI-Spec (JSON)",
       "mcpTitle": "MCP-Server",
       "mcpText": "Der MCP-Server läuft unter /mcp (streamable HTTP, read-only) und bietet die gleichen Funktionen als Tools: get_situation, get_actions, get_team_stats, get_report, get_forecast. Authentifizierung ebenfalls mit einem persönlichen Token."
+    },
+    "ai": {
+      "providers": "Anbieter",
+      "providersNone": "Keine Anbieter konfiguriert.",
+      "addProvider": "Anbieter hinzufügen",
+      "name": "Name",
+      "kind": "Typ",
+      "baseUrl": "Base-URL (optional)",
+      "apiKey": "API-Key (optional)",
+      "assignmentsTitle": "Zuordnung (Aufgabe → Anbieter/Modell)",
+      "model": "Modell",
+      "task": {
+        "chat": "Chat / Fragefeld",
+        "image": "Bilder",
+        "embeddings": "Embeddings",
+        "speech": "Sprache"
+      },
+      "none": "(keine – Env)",
+      "saveHint": "Änderungen wirken beim nächsten Fragefeld-Aufruf.",
+      "keyNote": "Achtung: API-Keys werden unverschlüsselt in der Datenbank gespeichert. Nutze nur dafür freigegebene Keys.",
+      "envHint": "Ohne Zuordnung verwendet die Anwendung die Env-Konfiguration (LLM_API_KEY/LLM_MODEL_ASK etc.)."
     }
   }
 }

@@ -1,35 +1,42 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { getTranslations } from "next-intl/server";
+import { loadBrand } from "@/lib/brand";
 import "./reports.css";
 
-export const metadata: Metadata = {
-  title: "Reports · netcup Analytics Cockpit",
-  description: "Selbst erstellte MDX-Reports mit Kennzahlen, Charts und Tabellen",
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const brand = await loadBrand();
+  return {
+    title: `Reports · ${brand.name}`,
+    description: "Selbst erstellte MDX-Reports mit Kennzahlen, Charts und Tabellen",
+  };
+}
 
 /** Shared shell for the report list and single reports (same layout rules as the dashboard). */
-export default function ReportsLayout({ children }: { children: React.ReactNode }) {
+export default async function ReportsLayout({ children }: { children: React.ReactNode }) {
+  const brand = await loadBrand();
+  const t = await getTranslations("nav");
   return (
     <div className="app">
       <nav className="side" aria-label="Bereiche">
         <div className="brand">
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src="/netcup-logo.png" alt="netcup" />
+          <img src={brand.logo} alt="" />
           <div>
-            <b>netcup Analytics</b>
+            <b>{brand.name}</b>
             <small>Reports</small>
           </div>
         </div>
         <div className="navlinks">
-          <Link href="/">Überblick</Link>
+          <Link href="/">{t("sections.lage")}</Link>
           <Link href="/reports" data-active="true" aria-current="location">
-            Reports
+            {t("reports")}
           </Link>
         </div>
         <div className="navfoot">
           <form method="post" action="/api/auth/logout">
             <button className="linkbtn" type="submit">
-              Abmelden
+              {t("logout")}
             </button>
           </form>
         </div>

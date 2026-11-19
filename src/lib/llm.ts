@@ -7,16 +7,26 @@ import type {
 import { getConfig } from "./config";
 import type { ToolProvider } from "./tidi";
 
-let llm: OpenAI | undefined;
+let llm: { key: string; client: OpenAI } | undefined;
+let effective: { baseUrl: string; apiKey: string } | undefined;
 
-/** netcup LLM gateway via the OpenAI-compatible API */
+/** Switches the chat connection (set by the request path from the AI settings, else env). */
+export function setLlmConnection(conn?: { baseUrl: string; apiKey: string }): void {
+  effective = conn;
+  llm = undefined; // rebuild with the new connection
+}
+
+/** LLM chat client via the OpenAI-compatible API. Connection from setLlmConnection() or env (LLM_*) defaults. */
 export function getLlm(): OpenAI {
-  if (!llm) {
-    const cfg = getConfig();
-    if (!cfg.LLM_API_KEY) throw new Error("LLM_API_KEY is not set");
-    llm = new OpenAI({ baseURL: cfg.LLM_BASE_URL, apiKey: cfg.LLM_API_KEY, timeout: 180_000, maxRetries: 2 });
+  const cfg = getConfig();
+  const baseUrl = effective?.baseUrl ?? cfg.LLM_BASE_URL;
+  const apiKey = effective?.apiKey ?? cfg.LLM_API_KEY;
+  if (!apiKey) throw new Error("Kein LLM konfiguriert (LLM_API_KEY oder KI-Einstellungen)");
+  const key = `${baseUrl}|${apiKey}`;
+  if (!llm || llm.key !== key) {
+    llm = { key, client: new OpenAI({ baseURL: baseUrl, apiKey, timeout: 180_000, maxRetries: 2 }) };
   }
-  return llm;
+  return llm.client;
 }
 
 export type AgentOptions = {

@@ -146,7 +146,7 @@ function Teams({ rows, range, translate: t }: { rows: TeamRow[]; range: Range; t
           {t("column.answered")}
         </span>
       </div>
-      <EChart build={build} height={Math.max(160, rows.length * 44)} ariaLabel={`${t("column.closed")} und ${t("column.answered")} je TiDi-Team, ${RANGE_LABEL[range]}`} />
+      <EChart build={build} height={Math.max(160, rows.length * 44)} ariaLabel={`${t("column.closed")} und ${t("column.answered")} je Team, ${RANGE_LABEL[range]}`} />
     </>
   );
 }

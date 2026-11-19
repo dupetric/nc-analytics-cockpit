@@ -10,6 +10,7 @@ import { TokensSection } from "./TokensSection";
 import { AboutSection } from "./AboutSection";
 import { DevSection } from "./DevSection";
 import { DesignSection } from "./DesignSection";
+import { AiSettingsSection } from "./AiSettingsSection";
 import { PlaceholderSection } from "./PlaceholderSection";
 import { UserSettingsSection } from "./UserSettingsSection";
 
@@ -47,7 +48,6 @@ const PLACEHOLDER_KEY: Partial<Record<Section, string>> = {
   notifications: "notifications",
   search: "search",
   automations: "automations",
-  ai: "ai",
   backupExport: "backupExport",
   backupImport: "backupImport",
 };
@@ -170,6 +170,7 @@ export function SettingsPage({ isAdmin = false, brandName, brandLogo = "/logo.sv
     if (active === "about") return <AboutSection brandName={brandName} brandLogo={brandLogo} repoUrl={brandRepoUrl} />;
     if (active === "dev") return <DevSection />;
     if (active === "theme") return <DesignSection />;
+    if (active === "ai") return <AiSettingsSection />;
     const key = PLACEHOLDER_KEY[active];
     return key ? <PlaceholderSection title={sectionTitle} text={t(`placeholders.${key}`)} repoUrl={brandRepoUrl} /> : null;
   };

@@ -82,10 +82,10 @@ export function WeeklyFlow({ weekly, scopeLabel }: { weekly: Weekly; scopeLabel:
       <h3>Ticketfluss pro Kalenderwoche</h3>
       <div className="sub">
         {scopeLabel}: {hasIncoming ? "Eingang, geschlossene und wiedereröffnete" : "geschlossene und wiedereröffnete"} Tickets je KW,
-        seit Beginn der Daten in TiDi. Die laufende Woche ({weekly.weeks[n - 1]}) ist heller dargestellt, weil sie noch nicht
+        seit Beginn der Daten. Die laufende Woche ({weekly.weeks[n - 1]}) ist heller dargestellt, weil sie noch nicht
         abgeschlossen ist.
         {hasIncoming &&
-          ` Den Eingang liefert TiDi nur für die letzten 30 Tage, deshalb gibt es ihn erst ab ${firstIncoming} – für ältere Wochen fehlt dieser Balken.`}
+          ` Den Eingang liefert die Quelle nur für die letzten 30 Tage, deshalb gibt es ihn erst ab ${firstIncoming} – für ältere Wochen fehlt dieser Balken.`}
       </div>
       <div className="legend">
         {series.map((s) => (
@@ -97,12 +97,12 @@ export function WeeklyFlow({ weekly, scopeLabel }: { weekly: Weekly; scopeLabel:
         ))}
       </div>
       {n === 0 ? (
-        <p className="empty">Für diese Auswahl liefert TiDi noch keine Wochenwerte.</p>
+        <p className="empty">Für diese Auswahl liefert die Quelle noch keine Wochenwerte.</p>
       ) : (
         <EChart build={build} height={280} ariaLabel={`Tickets pro Kalenderwoche, ${weekly.weeks[0]} bis ${weekly.weeks[n - 1]}`} />
       )}
       <div className="src-note">
-        {hasIncoming ? "Live aus TiDi." : "Live aus TiDi. Einen Eingang pro Team liefert TiDi nicht; er ist nur unter „Alle Teams“ zu sehen."}
+        {hasIncoming ? "Live." : "Live. Einen Eingang pro Team liefert die Quelle nicht; er ist nur unter „Alle Teams“ zu sehen."}
       </div>
     </div>
   );

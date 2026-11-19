@@ -4,6 +4,7 @@ import { notFound, redirect } from "next/navigation";
 import { compileMDX } from "next-mdx-remote/rsc";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { getUser } from "@/lib/auth";
+import { loadBrand } from "@/lib/brand";
 import { mdReportComponents } from "@/lib/report/mdx/allowlist";
 import { ReportDataProvider } from "@/lib/report/mdx/context";
 import { loadReport } from "@/lib/report/mdx/load";
@@ -16,9 +17,9 @@ const BERLIN = new Intl.DateTimeFormat("de-DE", { dateStyle: "medium", timeStyle
 
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {
   const { slug } = await params;
-  const report = await loadReport(slug);
+  const [report, brand] = await Promise.all([loadReport(slug), loadBrand()]);
   return {
-    title: report ? `${report.meta.title} · netcup Analytics Cockpit` : "Report · netcup Analytics Cockpit",
+    title: report ? `${report.meta.title} · ${brand.name}` : `Report · ${brand.name}`,
   };
 }
 
