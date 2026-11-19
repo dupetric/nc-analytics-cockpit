@@ -58,3 +58,18 @@ export function canSeePerPersonIn(user: Pick<User, "role" | "memberships">, team
   if (user.role === "admin") return true;
   return teams.some((t) => canSeePerPerson(roleInTeam(user, t)));
 }
+
+/**
+ * Whether the user may create/edit/publish reports for the given team (Issue #3
+ * editor). `report_editor` is the per-team role for self-service reports; admin
+ * may edit everywhere. Teamleads/head_of may view reports but not edit them.
+ */
+export function canEditReportsIn(user: Pick<User, "role" | "memberships">, team: string): boolean {
+  if (user.role === "admin") return true;
+  return roleInTeam(user, team) === "report_editor";
+}
+
+/** True when the user may create reports in at least one of the given teams. */
+export function canEditReportsInAny(user: Pick<User, "role" | "memberships">, teams: readonly string[]): boolean {
+  return teams.some((t) => canEditReportsIn(user, t));
+}
