@@ -294,6 +294,71 @@ td.name button:hover { color: var(--link); }
 .login-form .primary:hover { opacity: 0.9; }
 .login-form .error { color: var(--accent); font-size: 0.875rem; text-align: center; margin: 0; }
 
+/* ── Einstellungen / Admin (Issue #7) – Layout angelehnt an Shiryo ───────── */
+.settings-page { display: flex; align-items: flex-start; gap: 20px; }
+.settings-nav {
+  flex: 0 0 230px; position: sticky; top: 20px;
+  background: var(--panel); border: 1px solid var(--line); border-radius: 14px;
+  padding: 10px; display: flex; flex-direction: column; gap: 14px;
+}
+.nav-group { display: flex; flex-direction: column; gap: 2px; }
+.nav-group-label {
+  font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.05em;
+  color: var(--ink-3); padding: 0 8px 4px;
+}
+.nav-item {
+  appearance: none; display: block; width: 100%; text-align: left;
+  border: 0; background: none; border-radius: 10px; padding: 8px 10px;
+  font: inherit; font-size: 13.5px; color: var(--ink); cursor: pointer;
+  transition: background var(--fast) var(--ease), color var(--fast) var(--ease);
+}
+.nav-item:hover { background: var(--surface-2); }
+.nav-item.active { background: color-mix(in srgb, var(--link) 14%, transparent); color: var(--link); font-weight: 600; }
+.nav-item:disabled { opacity: 0.45; cursor: not-allowed; }
+.settings-main { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 16px; }
+.settings-section { display: flex; flex-direction: column; gap: 14px; }
+.section-head h2 { margin: 0; font-size: 17px; color: var(--heading); }
+.admin-card {
+  display: flex; flex-direction: column; gap: 12px;
+  background: var(--panel); border: 1px solid var(--line); border-radius: 14px;
+  padding: 16px 20px; box-shadow: var(--shadow); min-width: 0;
+}
+.card-title { font-weight: 600; font-size: 14px; color: var(--heading); }
+.field-row { display: flex; flex-direction: column; gap: 5px; }
+.field-label { font-size: 11.5px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.03em; color: var(--ink-3); }
+.field-input {
+  width: 100%; max-width: 30rem; padding: 8px 11px;
+  border: 1px solid var(--line); border-radius: 10px; background: var(--surface-2);
+  color: var(--ink); font: inherit; font-size: 13.5px;
+}
+.field-input:focus { outline: none; border-color: var(--link); }
+.field-actions { display: flex; gap: 8px; margin-top: 2px; align-items: center; }
+.btn.primary { background: var(--link); color: var(--on-link); }
+.btn.danger { background: var(--bad); color: #2b1120; }
+.btn.small { padding: 6px 12px; font-size: 12.5px; }
+.btn:disabled { opacity: 0.5; cursor: not-allowed; }
+.admin-table { border-collapse: collapse; width: 100%; }
+.admin-table th, .admin-table td { border-bottom: 1px solid var(--line); padding: 9px 10px; text-align: left; font-size: 13px; vertical-align: middle; }
+.admin-table th { border-bottom: 2px solid var(--line); color: var(--ink-2); font-weight: 600; font-size: 12px; }
+.admin-table tbody tr:hover { background: var(--surface-2); }
+.admin-table .row-actions { display: flex; gap: 6px; justify-content: flex-end; }
+.hint-text { color: var(--ink-3); font-size: 12.5px; margin: 0; }
+.empty-text { color: var(--ink-3); font-size: 13px; margin: 0; }
+.error-text { color: var(--bad); font-size: 13px; margin: 0; font-weight: 600; }
+.success-text { color: var(--good); font-size: 13px; margin: 0; font-weight: 600; }
+.chip {
+  display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px; border-radius: 999px;
+  border: 1px solid var(--line); background: var(--surface-2); font-size: 12px; color: var(--ink-2);
+}
+.chip.on { border-color: var(--link); color: var(--link); }
+.team-tree .tree-child { margin: 2px 0 2px 22px; padding-left: 10px; border-left: 1px solid var(--line); }
+.teams-add { display: flex; flex-wrap: wrap; gap: 8px; align-items: flex-end; }
+.teams-add .field-row { flex: 1 1 140px; }
+@media (max-width: 900px) {
+  .settings-page { flex-direction: column; }
+  .settings-nav { position: static; flex: none; width: 100%; }
+}
+
 @media (max-width: 1100px) { .grid { grid-template-columns: minmax(0, 1fr); } }
 @media (max-width: 760px) {
   .app { grid-template-columns: minmax(0, 1fr); }

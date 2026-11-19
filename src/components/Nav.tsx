@@ -21,7 +21,7 @@ function flash(target: HTMLElement | null) {
   window.setTimeout(() => el.classList.remove("flash"), 900);
 }
 
-export function Nav() {
+export function Nav({ isAdmin = false }: { isAdmin?: boolean }) {
   const [active, setActive] = useState("lage");
   const navRef = useRef<HTMLElement>(null);
   const linksRef = useRef<HTMLDivElement>(null);
@@ -118,6 +118,11 @@ export function Nav() {
         ))}
       </div>
       <div className="navfoot">
+        {isAdmin && (
+          <a className="linkbtn" href="/settings">
+            Einstellungen
+          </a>
+        )}
         <form method="post" action="/api/auth/logout">
           <button className="linkbtn" type="submit">
             Abmelden

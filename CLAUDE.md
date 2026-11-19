@@ -131,6 +131,20 @@ Git is not set up yet.
   `AUTH_GROUP_ADMIN`) and their per-team memberships from `membershipsFromClaims`
   (`AUTH_GROUP_ALL` → head_of for both teams, `AUTH_GROUP_BASIC`/`TECHNICAL` → teamlead).
   Local users from `users.role` + `user_teams`. No role or team is ever taken from a
+
+### Einstellungen / Admin-UI (Issue #7)
+
+- Seite `/settings`, nur für `admin` (der Server checkt `getUser()` + `isAdmin(user.role)`;
+  non-admin sieht "Kein Zugriff"). Zielgruppe Sidebar-Nav im Stil von Shiryo
+  (`src/components/settings/`): Benutzer + Teams funktional, Audit/KI/Backup/
+  Benachrichtigungen/Grundeinstellungen sind als Platzhalter markiert.
+- API unter `/api/admin/*` – jede Route prüft admin selbst. Validierung (im
+  `src/lib/admin.ts`): non-admin braucht ≥ 1 Teammitgliedschaft, `admin` ist nie eine
+  Team-Rolle, Team-Keys `/^[a-z0-9][a-z0-9_-]*/`, keine Zyklen beim Umhängen, kein Löschen
+  von Teams mit Subteams oder Mitgliedern.
+- Die IDs aus pg (`bigint`) kommen als Strings – im Code und an der API-Grenze immer
+  `Number(...)` verwenden (z. B. bei `RETURNING id` und beim `find` gegen
+  `listTeams()/listUsers()`).
   client request.
 
 ### TiDi access
