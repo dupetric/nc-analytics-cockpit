@@ -174,13 +174,16 @@ Nutzereingaben und unterliegen derselben Allowlist plus Publish-Guard.
 ### Editor-Reports (Issue #3)
 
 Teams mit der Rolle `report_editor` (pro Team; global `admin` darf überall) können sich
-Reports selbst bauen – auf **Desktop** unter `/reports/editor` bzw. `/reports/editor/neu`:
-MDX-Quelltext links, Live-Vorschau rechts, dazu eine eazyBI-artige Insert-Toolbar
-(Baustein-Kacheln aus `src/lib/report/editor/blocks.ts`). Editor-Reports liegen als
-`REPORT_DEFINITIONS_DIR/<slug>.json` (Standard `data/report-definitions/`; bei gesetzter
-`DATABASE_URL` in der Postgres-Tabelle `report_definitions`) und erscheinen neben den
-VCS-Reports auf `/reports`. Entwürfe sehen nur die Editoren des Teams, veröffentlichte
-Reports das ganze Team. Für Handy/Laptop-Small-Screens gibt es keinen Editormodus.
+Reports selbst bauen – auf **Desktop**: „+ Neuer Report“ auf `/reports` legt direkt einen
+leeren Entwurf an und öffnet den Editor (`/reports/editor/<slug>`). Dort pflegst du
+Titel, Beschreibung und Team (Team-Auswahl nur für Teams, in denen du `report_editor`
+bist) und baust den Inhalt mit einer eazyBI-artigen Insert-Toolbar (Baustein-Kacheln aus
+`src/lib/report/editor/blocks.ts`) – MDX-Quelltext links, Live-Vorschau rechts.
+Editor-Reports liegen als `REPORT_DEFINITIONS_DIR/<slug>.json` (Standard
+`data/report-definitions/`; bei gesetzter `DATABASE_URL` in der Postgres-Tabelle
+`report_definitions`) und erscheinen neben den VCS-Reports auf `/reports`. Entwürfe
+sehen nur die Editoren des Teams, veröffentlichte Reports das ganze Team. Für
+Handy/Laptop-Small-Screens gibt es keinen Editormodus.
 
 **Publish-Guard:** Beim Veröffentlichen wird der MDX gegen die _gleiche_ Allowlist
 geprüft wie im Issue #6-Modell: serverseitiges `compileMDX` gegen

@@ -3,6 +3,7 @@ import { notFound, redirect } from "next/navigation";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { ReportEditor } from "@/components/report/ReportEditor";
 import { getUser } from "@/lib/auth";
+import { canEditReportsIn } from "@/lib/roles";
 import { loadEditorReport } from "@/lib/report/reader";
 import { TEAM_LABEL } from "@/lib/teams";
 
@@ -15,6 +16,8 @@ export default async function EditorPage({ params }: { params: Promise<{ slug: s
   const { slug } = await params;
   const def = await loadEditorReport(user, slug);
   if (!def) notFound();
+
+  const editableTeams = user.teams.filter((t) => canEditReportsIn(user, t));
 
   return (
     <>
@@ -31,7 +34,7 @@ export default async function EditorPage({ params }: { params: Promise<{ slug: s
         </div>
       </header>
 
-      <ReportEditor def={def} />
+      <ReportEditor def={def} editableTeams={editableTeams} />
     </>
   );
 }

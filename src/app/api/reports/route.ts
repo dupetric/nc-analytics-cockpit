@@ -9,12 +9,17 @@ import { newDraft, saveReportDefinition, uniqueSlug } from "@/lib/report/editor/
 export const runtime = "nodejs";
 
 const createSchema = z.object({
-  title: z.string().min(1).max(160).transform((s) => s.trim()),
+  title: z.string().max(160).optional().transform((s) => s?.trim() || ""),
   description: z.string().max(400).optional().transform((s) => s?.trim()),
-  team: z.enum(["basic", "technical"]),
+  team: z.enum(["basic", "technical"]).optional(),
 });
 
-/** Creates a new draft report. Returns the slug the editor should open. */
+/**
+ * Creates a new draft report and returns the slug the editor should open.
+ * The details (Titel/Beschreibung/Team) are edited in the editor afterwards, so
+ * an empty draft is fine here: title defaults to "Neuer Report" and team to the
+ * first team the user may edit in.
+ */
 export async function POST(req: NextRequest) {
   const user = await getUser();
   if (!user) return NextResponse.json({ error: "Nicht angemeldet." }, { status: 401 });
@@ -25,18 +30,19 @@ export async function POST(req: NextRequest) {
   }
   const { title, description, team } = parsed.data;
 
-  const teamKey: Team = team;
-  if (!user.teams.includes(teamKey)) {
-    return NextResponse.json({ error: "Kein Zugriff auf dieses Team." }, { status: 403 });
+  const teamKey: Team | undefined =
+    team ?? user.teams.find((t) => canEditReportsIn(user, t)) ?? undefined;
+  if (!teamKey) {
+    return NextResponse.json({ error: "Kein Team, für das du Reports erstellen darfst." }, { status: 403 });
   }
-  if (!canEditReportsIn(user, teamKey)) {
+  if (!user.teams.includes(teamKey) || !canEditReportsIn(user, teamKey)) {
     return NextResponse.json({ error: "Keine Berechtigung, Reports zu erstellen." }, { status: 403 });
   }
 
-  const slug = await uniqueSlug(title);
+  const slug = await uniqueSlug(title || "Neuer Report");
   const def = newDraft({
     slug,
-    title,
+    title: title || "Neuer Report",
     description,
     team: teamKey,
     userSub: user.sub,

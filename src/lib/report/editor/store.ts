@@ -341,7 +341,14 @@ export function newDraft(input: {
  */
 export function applyEdit(
   current: EditorReportDefParsed,
-  patch: { title?: string; description?: string; mdx?: string; status?: ReportStatus; userSub: string },
+  patch: {
+    title?: string;
+    description?: string;
+    mdx?: string;
+    status?: ReportStatus;
+    team?: Team;
+    userSub: string;
+  },
 ): EditorReportDefParsed {
   const now = new Date().toISOString();
   const revisions =
@@ -357,6 +364,7 @@ export function applyEdit(
     ...current,
     title: patch.title?.trim() ? patch.title.trim() : current.title,
     description: patch.description?.trim() || undefined,
+    team: patch.team ?? current.team,
     status,
     publishedAt,
     updatedBySub: patch.userSub,

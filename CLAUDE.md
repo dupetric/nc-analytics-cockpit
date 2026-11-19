@@ -265,8 +265,11 @@ Git is not set up yet.
   `.mdx`). Never render report source as HTML and never evaluate it on the client; a new
   VCS report needs a code review like any other file.
 - Report editor (Issue #3): self-service editor for the `report_editor` role per team
-  (or global `admin`), **desktop-only** – there is no editor layout on phone. Editor
-  reports are stored as `REPORT_DEFINITIONS_DIR/<slug>.json` (default
+  (or global `admin`), **desktop-only** – there is no editor layout on phone.
+  `+ Neuer Report` on `/reports` creates an empty draft immediately and opens the
+  editor (`/reports/editor/<slug>`); title/description/team are edited there (the team
+  selector is limited to teams where the user is `report_editor`, enforced again on
+  PUT). Editor reports are stored as `REPORT_DEFINITIONS_DIR/<slug>.json` (default
   `data/report-definitions/`; Postgres via the `report_definitions` table when
   `DATABASE_URL` is set) and merged with the VCS reports in the `/reports` list.
   Editor-authored MDX is **user input by design** and must never gain privileges beyond
