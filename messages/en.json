@@ -150,6 +150,14 @@
   },
   "settings": {
     "title": "Settings",
+    "userSettingsTitle": "User settings",
+    "adminSettingsTitle": "Administration",
+    "user": {
+      "userPlaceholder": "User setting…",
+      "searchLabel": "User settings",
+      "language": "Language",
+      "languageHint": "Choose the display language for the cockpit here."
+    },
     "noAccess": {
       "title": "No access",
       "text": "Settings are only available to admins."

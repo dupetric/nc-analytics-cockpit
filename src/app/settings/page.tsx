@@ -4,7 +4,6 @@ import { getTranslations } from "next-intl/server";
 import { getUser } from "@/lib/auth";
 import { isAdmin } from "@/lib/roles";
 import { loadBrand } from "@/lib/brand";
-import { LocaleSwitcher } from "@/components/LocaleSwitcher";
 import { SettingsPage } from "@/components/settings/SettingsPage";
 
 export const dynamic = "force-dynamic";
@@ -46,7 +45,6 @@ export default async function Settings() {
         </Link>
         <div className="settings-title-row">
           <h1 className="settings-title">{t("title")}</h1>
-          <LocaleSwitcher />
         </div>
       </div>
       <SettingsPage brandName={(await loadBrand()).name} brandRepoUrl={(await loadBrand()).repoUrl} />

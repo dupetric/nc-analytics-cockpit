@@ -1,6 +1,5 @@
 import { redirect } from "next/navigation";
 import { getTranslations } from "next-intl/server";
-import { LocaleSwitcher } from "@/components/LocaleSwitcher";
 import { getConfig } from "@/lib/config";
 import { getUser } from "@/lib/auth";
 import { safeReturnTo } from "@/lib/session";
@@ -39,7 +38,6 @@ export default async function LoginPage({
         </button>
         {error === "1" && <p className="error">{t("invalid")}</p>}
       </form>
-      <LocaleSwitcher style={{ marginTop: 16 }} />
     </div>
   );
 }

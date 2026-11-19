@@ -150,6 +150,14 @@
   },
   "settings": {
     "title": "Einstellungen",
+    "userSettingsTitle": "Benutzer-Einstellungen",
+    "adminSettingsTitle": "Administration",
+    "user": {
+      "userPlaceholder": "Benutzer-Einstellung…",
+      "searchLabel": "Benutzer-Einstellungen",
+      "language": "Sprache",
+      "languageHint": "Wähle hier die Anzeigesprache für das Cockpit."
+    },
     "noAccess": {
       "title": "Kein Zugriff",
       "text": "Die Einstellungen sind nur für Admin-Benutzer*innen freigegeben."

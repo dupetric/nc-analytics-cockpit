@@ -329,7 +329,10 @@ td.name button:hover { color: var(--link); }
 .back-link:hover { color: var(--accent); }
 .settings-title-row { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
 .settings-title { margin: 0; font-size: 22px; font-weight: 700; color: var(--heading); }
-.settings-page { display: flex; align-items: flex-start; gap: 20px; }
+.settings-page { display: flex; flex-direction: column; gap: 24px; }
+.settings-block { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.settings-block-title { margin: 0; font-size: 16px; font-weight: 700; color: var(--heading); }
+.settings-chooser { max-width: 520px; }
 .settings-nav {
   flex: 0 0 240px; position: sticky; top: 20px;
   background: var(--panel); border: 1px solid var(--line); border-radius: 14px;

@@ -3,7 +3,6 @@
 import Link from "next/link";
 import { useTranslations } from "next-intl";
 import { useEffect, useRef, useState } from "react";
-import { LocaleSwitcher } from "./LocaleSwitcher";
 
 const SECTIONS = [
   { id: "lage" },
@@ -132,7 +131,6 @@ export function Nav({
         </Link>
       </div>
       <div className="navfoot">
-        <LocaleSwitcher />
         {isAdmin && (
           <a className="navfoot-item" href="/settings">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">

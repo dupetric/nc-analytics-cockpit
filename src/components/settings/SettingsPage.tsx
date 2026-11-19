@@ -11,6 +11,7 @@ import { AboutSection } from "./AboutSection";
 import { DevSection } from "./DevSection";
 import { DesignSection } from "./DesignSection";
 import { PlaceholderSection } from "./PlaceholderSection";
+import { UserSettingsSection } from "./UserSettingsSection";
 
 type Section =
   | "overview"
@@ -31,8 +32,6 @@ type Section =
   | "dev";
 
 type Leaf = { id: Section; label: string };
-type Subgroup = { label: string; children: Leaf[] };
-type NavItem = Leaf | Subgroup;
 
 const SECTION_IDS = [
   "overview", "basics", "users", "teams", "tokens", "audit", "versionRetention",
@@ -52,19 +51,9 @@ const PLACEHOLDER_KEY: Partial<Record<Section, string>> = {
   backupImport: "backupImport",
 };
 
-function isSubgroup(item: NavItem): item is Subgroup {
-  return "children" in item;
-}
-
 function sectionFromHash(hash: string): Section {
   const v = hash.replace(/^#/, "");
   return (SECTION_IDS as readonly string[]).includes(v) ? (v as Section) : "overview";
-}
-
-/** Group whose children contain the section (if any) – to keep it open. */
-function groupOf(section: Section): string | null {
-  if (section === "users" || section === "teams") return "usersTeams";
-  return null;
 }
 
 export function SettingsPage({ brandName, brandRepoUrl }: { brandName?: string; brandRepoUrl?: string }) {
@@ -72,41 +61,28 @@ export function SettingsPage({ brandName, brandRepoUrl }: { brandName?: string; 
   const [active, setActive] = useState<Section>(() =>
     typeof window !== "undefined" ? sectionFromHash(window.location.hash) : "overview",
   );
-  const [open, setOpen] = useState<Record<string, boolean>>({ usersTeams: true });
+  const [userSetting, setUserSetting] = useState<"language">("language");
 
   useEffect(() => {
-    const sync = () => {
-      const next = sectionFromHash(window.location.hash);
-      setActive(next);
-      const g = groupOf(next);
-      if (g) setOpen((o) => ({ ...o, [g]: true }));
-    };
+    const sync = () => setActive(sectionFromHash(window.location.hash));
     window.addEventListener("hashchange", sync);
     return () => window.removeEventListener("hashchange", sync);
   }, []);
 
   const select = (id: Section) => {
-    const g = groupOf(id);
-    if (g) setOpen((o) => ({ ...o, [g]: true }));
     window.location.hash = id;
     setActive(id);
   };
 
-  const toggle = (label: string) => setOpen((o) => ({ ...o, [label]: !o[label] }));
-
-  const nav: { label: string; items: NavItem[] }[] = [
+  // Admin-Sektionen nach Gruppen (als <optgroup> im langen Dropdown).
+  const groups: { label: string; items: Leaf[] }[] = [
     { label: t("groups.start"), items: [{ id: "overview", label: t("sections.overview") }] },
     {
       label: t("groups.admin"),
       items: [
         { id: "basics", label: t("sections.basics") },
-        {
-          label: t("sections.usersTeams"),
-          children: [
-            { id: "users", label: t("sections.users") },
-            { id: "teams", label: t("sections.teams") },
-          ],
-        },
+        { id: "users", label: `${t("sections.usersTeams")} › ${t("sections.users")}` },
+        { id: "teams", label: `${t("sections.usersTeams")} › ${t("sections.teams")}` },
         { id: "tokens", label: t("sections.tokens") },
       ],
     },
@@ -155,58 +131,39 @@ export function SettingsPage({ brandName, brandRepoUrl }: { brandName?: string; 
 
   return (
     <div className="settings-page">
-      <aside className="settings-nav">
-        {nav.map((g) => (
-          <div key={g.label} className="nav-group">
-            <div className="nav-group-label">{g.label}</div>
-            {g.items.map((item) =>
-              isSubgroup(item) ? (
-                <div key={item.label}>
-                  <button
-                    type="button"
-                    className={`nav-item submenu${item.children.some((c) => c.id === active) ? " active" : ""}`}
-                    onClick={() => toggle(item.label)}
-                    aria-expanded={!!open[item.label]}
-                  >
-                    <span>{item.label}</span>
-                    <span className={`chevron${open[item.label] ? " open" : ""}`}>⌄</span>
-                  </button>
-                  {open[item.label] && (
-                    <div className="nav-sub">
-                      {item.children.map((leaf) => (
-                        <button
-                          key={leaf.id}
-                          type="button"
-                          className={`nav-item sub${active === leaf.id ? " active" : ""}`}
-                          onClick={() => select(leaf.id)}
-                        >
-                          {leaf.label}
-                        </button>
-                      ))}
-                    </div>
-                  )}
-                </div>
-              ) : (
-                <button
-                  key={item.id}
-                  type="button"
-                  className={`nav-item${active === item.id ? " active" : ""}`}
-                  onClick={() => select(item.id)}
-                >
-                  {item.label}
-                </button>
-              ),
-            )}
-          </div>
-        ))}
-      </aside>
+      <div className="settings-block">
+        <h2 className="settings-block-title">{t("userSettingsTitle")}</h2>
+        <select className="select settings-chooser" value={userSetting} onChange={(e) => setUserSetting(e.target.value as "language")} aria-label={t("user.searchLabel")}>
+          <option value="language">{t("user.language")}</option>
+        </select>
+        {userSetting === "language" && <UserSettingsSection />}
+      </div>
 
-      <main className="settings-main">
-        <div className="section-head">
-          <h2>{sectionTitle}</h2>
-        </div>
-        {renderSection()}
-      </main>
+      <div className="settings-block">
+        <h2 className="settings-block-title">{t("adminSettingsTitle")}</h2>
+        <select
+          className="select settings-chooser"
+          value={active}
+          onChange={(e) => select(e.target.value as Section)}
+          aria-label={t("adminSettingsTitle")}
+        >
+          {groups.map((g) => (
+            <optgroup key={g.label} label={g.label}>
+              {g.items.map((leaf) => (
+                <option key={leaf.id} value={leaf.id}>
+                  {leaf.label}
+                </option>
+              ))}
+            </optgroup>
+          ))}
+        </select>
+        <main className="settings-main">
+          <div className="section-head">
+            <h2>{sectionTitle}</h2>
+          </div>
+          {renderSection()}
+        </main>
+      </div>
     </div>
   );
 }
