@@ -1,3 +1,5 @@
+import type { Role } from "./roles";
+
 export const TEAMS = ["basic", "technical"] as const;
 export type Team = (typeof TEAMS)[number];
 
@@ -38,9 +40,11 @@ export function scopeTeams(scope: Scope): Team[] {
 }
 
 /**
- * Scopes a user may pick: their teams, "both" when they have both, and "all" for everyone –
- * it only holds system-wide totals without per-person data.
+ * Scopes a user may pick. The dashboard teams remain the two seeded leaves
+ * (basic, technical); the full team hierarchy lives in the `teams` table.
+ * Admin sees all scopes; everyone else only scopes covered by their teams.
  */
-export function allowedScopes(teams: readonly Team[]): Scope[] {
-  return SCOPES.filter((s) => scopeTeams(s).every((t) => teams.includes(t)));
+export function allowedScopes(user: { role: Role; teams: readonly Team[] }): Scope[] {
+  if (user.role === "admin") return [...SCOPES];
+  return SCOPES.filter((s) => scopeTeams(s).every((t) => user.teams.includes(t)));
 }

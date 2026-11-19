@@ -1,7 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import * as client from "openid-client";
 import { getConfig } from "@/lib/config";
-import { displayName, oidcConfig, roleFromClaims, teamsFromClaims } from "@/lib/oidc";
+import { displayName, membershipsFromClaims, oidcConfig, roleFromClaims } from "@/lib/oidc";
 import {
   cookieOptions,
   createSessionToken,
@@ -10,6 +10,7 @@ import {
   SESSION_COOKIE,
   SESSION_HOURS,
 } from "@/lib/session";
+import { isTeam, TEAMS, type Team } from "@/lib/teams";
 
 export async function GET(req: NextRequest) {
   const cfg = getConfig();
@@ -33,16 +34,21 @@ export async function GET(req: NextRequest) {
   }
 
   const name = displayName(claims);
-  const teams = teamsFromClaims(claims);
   const role = roleFromClaims(claims);
+  const memberships = membershipsFromClaims(claims);
+  // Cockpit teams: from explicit memberships; for admins all cockpit teams.
+  const memberTeams: Team[] = [...new Set(memberships.map((m) => m.team).filter(isTeam))];
+  const userTeams = memberTeams.length ? memberTeams : role === "admin" ? [...TEAMS] : [];
   const sub = String(claims.sub);
-  console.info(JSON.stringify({ event: teams.length ? "login" : "login_denied", sub, name, teams, role }));
+  console.info(
+    JSON.stringify({ event: userTeams.length || role === "admin" ? "login" : "login_denied", sub, name, role, teams: userTeams }),
+  );
 
-  const res = NextResponse.redirect(new URL(teams.length ? login.returnTo : "/denied", cfg.APP_URL));
+  const res = NextResponse.redirect(new URL(userTeams.length || role === "admin" ? login.returnTo : "/denied", cfg.APP_URL));
   res.cookies.delete(LOGIN_COOKIE);
-  if (teams.length) {
+  if (userTeams.length || role === "admin") {
     const email = typeof claims.email === "string" ? claims.email : undefined;
-    const token = await createSessionToken({ sub, name, email, teams, role });
+    const token = await createSessionToken({ sub, name, email, role, memberships, teams: userTeams });
     res.cookies.set(SESSION_COOKIE, token, cookieOptions(SESSION_HOURS * 3600));
   }
   return res;

@@ -37,7 +37,7 @@ const schema = z.object({
   AUTH_GROUP_BASIC: optional,
   AUTH_GROUP_TECHNICAL: optional,
   AUTH_GROUP_ALL: optional,
-  /** Optional AD group that grants the admin role (otherwise leads are teamlead/head_of_cs). */
+  /** Optional AD group that grants the admin role (otherwise leads are teamleads/head_of). */
   AUTH_GROUP_ADMIN: optional,
 
   LLM_BASE_URL: z.string().url().default("https://llm-gateway.netcup.net/v1"),

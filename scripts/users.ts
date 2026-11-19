@@ -1,28 +1,61 @@
 /**
- * Local user management (AUTH_MODE=local): `npm run users -- <cmd> …`
+ * User management (AUTH_MODE=local): `npm run users -- <cmd> …`
  *
- *   add  <username> <name> <teams> <role> [password]   create a local user
- *   passwd <username> [password]                       set/reset the password
- *   list                                               show all users
- *   rm <username>                                      delete a user
+ *   add  <username> <name> <globalRole> [team:role …] [--password=PW]
+ *   passwd <username> [--password=PW]
+ *   list
+ *   rm <username>
  *
- * Password: pass as last argument, or set USER_PASSWORD. When both are missing
- * and a terminal is attached, the password is prompted (hidden input).
+ * globalRole: employee | teamlead | head_of | report_editor | admin
+ *   - `admin` braucht KEINE Teammitgliedschaft (voller Systemzugriff).
+ *   - Jede andere Rolle braucht >= 1 Mitgliedschaft `team:role`
+ *     (ein Benutzer kann in verschiedenen Teams verschiedene Rollen haben).
+ *     Die role je Team: employee | teamlead | head_of | report_editor (nie admin).
+ *     Ohne ":role" wird die globale Rolle verwendet, wenn sie eine Team-Rolle ist.
+ *     Beispiel: `users add max "Max" employee basic:teamlead technical:report_editor`
  *
- * teams: comma-separated cockpit teams (basic, technical). role: employee |
- * teamlead | head_of_cs | admin.
+ * Teams werden aus der teams-Tabelle validiert (Subteams erlaubt). Passwort:
+ * --password=…, oder USER_PASSWORD, oder interaktive Eingabe.
  */
 import { loadEnvConfig } from "@next/env";
 import * as readline from "node:readline/promises";
 import { getConfig } from "../src/lib/config";
-import { getPool, closePool, query } from "../src/lib/db/pool";
+import { closePool, getPool, query } from "../src/lib/db/pool";
 import { hashPassword } from "../src/lib/local-auth";
-import { isRole, ROLES, ROLE_LABEL } from "../src/lib/roles";
-import { isTeam, TEAMS, TEAM_LABEL } from "../src/lib/teams";
+import { isAdmin, isRole, isTeamRole, ROLE_LABEL, ROLES, type Role } from "../src/lib/roles";
 
 loadEnvConfig(process.cwd());
 
-type UserRow = { subject: string; username: string | null; email: string | null; name: string; teams: string; role: string; is_active: boolean };
+type UserRow = {
+  subject: string;
+  username: string | null;
+  email: string | null;
+  name: string;
+  role: string;
+  is_active: boolean;
+  memberships: string | null; // "team:role,team:role" (aggregiert)
+};
+
+function splitPasswordArg(args: string[]): { args: string[]; password?: string } {
+  let password: string | undefined;
+  const rest: string[] = [];
+  for (const a of args) {
+    if (a.startsWith("--password=")) password = a.slice("--password=".length);
+    else if (a === "--password" ) {
+      // handled below with the next value
+      rest.push(a);
+    } else rest.push(a);
+  }
+  // support "--password value"
+  const withPassword = rest;
+  if (password !== undefined) return { args: withPassword, password };
+  const idx = withPassword.indexOf("--password");
+  if (idx !== -1 && withPassword[idx + 1] !== undefined) {
+    password = withPassword[idx + 1];
+    withPassword.splice(idx, 2);
+  }
+  return { args: withPassword, password };
+}
 
 async function promptPassword(username: string): Promise<string> {
   const rl = readline.createInterface({ input: process.stdin, output: process.stdout });
@@ -33,32 +66,83 @@ async function promptPassword(username: string): Promise<string> {
   }
 }
 
-function resolvePassword(username: string, arg?: string): Promise<string> {
-  if (arg) return Promise.resolve(arg);
-  if (process.env.USER_PASSWORD) return Promise.resolve(process.env.USER_PASSWORD);
+async function resolvePassword(username: string, arg?: string): Promise<string> {
+  if (arg) return arg;
+  if (process.env.USER_PASSWORD) return process.env.USER_PASSWORD;
   return promptPassword(username);
 }
 
+type MembershipInput = { team: string; role: Exclude<Role, "admin"> };
+
+async function resolveMemberships(
+  globalRole: Role,
+  raw: string[],
+): Promise<MembershipInput[] | null> {
+  if (isAdmin(globalRole)) return []; // admin braucht keine Mitgliedschaft
+  if (raw.length === 0) {
+    console.error(`Rolle "${globalRole}" braucht mindestens eine Teammitgliedschaft (team:role).`);
+    return null;
+  }
+  const validTeamRoles = new Set<string>(ROLES.filter(isTeamRole));
+  const out: MembershipInput[] = [];
+  const seen = new Set<string>();
+  for (const arg of raw) {
+    const [team = "", roleRaw] = arg.includes(":") ? arg.split(":") : [arg, globalRole];
+    if (!team) {
+      console.error(`Ungültige Mitgliedschaft: "${arg}"`);
+      return null;
+    }
+    if (seen.has(team)) {
+      console.error(`Team "${team}" doppelt – eine Rolle je Team.`);
+      return null;
+    }
+    if (!validTeamRoles.has(roleRaw)) {
+      console.error(`Ungültige Team-Rolle "${roleRaw}" für "${team}" – erlaubt: ${ROLES.filter(isTeamRole).join(", ")}`);
+      return null;
+    }
+    seen.add(team);
+    out.push({ team, role: roleRaw as Exclude<Role, "admin"> });
+  }
+  return out;
+}
+
+async function ensureTeamsExist(memberships: MembershipInput[]): Promise<boolean> {
+  if (memberships.length === 0) return true;
+  const keys = memberships.map((m) => m.team);
+  const found = await query<{ key: string }>(`SELECT key FROM teams WHERE key = ANY($1)`, [keys]);
+  const foundSet = new Set(found.map((r) => r.key));
+  for (const k of keys) {
+    if (!foundSet.has(k)) {
+      console.error(`Team "${k}" existiert nicht in der teams-Tabelle.`);
+      return false;
+    }
+  }
+  return true;
+}
+
 async function cmdAdd(args: string[]): Promise<void> {
-  const [username, name, teamsRaw = "", roleRaw = "", ...rest] = args;
-  if (!username || !name || !roleRaw) {
-    console.error("Nutzung: users add <username> <name> <teams> <role> [passwort]");
+  const { args: rest, password: pwArg } = splitPasswordArg(args);
+  const [username, name = "", globalRoleRaw = "", ...membershipRaw] = rest;
+  if (!username || !name || !isRole(globalRoleRaw)) {
+    console.error(
+      "Nutzung: users add <username> <name> <globalRole> [team:role …] [--password=…]\n" +
+        `globalRole: ${ROLES.join(" | ")}. admin ohne Team; sonst >= 1 × team:role.`,
+    );
     process.exitCode = 1;
     return;
   }
-  const teams = teamsRaw.split(",").map((s) => s.trim()).filter(isTeam);
-  const isLeaderRole = roleRaw === "head_of_cs" || roleRaw === "admin";
-  if (teams.length === 0 && !isLeaderRole) {
-    console.error(`Ungültige Teams: "${teamsRaw}" – erlaubt: ${TEAMS.join(", ")}. Für head_of_cs/admin darf teams leer bleiben.`);
+  const globalRole = globalRoleRaw as Role;
+  const memberships = await resolveMemberships(globalRole, membershipRaw);
+  if (!memberships) {
     process.exitCode = 1;
     return;
   }
-  if (!isRole(roleRaw)) {
-    console.error(`Ungültige Rolle: "${roleRaw}" – erlaubt: ${ROLES.join(", ")}`);
+  if (!(await ensureTeamsExist(memberships)).valueOf()) {
     process.exitCode = 1;
     return;
   }
-  const password = await resolvePassword(username, rest[0]);
+
+  const password = await resolvePassword(username, pwArg);
   if (password.length < 8) {
     console.error("Passwort muss mindestens 8 Zeichen lang sein.");
     process.exitCode = 1;
@@ -76,26 +160,35 @@ async function cmdAdd(args: string[]): Promise<void> {
       process.exitCode = 1;
       return;
     }
-    const res = await pool.query(
-      `INSERT INTO users (subject, username, email, name, teams, role, password_hash)
-       VALUES ($1, $2, $3, $4, $5, $6, $7)
-       RETURNING subject`,
-      [username, username, null, name, teams.join(","), roleRaw, await hashPassword(password)],
+    const insert = await pool.query(
+      `INSERT INTO users (subject, username, name, role, password_hash)
+       VALUES ($1, $2, $3, $4, $5) RETURNING id`,
+      [username, username, name, globalRole, await hashPassword(password)],
     );
-    console.log(`Benutzer angelegt: ${res.rows[0].subject} (${roleRaw}, Teams: ${teams.join(",") || "alle (Rolle)"})`);
+    const userId = insert.rows[0].id;
+    for (const m of memberships) {
+      await pool.query(
+        `INSERT INTO user_teams (user_id, team_id, role)
+         SELECT $1, t.id, $2 FROM teams t WHERE t.key = $3`,
+        [userId, m.role, m.team],
+      );
+    }
+    const membershipsTxt = memberships.map((m) => `${m.team}:${m.role}`).join(", ") || "(keine – admin)";
+    console.log(`Benutzer angelegt: ${username} (global ${globalRole}, Mitgliedschaften: ${membershipsTxt})`);
   } finally {
     await closePool();
   }
 }
 
 async function cmdPasswd(args: string[]): Promise<void> {
-  const [username, ...rest] = args;
+  const { args: rest, password: pwArg } = splitPasswordArg(args);
+  const [username] = rest;
   if (!username) {
-    console.error("Nutzung: users passwd <username> [passwort]");
+    console.error("Nutzung: users passwd <username> [--password=…]");
     process.exitCode = 1;
     return;
   }
-  const password = await resolvePassword(username, rest[0]);
+  const password = await resolvePassword(username, pwArg);
   if (password.length < 8) {
     console.error("Passwort muss mindestens 8 Zeichen lang sein.");
     process.exitCode = 1;
@@ -122,7 +215,13 @@ async function cmdList(): Promise<void> {
   const pool = getPool();
   try {
     const rows = await query<UserRow>(
-      `SELECT subject, username, email, name, teams, role, is_active FROM users ORDER BY username, subject`,
+      `SELECT u.subject, u.username, u.email, u.name, u.role, u.is_active,
+              COALESCE(string_agg(t.key || ':' || ut.role, ', ' ORDER BY t.key), '') AS memberships
+         FROM users u
+         LEFT JOIN user_teams ut ON ut.user_id = u.id
+         LEFT JOIN teams t ON t.id = ut.team_id
+        GROUP BY u.id
+        ORDER BY u.username, u.subject`,
     );
     if (rows.length === 0) {
       console.log("Keine Benutzer vorhanden.");
@@ -130,10 +229,13 @@ async function cmdList(): Promise<void> {
     }
     for (const r of rows) {
       const label = ROLE_LABEL[r.role as keyof typeof ROLE_LABEL] ?? r.role;
-      const teams = r.teams ? r.teams.split(",").map((t) => TEAM_LABEL[t as keyof typeof TEAM_LABEL] ?? t).join(", ") : "–";
-      console.log(
-        `${r.username ?? r.subject}\t${r.name}\t${label}\t[${teams}]${r.is_active ? "" : "\tinaktiv"}`,
-      );
+      const member = r.memberships
+        ? r.memberships.split(", ").map((m) => {
+            const [team, role] = m.split(":");
+            return `${team}(${ROLE_LABEL[role as keyof typeof ROLE_LABEL] ?? role})`;
+          }).join(", ")
+        : "(keine – admin)";
+      console.log(`${r.username ?? r.subject}\t${r.name}\t${label}\t[${member}]${r.is_active ? "" : "\tinaktiv"}`);
     }
   } finally {
     await closePool();

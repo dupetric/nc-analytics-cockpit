@@ -58,19 +58,23 @@ Git is not set up yet.
 
 ### Teams and access
 
-- There are exactly two teams: `basic` and `technical` (`src/lib/teams.ts`). The dashboard
-  shows a scope (`?team=technical|basic|both`). Someone with access to both teams gets a
-  team switch (Technical, Basic, Beide). The default is the team the person leads in TiDi
+- The dashboard operates on the two seeded cockpit teams `basic` and `technical`
+  (`src/lib/teams.ts`); the full team hierarchy (parent teams + subteams) lives in the
+  `teams` table (`key`, `name`, `parent_id`). The dashboard shows a scope
+  (`?team=technical|basic|both`). Someone with access to both teams gets a team switch
+  (Technical, Basic, Beide). The default is the team the person leads in TiDi
   (matched by email, `leadTeamOf`), else their first team. Allowed scopes come from
-  `allowedScopes(user.teams)`, checked on the server in the page and in `/api/ask`.
+  `allowedScopes(user)`, checked on the server in the page and in `/api/ask`.
 - "Beide" adds up the two teams' numbers. That is correct because Basic and Technical
   serve nearly disjoint Tickets (checked 2026-11-11: 1 of about 1,000 open Tickets in
   both). Team counts of other TiDi teams overlap heavily, so never add up arbitrary teams.
 - TiDi's own dashboard counts all Queues (`/dashboard`), so it shows more Tickets than one
   team or both cockpit teams together.
-- Access comes only from AD group membership in the OIDC token
-  (`AUTH_GROUP_BASIC`, `AUTH_GROUP_TECHNICAL`, `AUTH_GROUP_ALL`). The mapping lives in
-  `teamsFromClaims` in `src/lib/oidc.ts`. Nobody without at least one team gets a session.
+- With OIDC, access comes only from AD group membership
+  (`AUTH_GROUP_BASIC`, `AUTH_GROUP_TECHNICAL`, `AUTH_GROUP_ALL`, optional `AUTH_GROUP_ADMIN`).
+  The mapping lives in `teamsFromClaims` / `membershipsFromClaims` / `roleFromClaims` in
+  `src/lib/oidc.ts`. With the local login, memberships come from the `user_teams` table.
+  Nobody without at least one team (except `admin`) gets a session.
 - ADFS sends one group as a string and several as an array. Group names are compared
   case-insensitively. The claim name is configurable (`OIDC_GROUPS_CLAIM`).
 
@@ -101,18 +105,33 @@ Git is not set up yet.
 
 ### Rollen (Issue #2, Epic "Rollen")
 
-- Four roles in `src/lib/roles.ts`: `employee`, `teamlead`, `head_of_cs`, `admin`
-  (`ROLE_LABEL` has the German names). The role is part of every `User`/session and is
-  read back with `isRole` (invalid values degrade to `employee`).
-- `head_of_cs` and `admin` lead all cockpit teams: `effectiveTeams(role, teams)` returns
-  both teams when their team list is empty. Everyone else keeps their explicit list.
-- Per-person data ("Teamstatistik" per member) is gated by `canSeePerPerson(role)` –
-  `employee` must never see person-by-person tables. This is enforced where the data is
-  rendered (`TeamStats`) and must not be bypassed by another section.
-- Access still comes only from `user.teams` (`allowedScopes`). A user without any team
-  gets no session.
-- OIDC users get their role from AD group membership (`AUTH_GROUP_*` in `teamsFromClaims`),
-  local users from the `users.role` column. No role is ever taken from a client request.
+- Roles in `src/lib/roles.ts`: `employee`, `teamlead`, `head_of`, `report_editor`, `admin`
+  (`ROLE_LABEL` has the German names). `role` is part of every `User`/session and is read
+  back with `isRole` (invalid values degrade to `employee`).
+- **`admin` is global:** an admin needs **no** team membership and can see the whole
+  system (`allowedScopes` returns all scopes). Every other user **must** belong to at
+  least one team.
+- **Per-team roles:** a user's role is per team membership (DB: `user_teams`, columns
+  `team_id` + `role`; `TEAM_ROLES` excludes `admin`). The session carries `memberships:
+  { team, role }[]`; `roleInTeam(user, team)` resolves the role for a team and
+  `canSeePerPersonIn(user, teams)` combines it per scope. A user can have different
+  roles in different teams.
+- **No auto-granting anymore:** `head_of` does **not** automatically get all teams –
+  only `admin` does. Teams are explicit memberships.
+- Per-person data ("Teamstatistik" per member) is gated on the resolved per-team role –
+  `employee`/`report_editor` must never see person-by-person tables. Enforced where the
+  data is rendered (`TeamStats`) and must not be bypassed by another section.
+- **Teams hierarchy:** `teams` table (columns `key`, `name`, `parent_id`) models parent
+  teams and subteams generically; seeded: `support` (Kundensupport) with `basic` and
+  `technical` as children. The dashboard scopes still operate on the two seeded leaves;
+  subteams of other parents have no dedicated dashboard view yet.
+- Access comes from `user.teams`/memberships (`allowedScopes(user)`; admin → all). A
+  non-admin without a (cockpit) team gets no session.
+- OIDC users get their global role from AD groups (`roleFromClaims`; admin via
+  `AUTH_GROUP_ADMIN`) and their per-team memberships from `membershipsFromClaims`
+  (`AUTH_GROUP_ALL` → head_of for both teams, `AUTH_GROUP_BASIC`/`TECHNICAL` → teamlead).
+  Local users from `users.role` + `user_teams`. No role or team is ever taken from a
+  client request.
 
 ### TiDi access
 

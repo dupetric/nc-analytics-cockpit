@@ -1,7 +1,7 @@
 import { redirect } from "next/navigation";
 import { Cockpit, type Live } from "@/components/Cockpit";
 import { firstName, getUser } from "@/lib/auth";
-import { canSeePerPerson } from "@/lib/roles";
+import { canSeePerPersonIn } from "@/lib/roles";
 import { loadSnapshot } from "@/lib/report/store";
 import type { User } from "@/lib/session";
 import { allowedScopes, isScope, SCOPE_LABEL, SCOPE_TAB, scopeTeams, type Scope } from "@/lib/teams";
@@ -41,7 +41,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ t
   const user = await getUser();
   if (!user) redirect("/api/auth/login");
 
-  const allowed = allowedScopes(user.teams);
+  const allowed = allowedScopes(user);
   const { team: requested } = await searchParams;
   const scope = isScope(requested) && allowed.includes(requested) ? requested : await defaultScope(user, allowed);
   // Sections below "Aktuelle Lage" still use the sample report of the first selected team
@@ -55,7 +55,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ t
       scope={scope}
       scopes={allowed.map((s) => ({ id: s, label: SCOPE_TAB[s] }))}
       scopeLabel={SCOPE_LABEL[scope]}
-      canSeePerPerson={canSeePerPerson(user.role)}
+      canSeePerPerson={canSeePerPersonIn(user, scopeTeams(scope))}
       title={`${greeting(now)}, ${firstName(user)}!`}
       subtitle={`${SCOPE_LABEL[scope]} · ${new Intl.DateTimeFormat("de-DE", { weekday: "long", day: "numeric", month: "long", year: "numeric", timeZone: "Europe/Berlin" }).format(now)}`}
     />
