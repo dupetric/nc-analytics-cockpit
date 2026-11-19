@@ -19,26 +19,23 @@ export default async function LoginPage({
   if (await getUser()) redirect(target);
 
   return (
-    <div className="center">
-      <div className="card login-card">
-        <h3>Anmelden</h3>
-        <p>Der einfache Login gehört nur für ausgewählte Personen. Bitte melde dich an.</p>
-        {error === "1" && <p className="login-error">Benutzername oder Passwort ist falsch. Versuche es erneut.</p>}
-        <form method="post" action="/api/auth/login/local" className="login-form">
-          <input type="hidden" name="returnTo" value={target} />
-          <label>
-            Benutzername
-            <input type="text" name="username" autoComplete="username" required autoFocus />
-          </label>
-          <label>
-            Passwort
-            <input type="password" name="password" autoComplete="current-password" required />
-          </label>
-          <button className="btn" type="submit">
-            Anmelden
-          </button>
-        </form>
-      </div>
+    <div className="login-page">
+      <form method="post" action="/api/auth/login/local" className="login-form">
+        <h1>Anmelden</h1>
+        <input type="hidden" name="returnTo" value={target} />
+        <label>
+          Benutzername
+          <input type="text" name="username" autoComplete="username" required autoFocus />
+        </label>
+        <label>
+          Passwort
+          <input type="password" name="password" autoComplete="current-password" required />
+        </label>
+        <button type="submit" className="primary">
+          Anmelden
+        </button>
+        {error === "1" && <p className="error">Benutzername oder Passwort ist falsch. Versuche es erneut.</p>}
+      </form>
     </div>
   );
 }

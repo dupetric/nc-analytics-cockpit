@@ -283,15 +283,16 @@ td.name button:hover { color: var(--link); }
 .center .card p { color: var(--ink-2); }
 .btn { display: inline-block; border: 0; background: var(--link); color: var(--on-link); font-weight: 600; padding: 9px 18px; border-radius: 999px; text-decoration: none; cursor: pointer; }
 
-/* Local login (AUTH_MODE=local, Issue #2) */
-.login-card { text-align: left; }
-.login-card h3 { margin: 0 0 6px; }
-.login-card p { margin: 0 0 16px; color: var(--ink-2); font-size: 13px; }
-.login-error { color: var(--accent); font-weight: 600; }
-.login-form { display: flex; flex-direction: column; gap: 12px; }
-.login-form label { display: flex; flex-direction: column; gap: 5px; font-size: 13px; font-weight: 600; color: var(--ink-2); }
-.login-form input { border: 1px solid var(--line); border-radius: 10px; background: var(--surface-2); font: inherit; font-size: 15px; color: var(--ink); padding: 10px 12px; }
-.login-form .btn { align-self: flex-start; min-width: 120px; text-align: center; }
+/* Local login (AUTH_MODE=local, Issue #2) – Design angelehnt an Shiryo */
+.login-page { min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 1.5rem; }
+.login-form { width: 100%; max-width: 360px; display: flex; flex-direction: column; gap: 16px; }
+.login-form h1 { font-size: 1.75rem; font-weight: 700; text-align: center; margin: 0 0 8px; color: var(--heading); }
+.login-form label { display: flex; flex-direction: column; gap: 4px; font-size: 0.875rem; font-weight: 500; color: var(--ink-2); }
+.login-form input { padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface-2); color: var(--ink); font-size: 1rem; outline: none; transition: border-color var(--fast) var(--ease); }
+.login-form input:focus { border-color: var(--link); }
+.login-form .primary { margin-top: 8px; padding: 12px 24px; background: var(--link); color: var(--on-link); border: none; border-radius: 10px; font-size: 1rem; font-weight: 600; cursor: pointer; transition: opacity var(--fast) var(--ease); }
+.login-form .primary:hover { opacity: 0.9; }
+.login-form .error { color: var(--accent); font-size: 0.875rem; text-align: center; margin: 0; }
 
 @media (max-width: 1100px) { .grid { grid-template-columns: minmax(0, 1fr); } }
 @media (max-width: 760px) {
