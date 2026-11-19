@@ -270,6 +270,61 @@ Git is not set up yet.
   screen width. Never cap the content column (`<main>`) or an inner section with `max-width`;
   there is no left/right centre column. On wide screens the sections stretch to fill the width.
   This applies to every new or changed screen too. (Issue #1.)
+
+### Design-Guidelines (verbindlich – übernommen aus shiryo `/dev`, `frontend/public/dev/index.html` #design / #components)
+
+These rules **must** be followed for every UI change, new screen and new component. They adopt
+the shiryo design system onto the cockpit tokens – never use shiryo hex values, always the
+cockpit CSS variables (dark/light via `globals.css`, every new color in both blocks).
+
+**Prinzipien / Principles**
+- Hierarchie über Fläche + Farbe: Seiten-Hintergrund → erhabene Fläche (Cards) → Border;
+  primary (`--link`) für Aktionen/Betontes, accent (`--accent`) für Hervorhebungen/Hover,
+  danger (`--bad`) für Destruktives, muted (`--ink-2`/`--ink-3`) für Sekundärtext.
+- Einheitliche Interaktions-Zustände (hover, focus, active, disabled, loading, empty,
+  error/success) auf jeder Fläche.
+- Full width überall (siehe Regel oben); Settings-Shell = gruppierte linke Sidebar mit
+  Hash-Deep-Links (`#section`) + Abschnitts-Head, Inhalt als gestapelte Cards.
+- Ein Editor-/Bedien-Konzept; gleiche Oberflächen-Bausteine überall.
+
+**Token-Mapping (Cockpit → shiryo)**
+- page bg `--bg` · surface/Cards `--panel` · border `--line` · text `--ink` ·
+  muted `--ink-2`/`--ink-3` · primary `--link` (Text darauf `--on-link`) ·
+  accent `--accent` · danger `--bad` · success `--good` · Hover-Flächen `--surface-2`.
+
+**Komponenten / Components**
+- Buttons: Basis `.btn`; `.btn.primary` (primary bg, `--on-link`-Text), `.btn.small`,
+  `.btn.danger` (`--bad`); Icon-Buttons rund mit Border; Back-/Muted-Links (`.linkbtn`).
+- Inputs/Selects/Textareas: `--panel`-Fläche, 1px `--line`, Radius, `font: inherit`;
+  Fokus = `--link`-Border + dezenter Ring; disabled senkt Opacity.
+- Tabellen: 1px Borders, Kopf auf `--surface-2`, kompaktes Padding; für Listen/Audit.
+- Chips/Pills/Badges: radius 999px; Rollen-Badge, Label-Pills, Filter-Chips (aktiv =
+  `--link`-Border + `--link`-Text + semibold), Toggle-Chips (an = hervorgehoben).
+- Cards: `--panel`, 1px `--line`, Radius 14px, weicher Schatten (`--shadow`), Padding
+  ≈ 14–20px. Accordions für gruppierte Inhalte; Dialoge = Overlay + zentrierte Card.
+- Zustände: empty muted; loading „…“; error `--bad`; success `--good`; disabled senkt
+  Opacity und blockiert Klicks.
+
+**Harte Bedien-Regeln (Hard control rules, wie shiryo)**
+- Booleans in **Settings**-Oberflächen sind immer ein **Switch** (an/aus), nie eine
+  einfache Checkbox-Zeile. (Checkboxen bleiben für Filter/Tabellen ok.)
+- Multi-Select-Listen in Settings (Rollen, Team-Mitgliedschaften, Sichtbarkeit) nutzen
+  **Toggle-Chips** (`.chip.on`), kein natives Multi-Select.
+- Radio-Paare bleiben nativ.
+
+**Dashboard**
+- Tile-Board ist ein CSS-Grid; Tiles sind Surface-Cards mit Radius + weichem Schatten;
+  im Editier-Modus gestrichelter Border (accent). Feed-Zeilen kompakt; Listen werden so
+  gedeckelt, dass die letzte Zeile nie abgeschnitten wird.
+
+**Mobile / Responsive**
+- Jede Seite funktioniert am Telefon (16px Seiten-Gutter, kein horizontaler Scroll);
+  Settings-Shell stapelt unter ~900px (Nav über Inhalt); Touch-Ziele groß genug.
+
+**Umsetzung**
+- Controls sind global in `globals.css` definiert (single source). Komponenten dürfen das
+  Look der Controls nicht gescoped umdefinieren – nur Abstand/Größe über die globale Klasse.
+- Konsistente `:focus-visible`-Ringe; `prefers-reduced-motion` respektieren (global).
 - Every screen must work on a phone (16px side gutter, no horizontal page scroll) and on
   a desktop. Below 760px the side nav becomes a wrapping top bar.
 - Page order: greeting with filters, question field with suggestion chips, then the

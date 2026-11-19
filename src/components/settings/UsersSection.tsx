@@ -241,7 +241,10 @@ export function UsersSection() {
                       )}
                     </td>
                     <td>
-                      <input type="checkbox" checked={u.is_active} onChange={() => patchUser(u.id, { is_active: !u.is_active })} />
+                      <label className="switch" title={u.is_active ? "Aktiv" : "Inaktiv"}>
+                        <input type="checkbox" checked={u.is_active} onChange={() => patchUser(u.id, { is_active: !u.is_active })} />
+                        <span className="track" />
+                      </label>
                     </td>
                     <td className="row-actions">
                       <button type="button" className="btn small" onClick={() => resetPassword(u.id, u.username ?? u.subject)}>
