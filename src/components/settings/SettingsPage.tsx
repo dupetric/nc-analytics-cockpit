@@ -4,7 +4,9 @@ import { useEffect, useState } from "react";
 import { OverviewSection } from "./OverviewSection";
 import { UsersSection } from "./UsersSection";
 import { TeamsSection } from "./TeamsSection";
+import { TokensSection } from "./TokensSection";
 import { AboutSection } from "./AboutSection";
+import { DevSection } from "./DevSection";
 import { PlaceholderSection } from "./PlaceholderSection";
 
 type Section =
@@ -22,7 +24,8 @@ type Section =
   | "ai"
   | "backupExport"
   | "backupImport"
-  | "about";
+  | "about"
+  | "dev";
 
 type Leaf = { id: Section; label: string };
 type Subgroup = { label: string; children: Leaf[] };
@@ -63,7 +66,7 @@ const NAV: { label: string; items: NavItem[] }[] = [
       { id: "backupImport", label: "Backup Import" },
     ],
   },
-  { label: "Über", items: [{ id: "about", label: "Über" }] },
+  { label: "Über", items: [{ id: "about", label: "Über" }, { id: "dev", label: "Entwicklerinformationen" }] },
 ];
 
 const TITLES: Record<Section, string> = {
@@ -82,11 +85,11 @@ const TITLES: Record<Section, string> = {
   backupExport: "Backup Export",
   backupImport: "Backup Import",
   about: "Über",
+  dev: "Entwicklerinformationen",
 };
 
 const PLACEHOLDERS: Partial<Record<Section, string>> = {
   basics: "Grundeinstellungen (App-Name, Standard-Theme, Zeitzone, Standard-Team-Scope) folgen später.",
-  tokens: "Persönliche Zugriffstokens für API/MCP folgen (Issue #10).",
   audit: "Das Audit-Log wird aktuell nur in die Logs geschrieben (event/sub). Die durchsuchbare Ansicht folgt mit der Persistenz in der Datenbank (Issue #4).",
   versionRetention: "Aufbewahrung historischer Daten (z. B. automatisches Löschen alter Snapshots) folgt.",
   notifications: "Benachrichtigungen (täglicher Report, Alarme bei Handlungsbedarf) sind geplant.",
@@ -147,7 +150,9 @@ export function SettingsPage() {
     if (active === "overview") return <OverviewSection />;
     if (active === "users") return <UsersSection />;
     if (active === "teams") return <TeamsSection />;
+    if (active === "tokens") return <TokensSection />;
     if (active === "about") return <AboutSection />;
+    if (active === "dev") return <DevSection />;
     const placeholder = PLACEHOLDERS[active];
     return placeholder ? <PlaceholderSection title={TITLES[active]} text={placeholder} /> : null;
   };
