@@ -42,11 +42,6 @@ export default async function Settings() {
         </Link>
         <div className="settings-title-row">
           <h1 className="settings-title">Einstellungen</h1>
-          <form method="post" action="/api/auth/logout" className="settings-logout">
-            <button className="linkbtn" type="submit">
-              Abmelden
-            </button>
-          </form>
         </div>
       </div>
       <SettingsPage />
