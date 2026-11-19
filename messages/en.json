@@ -473,9 +473,43 @@
         "empty": "No mapping yet.",
         "cube": "Target cube",
         "noCube": "(no cube)",
-        "cubeHint": "Which cube receives the facts from this source?"
+        "cubeHint": "Which cube receives the facts from this source?",
+        "typeDims": "Dimension (dims)",
+        "typeMeasure": "Measure (target)"
       },
-      "renameFor": "New name for {name}:"
+      "renameFor": "New name for {name}:",
+      "wizard": {
+        "addButton": "Add data source",
+        "backTitle": "Back to data sources",
+        "titleCreate": "New data source – setup wizard",
+        "titleEdit": "Edit data source – setup wizard",
+        "steps": {
+          "type": "Choose type",
+          "basics": "Basics",
+          "connection": "Connection",
+          "script": "JavaScript",
+          "mapping": "Data mapping",
+          "finish": "Finish"
+        },
+        "typeTitle": "Which data source do you want to add?",
+        "typeHint": "Pick the source type. The remaining steps adapt to it – connection, script and mapping are identical for all types.",
+        "basicsTitle": "Name & key",
+        "basicsHint": "The key is the unique technical id (a-z, 0-9, _ and -). The name appears in the list.",
+        "connectionTitle": "Connection settings",
+        "scriptTitle": "Additional JavaScript",
+        "mappingTitle": "Data mapping",
+        "finishTitle": "Finish",
+        "finishHint": "Review the details and create the data source. You can edit it any time via the icon.",
+        "review": "Summary",
+        "reviewKind": "Source type",
+        "reviewKey": "Key",
+        "reviewName": "Name",
+        "reviewCube": "Target cube",
+        "reviewMapping": "Mapping rows",
+        "create": "Create data source",
+        "creating": "Creating…"
+      },
+      "created": "Data source \"{name}\" created."
     }
   }
 }

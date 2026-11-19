@@ -29,6 +29,69 @@ export function getLlm(): OpenAI {
   return llm.client;
 }
 
+/* ── Multimodal-Schutz ─────────────────────────────────────────────────────
+ *
+ * Verhindert, dass Bild-/Medieninhalte (image_url / input_image) an ein
+ * Modell gehen, das keine Bilder akzeptiert. Tritt eine solche Übergabe auf,
+ * greift die Guard vor dem Provider-Aufruf und gibt eine deutsche Meldung
+ * zurück – statt des Provider-Fehlers „<model> is not a multimodal model“.
+ * Nur Modelle, die als multimodal erkannt werden, dürfen Bild-Content tragen.
+ */
+
+/** Modelle bzw. Namensfragmente, die bekanntermaßen Bild-Eingaben unterstützen. */
+const MULTIMODAL_HINTS = [
+  "gpt-4o", "gpt-4.1", "gpt-4.5", "gpt-4-vision", "gpt-5",
+  "claude-3", "claude-4",
+  "gemini",
+  "llava", "internvl", "pixtral", "qwen-vl", "qwen2-vl", "qwen2.5-vl",
+  "llama-3.2-vision", "llama-4", "minicpm-v", "phi-3-vision", "phi-4-multimodal",
+  "vision", "multimodal",
+];
+
+/** Heuristische Erkennung: minimierte Normierung + Hinweisliste + VL-/Vision-Suffixe. */
+export function isMultimodalModel(model: string): boolean {
+  const m = (model ?? "").toLowerCase().trim();
+  if (!m) return false;
+  const norm = m.toLowerCase().replace(/[-_]+/g, "");
+  for (const hint of MULTIMODAL_HINTS) {
+    if (norm.includes(hint.toLowerCase().replace(/[-_]+/g, ""))) return true;
+  }
+  // Suffix-Konventionen (…-vl, …-vision) und Bild-Varianten-Suffixe.
+  return /(^|[./_\-])(vl|vision|vq|multimodal)$/.test(m) || /vl$/.test(norm);
+}
+
+export type GuardResult = { ok: true } | { ok: false; error: string };
+
+function contentParts(content: ChatCompletionMessageParam["content"]): { type?: string }[] | null {
+  if (Array.isArray(content)) return content as { type?: string }[];
+  return null;
+}
+
+function hasMediaContent(msg: ChatCompletionMessageParam): boolean {
+  const parts = contentParts(msg.content);
+  if (!parts) return false;
+  return parts.some((p) => p.type === "image_url" || p.type === "input_image" || p.type === "image" || p.type === "file");
+}
+
+/**
+ * Validiert einen Nachrichtenverlauf gegen das Modell: Bild-/Medieninhalte
+ * sind nur erlaubt, wenn `isMultimodalModel(model)`. Wirft sonst einen
+ * deutschen Fehler, der die Provider-Meldung „… is not a multimodal model“
+ * verhindert. Aufruf direkt vor jedem `chat.completions.create`.
+ */
+export function guardMessageMedia(model: string, messages: ChatCompletionMessageParam[]): GuardResult {
+  if (isMultimodalModel(model)) return { ok: true };
+  for (const msg of messages) {
+    if (hasMediaContent(msg)) {
+      return {
+        ok: false,
+        error: `Das konfigurierte Modell „${model}“ unterstützt keine Bilder (kein multimodales Modell). Bitte ein multimodales Modell wählen oder den Bildinhalt entfernen („${model} is not a multimodal model“ wurde verhindert).`,
+      };
+    }
+  }
+  return { ok: true };
+}
+
 export type AgentOptions = {
   model: string;
   /** netcup reasoning level (none | low | medium | high | xhigh | max, model-dependent) */
@@ -85,6 +148,9 @@ export async function runAgent(o: AgentOptions): Promise<string> {
     // Not in the OpenAI type for all levels, but passed through by the gateway.
     if (o.reasoning) Object.assign(params, { reasoning_effort: o.reasoning });
 
+    const mediaGuard = guardMessageMedia(o.model, messages);
+    if (!mediaGuard.ok) throw new Error(mediaGuard.error);
+
     const res = await getLlm().chat.completions.create(params);
     const msg = res.choices[0]?.message;
     if (!msg) throw new Error("Leere Antwort vom LLM");
@@ -97,6 +163,8 @@ export async function runAgent(o: AgentOptions): Promise<string> {
       messages.push({ role: "user", content: "Gib genau diese Antwort jetzt ausschließlich als JSON-Objekt im verlangten Format aus." });
       const fix: ChatCompletionCreateParamsNonStreaming = { model: o.model, messages, response_format: { type: "json_object" } };
       if (o.reasoning) Object.assign(fix, { reasoning_effort: o.reasoning });
+      const fixGuard = guardMessageMedia(o.model, messages);
+      if (!fixGuard.ok) throw new Error(fixGuard.error);
       const res2 = await getLlm().chat.completions.create(fix);
       return res2.choices[0]?.message.content ?? content;
     }

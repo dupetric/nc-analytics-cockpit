@@ -473,9 +473,43 @@
         "empty": "Noch kein Mapping.",
         "cube": "Ziel-Cube",
         "noCube": "(kein Cube)",
-        "cubeHint": "Welcher Cube bekommt die Fakten aus dieser Quelle?"
+        "cubeHint": "Welcher Cube bekommt die Fakten aus dieser Quelle?",
+        "typeDims": "Dimension (dims)",
+        "typeMeasure": "Measure (Ziel-Kennzahl)"
       },
-      "renameFor": "Neuer Name für {name}:"
+      "renameFor": "Neuer Name für {name}:",
+      "wizard": {
+        "addButton": "Datenquelle hinzufügen",
+        "backTitle": "Zurück zu den Datenquellen",
+        "titleCreate": "Neue Datenquelle – Setup-Assistent",
+        "titleEdit": "Datenquelle bearbeiten – Setup-Assistent",
+        "steps": {
+          "type": "Typ wählen",
+          "basics": "Grunddaten",
+          "connection": "Verbindung",
+          "script": "JavaScript",
+          "mapping": "Data Mapping",
+          "finish": "Fertigstellen"
+        },
+        "typeTitle": "Welche Datenquelle möchtest du anlegen?",
+        "typeHint": "Wähle den Quellentyp. Die weiteren Schritte passen sich dem Typ an – Verbindung, Skript und Mapping sind für alle Typen identisch.",
+        "basicsTitle": "Name & Key",
+        "basicsHint": "Der Key ist die eindeutige, technische Kennung (a-z, 0-9, _ und -). Der Name erscheint in der Liste.",
+        "connectionTitle": "Verbindungseinstellungen",
+        "scriptTitle": "Zusätzliches JavaScript",
+        "mappingTitle": "Data Mapping",
+        "finishTitle": "Fertigstellen",
+        "finishHint": "Prüfe die Angaben und lege die Datenquelle an. Du kannst sie anschließend jederzeit über das Symbol bearbeiten.",
+        "review": "Übersicht",
+        "reviewKind": "Quellentyp",
+        "reviewKey": "Key",
+        "reviewName": "Name",
+        "reviewCube": "Ziel-Cube",
+        "reviewMapping": "Mapping-Zeilen",
+        "create": "Datenquelle anlegen",
+        "creating": "Wird angelegt…"
+      },
+      "created": "Datenquelle „{name}“ angelegt."
     }
   }
 }

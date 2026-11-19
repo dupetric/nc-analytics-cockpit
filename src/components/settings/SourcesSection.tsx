@@ -2,9 +2,10 @@
 
 import { useEffect, useState } from "react";
 import { useTranslations } from "next-intl";
-import { SOURCE_KINDS, type DataSource, type SourceKind } from "@/lib/source-types";
+import { type DataSource, type SourceKind } from "@/lib/source-types";
 import { SourceIcon } from "./SourceIcon";
 import { SourceDialog } from "./SourceDialog";
+import { SourceSetupWizard } from "./SourceSetupWizard";
 
 async function fetchJson<T>(url: string, init?: RequestInit): Promise<T> {
   const res = await fetch(url, { headers: { "Content-Type": "application/json" }, ...init });
@@ -21,18 +22,14 @@ async function fetchJson<T>(url: string, init?: RequestInit): Promise<T> {
   return res.status === 204 ? (undefined as T) : ((await res.json()) as T);
 }
 
-type Form = { key: string; name: string; kind: SourceKind };
-
-const EMPTY_FORM: Form = { key: "", name: "", kind: "tidi" };
-
 export function SourcesSection() {
   const t = useTranslations("settings.sources");
   const tc = useTranslations("common");
   const [sources, setSources] = useState<DataSource[]>([]);
   const [error, setError] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
-  const [form, setForm] = useState<Form>(EMPTY_FORM);
+  const [flash, setFlash] = useState<string | null>(null);
   const [openSource, setOpenSource] = useState<DataSource | null>(null);
+  const [wizardOpen, setWizardOpen] = useState(false);
 
   async function load() {
     setSources(await fetchJson<DataSource[]>("/api/admin/sources"));
@@ -41,23 +38,6 @@ export function SourcesSection() {
   useEffect(() => {
     load().catch((e) => setError(e instanceof Error ? e.message : String(e)));
   }, []);
-
-  async function create() {
-    setError(null);
-    setBusy(true);
-    try {
-      await fetchJson("/api/admin/sources", {
-        method: "POST",
-        body: JSON.stringify({ key: form.key, name: form.name, kind: form.kind, config: {}, enabled: true }),
-      });
-      setForm(EMPTY_FORM);
-      await load();
-    } catch (e) {
-      setError(e instanceof Error ? e.message : String(e));
-    } finally {
-      setBusy(false);
-    }
-  }
 
   async function toggleEnabled(s: DataSource) {
     setError(null);
@@ -95,49 +75,27 @@ export function SourcesSection() {
   return (
     <section className="settings-section">
       {error && <p className="error-text">{error}</p>}
+      {flash && <p className="success-text">{flash}</p>}
 
-      {openSource && (
-        <SourceDialog source={openSource} onClose={() => setOpenSource(null)} />
+      {openSource && <SourceDialog source={openSource} onClose={() => setOpenSource(null)} />}
+      {wizardOpen && (
+        <SourceSetupWizard
+          onDone={(s) => {
+            setWizardOpen(false);
+            setFlash(t("created", { name: s.name }));
+            load().catch((e) => setError(e instanceof Error ? e.message : String(e)));
+          }}
+          onCancel={() => setWizardOpen(false)}
+        />
       )}
 
       <div className="admin-card">
-        <div className="card-title">{t("addTitle")}</div>
-        <div className="teams-add">
-          <div className="field-row">
-            <label className="field-label">{t("col.key")}</label>
-            <input className="field-input" value={form.key} onChange={(e) => setForm((f) => ({ ...f, key: e.target.value }))} placeholder="tidi" />
-          </div>
-          <div className="field-row">
-            <label className="field-label">{t("col.name")}</label>
-            <input className="field-input" value={form.name} onChange={(e) => setForm((f) => ({ ...f, name: e.target.value }))} />
-          </div>
-        </div>
-        <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-          <span className="field-label">{t("type")}</span>
-          <div className="source-type-picker">
-            {SOURCE_KINDS.map((k) => (
-              <button
-                key={k}
-                type="button"
-                className={`chip source-type${form.kind === k ? " on" : ""}`}
-                onClick={() => setForm((f) => ({ ...f, kind: k }))}
-              >
-                <SourceIcon kind={k} className="source-icon" />
-                {t(`types.${k}`)}
-              </button>
-            ))}
-          </div>
-        </div>
-        <p className="hint-text">{t("hint")}</p>
-        <div className="field-actions">
-          <button type="button" className="btn primary" disabled={busy || !form.name.trim() || !form.key.trim()} onClick={create}>
-            {t("create")}
+        <div className="card-title card-title-row">
+          <span>{t("allTitle")}</span>
+          <button type="button" className="btn primary" onClick={() => setWizardOpen(true)}>
+            + {t("wizard.addButton")}
           </button>
         </div>
-      </div>
-
-      <div className="admin-card">
-        <div className="card-title">{t("allTitle")}</div>
         {sources.length === 0 ? (
           <p className="empty-text">{t("none")}</p>
         ) : (
@@ -163,7 +121,7 @@ export function SourcesSection() {
                     </td>
                     <td className="mono">{s.key}</td>
                     <td>{s.name}</td>
-                    <td>{t(`types.${s.kind}`) ?? s.kind}</td>
+                    <td>{t(`types.${s.kind}`) ?? (s.kind as SourceKind)}</td>
                     <td>
                       <label className="switch" title={s.enabled ? tc("enabled") : tc("disabled")}>
                         <input type="checkbox" checked={s.enabled} onChange={() => toggleEnabled(s)} />
