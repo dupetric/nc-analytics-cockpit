@@ -11,7 +11,17 @@
     "saved": "Gespeichert",
     "enabled": "Aktiv",
     "disabled": "Inaktiv",
-    "back": "Zurück"
+    "back": "Zurück",
+    "add": "Hinzufügen",
+    "password": "Passwort",
+    "name": "Name",
+    "scopes": "Scopes",
+    "created": "Erstellt",
+    "expires": "Läuft ab",
+    "lastUsed": "Zuletzt genutzt",
+    "revoked": "widerrufen",
+    "warn": "Warnung",
+    "unknown": "Unbekannt"
   },
   "nav": {
     "group": "Dashboard",
@@ -59,7 +69,52 @@
       "day": "Tages",
       "7d": "7 Tage",
       "30d": "30 Tage"
-    }
+    },
+    "actions": {
+      "title": "Handlungsbedarf",
+      "subtitle": "Erkannte Empfehlungen mit Schwellenwert, dringlichste zuerst.",
+      "followUp": "Nachfragen"
+    },
+    "kpis": {
+      "today": "Heute",
+      "week": "7 Tage",
+      "month": "30 Tage"
+    },
+    "queues": {
+      "title": "Offene Tickets nach Queue",
+      "unknown": "Keine Queues"
+    },
+    "teamStats": {
+      "title": "Teamstatistik",
+      "membersHint": "aktuelle Mitglieder. Beantwortet, Geschlossen und Reopen-Quote im gewählten Zeitraum; offene und wartende Tickets jetzt. Klick auf einen Namen fragt das Cockpit nach der Entwicklung.",
+      "noPerPerson": "Personenbezogene Auswertungen siehst du nicht – sie sind nur für Teamleads und höher. Von dir selbst werden Werte nur zusammengefasst angezeigt.",
+      "teamsHint": "Alle TiDi-Teams im Vergleich, in Klammern die Mitgliederzahl. Keine Daten zu einzelnen Personen. Die Teams bedienen teils dieselben Queues, deshalb nicht zusammenzählen.",
+      "column": {
+        "member": "Mitarbeiter",
+        "team": "Team",
+        "status": "Status",
+        "open": "Offen jetzt",
+        "waiting": "Wartend",
+        "answered": "Beantwortet",
+        "closed": "Geschlossen",
+        "reopen": "Reopen"
+      },
+      "status": { "online": "online", "paused": "Pause", "offline": "offline" },
+      "empty": "Keine Mitglieder gefunden."
+    },
+    "weekly": {
+      "title": "Wochenfluss",
+      "incoming": "Eingang"
+    },
+    "ai": {
+      "title": "KI-Antworten",
+      "hint": "Gezählt werden die Antworten der aktuellen Mitglieder. Wer das Team verlassen hat, ist nicht enthalten.",
+      "ready": "wie generiert",
+      "edited": "leicht angepasst",
+      "prompted": "neu promptiert",
+      "posts": "Antworten"
+    },
+    "unavailable": "TiDi ist gerade nicht erreichbar. Bitte die Seite in ein paar Minuten neu laden."
   },
   "ask": {
     "placeholder": "Frag das Cockpit …",
@@ -116,6 +171,110 @@
       "backupExport": "Export der Daten (Benutzer, Rollen, Teams, Berichte, Kennzahlverlauf) folgt basierend auf der Datenbank.",
       "backupImport": "Import der Daten folgt basierend auf der Datenbank.",
       "seeIssue": "Siehe Issue #7 im Backlog."
+    },
+    "users": {
+      "allUsers": "Alle Benutzer",
+      "noUsers": "Keine Benutzer vorhanden.",
+      "col": { "user": "Benutzer", "fullName": "Name", "globalRole": "Globale Rolle", "teamRoles": "Team-Rollen (Mitgliedschaften)", "active": "Aktiv" },
+      "noMembership": "(admin – kein Team)",
+      "editMemberships": "Rollen je Team bearbeiten",
+      "membershipTeam": "Team…",
+      "newUser": "Neuer Benutzer",
+      "manage": "Benutzerverwaltung",
+      "createUser": "Benutzer anlegen",
+      "label": { "username": "Benutzername", "fullName": "Name", "email": "E-Mail (optional)", "globalRole": "Globale Rolle", "teamRoles": "Team-Rollen (Mitgliedschaften)", "initialPassword": "Initiales Passwort" },
+      "adminHint": "admin braucht keine Teams und sieht das komplette System.",
+      "otherHint": "Alle anderen Rollen (Teamlead, Leitung, Berichts-Editor*in) werden je Team vergeben – siehe unten.",
+      "create": "Anlegen",
+      "created": "Benutzer angelegt.",
+      "savedMemberships": "Mitgliedschaften gespeichert.",
+      "membershipAdd": "+ Mitgliedschaft",
+      "saveMemberships": "Speichern",
+      "pwFor": "Neues Passwort für {name} (mind. 8 Zeichen):",
+      "pwSet": "Passwort für {name} gesetzt.",
+      "confirmDelete": "Benutzer {name} wirklich löschen?"
+    },
+    "teams": {
+      "title": "Teams & Subteams",
+      "hint": "Ein Team kann ein Parent-Team haben (Subteam). Dashboard-Scopes betreffen vorerst nur basic und technical.",
+      "col": { "team": "Team", "members": "Mitglieder", "subs": "Subteams", "parent": "Parent" },
+      "newNameFor": "Neuer Name für {name}:",
+      "confirmDelete": "Team {name} wirklich löschen?",
+      "noTeams": "Keine Teams vorhanden.",
+      "newTeam": "Neues Team",
+      "rename": "Umbenennen",
+      "key": "Key (basic, sla_2, …)",
+      "nameLabel": "Name",
+      "parentLabel": "Parent (Subteam von)",
+      "noParent": "− kein Parent (Parent-Team) −",
+      "create": "Anlegen",
+      "created": "Team angelegt."
+    },
+    "tokens": {
+      "new": "Neuer Token",
+      "user": "Benutzer",
+      "name": "Name",
+      "days": "Ablauf in Tagen (leer = kein Ablauf)",
+      "scopes": "Scopes",
+      "readAll": "read (alle Lese-Tools)",
+      "scopeHint": "Ein Token sieht maximal das, was der Benutzer selbst sehen darf (Rollen/Teams) – zusätzlich eingeschränkt durch diese Scopes.",
+      "create": "Token erstellen",
+      "created": "Token erstellt – Secret wird nur einmal angezeigt.",
+      "secretTitle": "Secret – nur jetzt sichtbar",
+      "secretHint": "Kopiere es sofort; es wird nur der Hash gespeichert.",
+      "all": "Alle Tokens",
+      "none": "Keine Tokens vorhanden.",
+      "revoke": "Widerrufen",
+      "confirmRevoke": "Token wirklich widerrufen? Er funktioniert ab sofort nicht mehr."
+    },
+    "basics": {
+      "title": "Marken-Identity (Whitelabel)",
+      "hint": "Diese Werte erscheinen als App-Name, Untertitel, Beschreibung und Logo/Favicon. Sie überschreiben die Env-Defaults (BRAND_*); der Repo-/Issue-Link wird weiterhin über BRAND_REPO_URL gesetzt.",
+      "field": { "name": "Name", "sub": "Untertitel", "description": "Beschreibung", "logo": "Logo / Favicon (Pfad unter /public)" },
+      "savedHint": "Marken-Identity gespeichert – gilt nach dem Neuladen im ganzen Cockpit."
+    },
+    "design": {
+      "light": "Helles Theme",
+      "dark": "Dunkles Theme",
+      "hint": "Geändert werden nur die Markenfarben (Dark + Light). Text-/Kontrast-Tokens bleiben fest, damit die Lesbarkeit erhalten bleibt. Charts übernehmen die Farben automatisch. „Zurücksetzen“ stellt die Standardwerte wieder her.",
+      "colorLabels": { "bg": "Seitenhintergrund", "panel": "Flächen (Cards)", "link": "Primärfarbe (Aktionen/Links)", "accent": "Hervorhebung", "lime": "Highlight (ok)" }
+    },
+    "overview": {
+      "statCards": { "users": "Benutzer", "teams": "Teams", "snapshots": "Snapshots", "dataSources": "Datenquellen", "reportRuns": "Report-Läufe" },
+      "system": "System",
+      "deps": "Abhängigkeiten",
+      "messages": "Meldungen",
+      "noMessages": "Keine Meldungen.",
+      "versions": "Versionen",
+      "systemLabels": { "ram": "Arbeitsspeicher", "cpu": "CPU-Last", "uptime": "Betriebszeit", "cores": "Kerne", "platform": "Plattform" },
+      "depLabels": { "db": "Datenbank", "ai": "KI (LLM)" },
+      "depStates": { "ok": "OK", "disabled": "nicht konfiguriert", "down": "nicht erreichbar" },
+      "versionRows": { "app": "Cockpit", "next": "Next.js", "react": "React", "node": "Node", "postgres": "PostgreSQL" },
+      "messagesKeys": {
+        "dbOk": "Datenbank verbunden.",
+        "dbDown": "Datenbank konfiguriert, aber nicht erreichbar.",
+        "dbOff": "Kein DATABASE_URL – JSON-Fallback (REPORTS_DIR).",
+        "snapshotsSome": "{n, plural, one {# Snapshot} other {# Snapshots}} in der Datenbank.",
+        "snapshotsNone": "Noch keine Snapshots in der Datenbank (npm run reports).",
+        "llmOk": "KI konfiguriert ({model}).",
+        "llmOff": "Kein LLM_API_KEY – das Fragefeld ist deaktiviert.",
+        "tidiMock": "TiDi im Mock-Modus – es werden Beispieldaten angezeigt.",
+        "tidiOn": "TiDi angebunden ({mode}).",
+        "tidiOff": "TiDi nicht konfiguriert."
+      }
+    },
+    "about": {
+      "text": "Internes Analytics-Cockpit für die Teamleads des Kundensupports (Basic & Technical). Einfacher Login ohne ADFS, Rollen je Team, Subteams, API/MCP und die Einstellungsseite sind als erste Ausbaustufe umgesetzt.",
+      "repository": "Repository",
+      "issues": "Issues & Backlog"
+    },
+    "dev": {
+      "apiTitle": "API (OpenAPI-Standard)",
+      "apiText": "Das Cockpit bietet eine öffentliche, dokumentierte Lese-API unter /api/v1/* – dieselben Funktionen wie die UI, per persönlichem Access-Token (Bearer). Die interaktive Dokumentation basiert auf Swagger UI und ist self-hosted (keine externen CDNs).",
+      "swagger": "Swagger-UI öffnen",
+      "spec": "OpenAPI-Spec (JSON)",
+      "mcpTitle": "MCP-Server",
+      "mcpText": "Der MCP-Server läuft unter /mcp (streamable HTTP, read-only) und bietet die gleichen Funktionen als Tools: get_situation, get_actions, get_team_stats, get_report, get_forecast. Authentifizierung ebenfalls mit einem persönlichen Token."
     }
   }
 }

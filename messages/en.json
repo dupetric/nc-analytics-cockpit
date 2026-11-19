@@ -11,7 +11,17 @@
     "saved": "Saved",
     "enabled": "Active",
     "disabled": "Inactive",
-    "back": "Back"
+    "back": "Back",
+    "add": "Add",
+    "password": "Password",
+    "name": "Name",
+    "scopes": "Scopes",
+    "created": "Created",
+    "expires": "Expires",
+    "lastUsed": "Last used",
+    "revoked": "revoked",
+    "warn": "Warning",
+    "unknown": "Unknown"
   },
   "nav": {
     "group": "Dashboard",
@@ -59,7 +69,52 @@
       "day": "Today",
       "7d": "7 days",
       "30d": "30 days"
-    }
+    },
+    "actions": {
+      "title": "Needs attention",
+      "subtitle": "Automated recommendations with their threshold, most urgent first.",
+      "followUp": "Ask follow-up"
+    },
+    "kpis": {
+      "today": "Today",
+      "week": "7 days",
+      "month": "30 days"
+    },
+    "queues": {
+      "title": "Open tickets by queue",
+      "unknown": "No queues"
+    },
+    "teamStats": {
+      "title": "Team stats",
+      "membersHint": "current members. Answered, closed and reopen rate for the selected period; open and waiting tickets now. Click a name to ask the cockpit about their development.",
+      "noPerPerson": "You cannot see per-person analytics – they are only available to team leads and above. Your own values are only shown aggregated.",
+      "teamsHint": "All TiDi teams compared, members in brackets. No per-person data. Teams partly share queues, so do not add them up.",
+      "column": {
+        "member": "Member",
+        "team": "Team",
+        "status": "Status",
+        "open": "Open now",
+        "waiting": "Waiting",
+        "answered": "Answered",
+        "closed": "Closed",
+        "reopen": "Reopen"
+      },
+      "status": { "online": "online", "paused": "Pause", "offline": "offline" },
+      "empty": "No members found."
+    },
+    "weekly": {
+      "title": "Weekly flow",
+      "incoming": "Incoming"
+    },
+    "ai": {
+      "title": "AI answers",
+      "hint": "Counts the answers of current members. People who left the team are not included.",
+      "ready": "as generated",
+      "edited": "slightly adjusted",
+      "prompted": "re-prompted",
+      "posts": "Answers"
+    },
+    "unavailable": "TiDi is currently unreachable. Please reload the page in a few minutes."
   },
   "ask": {
     "placeholder": "Ask the cockpit …",
@@ -116,6 +171,110 @@
       "backupExport": "Data export (users, roles, teams, reports, metric history) will follow based on the database.",
       "backupImport": "Data import will follow based on the database.",
       "seeIssue": "See Issue #7 in the backlog."
+    },
+    "users": {
+      "allUsers": "All users",
+      "noUsers": "No users yet.",
+      "col": { "user": "User", "fullName": "Name", "globalRole": "Global role", "teamRoles": "Team roles (memberships)", "active": "Active" },
+      "noMembership": "(admin – no team)",
+      "editMemberships": "Edit roles per team",
+      "membershipTeam": "Team…",
+      "newUser": "New user",
+      "manage": "User management",
+      "createUser": "Create user",
+      "label": { "username": "Username", "fullName": "Name", "email": "Email (optional)", "globalRole": "Global role", "teamRoles": "Team roles (memberships)", "initialPassword": "Initial password" },
+      "adminHint": "Admin needs no teams and can see the whole system.",
+      "otherHint": "All other roles (team lead, head, report editor) are assigned per team – see below.",
+      "create": "Create",
+      "created": "User created.",
+      "savedMemberships": "Memberships saved.",
+      "membershipAdd": "+ Membership",
+      "saveMemberships": "Save",
+      "pwFor": "New password for {name} (at least 8 characters):",
+      "pwSet": "Password for {name} set.",
+      "confirmDelete": "Really delete user {name}?"
+    },
+    "teams": {
+      "title": "Teams & subteams",
+      "hint": "A team can have a parent team (subteam). Dashboard scopes currently only cover basic and technical.",
+      "col": { "team": "Team", "members": "Members", "subs": "Subteams", "parent": "Parent" },
+      "newNameFor": "New name for {name}:",
+      "confirmDelete": "Really delete team {name}?",
+      "noTeams": "No teams yet.",
+      "newTeam": "New team",
+      "rename": "Rename",
+      "key": "Key (basic, sla_2, …)",
+      "nameLabel": "Name",
+      "parentLabel": "Parent (subteam of)",
+      "noParent": "− no parent (parent team) −",
+      "create": "Create",
+      "created": "Team created."
+    },
+    "tokens": {
+      "new": "New token",
+      "user": "User",
+      "name": "Name",
+      "days": "Expiry in days (empty = no expiry)",
+      "scopes": "Scopes",
+      "readAll": "read (all read tools)",
+      "scopeHint": "A token can see at most what the user can see (roles/teams) – further restricted by these scopes.",
+      "create": "Create token",
+      "created": "Token created – the secret is only shown once.",
+      "secretTitle": "Secret – only visible now",
+      "secretHint": "Copy it immediately; only the hash is stored.",
+      "all": "All tokens",
+      "none": "No tokens yet.",
+      "revoke": "Revoke",
+      "confirmRevoke": "Really revoke this token? It stops working immediately."
+    },
+    "basics": {
+      "title": "Brand identity (whitelabel)",
+      "hint": "These values appear as app name, subtitle, description and logo/favicon. They override the env defaults (BRAND_*); the repo/issue link is still set via BRAND_REPO_URL.",
+      "field": { "name": "Name", "sub": "Subtitle", "description": "Description", "logo": "Logo / favicon (path under /public)" },
+      "savedHint": "Brand identity saved – applies after a reload across the whole tool."
+    },
+    "design": {
+      "light": "Light theme",
+      "dark": "Dark theme",
+      "hint": "Only the brand colors are changed (Dark + Light). Text/contrast tokens stay fixed to preserve readability. Charts pick up the colors automatically. “Reset” restores the defaults.",
+      "colorLabels": { "bg": "Page background", "panel": "Surfaces (cards)", "link": "Primary (actions/links)", "accent": "Highlight", "lime": "OK accent" }
+    },
+    "overview": {
+      "statCards": { "users": "Users", "teams": "Teams", "snapshots": "Snapshots", "dataSources": "Data sources", "reportRuns": "Report runs" },
+      "system": "System",
+      "deps": "Dependencies",
+      "messages": "Messages",
+      "noMessages": "No messages.",
+      "versions": "Versions",
+      "systemLabels": { "ram": "Memory", "cpu": "CPU load", "uptime": "Uptime", "cores": "Cores", "platform": "Platform" },
+      "depLabels": { "db": "Database", "ai": "AI (LLM)" },
+      "depStates": { "ok": "OK", "disabled": "not configured", "down": "unreachable" },
+      "versionRows": { "app": "Cockpit", "next": "Next.js", "react": "React", "node": "Node", "postgres": "PostgreSQL" },
+      "messagesKeys": {
+        "dbOk": "Database connected.",
+        "dbDown": "Database configured but unreachable.",
+        "dbOff": "No DATABASE_URL – JSON fallback (REPORTS_DIR).",
+        "snapshotsSome": "{n, plural, one {# snapshot} other {# snapshots}} in the database.",
+        "snapshotsNone": "No snapshots in the database yet (npm run reports).",
+        "llmOk": "AI configured ({model}).",
+        "llmOff": "No LLM_API_KEY – the question field is disabled.",
+        "tidiMock": "TiDi in mock mode – sample data is shown.",
+        "tidiOn": "TiDi connected ({mode}).",
+        "tidiOff": "TiDi not configured."
+      }
+    },
+    "about": {
+      "text": "Internal analytics cockpit for the customer support team leads (Basic & Technical). Simple login without ADFS, roles per team, subteams, API/MCP and the settings page are implemented as a first stage.",
+      "repository": "Repository",
+      "issues": "Issues & backlog"
+    },
+    "dev": {
+      "apiTitle": "API (OpenAPI standard)",
+      "apiText": "The tool provides a public, documented read API under /api/v1/* – the same functions as the UI, using a personal access token (Bearer). The interactive documentation is based on Swagger UI and self-hosted (no external CDNs).",
+      "swagger": "Open Swagger UI",
+      "spec": "OpenAPI spec (JSON)",
+      "mcpTitle": "MCP server",
+      "mcpText": "The MCP server runs at /mcp (streamable HTTP, read-only) and offers the same functions as tools: get_situation, get_actions, get_team_stats, get_report, get_forecast. Authentication uses the same personal token."
     }
   }
 }

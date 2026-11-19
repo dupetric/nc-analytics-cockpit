@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { useTranslations } from "next-intl";
 import type { Brand } from "@/lib/brand";
 
 const EMPTY: Brand = { name: "Analytics Cockpit", sub: "Cockpit", description: "Analytics und Berichte", logo: "/logo.svg", repoUrl: undefined };
@@ -21,6 +22,8 @@ async function fetchJson<T>(url: string, init?: RequestInit): Promise<T> {
 }
 
 export function BasicSettingsSection() {
+  const t = useTranslations("settings.basics");
+  const tc = useTranslations("common");
   const [form, setForm] = useState<Brand>(EMPTY);
   // Repo-URL wird nicht über die UI gepflegt, sondern bleibt Env-gesetzt (BRAND_REPO_URL).
   const [repoUrl, setRepoUrl] = useState<string | undefined>(undefined);
@@ -52,7 +55,7 @@ export function BasicSettingsSection() {
       });
       setForm({ ...EMPTY, ...saved });
       setRepoUrl(saved.repoUrl);
-      setSuccess("Marken-Identity gespeichert – gilt nach dem Neuladen im ganzen Cockpit.");
+      setSuccess(t("savedHint"));
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
     } finally {
@@ -66,28 +69,24 @@ export function BasicSettingsSection() {
       {success && <p className="success-text">{success}</p>}
 
       <div className="admin-card">
-        <div className="card-title">Marken-Identity (Whitelabel)</div>
-        <p className="hint-text">
-          Diese Werte erscheinen als App-Name, Untertitel, Beschreibung und Logo/Favicon. Sie
-          überschreiben die Env-Defaults (<code>BRAND_*</code>); der Repo-/Issue-Link wird weiterhin
-          über <code>BRAND_REPO_URL</code> gesetzt.
-        </p>
+        <div className="card-title">{t("title")}</div>
+        <p className="hint-text">{t("hint")}</p>
 
         <div style={{ display: "flex", flexDirection: "column", gap: 12, maxWidth: 480 }}>
           <div className="field-row">
-            <label className="field-label">Name</label>
+            <label className="field-label">{t("field.name")}</label>
             <input className="field-input" value={form.name} onChange={(e) => set("name", e.target.value)} />
           </div>
           <div className="field-row">
-            <label className="field-label">Untertitel</label>
+            <label className="field-label">{t("field.sub")}</label>
             <input className="field-input" value={form.sub} onChange={(e) => set("sub", e.target.value)} />
           </div>
           <div className="field-row">
-            <label className="field-label">Beschreibung</label>
+            <label className="field-label">{t("field.description")}</label>
             <input className="field-input" value={form.description} onChange={(e) => set("description", e.target.value)} />
           </div>
           <div className="field-row">
-            <label className="field-label">Logo / Favicon (Pfad unter /public)</label>
+            <label className="field-label">{t("field.logo")}</label>
             <input className="field-input" value={form.logo} onChange={(e) => set("logo", e.target.value)} placeholder="/logo.svg" />
             <div style={{ marginTop: 4 }}>
               {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -96,7 +95,7 @@ export function BasicSettingsSection() {
           </div>
           <div className="field-actions">
             <button type="button" className="btn primary" disabled={busy || !loaded || !form.name.trim()} onClick={save}>
-              Speichern
+              {tc("save")}
             </button>
           </div>
         </div>

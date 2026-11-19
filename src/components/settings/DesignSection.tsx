@@ -1,9 +1,10 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { useTranslations } from "next-intl";
 import { THEME_COLOR_KEYS, type ThemeColorKey, type ThemeConfig } from "@/lib/theme-tokens";
 
-type ApiShape = { theme: ThemeConfig; defaults: ThemeConfig; labels: Record<ThemeColorKey, string> };
+type ApiShape = { theme: ThemeConfig; defaults: ThemeConfig };
 
 async function fetchJson<T>(url: string, init?: RequestInit): Promise<T> {
   const res = await fetch(url, { headers: { "Content-Type": "application/json" }, ...init });
@@ -25,9 +26,10 @@ function clone(t: ThemeConfig): ThemeConfig {
 }
 
 export function DesignSection() {
+  const t = useTranslations("settings.design");
+  const tc = useTranslations("common");
   const [draft, setDraft] = useState<ThemeConfig | null>(null);
   const [defaults, setDefaults] = useState<ThemeConfig | null>(null);
-  const [labels, setLabels] = useState<Record<ThemeColorKey, string>>({} as Record<ThemeColorKey, string>);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [saved, setSaved] = useState(false);
@@ -37,13 +39,12 @@ export function DesignSection() {
       .then((d) => {
         setDraft(d.theme);
         setDefaults(d.defaults);
-        setLabels(d.labels);
       })
       .catch((e) => setError(e instanceof Error ? e.message : String(e)));
   }, []);
 
   function setColor(side: "light" | "dark", key: ThemeColorKey, value: string) {
-    setDraft((t) => (t ? { ...t, [side]: { ...t[side], [key]: value } } : t));
+    setDraft((th) => (th ? { ...th, [side]: { ...th[side], [key]: value } } : th));
   }
 
   async function save() {
@@ -74,7 +75,7 @@ export function DesignSection() {
     return (
       <section className="settings-section">
         {error && <p className="error-text">{error}</p>}
-        <p className="empty-text">Lädt…</p>
+        <p className="empty-text">{tc("loading")}</p>
       </section>
     );
   }
@@ -85,7 +86,7 @@ export function DesignSection() {
       {THEME_COLOR_KEYS.map((key) => (
         <label key={`${side}-${key}`} className="color-row">
           <span>
-            {labels[key] ?? key}
+            {t(`colorLabels.${key}`)}
             <em className="hint-text" style={{ marginLeft: 6, textTransform: "none", letterSpacing: 0 }}>
               {draft[side][key]}
             </em>
@@ -100,24 +101,18 @@ export function DesignSection() {
     <section className="settings-section">
       {error && <p className="error-text">{error}</p>}
       <div className="theme-columns">
-        {column("light", "Helles Theme")}
-        {column("dark", "Dunkles Theme")}
+        {column("light", t("light"))}
+        {column("dark", t("dark"))}
       </div>
       <div className="admin-card">
-        <div className="card-title">Hinweise</div>
-        <p className="hint-text">
-          Geändert werden nur die Markenfarben (Dark + Light). Text-/Kontrast-Tokens (z. B.{" "}
-          <code className="mono">--ink</code>, <code className="mono">--line</code>) bleiben fest,
-          damit die Lesbarkeit erhalten bleibt. Charts übernehmen die Farben automatisch
-          (sie lesen dieselben CSS-Variablen). „Zurücksetzen“ stellt die Standardwerte wieder her.
-        </p>
+        <p className="hint-text">{t("hint")}</p>
         <div className="field-actions">
           <button type="button" className="btn primary" disabled={busy} onClick={save}>
-            Speichern
+            {tc("save")}
           </button>
-          {saved && <span className="success-text">Gespeichert ✓</span>}
+          {saved && <span className="success-text">{tc("saved")} ✓</span>}
           <button type="button" className="btn small" onClick={reset}>
-            Zurücksetzen
+            {tc("reset")}
           </button>
         </div>
       </div>
