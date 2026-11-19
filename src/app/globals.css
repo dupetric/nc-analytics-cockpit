@@ -295,22 +295,19 @@ td.name button:hover { color: var(--link); }
 .login-form .error { color: var(--accent); font-size: 0.875rem; text-align: center; margin: 0; }
 
 /* ── Einstellungen / Admin (Issue #7) – Layout angelehnt an Shiryo ───────── */
-.settings-bar {
-  display: flex; align-items: center; justify-content: space-between;
-  gap: 12px; margin-bottom: 14px;
+.settings-shell { padding: 26px 32px 48px; width: 100%; }
+.settings-head { margin-bottom: 18px; }
+.back-link {
+  display: inline-flex; align-items: center; gap: 6px;
+  margin-bottom: 8px; padding: 0; border: 0; background: transparent;
+  color: var(--ink-3); font: inherit; font-size: 13px; text-decoration: none; cursor: pointer;
+  transition: color var(--fast) var(--ease);
 }
-.back-btn {
-  display: inline-flex; align-items: center; gap: 7px;
-  padding: 7px 15px; border-radius: 999px;
-  border: 1px solid var(--line); background: var(--panel);
-  color: var(--ink); font-size: 13px; font-weight: 600; text-decoration: none;
-  box-shadow: var(--shadow);
-  transition: border-color var(--fast) var(--ease), color var(--fast) var(--ease),
-              background var(--fast) var(--ease), transform var(--fast) var(--ease);
-}
-.back-btn svg { width: 14px; height: 14px; flex: none; }
-.back-btn:hover { border-color: var(--link); color: var(--link); background: var(--surface-2); transform: translateX(-2px); }
-.back-btn:focus-visible { outline: 2px solid var(--link); outline-offset: 2px; }
+.back-link svg { width: 16px; height: 16px; flex: none; }
+.back-link:hover { color: var(--accent); }
+.settings-title-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.settings-title { margin: 0; font-size: 22px; font-weight: 700; color: var(--heading); }
+.settings-logout { margin: 0; }
 .settings-page { display: flex; align-items: flex-start; gap: 20px; }
 .settings-nav {
   flex: 0 0 240px; position: sticky; top: 20px;
@@ -387,6 +384,7 @@ td.name button:hover { color: var(--link); }
 @media (max-width: 900px) {
   .settings-page { flex-direction: column; }
   .settings-nav { position: static; flex: none; width: 100%; }
+  .settings-shell { padding: 18px 16px 40px; }
 }
 
 @media (max-width: 1100px) { .grid { grid-template-columns: minmax(0, 1fr); } }

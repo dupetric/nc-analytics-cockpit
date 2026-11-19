@@ -25,21 +25,31 @@ export default async function Settings() {
   }
 
   return (
-    <>
-      <div className="settings-bar">
-        <Link className="back-btn" href="/">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-            <path d="M15 6l-6 6 6 6" />
+    <main className="settings-shell">
+      <div className="settings-head">
+        <Link className="back-link" href="/">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <polyline
+              points="15 4 8 12 15 20"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            />
           </svg>
           Zurück zur Übersicht
         </Link>
-        <form method="post" action="/api/auth/logout">
-          <button className="linkbtn" type="submit">
-            Abmelden
-          </button>
-        </form>
+        <div className="settings-title-row">
+          <h1 className="settings-title">Einstellungen</h1>
+          <form method="post" action="/api/auth/logout" className="settings-logout">
+            <button className="linkbtn" type="submit">
+              Abmelden
+            </button>
+          </form>
+        </div>
       </div>
       <SettingsPage />
-    </>
+    </main>
   );
 }
