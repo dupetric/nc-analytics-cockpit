@@ -6,6 +6,7 @@ import { UsersSection } from "./UsersSection";
 import { TeamsSection } from "./TeamsSection";
 import { TokensSection } from "./TokensSection";
 import { AboutSection } from "./AboutSection";
+import { DevSection } from "./DevSection";
 import { PlaceholderSection } from "./PlaceholderSection";
 
 type Section =
@@ -23,7 +24,8 @@ type Section =
   | "ai"
   | "backupExport"
   | "backupImport"
-  | "about";
+  | "about"
+  | "dev";
 
 type Leaf = { id: Section; label: string };
 type Subgroup = { label: string; children: Leaf[] };
@@ -64,7 +66,7 @@ const NAV: { label: string; items: NavItem[] }[] = [
       { id: "backupImport", label: "Backup Import" },
     ],
   },
-  { label: "Über", items: [{ id: "about", label: "Über" }] },
+  { label: "Über", items: [{ id: "about", label: "Über" }, { id: "dev", label: "Entwicklerinformationen" }] },
 ];
 
 const TITLES: Record<Section, string> = {
@@ -83,6 +85,7 @@ const TITLES: Record<Section, string> = {
   backupExport: "Backup Export",
   backupImport: "Backup Import",
   about: "Über",
+  dev: "Entwicklerinformationen",
 };
 
 const PLACEHOLDERS: Partial<Record<Section, string>> = {
@@ -149,6 +152,7 @@ export function SettingsPage() {
     if (active === "teams") return <TeamsSection />;
     if (active === "tokens") return <TokensSection />;
     if (active === "about") return <AboutSection />;
+    if (active === "dev") return <DevSection />;
     const placeholder = PLACEHOLDERS[active];
     return placeholder ? <PlaceholderSection title={TITLES[active]} text={placeholder} /> : null;
   };
