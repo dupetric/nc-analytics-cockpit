@@ -120,7 +120,24 @@
       "prompted": "re-prompted",
       "posts": "Answers"
     },
-    "unavailable": "TiDi is currently unreachable. Please reload the page in a few minutes."
+    "unavailable": "TiDi is currently unreachable. Please reload the page in a few minutes.",
+    "cockpit": {
+      "teamAria": "Team",
+      "rangeAria": "Period",
+      "queueAria": "Queue",
+      "allQueues": "All queues",
+      "noReportTitle": "No report yet",
+      "noReportText": "No daily report from TiDi has been generated for this team yet. It is created automatically by the scheduled job – questions in the field above still work.",
+      "situation": "Current situation",
+      "liveAt": "Live from TiDi · as of {time}",
+      "tidiDown": "TiDi unreachable",
+      "tidiDownTitle": "TiDi is currently unreachable",
+      "tidiDownText": "The current situation could not be loaded. Please reload the page in a few minutes.",
+      "sample": "sample data",
+      "dataAsOf": "Data as of {data} · generated {generated}",
+      "aiNote": "Counts the answers of the current members of {scopeLabel}. People who left the team are not included.",
+      "aiNoteAll": "Counts the answers of all teams – same numbers as the TiDi dashboard."
+    }
   },
   "ask": {
     "placeholder": "Ask the cockpit …",

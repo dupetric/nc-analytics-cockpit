@@ -120,7 +120,24 @@
       "prompted": "neu promptiert",
       "posts": "Antworten"
     },
-    "unavailable": "TiDi ist gerade nicht erreichbar. Bitte die Seite in ein paar Minuten neu laden."
+    "unavailable": "TiDi ist gerade nicht erreichbar. Bitte die Seite in ein paar Minuten neu laden.",
+    "cockpit": {
+      "teamAria": "Team",
+      "rangeAria": "Zeitraum",
+      "queueAria": "Queue",
+      "allQueues": "Alle Queues",
+      "noReportTitle": "Noch kein Report vorhanden",
+      "noReportText": "Für dieses Team wurde noch kein Tagesreport aus TiDi erzeugt. Er entsteht automatisch über den geplanten Job – Fragen im Feld oben funktionieren trotzdem.",
+      "situation": "Aktuelle Lage",
+      "liveAt": "Live aus TiDi · Stand {time} Uhr",
+      "tidiDown": "TiDi nicht erreichbar",
+      "tidiDownTitle": "TiDi ist gerade nicht erreichbar",
+      "tidiDownText": "Die aktuelle Lage konnte nicht geladen werden. Bitte die Seite in ein paar Minuten neu laden.",
+      "sample": "Beispieldaten",
+      "dataAsOf": "Datenstand {data} · erstellt {generated}",
+      "aiNote": "Gezählt werden die Antworten der aktuellen Mitglieder von {scopeLabel}. Wer das Team verlassen hat, ist nicht enthalten.",
+      "aiNoteAll": "Gezählt werden die Antworten aller Teams, gleiche Zahlen wie im TiDi-Dashboard."
+    }
   },
   "ask": {
     "placeholder": "Frag das Cockpit …",
