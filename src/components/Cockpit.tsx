@@ -2,8 +2,9 @@
 
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, useTransition } from "react";
+import { useTranslations } from "next-intl";
 import type { Range } from "@/lib/ranges";
-import { RANGE_LABEL, RANGES } from "@/lib/ranges";
+import { RANGES } from "@/lib/ranges";
 import type { Snapshot } from "@/lib/report/schema";
 import type { Scope } from "@/lib/teams";
 import type { Situation } from "@/lib/tidi/situation";
@@ -33,36 +34,39 @@ type Props = {
   scopeLabel: string;
   /** false for employees – persons may not see per-person data (see src/lib/roles.ts) */
   canSeePerPerson?: boolean;
-  /** Show the "Einstellungen" link in the side nav (admins only). */
-  isAdmin?: boolean;
+  /** Whitelabel branding (Issue #17), from getBrand(). */
+  brandName?: string;
+  brandSub?: string;
+  brandLogo?: string;
   title: string;
   subtitle: string;
 };
 
 const ALL = "";
 
-function asOf(s: Snapshot): string {
-  const d = (iso: string, opts: Intl.DateTimeFormatOptions) =>
-    new Intl.DateTimeFormat("de-DE", { ...opts, timeZone: "Europe/Berlin" }).format(new Date(iso));
-  const src = s.source === "mock" ? " · Beispieldaten" : "";
-  return `Datenstand ${d(s.dataAsOf, { dateStyle: "medium" })} · erstellt ${d(s.generatedAt, { dateStyle: "short", timeStyle: "short" })}${src}`;
-}
-
-function Unavailable({ title, id }: { title: string; id?: string }) {
-  return (
-    <div className="card" id={id}>
-      <h3>{title}</h3>
-      <p className="empty">TiDi ist gerade nicht erreichbar. Bitte die Seite in ein paar Minuten neu laden.</p>
-    </div>
-  );
-}
-
 function clock(iso: string): string {
   return new Intl.DateTimeFormat("de-DE", { timeStyle: "short", timeZone: "Europe/Berlin" }).format(new Date(iso));
 }
 
-export function Cockpit({ snapshot, live, scope, scopes, scopeLabel, canSeePerPerson = true, isAdmin = false, title, subtitle }: Props) {
+function date(iso: string, opts: Intl.DateTimeFormatOptions): string {
+  return new Intl.DateTimeFormat("de-DE", { ...opts, timeZone: "Europe/Berlin" }).format(new Date(iso));
+}
+
+function Unavailable({ title, id }: { title: string; id?: string }) {
+  const t = useTranslations("dashboard.cockpit");
+  return (
+    <div className="card" id={id}>
+      <h3>{title}</h3>
+      <p className="empty">{t("unavailable")}</p>
+    </div>
+  );
+}
+
+export function Cockpit({ snapshot, live, scope, scopes, scopeLabel, canSeePerPerson = true, brandName, brandSub, brandLogo, title, subtitle }: Props) {
   const router = useRouter();
+  const t = useTranslations("dashboard.cockpit");
+  const tRange = useTranslations("dashboard.range");
+  const td = useTranslations("dashboard");
   const [range, setRange] = useState<Range>("day");
   // The rise-in entrance runs once; afterwards it must not be able to replay (see globals.css)
   const [entering, setEntering] = useState(true);
@@ -89,7 +93,7 @@ export function Cockpit({ snapshot, live, scope, scopes, scopeLabel, canSeePerPe
 
   return (
     <div className="app">
-      <Nav isAdmin={isAdmin} />
+      <Nav brandName={brandName} brandSub={brandSub} brandLogo={brandLogo} />
       <main className={entering ? "entering" : undefined}>
         <header className="top">
           <h1>
@@ -98,7 +102,7 @@ export function Cockpit({ snapshot, live, scope, scopes, scopeLabel, canSeePerPe
           </h1>
           <div className="filters">
             {scopes.length > 1 && (
-              <div className="seg" role="group" aria-label="Team" ref={teamRef}>
+              <div className="seg" role="group" aria-label={t("teamAria")} ref={teamRef}>
                 {teamPill && <span className="pill" aria-hidden="true" style={pillStyle(teamPill)} />}
                 {scopes.map((s) => (
                   <button
@@ -113,18 +117,18 @@ export function Cockpit({ snapshot, live, scope, scopes, scopeLabel, canSeePerPe
                 ))}
               </div>
             )}
-            <div className="seg" role="group" aria-label="Zeitraum" ref={segRef}>
+            <div className="seg" role="group" aria-label={t("rangeAria")} ref={segRef}>
               {segPill && <span className="pill" aria-hidden="true" style={pillStyle(segPill)} />}
               {RANGES.map((r) => (
                 <button key={r} type="button" data-active={r === range} aria-pressed={r === range} onClick={() => setRange(r)}>
-                  {RANGE_LABEL[r]}
+                  {tRange(r)}
                 </button>
               ))}
             </div>
             {/* The queue filter only drives the sample queue card; live data has no queue card */}
             {snapshot && !live && (
-              <select className="select" aria-label="Queue" value={queue} onChange={(e) => setQueue(e.target.value)}>
-                <option value={ALL}>Alle Queues</option>
+              <select className="select" aria-label={t("queueAria")} value={queue} onChange={(e) => setQueue(e.target.value)}>
+                <option value={ALL}>{t("allQueues")}</option>
                 {snapshot.queues.map((q) => (
                   <option key={q}>{q}</option>
                 ))}
@@ -139,26 +143,30 @@ export function Cockpit({ snapshot, live, scope, scopes, scopeLabel, canSeePerPe
         {!snapshot ? (
           <section className="zone">
             <div className="card">
-              <h3>Noch kein Report vorhanden</h3>
-              <p className="empty">
-                Für dieses Team wurde noch kein Tagesreport aus TiDi erzeugt. Er entsteht automatisch über den geplanten Job –
-                Fragen im Feld oben funktionieren trotzdem.
-              </p>
+              <h3>{t("noReportTitle")}</h3>
+              <p className="empty">{t("noReportText")}</p>
             </div>
           </section>
         ) : (
           <>
             <section className="zone" id="lage" data-pending={pending || undefined}>
               <div className="zone-h">
-                <h2>Aktuelle Lage</h2>
+                <h2>{t("situation")}</h2>
                 <span>
-                  {live?.ok ? `Live aus TiDi · Stand ${clock(live.situation.fetchedAt)} Uhr` : live ? "TiDi nicht erreichbar" : asOf(snapshot)}
+                  {live?.ok
+                    ? t("liveAt", { time: clock(live.situation.fetchedAt) })
+                    : live
+                      ? t("tidiDown")
+                      : `${t("dataAsOf", {
+                          data: date(snapshot.dataAsOf, { dateStyle: "medium" }),
+                          generated: date(snapshot.generatedAt, { dateStyle: "short", timeStyle: "short" }),
+                        })}${snapshot.source === "mock" ? ` · ${t("sample")}` : ""}`}
                 </span>
               </div>
               {live && !live.ok ? (
                 <div className="card">
-                  <h3>TiDi ist gerade nicht erreichbar</h3>
-                  <p className="empty">Die aktuelle Lage konnte nicht geladen werden. Bitte die Seite in ein paar Minuten neu laden.</p>
+                  <h3>{t("tidiDownTitle")}</h3>
+                  <p className="empty">{t("tidiDownText")}</p>
                 </div>
               ) : live?.ok ? (
                 <>
@@ -168,11 +176,7 @@ export function Cockpit({ snapshot, live, scope, scopes, scopeLabel, canSeePerPe
                       stats={live.situation.ai}
                       range={range}
                       teamLabel={scopeLabel}
-                      note={
-                        scope === "all"
-                          ? "Gezählt werden die Antworten aller Teams, gleiche Zahlen wie im TiDi-Dashboard."
-                          : `Gezählt werden die Antworten der aktuellen Mitglieder von ${scopeLabel}. Wer das Team verlassen hat, ist nicht enthalten.`
-                      }
+                      note={scope === "all" ? t("aiNoteAll") : t("aiNote", { scopeLabel })}
                     />
                   </div>
                 </>
@@ -185,13 +189,13 @@ export function Cockpit({ snapshot, live, scope, scopes, scopeLabel, canSeePerPe
               // TiDi is configured but failed: say so instead of showing sample numbers
               <>
                 <section className="zone" id="handlung">
-                  <Unavailable title="Handlungsbedarf" />
+                  <Unavailable title={td("actions.title")} />
                 </section>
                 <section className="zone">
-                  <Unavailable title="Ticketfluss pro Kalenderwoche" id="fluss" />
+                  <Unavailable title={td("weekly.title")} id="fluss" />
                 </section>
                 <section className="zone">
-                  <Unavailable title="Teamstatistik" id="team" />
+                  <Unavailable title={td("teamStats.title")} id="team" />
                 </section>
               </>
             ) : live?.ok ? (

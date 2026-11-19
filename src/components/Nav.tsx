@@ -1,13 +1,14 @@
 "use client";
 
 import Link from "next/link";
+import { useTranslations } from "next-intl";
 import { useEffect, useRef, useState } from "react";
 
 const SECTIONS = [
-  { id: "lage", label: "Überblick" },
-  { id: "handlung", label: "Handlungsbedarf" },
-  { id: "fluss", label: "Ticketfluss" },
-  { id: "team", label: "Teamstatistik" },
+  { id: "lage" },
+  { id: "handlung" },
+  { id: "fluss" },
+  { id: "team" },
 ];
 
 /** Lets the whole section pop towards the viewer once the menu jump has arrived. */
@@ -21,7 +22,16 @@ function flash(target: HTMLElement | null) {
   window.setTimeout(() => el.classList.remove("flash"), 900);
 }
 
-export function Nav({ isAdmin = false }: { isAdmin?: boolean }) {
+export function Nav({
+  brandName = "Analytics Cockpit",
+  brandSub = "Cockpit",
+  brandLogo = "/logo.svg",
+}: {
+  brandName?: string;
+  brandSub?: string;
+  brandLogo?: string;
+}) {
+  const t = useTranslations("nav");
   const [active, setActive] = useState("lage");
   const navRef = useRef<HTMLElement>(null);
   // While a menu click scrolls the page, keep the clicked entry highlighted
@@ -95,14 +105,14 @@ export function Nav({ isAdmin = false }: { isAdmin?: boolean }) {
     <nav className="side" aria-label="Bereiche" ref={navRef}>
       <div className="brand">
         {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src="/netcup-logo.png" alt="netcup" />
+        <img src={brandLogo} alt="" />
         <div>
-          <b>netcup Analytics</b>
-          <small>Cockpit</small>
+          <b>{brandName}</b>
+          <small>{brandSub}</small>
         </div>
       </div>
       <div className="nav-group">
-        <div className="nav-group-label">Dashboard</div>
+        <div className="nav-group-label">{t("group")}</div>
         {SECTIONS.map((s) => (
           <a
             key={s.id}
@@ -111,23 +121,21 @@ export function Nav({ isAdmin = false }: { isAdmin?: boolean }) {
             aria-current={active === s.id ? "location" : undefined}
             onClick={() => go(s.id)}
           >
-            {s.label}
+            {t(`sections.${s.id}`)}
           </a>
         ))}
         <Link className="nav-item navto" href="/reports">
-          Reports
+          {t("reports")}
         </Link>
       </div>
       <div className="navfoot">
-        {isAdmin && (
-          <a className="navfoot-item" href="/settings">
+        <a className="navfoot-item" href="/settings">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
               <circle cx="12" cy="12" r="3" />
               <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.01a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51h.01a1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.01a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z" />
             </svg>
-            Einstellungen
+            {t("settings")}
           </a>
-        )}
         <form className="navfoot-form" method="post" action="/api/auth/logout">
           <button className="navfoot-item" type="submit">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
@@ -135,7 +143,7 @@ export function Nav({ isAdmin = false }: { isAdmin?: boolean }) {
               <polyline points="16 17 21 12 16 7" />
               <line x1="21" y1="12" x2="9" y2="12" />
             </svg>
-            Abmelden
+            {t("logout")}
           </button>
         </form>
       </div>

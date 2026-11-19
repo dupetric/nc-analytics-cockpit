@@ -15,7 +15,8 @@ export type OverviewStats = {
   system: { cpuLoad: number; cpuCount: number; memUsedPercent: number; memFree: number; memTotal: number; uptimeHours: number; platform: string; arch: string };
   deps: { db: { enabled: boolean; healthy: boolean }; tidi: { enabled: boolean; healthy: boolean; mode: string }; llm: { enabled: boolean; healthy: boolean } };
   versions: { app: string; next: string; react: string; node: string; postgres: string };
-  messages: { level: "ok" | "info" | "warn" | "error"; text: string }[];
+  /** level + i18n-key (settings.overview.messagesKeys) + optionale Params. */
+  messages: { level: "ok" | "info" | "warn" | "error"; key: string; params?: Record<string, string | number> }[];
 };
 
 async function count(sql: string, params?: unknown[]): Promise<number> {
@@ -67,26 +68,26 @@ export async function GET(): Promise<NextResponse> {
 
   const messages: OverviewStats["messages"] = [];
   if (dbEnabled) {
-    messages.push(dbHealthy ? { level: "ok", text: "Datenbank verbunden." } : { level: "error", text: "Datenbank konfiguriert, aber nicht erreichbar." });
+    messages.push(dbHealthy ? { level: "ok", key: "dbOk" } : { level: "error", key: "dbDown" });
   } else {
-    messages.push({ level: "info", text: "Kein DATABASE_URL – JSON-Fallback (REPORTS_DIR)." });
+    messages.push({ level: "info", key: "dbOff" });
   }
   messages.push(
     snapshots > 0
-      ? { level: "ok", text: `${snapshots} Snapshot(s) in der Datenbank.` }
-      : { level: "warn", text: "Noch keine Snapshots in der Datenbank (npm run reports)." },
+      ? { level: "ok", key: "snapshotsSome", params: { n: snapshots } }
+      : { level: "warn", key: "snapshotsNone" },
   );
   messages.push(
     llmEnabled
-      ? { level: "ok", text: `KI konfiguriert (${cfg.LLM_MODEL_ASK}).` }
-      : { level: "warn", text: "Kein LLM_API_KEY – das Fragefeld ist deaktiviert." },
+      ? { level: "ok", key: "llmOk", params: { model: cfg.LLM_MODEL_ASK } }
+      : { level: "warn", key: "llmOff" },
   );
   if (cfg.TIDI_MODE === "mock") {
-    messages.push({ level: "warn", text: "TiDi im Mock-Modus – es werden Beispieldaten angezeigt." });
+    messages.push({ level: "warn", key: "tidiMock" });
   } else if (tidiEnabled) {
-    messages.push({ level: "ok", text: `TiDi angebunden (${cfg.TIDI_MODE}).` });
+    messages.push({ level: "ok", key: "tidiOn", params: { mode: cfg.TIDI_MODE } });
   } else {
-    messages.push({ level: "info", text: "TiDi nicht konfiguriert." });
+    messages.push({ level: "info", key: "tidiOff" });
   }
 
   return NextResponse.json({

@@ -1,19 +1,21 @@
 "use client";
 
-export function AboutSection() {
+import { useTranslations } from "next-intl";
+
+type Props = { brandName?: string; repoUrl?: string };
+
+export function AboutSection({ brandName, repoUrl }: Props) {
+  const t = useTranslations("settings.about");
   return (
     <section className="settings-section">
       <div className="admin-card">
-        <div className="card-title">netcup Analytics Cockpit</div>
-        <p className="hint-text">
-          Internes Analytics-Cockpit für die Teamleads des Kundensupports (Basic &amp; Technical).
-          Einfacher Login ohne ADFS (AUTH_MODE=local), Rollen je Team, Subteams und die
-          Einstellungsseite sind als erste Ausbaustufe umgesetzt.
-        </p>
-        <p className="hint-text">
-          <a href="https://github.com/dupetric/nc-analytics-cockpit">Repository</a> ·{" "}
-          <a href="https://github.com/dupetric/nc-analytics-cockpit/issues">Issues &amp; Backlog</a>
-        </p>
+        <div className="card-title">{brandName ?? "Analytics Cockpit"}</div>
+        <p className="hint-text">{t("text")}</p>
+        {repoUrl && (
+          <p className="hint-text">
+            <a href={repoUrl}>{t("repository")}</a> · <a href={`${repoUrl}/issues`}>{t("issues")}</a>
+          </p>
+        )}
       </div>
     </section>
   );
