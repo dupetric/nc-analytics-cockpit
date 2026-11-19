@@ -4,11 +4,13 @@ import Link from "next/link";
 import { useRef, useState } from "react";
 import type { EditorReportDef as Def } from "@/lib/report/editor/store";
 import { BLOCK_GROUPS, BLOCK_BY_KEY, REPORT_BLOCKS } from "@/lib/report/editor/blocks";
+import { TEAM_LABEL, type Team } from "@/lib/teams";
 
 type SaveState = {
   title: string;
   description: string;
   mdx: string;
+  team: Team;
   status: "draft" | "published";
 };
 
@@ -17,11 +19,12 @@ type StatusMsg = { kind: "ok" | "err"; text: string } | null;
 const EMPTY_REVISION = "__current__";
 
 /** Holds the editor state and talks to PUT /api/reports/[slug]. */
-export function ReportEditor({ def: initial }: { def: Def }) {
+export function ReportEditor({ def: initial, editableTeams }: { def: Def; editableTeams: Team[] }) {
   const [form, setForm] = useState<SaveState>({
     title: initial.title,
     description: initial.description ?? "",
     mdx: initial.mdx,
+    team: initial.team,
     status: initial.status,
   });
   const [saved, setSaved] = useState<SaveState>(form);
@@ -33,7 +36,12 @@ export function ReportEditor({ def: initial }: { def: Def }) {
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  const dirty = form.title !== saved.title || form.description !== saved.description || form.mdx !== saved.mdx || form.status !== saved.status;
+  const dirty =
+    form.title !== saved.title ||
+    form.description !== saved.description ||
+    form.mdx !== saved.mdx ||
+    form.team !== saved.team ||
+    form.status !== saved.status;
   const isDraft = form.status === "draft";
 
   // Live-Vorschau (Entwürfe): speichert nach kurzer Pause automatisch als Entwurf.
@@ -41,7 +49,7 @@ export function ReportEditor({ def: initial }: { def: Def }) {
     if (!live || next.status !== "draft") return;
     if (debounceRef.current) clearTimeout(debounceRef.current);
     debounceRef.current = setTimeout(() => {
-      void save({ title: next.title, description: next.description, mdx: next.mdx }, "draft", { silent: true });
+      void save({ title: next.title, description: next.description, mdx: next.mdx, team: next.team }, "draft", { silent: true });
     }, 700);
   }
 
@@ -52,7 +60,7 @@ export function ReportEditor({ def: initial }: { def: Def }) {
   }
 
   async function save(
-    patchBody: Pick<SaveState, "title" | "description" | "mdx"> & Partial<Pick<SaveState, "status">>,
+    patchBody: Pick<SaveState, "title" | "description" | "mdx" | "team"> & Partial<Pick<SaveState, "status">>,
     statusLabel: string,
     opts: { silent?: boolean } = {},
   ): Promise<boolean> {
@@ -67,6 +75,7 @@ export function ReportEditor({ def: initial }: { def: Def }) {
           description: patchBody.description || undefined,
           mdx: patchBody.mdx,
           status: patchBody.status,
+          team: patchBody.team,
         }),
       });
       const data = (await res.json().catch(() => null)) as { report?: { status?: "draft" | "published" }; error?: string } | null;
@@ -78,6 +87,7 @@ export function ReportEditor({ def: initial }: { def: Def }) {
         title: patchBody.title,
         description: patchBody.description,
         mdx: patchBody.mdx,
+        team: patchBody.team,
         status: data?.report?.status ?? "draft",
       };
       setSaved(nextSaved);
@@ -125,7 +135,7 @@ export function ReportEditor({ def: initial }: { def: Def }) {
   }
 
   async function publish() {
-    await save({ title: form.title, description: form.description, mdx: form.mdx, status: "published" }, isDraft ? "Veröffentlicht" : "Zurückgezogen");
+    await save({ title: form.title, description: form.description, mdx: form.mdx, team: form.team, status: "published" }, isDraft ? "Veröffentlicht" : "Zurückgezogen");
   }
 
   async function deleteReport() {
@@ -175,13 +185,26 @@ export function ReportEditor({ def: initial }: { def: Def }) {
             aria-label="Beschreibung"
             placeholder="Kurzbeschreibung (optional)"
           />
+          <select
+            className="editor-team"
+            value={form.team}
+            aria-label="Team"
+            title="Team, für das dieser Report steht (Daten & Sichtbarkeit)"
+            onChange={(e) => setForm({ ...form, team: e.target.value as Team })}
+          >
+            {editableTeams.map((t) => (
+              <option key={t} value={t}>
+                {TEAM_LABEL[t]}
+              </option>
+            ))}
+          </select>
         </div>
         <div className="editor-status">
           <span className={`badge ${isDraft ? "draft" : "published"}`}>{isDraft ? "Entwurf" : "Veröffentlicht"}</span>
           {dirty && <span className="dirty-dot" title="Ungespeicherte Änderungen" />}
         </div>
         <div className="editor-actions">
-          <button className="btn small" type="button" disabled={busy} onClick={() => save({ title: form.title, description: form.description, mdx: form.mdx }, isDraft ? "Entwurf gespeichert" : "Gespeichert")}>
+          <button className="btn small" type="button" disabled={busy} onClick={() => save({ title: form.title, description: form.description, mdx: form.mdx, team: form.team }, isDraft ? "Entwurf gespeichert" : "Gespeichert")}>
             Speichern
           </button>
           <button className="btn small primary" type="button" disabled={busy} onClick={() => void publish()}>

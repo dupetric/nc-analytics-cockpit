@@ -354,8 +354,11 @@ DB-gestützte Rate-Limits/Sessions (#4) und die OIDC-User-Spiegelung.
   team-independent (pure schema); the executor runs the identical `runCubeQuery`
   pipeline as the widget/guard – sandbox stays intact at the HTTP boundary.
 - Report editor (Issue #3): self-service editor for the `report_editor` role per team
-  (or global `admin`), **desktop-only** – there is no editor layout on phone. Editor
-  reports are stored as `REPORT_DEFINITIONS_DIR/<slug>.json` (default
+  (or global `admin`), **desktop-only** – there is no editor layout on phone.
+  `+ Neuer Report` on `/reports` creates an empty draft immediately and opens the
+  editor (`/reports/editor/<slug>`); title/description/team are edited there (the team
+  selector is limited to teams where the user is `report_editor`, enforced again on
+  PUT). Editor reports are stored as `REPORT_DEFINITIONS_DIR/<slug>.json` (default
   `data/report-definitions/`; Postgres via the `report_definitions` table when
   `DATABASE_URL` is set) and merged with the VCS reports in the `/reports` list.
   Editor-authored MDX is **user input by design** and must never gain privileges beyond

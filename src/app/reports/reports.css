@@ -211,6 +211,15 @@
 .editor-title { font-size: 18px; font-weight: 700; color: var(--heading); }
 .editor-desc { font-size: 13.5px; color: var(--ink-2); }
 .editor-title::placeholder, .editor-desc::placeholder { color: var(--ink-3); }
+.editor-team {
+  font-size: 13px;
+  padding: 6px 10px;
+  width: fit-content;
+  background: var(--panel);
+  color: var(--ink);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
 
 .editor-status { display: flex; align-items: center; gap: 8px; }
 .editor-status .badge { margin-left: 0; }
@@ -226,6 +235,8 @@
 .save-note { margin: 0; font-size: 13px; }
 .save-note.ok { color: var(--good); }
 .save-note.err { color: var(--bad); }
+
+.report-create-err { color: var(--bad); font-size: 13px; }
 
 .editor-toolbar {
   display: flex;

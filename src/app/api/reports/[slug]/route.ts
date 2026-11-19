@@ -18,6 +18,7 @@ const updateSchema = z
     description: z.string().max(400).nullable().optional().transform((s) => s?.trim() || undefined),
     mdx: z.string().max(200_000).optional(),
     status: z.enum(["draft", "published"]).optional(),
+    team: z.enum(["basic", "technical"]).optional(),
   })
   .refine((o) => Object.keys(o).length > 0, { message: "Leeres Update." });
 
@@ -38,7 +39,7 @@ function loadDef(slug: string) {
   return loadReportDefinition(slug);
 }
 
-/** Updates a report (title/description/mdx/status). Only report_editors of the team (or admin). */
+/** Updates a report (title/description/mdx/status/team). Only report_editors of the team (or admin). */
 export async function PUT(req: NextRequest, ctx: { params: Promise<{ slug: string }> }) {
   const user = await getUser();
   if (!user) return NextResponse.json({ error: "Nicht angemeldet." }, { status: 401 });
@@ -46,15 +47,19 @@ export async function PUT(req: NextRequest, ctx: { params: Promise<{ slug: strin
   const { slug } = await ctx.params;
   const current = await loadDef(slug);
   if (!current) return NextResponse.json({ error: "Report nicht gefunden." }, { status: 404 });
-  if (!canEditReportsIn(user, current.team)) {
-    return NextResponse.json({ error: "Keine Berechtigung für diesen Report." }, { status: 403 });
-  }
 
   const parsed = updateSchema.safeParse(await req.json().catch(() => null));
   if (!parsed.success) {
     return NextResponse.json({ error: "Ungültige Eingabe: " + (parsed.error.issues[0]?.message ?? "") }, { status: 400 });
   }
   const patch = parsed.data;
+
+  // Moving a report to another team requires editor rights in the *target* team too,
+  // so a report_editor of team A cannot hand a report over to team B unseen.
+  const targetTeam = patch.team ?? current.team;
+  if (!canEditReportsIn(user, targetTeam)) {
+    return NextResponse.json({ error: "Keine Berechtigung für diesen Report." }, { status: 403 });
+  }
 
   // Publishing (or changing the MDX of an already published report) requires a valid
   // render. We check the *effective* MDX after merging the patch, so flipping a draft

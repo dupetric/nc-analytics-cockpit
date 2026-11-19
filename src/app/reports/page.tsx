@@ -1,8 +1,8 @@
-import Link from "next/link";
 import { redirect } from "next/navigation";
 import { ThemeToggle } from "@/components/ThemeToggle";
+import { NewReportButton } from "@/components/report/NewReportButton";
 import { getUser } from "@/lib/auth";
-import { canEditReportsInAny } from "@/lib/roles";
+import { canEditReportsIn } from "@/lib/roles";
 import { TEAM_LABEL } from "@/lib/teams";
 import { listReportsFor, type ReportCard } from "@/lib/report/reader";
 
@@ -42,10 +42,10 @@ export default async function ReportsPage() {
   const user = await getUser();
   if (!user) redirect("/api/auth/login");
 
-  const [reports, canCreate] = await Promise.all([
-    listReportsFor(user),
-    Promise.resolve(canEditReportsInAny(user, user.teams)),
-  ]);
+  const [reports] = await Promise.all([listReportsFor(user)]);
+  const editableTeams = user.teams.filter((t) => canEditReportsIn(user, t));
+  const canCreate = editableTeams.length > 0;
+  const defaultTeam = editableTeams[0];
   const drafts = reports.filter((r) => r.status === "draft");
   const published = reports.filter((r) => r.status !== "draft");
 
@@ -57,11 +57,7 @@ export default async function ReportsPage() {
           <small>Veröffentlichte und eigene Reports aus dem Editor, plus gepflegte MDX-Reports</small>
         </h1>
         <div className="filters">
-          {canCreate && (
-            <Link className="btn primary" href="/reports/editor/neu">
-              + Neuer Report
-            </Link>
-          )}
+          {canCreate && defaultTeam && <NewReportButton defaultTeam={defaultTeam} />}
           <ThemeToggle />
         </div>
       </header>
