@@ -9,15 +9,22 @@ import { fmt } from "./format";
 
 const AVAILABILITY: Record<string, string> = { online: "online", paused: "Pause", offline: "offline" };
 
-type Props = { stats: Stats; range: Range; scopeLabel: string };
+type Props = { stats: Stats; range: Range; scopeLabel: string; canSeePerPerson?: boolean };
 
 /** "Teamstatistik": per person for a team selection, per TiDi team for "Alle Teams". */
-export function TeamStats({ stats, range, scopeLabel }: Props) {
+export function TeamStats({ stats, range, scopeLabel, canSeePerPerson = true }: Props) {
   return (
     <div className="card" id="team">
       <h3>Teamstatistik · {RANGE_LABEL[range]}</h3>
       {stats.kind === "members" ? (
-        <Members rows={stats.rows[range]} scopeLabel={scopeLabel} />
+        canSeePerPerson ? (
+          <Members rows={stats.rows[range]} scopeLabel={scopeLabel} />
+        ) : (
+          <p className="empty">
+            Personenbezogene Auswertungen siehst du nicht – sie sind nur für Teamleads und höher. Von dir selbst werden
+            Werte nur zusammengefasst angezeigt.
+          </p>
+        )
       ) : (
         <Teams rows={stats.rows[range]} range={range} />
       )}

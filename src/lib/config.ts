@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { ROLES } from "./roles";
 
 const csv = z
   .string()
@@ -14,9 +15,14 @@ const schema = z.object({
   APP_URL: z.string().url().default("http://localhost:3000"),
   SESSION_SECRET: z.string().min(32, "SESSION_SECRET must be at least 32 characters"),
 
-  AUTH_MODE: z.enum(["oidc", "dev"]).default("oidc"),
+  // oidc = Single Sign-On mit ADFS/Entra · local = einfacher Login (Benutzer + Passwort, users-Tabelle)
+  // dev  = fester Dev-User (nur lokal, in production verweigert)
+  AUTH_MODE: z.enum(["oidc", "local", "dev"]).default("oidc"),
   DEV_USER_NAME: z.string().default("Dev User"),
   DEV_USER_TEAMS: csv,
+  DEV_USER_ROLE: z.enum(ROLES).default("admin"),
+  /** bcrypt cost for local login password hashes (10–15). */
+  LOCAL_BCRYPT_COST: z.coerce.number().int().min(10).max(15).default(12),
 
   OIDC_ISSUER: optional,
   OIDC_CLIENT_ID: optional,
@@ -31,6 +37,8 @@ const schema = z.object({
   AUTH_GROUP_BASIC: optional,
   AUTH_GROUP_TECHNICAL: optional,
   AUTH_GROUP_ALL: optional,
+  /** Optional AD group that grants the admin role (otherwise leads are teamlead/head_of_cs). */
+  AUTH_GROUP_ADMIN: optional,
 
   LLM_BASE_URL: z.string().url().default("https://llm-gateway.netcup.net/v1"),
   LLM_API_KEY: optional,
@@ -79,6 +87,11 @@ export function getConfig(): Config {
   const cfg = parsed.data;
   if (cfg.AUTH_MODE === "dev" && process.env.NODE_ENV === "production") {
     throw new Error("AUTH_MODE=dev is not allowed in production");
+  }
+  if (cfg.AUTH_MODE === "local" && !cfg.DATABASE_URL) {
+    throw new Error(
+      "AUTH_MODE=local requires DATABASE_URL – users are stored in the database (users table)",
+    );
   }
   if (cfg.AUTH_MODE === "oidc" && (!cfg.OIDC_ISSUER || !cfg.OIDC_CLIENT_ID)) {
     throw new Error("AUTH_MODE=oidc requires OIDC_ISSUER and OIDC_CLIENT_ID");

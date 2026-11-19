@@ -8,6 +8,11 @@ export async function GET(req: NextRequest) {
   const cfg = getConfig();
   const returnTo = safeReturnTo(req.nextUrl.searchParams.get("returnTo"));
   if (cfg.AUTH_MODE === "dev") return NextResponse.redirect(new URL(returnTo, cfg.APP_URL));
+  if (cfg.AUTH_MODE === "local") {
+    const login = new URL("/login", cfg.APP_URL);
+    login.searchParams.set("returnTo", returnTo);
+    return NextResponse.redirect(login);
+  }
 
   const oidc = await oidcConfig();
   const verifier = client.randomPKCECodeVerifier();

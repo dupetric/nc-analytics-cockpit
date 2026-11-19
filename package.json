@@ -14,6 +14,7 @@
     "db:status": "tsx scripts/db-status.ts",
     "db:smoke": "tsx scripts/db-smoke.ts",
     "db:import": "tsx scripts/db-import.ts",
+    "users": "tsx scripts/users.ts",
     "mcp:inspect": "tsx scripts/mcp-inspect.ts",
     "tidi:check": "tsx scripts/tidi-check.ts"
   },
@@ -22,6 +23,7 @@
   },
   "dependencies": {
     "@modelcontextprotocol/sdk": "^1.12.1",
+    "bcryptjs": "^3.0.3",
     "echarts": "^6.1.0",
     "jose": "^6.0.11",
     "next": "^15.3.3",
@@ -35,6 +37,7 @@
   "devDependencies": {
     "@eslint/eslintrc": "^3.3.1",
     "@next/env": "^15.3.3",
+    "@types/bcryptjs": "^2.4.6",
     "@types/node": "^22.15.30",
     "@types/pg": "^8.23.1",
     "@types/react": "^19.1.6",

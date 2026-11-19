@@ -1,5 +1,6 @@
 import * as client from "openid-client";
 import { getConfig } from "./config";
+import type { Role } from "./roles";
 import { TEAMS, type Team } from "./teams";
 
 let discovered: Promise<client.Configuration> | undefined;
@@ -40,6 +41,19 @@ export function teamsFromClaims(claims: Record<string, unknown>): Team[] {
   if (has(cfg.AUTH_GROUP_BASIC)) teams.push("basic");
   if (has(cfg.AUTH_GROUP_TECHNICAL)) teams.push("technical");
   return teams;
+}
+
+/**
+ * Role derived from AD group membership: an optional admin group wins, otherwise the
+ * "all" group is head_of_cs, and leaders of an own team are teamlead.
+ */
+export function roleFromClaims(claims: Record<string, unknown>): Role {
+  const cfg = getConfig();
+  const groups = new Set(claimList(claims[cfg.OIDC_GROUPS_CLAIM]).map((g) => g.toLowerCase()));
+  const has = (g?: string) => !!g && groups.has(g.toLowerCase());
+  if (has(cfg.AUTH_GROUP_ADMIN)) return "admin";
+  if (has(cfg.AUTH_GROUP_ALL)) return "head_of_cs";
+  return "teamlead";
 }
 
 export function displayName(claims: Record<string, unknown>): string {

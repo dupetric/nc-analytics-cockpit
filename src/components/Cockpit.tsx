@@ -31,6 +31,8 @@ type Props = {
   /** Selections the user may switch between (only shown when there is more than one) */
   scopes: { id: Scope; label: string }[];
   scopeLabel: string;
+  /** false for employees – persons may not see per-person data (see src/lib/roles.ts) */
+  canSeePerPerson?: boolean;
   title: string;
   subtitle: string;
 };
@@ -57,7 +59,7 @@ function clock(iso: string): string {
   return new Intl.DateTimeFormat("de-DE", { timeStyle: "short", timeZone: "Europe/Berlin" }).format(new Date(iso));
 }
 
-export function Cockpit({ snapshot, live, scope, scopes, scopeLabel, title, subtitle }: Props) {
+export function Cockpit({ snapshot, live, scope, scopes, scopeLabel, canSeePerPerson = true, title, subtitle }: Props) {
   const router = useRouter();
   const [range, setRange] = useState<Range>("day");
   // The rise-in entrance runs once; afterwards it must not be able to replay (see globals.css)
@@ -199,7 +201,7 @@ export function Cockpit({ snapshot, live, scope, scopes, scopeLabel, title, subt
                   <WeeklyFlow weekly={live.situation.weekly} scopeLabel={scopeLabel} />
                 </section>
                 <section className="zone" data-pending={pending || undefined}>
-                  <TeamStats stats={live.situation.teamStats} range={range} scopeLabel={scopeLabel} />
+                  <TeamStats stats={live.situation.teamStats} range={range} scopeLabel={scopeLabel} canSeePerPerson={canSeePerPerson} />
                 </section>
               </>
             ) : (

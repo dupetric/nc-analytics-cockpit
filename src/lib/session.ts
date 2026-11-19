@@ -1,5 +1,6 @@
 import { SignJWT, jwtVerify, type JWTPayload } from "jose";
 import { getConfig } from "./config";
+import { isRole, type Role } from "./roles";
 import { isTeam, type Team } from "./teams";
 
 export const SESSION_COOKIE = "cockpit_session";
@@ -11,6 +12,7 @@ export type User = {
   name: string;
   email?: string;
   teams: Team[];
+  role: Role;
 };
 
 function key(): Uint8Array {
@@ -44,12 +46,14 @@ export async function readSessionToken(token: string | undefined): Promise<User 
   const p = await verify(token, "session");
   if (!p || typeof p.sub !== "string" || typeof p.name !== "string" || !Array.isArray(p.teams)) return null;
   const teams = p.teams.filter(isTeam);
+  const role = isRole(p.role) ? p.role : "employee";
   if (teams.length === 0) return null;
   return {
     sub: p.sub,
     name: p.name,
     email: typeof p.email === "string" ? p.email : undefined,
     teams,
+    role,
   };
 }
 

@@ -1,7 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import * as client from "openid-client";
 import { getConfig } from "@/lib/config";
-import { displayName, oidcConfig, teamsFromClaims } from "@/lib/oidc";
+import { displayName, oidcConfig, roleFromClaims, teamsFromClaims } from "@/lib/oidc";
 import {
   cookieOptions,
   createSessionToken,
@@ -34,14 +34,15 @@ export async function GET(req: NextRequest) {
 
   const name = displayName(claims);
   const teams = teamsFromClaims(claims);
+  const role = roleFromClaims(claims);
   const sub = String(claims.sub);
-  console.info(JSON.stringify({ event: teams.length ? "login" : "login_denied", sub, name, teams }));
+  console.info(JSON.stringify({ event: teams.length ? "login" : "login_denied", sub, name, teams, role }));
 
   const res = NextResponse.redirect(new URL(teams.length ? login.returnTo : "/denied", cfg.APP_URL));
   res.cookies.delete(LOGIN_COOKIE);
   if (teams.length) {
     const email = typeof claims.email === "string" ? claims.email : undefined;
-    const token = await createSessionToken({ sub, name, email, teams });
+    const token = await createSessionToken({ sub, name, email, teams, role });
     res.cookies.set(SESSION_COOKIE, token, cookieOptions(SESSION_HOURS * 3600));
   }
   return res;

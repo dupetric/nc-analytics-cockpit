@@ -82,13 +82,37 @@ Git is not set up yet.
 - Every API route that takes a `team` must also check `user.teams.includes(team)`.
 - Session: HS256-signed JWT in the httpOnly cookie `cockpit_session`, SameSite=Lax,
   `Secure` when `APP_URL` is https, valid 8 hours. Keep the cookie small: no ID token,
-  no group list, only `sub`, `name`, `email`, `teams`.
-- Login round trip: state, nonce and PKCE verifier in the signed cookie `cockpit_login`
-  (10 minutes). Post-login targets go through `safeReturnTo` (relative paths only).
+  no group list, only `sub`, `name`, `email`, `teams`, `role`.
+- OIDC login round trip (state, nonce, PKCE verifier in the signed `cockpit_login` cookie,
+  10 minutes) applies to `AUTH_MODE=oidc` only. Post-login targets always go through
+  `safeReturnTo` (relative paths only).
 - The callback URL is rebuilt from `APP_URL`, never from the request host, because the
   app runs behind a proxy.
 - Logout is POST only and also ends the ADFS session (`OIDC_END_SESSION`).
-- `AUTH_MODE=dev` skips login and must stay refused when `NODE_ENV=production`.
+- `AUTH_MODE` is `oidc` | `local` | `dev`. `AUTH_MODE=dev` skips login and must stay
+  refused when `NODE_ENV=production`. `AUTH_MODE=local` requires `DATABASE_URL` and ships
+  the login page at `/login` (`POST /api/auth/login/local`).
+- **Local login (Issue #2):** users live in the `users` table (`username`,
+  `password_hash` as bcrypt via bcryptjs, `is_active`). Passwords are never stored in
+  plain text and never logged. `verifyLocalCredentials` in `src/lib/local-auth.ts` checks
+  the password and enforces an in-memory brute-force lockout (5 fails → 5 min), per
+  `ip|username`. Users are managed with `npm run users -- add|passwd|list|rm` (no UI yet,
+  that is Issue #7).
+
+### Rollen (Issue #2, Epic "Rollen")
+
+- Four roles in `src/lib/roles.ts`: `employee`, `teamlead`, `head_of_cs`, `admin`
+  (`ROLE_LABEL` has the German names). The role is part of every `User`/session and is
+  read back with `isRole` (invalid values degrade to `employee`).
+- `head_of_cs` and `admin` lead all cockpit teams: `effectiveTeams(role, teams)` returns
+  both teams when their team list is empty. Everyone else keeps their explicit list.
+- Per-person data ("Teamstatistik" per member) is gated by `canSeePerPerson(role)` –
+  `employee` must never see person-by-person tables. This is enforced where the data is
+  rendered (`TeamStats`) and must not be bypassed by another section.
+- Access still comes only from `user.teams` (`allowedScopes`). A user without any team
+  gets no session.
+- OIDC users get their role from AD group membership (`AUTH_GROUP_*` in `teamsFromClaims`),
+  local users from the `users.role` column. No role is ever taken from a client request.
 
 ### TiDi access
 
