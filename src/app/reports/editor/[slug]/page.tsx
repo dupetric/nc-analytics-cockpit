@@ -1,14 +1,34 @@
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { ThemeToggle } from "@/components/ThemeToggle";
-import { ReportEditor } from "@/components/report/ReportEditor";
+import { ReportEditorShell } from "@/components/report/ReportEditorShell";
 import { getUser } from "@/lib/auth";
 import { canEditReportsIn } from "@/lib/roles";
 import { loadEditorReport } from "@/lib/report/reader";
+import { starterMdx } from "@/lib/report/editor/blocks";
+import { visualConfigFromMdx } from "@/lib/report/editor/builder/mdx";
 import { TEAM_LABEL } from "@/lib/teams";
 
 export const dynamic = "force-dynamic";
 
+/**
+ * WG1-A – the single-page report editor (`/reports/editor/[slug]`).
+ *
+ * The visual editor is the DEFAULT view (its "Visuell" tab); the MDX source
+ * editor is integrated as the "Quelltext" tab on the same page. The old
+ * `/visual` sub-route is a backward-compat redirect now.
+ *
+ * Three start cases (same decision as the old /visual page, same expressions):
+ * 1. restored – the stored body is a single buildable `<QueryCube … />`
+ *    artifact (`visualConfigFromMdx` non-null).
+ * 2. fresh – not restored AND the body is empty or still the untouched
+ *    starter body (`starterMdx()`).
+ * 3. hand – anything else (hand-authored MDX; defaults to the "Quelltext"
+ *    tab so hand-written reports are not silently re-projected).
+ *
+ * Both editors share ONE state (owned by ReportEditorShell), so the tabs can
+ * never diverge.
+ */
 export default async function EditorPage({ params }: { params: Promise<{ slug: string }> }) {
   const user = await getUser();
   if (!user) redirect("/api/auth/login");
@@ -19,6 +39,11 @@ export default async function EditorPage({ params }: { params: Promise<{ slug: s
 
   const editableTeams = user.teams.filter((t) => canEditReportsIn(user, t));
 
+  const restored = visualConfigFromMdx(def.mdx) !== null;
+  const fresh =
+    !restored && (def.mdx.trim().length === 0 || def.mdx.trim() === starterMdx().trim());
+  const mode: "restored" | "fresh" | "hand" = restored ? "restored" : fresh ? "fresh" : "hand";
+
   return (
     <>
       <header className="top reports-head">
@@ -27,9 +52,6 @@ export default async function EditorPage({ params }: { params: Promise<{ slug: s
           <small>{TEAM_LABEL[def.team]}</small>
         </h1>
         <div className="filters">
-          <Link className="btn small" href={`/reports/editor/${slug}/visual`}>
-            Visuell
-          </Link>
           <Link className="btn small" href="/reports">
             Zurück zu Reports
           </Link>
@@ -37,7 +59,7 @@ export default async function EditorPage({ params }: { params: Promise<{ slug: s
         </div>
       </header>
 
-      <ReportEditor def={def} editableTeams={editableTeams} />
+      <ReportEditorShell def={def} editableTeams={editableTeams} mode={mode} />
     </>
   );
 }
