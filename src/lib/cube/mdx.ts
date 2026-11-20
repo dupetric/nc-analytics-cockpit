@@ -133,7 +133,17 @@ function requireBalanced(src: string, openChar: string, closeChar: string, what:
   if (depth !== 0) throw new MdxQueryError(`Nicht ausgeglichene ${what}.`);
 }
 
-/** Parses cube-query text into a typed, schema-independent query object. */
+/**
+ * Parses cube-query text into a typed, schema-independent query object.
+ *
+ * The grammar is CLOSED: after the mandatory leading `SELECT`, zero or two
+ * axes (`ON COLUMNS` then optional `ON ROWS`, either order), exactly one
+ * `FROM [cubeId]` and an optional trailing `WHERE [dim].[member]` – and
+ * NOTHING else. Everything from the start of the string to the end is
+ * consumed by the parse: leading junk, stray tokens between an axis and
+ * `FROM`, duplicate axes, misplaced/before-`FROM` `WHERE`, extra `FROM`s and
+ * trailing text are all rejected (German `MdxQueryError`).
+ */
 export function parseMdx(source: string): MdxQuery {
   if (typeof source !== "string" || source.length === 0) throw new MdxQueryError("Leere Cube-Query.");
   if (source.length > MAX_LEN) throw new MdxQueryError(`Cube-Query zu lang (max. ${MAX_LEN} Zeichen).`);
@@ -143,15 +153,10 @@ export function parseMdx(source: string): MdxQuery {
   requireBalanced(source, "{", "}", "geschweifte Klammern");
   requireBalanced(source, "(", ")", "runde Klammern");
 
-  const sel = /SELECT/i.exec(source);
+  // Anchored at the START: only leading whitespace, then SELECT. This rejects
+  // any leading junk ("garbage SELECT …", "WHERE … FROM …" etc.).
+  const sel = /^\s*SELECT\b/i.exec(source);
   if (!sel) throw new MdxQueryError("Eine Cube-Query beginnt mit „SELECT“. („FROM [cube]“ direkt ist nicht möglich.)");
-
-  const from = /FROM\s*\[\s*([A-Za-z0-9_-]+)\s*\]/i.exec(source);
-  if (!from) throw new MdxQueryError("„FROM [cubeId]“ fehlt – z. B. FROM [tickets].");
-  const cube = from[1];
-
-  const whereM = /WHERE\s*\[\s*([^\]]+?)\s*\]\s*\.\s*\[\s*([^\]]+?)\s*\]/i.exec(source);
-  const where = whereM ? { dim: whereM[1].trim(), member: whereM[2].trim() } : undefined;
 
   const up = source.toUpperCase();
   const col = up.indexOf("ON COLUMNS");
@@ -181,5 +186,24 @@ export function parseMdx(source: string): MdxQuery {
   }
 
   if (!measures) throw new MdxQueryError("„ON COLUMNS“ mit mindestens einem Measure fehlt.");
+
+  // Closed grammar at the END: after the last axis only exactly
+  // `FROM [cubeId]` followed by an optional `WHERE [dim].[member]`
+  // may remain – nothing else. Anchored `$` rejects trailing junk, extra
+  // axes/keywords, a before-FROM `WHERE`, and any stray tokens. This is the
+  // same error the old code produced when FROM was missing entirely.
+  const tail = source.slice(prev).trim();
+  const tailRe =
+    /^(FROM\s*\[\s*([A-Za-z0-9_-]+)\s*\](?:\s+WHERE\s*\[\s*([^\]]+?)\s*\]\s*\.\s*\[\s*([^\]]+?)\s*\])?)\s*$/i;
+  const tailM = tailRe.exec(tail);
+  if (!tailM) {
+    if (/\bFROM\s*\[/i.test(tail)) {
+      throw new MdxQueryError("Nach den Achsen ist nur „FROM [cubeId]“ (optional mit „WHERE [dim].[member]“) erlaubt.");
+    }
+    throw new MdxQueryError("„FROM [cubeId]“ fehlt – z. B. FROM [tickets].");
+  }
+  const cube = tailM[2];
+  const where = tailM[3] !== undefined ? { dim: tailM[3].trim(), member: tailM[4].trim() } : undefined;
+
   return { cube, measures, rows: rows ?? { dim: ALL_ROWS_DIM, all: true }, where };
 }
