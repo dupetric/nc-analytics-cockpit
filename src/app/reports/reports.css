@@ -491,3 +491,84 @@
 .visual-editor-notice h3 { margin-top: 0; }
 .visual-editor-notice .empty { margin: 8px 0 14px; }
 
+/* --- Report editor shell (WG1-A: one page, Visuell/Quelltext tabs) ---------
+ * Appended section for the unified editor shell (ReportEditorShell) on
+ * /reports/editor/[slug]: the visual editor is the default view, the MDX
+ * source editor is its "Quelltext" tab. BOTH editors stay mounted at all
+ * times (display toggle – the hidden pane is display:none and thus inert), so
+ * the shell renders the tab bar, the shared live-preview toolbar (moved from
+ * both editors) and BOTH preview iframes (one per editor). Only NEW rules
+ * further down – no existing selector was modified. New classes are prefixed
+ * .report-shell-… / .report-tabs-…; the scoped descendant rules adapt the
+ * editors' inner two-column grids inside the shell (their preview column is
+ * now the shell's own panel next to the editor). Desktop-only, full width. */
+
+.report-shell { display: flex; flex-direction: column; gap: 12px; margin-top: 4px; }
+
+/* Tab bar – segmented control in the idiom of .visual-editor-charttypes. */
+.report-tabs {
+  display: inline-flex;
+  align-self: flex-start;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  overflow: hidden;
+  background: var(--bg);
+}
+.report-tabs button {
+  background: transparent;
+  border: 0;
+  color: var(--ink-2);
+  font-size: 13px;
+  font-weight: 600;
+  padding: 9px 18px;
+  cursor: pointer;
+  transition: background var(--fast) var(--ease), color var(--fast) var(--ease);
+}
+.report-tabs button + button { border-left: 1px solid var(--line); }
+.report-tabs button:hover { background: var(--surface-2); color: var(--ink); }
+.report-tabs button.active,
+.report-tabs button[aria-selected="true"] {
+  background: var(--accent);
+  color: var(--bg);
+}
+
+/* Shared toolbar row (Live-Vorschau toggle + Vorschau aktualisieren),
+   rendered once by the shell instead of in both editors. Reuses the existing
+   .live-toggle / .btn styling from the editor section. */
+.report-shell-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 14px;
+  align-items: center;
+}
+
+/* One pane per editor: both stay mounted, the hidden side is display:none
+   (inline) and therefore inert. The editor column and the shell-owned
+   preview column sit side by side (same proportions as the old inner grids);
+   bottom-edge alignment frames the 70vh preview with the 70vh source/config
+   panel. */
+.report-shell-pane {
+  display: flex;
+  gap: 14px;
+  align-items: flex-end;
+}
+.report-shell-pane > .editor,
+.report-shell-pane > .visual-editor {
+  flex: 1 1 320px;
+  min-width: 320px;
+  margin-top: 0;
+}
+/* Shell-owned preview panel (reuses the .editor-preview frame styling). */
+.report-shell-pane > .report-shell-preview {
+  flex: 1.15 1 360px;
+  min-width: 360px;
+  height: 70vh;
+  min-height: 440px;
+}
+
+/* The inner two-column grids lose their preview column (the shell renders it
+   as a sibling), so inside the shell they collapse to a single column – same
+   70vh height as before. */
+.report-shell .editor-split { grid-template-columns: minmax(0, 1fr); }
+.report-shell .visual-editor-layout { grid-template-columns: minmax(0, 1fr); }
+

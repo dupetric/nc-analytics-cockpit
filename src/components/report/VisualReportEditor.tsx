@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
+import type { EditorMeta } from "@/components/report/ReportEditorShell";
 import type { EditorReportDef as Def } from "@/lib/report/editor/store";
 import { TEAM_LABEL, type Team } from "@/lib/teams";
 import {
@@ -19,16 +20,26 @@ import { visualConfigFromMdx, visualConfigToMdx } from "@/lib/report/editor/buil
 const EMPTY_CONFIG: VisualChartConfig = { cubeId: "", measures: [], rowDim: [], chartType: "table" };
 
 /**
- * WG2 – Visual report editor (Superset/eazyBI-like, minimal v1).
+ * WG2 – Visual report editor (Superset/eazyBI-like, minimal v1) – the
+ * "Visuell" tab of the unified shell (WG1-A).
  *
- * A config panel (cube → measures → row-group dimension → chart type → optional
- * chart title/description) on the left and a live preview on the right. The
- * chart config is declaratively turned into the WG1 artifact
- * (`visualConfigToMdx`, exactly one allowlisted `<QueryCube … />` tag) and that
- * MDX is persisted as the *report body* through the existing `PUT`/`DELETE
- * /api/reports/[slug]` contract – no new storage format, no new API routes, no
- * chart code here (the preview renders the compiled MDX through the existing
- * QueryCube/EChart path in the `/preview/[slug]` iframe).
+ * A config panel (cube → measures → row-group dimension → chart type →
+ * optional chart title/description) on the left and a live preview on the
+ * right. The chart config is declaratively turned into the WG1 artifact
+ * (`visualConfigToMdx`, exactly one allowlisted `<QueryCube … />` tag) and
+ * that MDX is persisted as the *report body* through the existing
+ * `PUT`/`DELETE /api/reports/[slug]` contract – no new storage format, no new
+ * API routes, no chart code here (the preview renders the compiled MDX
+ * through the existing QueryCube/EChart path in the `/preview/[slug]`
+ * iframe).
+ *
+ * Shared state (WG1-A): the report-level meta, the MDX body, the
+ * live-preview flag and the preview iframe are OWNED by ReportEditorShell and
+ * flow in as props (the frozen shared editor contract). A VALID config
+ * change additionally pushes its derived MDX into the shared state
+ * (`onMdxChange(visualConfigToMdx(next))`), so the "Quelltext" tab follows
+ * the visual view live. Invalid selections (where `visualConfigError` is
+ * non-null) NEVER touch the shared MDX – the last valid draft stays.
  *
  * Two start modes, decided by the server page:
  * - `fresh` (empty-start): the report is brand-new (empty or untouched starter
@@ -43,28 +54,34 @@ const EMPTY_CONFIG: VisualChartConfig = { cubeId: "", measures: [], rowDim: [], 
  * silently for the live preview; publish/withdraw run the existing publish
  * guard server-side and surface its German 422. A control change that would
  * produce an invalid config (`visualConfigError` non-null, e.g. zero measures
- * or no cube yet) is NEVER persisted – the German error is shown inline and the
- * last valid draft stays untouched.
+ * or no cube yet) is NEVER persisted – the German error is shown inline and
+ * the last valid draft stays untouched.
  */
-export function VisualReportEditor({
-  def: initial,
-  editableTeams,
-  fresh = false,
-}: {
+export function VisualReportEditor(props: {
   def: Def;
   editableTeams: Team[];
   /** Mount the empty-start builder for a brand-new/untouched report. */
   fresh?: boolean;
+  /** Shared report-level metadata (shell-owned). */
+  meta: EditorMeta;
+  onMetaChange: (patch: Partial<EditorMeta>) => void;
+  /** Shared MDX body (shell-owned) – the last valid derived draft. */
+  mdx: string;
+  onMdxChange: (next: string) => void;
+  /** Shell-owned live-preview flag; gates the debounced silent draft save. */
+  live: boolean;
+  /** Shell-owned preview identity – reserved by the frozen shared contract. */
+  previewKey: number;
+  /** Called after a successful save; the shell bumps the preview key. */
+  onSaved: () => void;
+  /** Shell-owned preview refresh – reserved by the frozen shared contract. */
+  onRefresh: () => void;
 }) {
-  // Report-level metadata (same fields the MDX editor edits in its header).
-  const [meta, setMeta] = useState({
-    title: initial.title,
-    description: initial.description ?? "",
-    team: initial.team,
-    status: initial.status,
-  });
+  const { def: initial, editableTeams, fresh = false, meta, onMetaChange, mdx, onMdxChange, live, onSaved } = props;
+
   // UI selections. May transiently be "invalid" (no save then); the source of
-  // truth for the persisted report is the last *valid* derived draft.
+  // truth for the persisted report is the last *valid* derived draft (which
+  // the shell's shared `mdx` prop mirrors after every valid change).
   // Fresh start ⇒ empty config; otherwise restored from the stored QueryCube.
   const [config, setConfig] = useState<VisualChartConfig | null>(() =>
     fresh ? { ...EMPTY_CONFIG } : visualConfigFromMdx(initial.mdx),
@@ -75,17 +92,16 @@ export function VisualReportEditor({
   const [metadata, setMetadata] = useState<CubeMetadataResponse | null>(null);
   const [metadataError, setMetadataError] = useState<string | null>(null);
 
+  // Baseline of the last persisted state – only used for the dirty dot.
   const [saved, setSaved] = useState<SaveState>({
     title: initial.title,
     description: initial.description ?? "",
-    // If the report did not parse as a visual config the component is only
-    // mounted from the server page when it did – keep the raw body defensively.
+    // If the report did not parse as a visual config the component renders
+    // the notice instead – keep the raw body defensively.
     mdx: initial.mdx,
     team: initial.team,
     status: initial.status,
   });
-  const [live, setLive] = useState(true);
-  const [previewKey, setPreviewKey] = useState(0);
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<StatusMsg>(null);
 
@@ -98,12 +114,6 @@ export function VisualReportEditor({
   // German inline error for the current config selection, or null when valid.
   const configError = useMemo(() => (config ? visualConfigError(config) : "Keine Konfiguration geladen."), [config]);
   const valid = config !== null && configError === null;
-  // The MDX that WOULD be persisted for the current valid selection. When the
-  // selection is invalid we keep the last valid saved draft for the preview.
-  const mdx = useMemo(
-    () => (config && configError === null ? visualConfigToMdx(config) : saved.mdx),
-    [config, configError, saved.mdx],
-  );
 
   const isDraft = meta.status === "draft";
   const selectedCube = cubes?.find((c) => c.id === config?.cubeId) ?? null;
@@ -125,10 +135,14 @@ export function VisualReportEditor({
     setConfig(next);
     const err = visualConfigError(next);
     if (err) return; // never persist a broken report – keep the last valid draft
+    const derived = visualConfigToMdx(next);
+    // Keep the shared MDX (and thus the "Quelltext" tab) in lockstep with the
+    // valid visual selection. Invalid selections never reach this line.
+    onMdxChange(derived);
     const nextSave: SaveState = {
       title: meta.title,
       description: meta.description,
-      mdx: visualConfigToMdx(next),
+      mdx: derived,
       team: meta.team,
       status: meta.status,
     };
@@ -181,8 +195,9 @@ export function VisualReportEditor({
         status: data?.report?.status ?? "draft",
       };
       setSaved(nextSaved);
-      setMeta((m) => ({ ...m, status: nextSaved.status }));
-      setPreviewKey((k) => k + 1);
+      // Sync the server-confirmed status back into the shared meta.
+      onMetaChange({ status: nextSaved.status });
+      onSaved();
       if (!opts.silent) {
         setMsg({ kind: "ok", text: `${statusLabel} · ${new Date().toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" })}` });
       }
@@ -303,7 +318,7 @@ export function VisualReportEditor({
   }
 
   async function publishOrWithdraw(): Promise<void> {
-    if (!valid || mdx === null || mdx === "") return;
+    if (!valid || mdx === "") return;
     const nextStatus = isDraft ? "published" : "draft";
     await save(
       { title: meta.title, description: meta.description, mdx, team: meta.team, status: nextStatus },
@@ -355,9 +370,8 @@ export function VisualReportEditor({
             className="editor-title"
             value={meta.title}
             onChange={(e) => {
-              const next = { ...meta, title: e.target.value };
-              setMeta(next);
-              const nextSave: SaveState = { ...next, mdx, team: next.team, status: next.status };
+              onMetaChange({ title: e.target.value });
+              const nextSave: SaveState = { ...meta, title: e.target.value, mdx };
               pendingRef.current = nextSave;
               scheduleLiveSave(nextSave);
             }}
@@ -369,9 +383,8 @@ export function VisualReportEditor({
             className="editor-desc"
             value={meta.description}
             onChange={(e) => {
-              const next = { ...meta, description: e.target.value };
-              setMeta(next);
-              const nextSave: SaveState = { ...next, mdx, team: next.team, status: next.status };
+              onMetaChange({ description: e.target.value });
+              const nextSave: SaveState = { ...meta, description: e.target.value, mdx };
               pendingRef.current = nextSave;
               scheduleLiveSave(nextSave);
             }}
@@ -384,7 +397,7 @@ export function VisualReportEditor({
             value={meta.team}
             aria-label="Team"
             title="Team, für das dieser Report steht (Daten & Sichtbarkeit)"
-            onChange={(e) => setMeta({ ...meta, team: e.target.value as Team })}
+            onChange={(e) => onMetaChange({ team: e.target.value as Team })}
           >
             {editableTeams.map((t) => (
               <option key={t} value={t}>
@@ -429,18 +442,8 @@ export function VisualReportEditor({
 
       {msg && <p className={`save-note ${msg.kind}`}>{msg.text}</p>}
 
-      {/* ── Live-Vorschau-Schalter (wie im MDX-Editor) ────────────────────── */}
-      <div className="editor-toolbar">
-        <label className="live-toggle">
-          <input type="checkbox" checked={live} disabled={!isDraft} onChange={(e) => setLive(e.target.checked)} />
-          Live-Vorschau{!isDraft ? " (nur Entwürfe)" : ""}
-        </label>
-        <button className="btn small" type="button" onClick={() => setPreviewKey((k) => k + 1)}>
-          Vorschau aktualisieren
-        </button>
-      </div>
-
-      {/* ── Konfiguration links, Live-Vorschau rechts ─────────────────────── */}
+      {/* ── Konfiguration links (Live-Vorschau-Schalter + Preview sind
+           shell-eigen; die Vorschau steht rechts neben diesem Panel) ─────── */}
       <div className="visual-editor-layout">
         <div className="visual-editor-config" data-visual-editor>
           <div className="editor-pane-label">Konfiguration</div>
@@ -557,16 +560,6 @@ export function VisualReportEditor({
                 invalid state (e.g. zero measures) is shown inline. */}
             {configError && config.cubeId !== "" && <p className="visual-editor-error">{configError}</p>}
           </div>
-        </div>
-
-        <div className="editor-preview">
-          <div className="editor-pane-label">Vorschau (letzter gespeicherter Stand)</div>
-          <iframe
-            key={previewKey}
-            src={`/preview/${initial.slug}?v=${previewKey}`}
-            title="Vorschau des visuellen Reports"
-            className="editor-preview-frame"
-          />
         </div>
       </div>
     </div>
