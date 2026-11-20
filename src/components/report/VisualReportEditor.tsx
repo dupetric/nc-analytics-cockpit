@@ -27,6 +27,7 @@ import {
   visualConfigError,
 } from "@/lib/report/editor/builder/config";
 import { visualConfigFromMdx, visualConfigToMdx } from "@/lib/report/editor/builder/mdx";
+import { starterMdx } from "@/lib/report/editor/blocks";
 
 /** The empty-start chart config for a brand-new (untouched) report: no cube
  * selected, no measures, v1 chart-table default, no per-chart tile yet. It is
@@ -60,6 +61,17 @@ const zoneCollisionDetection: CollisionDetection = ({ collisionRect, droppableRe
   if (overlapping.length === 0) return [];
   return closestCenter({ ...rest, collisionRect, droppableRects, droppableContainers: overlapping });
 };
+
+/**
+ * Structural equality of two visual configs (WG3 resync no-op check).
+ * Order-sensitive: the measure order maps to the MDX projection.
+ */
+function sameVisualConfig(a: VisualChartConfig, b: VisualChartConfig): boolean {
+  if (a.cubeId !== b.cubeId || a.chartType !== b.chartType) return false;
+  if (a.title !== b.title || a.description !== b.description) return false;
+  if (a.measures.length !== b.measures.length || a.rowDim.length !== b.rowDim.length) return false;
+  return a.measures.every((k, i) => k === b.measures[i]) && a.rowDim.every((k, i) => k === b.rowDim[i]);
+}
 
 /**
  * WG2 – Visual report editor (Superset/eazyBI-like, minimal v1) – the
@@ -117,6 +129,25 @@ const zoneCollisionDetection: CollisionDetection = ({ collisionRect, droppableRe
  * produce an invalid config (`visualConfigError` non-null, e.g. zero measures
  * or no cube yet) is NEVER persisted – the German error is shown inline and
  * the last valid draft stays untouched.
+ *
+ * WG3 – round-trip resync / view primacy: the MDX source is the PRIMARY
+ * artifact. A resync effect reacts to EXTERNAL changes of the shared `mdx`
+ * prop (edits from the "Quelltext" tab) only:
+ * - incoming mdx === `visualConfigToMdx(current)` → this editor's own
+ *   visual→MDX sync, not an external edit → no-op (feedback-loop guard);
+ * - `fresh` and the body is still the starter/empty body (same predicate as
+ *   the server page) → the empty builder is preserved (no notice);
+ * - otherwise `visualConfigFromMdx(mdx)` non-null → the parsed config is
+ *   adopted (directly `setConfig`, never `updateConfig`: the resynced mdx is
+ *   the saved truth, so the local `saved` baseline is refreshed with it –
+ *   no phantom dirty dot, no redundant save) and the stale pending
+ *   visual-side save is dropped;
+ * - `visualConfigFromMdx(mdx)` null → `setConfig(null)` → the MDX view is
+ *   primary and the notice (with the same-page "Quelltext" tab hint) shows;
+ *   it lifts again as soon as the body is a single reconstructible
+ *   `<QueryCube … />` again.
+ * Mount is a no-op in all three start modes (the initial config is derived
+ * from the very same mdx, or the body is starter/empty).
  */
 export function VisualReportEditor(props: {
   def: Def;
@@ -286,6 +317,14 @@ export function VisualReportEditor(props: {
   const saveRef = useRef(save);
   saveRef.current = save;
 
+  // Latest config/meta for the WG3 resync effect, so its dependency list can
+  // stay [mdx, fresh] (react to the shared body only – meta edits must not
+  // trigger a resync, e.g. typing the title must never re-adopt a config).
+  const configRef = useRef(config);
+  configRef.current = config;
+  const metaRef = useRef(meta);
+  metaRef.current = meta;
+
   // Persist a pending (debounced) draft when the editor unmounts, consistent
   // with ReportEditor's "the draft is always saved" guarantee.
   useEffect(() => {
@@ -354,6 +393,51 @@ export function VisualReportEditor(props: {
       cancelled = true;
     };
   }, [config?.cubeId]);
+
+  // ── WG3 round-trip resync: the MDX source is the primary artifact. ────────
+  // Reacts to EXTERNAL changes of the shared `mdx` prop (edits from the
+  // "Quelltext" tab). On mount this is a no-op in all three start modes:
+  // restored ⇒ the initial config was parsed from exactly this mdx; fresh ⇒
+  // the body is still starter/empty (guarded below); hand ⇒ the initial
+  // config is null and stays null.
+  useEffect(() => {
+    const current = configRef.current;
+    // 1) Feedback-loop guard: the incoming mdx is this editor's own output
+    //    for the current config (visual edit → onMdxChange echo) → not an
+    //    external edit → no-op. Only comparable while the config is valid –
+    //    an invalid config never produced an mdx, and `visualConfigToMdx`
+    //    would throw for one (e.g. zero measures).
+    if (current !== null && visualConfigError(current) === null && mdx === visualConfigToMdx(current)) return;
+    // 2) Fresh start: while the body is still the untouched starter/empty
+    //    body the empty builder is preserved (no notice) – the same
+    //    predicate the server page uses to decide `fresh`.
+    if (fresh && (mdx.trim().length === 0 || mdx.trim() === starterMdx().trim())) return;
+    // 3) Resync from the (externally changed) shared body. The shared body
+    //    moved on, so a pending visual-side save is now stale (its mdx was
+    //    superseded by the source edit) – cancel it first so it cannot
+    //    clobber the new body when it fires or on the unmount flush.
+    if (debounceRef.current) {
+      clearTimeout(debounceRef.current);
+      debounceRef.current = null;
+    }
+    pendingRef.current = null;
+    const resynced = visualConfigFromMdx(mdx);
+    if (resynced === null) {
+      // The body is no longer a single reconstructible <QueryCube … />: the
+      // MDX view is primary, the notice render takes over.
+      if (current !== null) setConfig(null);
+      return;
+    }
+    if (current !== null && sameVisualConfig(resynced, current)) return; // no-op (see effect comment)
+    // Adopt the parsed config. Deliberately NOT via `updateConfig` (that
+    // would re-push the same mdx and re-schedule a redundant save): the
+    // resynced mdx is the saved truth (it came from the saved/just-saved
+    // source), so refresh the local `saved` baseline too – no phantom dirty
+    // dot, no auto-save loop.
+    setConfig(resynced);
+    const m = metaRef.current;
+    setSaved({ title: m.title, description: m.description, mdx, team: m.team, status: m.status });
+  }, [mdx, fresh]);
 
   function selectCube(cubeId: string): void {
     // Reset measures + row dimension: they are cube-specific. The selection
@@ -504,20 +588,22 @@ export function VisualReportEditor(props: {
     }
   }
 
-  // Defensive: the server page only mounts this editor for visual reports, but
-  // guard against a changed/failed restore anyway (never auto-save here).
+  // WG3 view primacy: the shared MDX body is the primary artifact. When it is
+  // not a single reconstructible <QueryCube … /> (initial restore failed OR
+  // the "Quelltext" tab was edited into a non-reconstructible body) the
+  // resync effect leaves the config null and this notice takes over – the
+  // "Quelltext" tab on THIS page is the editor for such reports (same-page
+  // tab hint, no cross-page navigation, no new prop). The notice lifts again
+  // as soon as the body is a single reconstructible <QueryCube … /> again.
   if (!config) {
     return (
       <div className="visual-editor">
         <div className="card visual-editor-notice">
           <h3>Dieser Report ist kein visuell erstellter Report.</h3>
           <p className="empty">
-            Der visuelle Editor kann diesen Report nicht darstellen. Wechsle in den MDX-Quelltext-Editor, um ihn zu
+            Der visuelle Editor kann diesen Report nicht darstellen. Wechsle in den Tab „Quelltext“, um den Report zu
             bearbeiten.
           </p>
-          <Link className="btn small primary" href={`/reports/editor/${initial.slug}`}>
-            Zum MDX-Quelltext-Editor
-          </Link>
         </div>
       </div>
     );
