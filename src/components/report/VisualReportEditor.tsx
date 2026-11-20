@@ -11,6 +11,7 @@ import {
   useDroppable,
   useSensor,
   useSensors,
+  type CollisionDetection,
   type DragEndEvent,
   type DragStartEvent,
 } from "@dnd-kit/core";
@@ -36,6 +37,29 @@ const EMPTY_CONFIG: VisualChartConfig = { cubeId: "", measures: [], rowDim: [], 
 /** Stable drop-zone identifiers (dnd-kit `useDroppable` ids). */
 const VALUES_ZONE_ID = "zone:values";
 const ROWS_ZONE_ID = "zone:rows";
+
+/**
+ * closestCenter alone never reports "no drop target": it always returns the
+ * nearest droppable, so dropping a chip outside every zone would still resolve
+ * to the nearest zone and the `if (!over)` removal branches in
+ * `handleDragEnd` ("Herausziehen = entfernen") would never fire.
+ * This wrapper only considers droppables the dragged chip actually overlaps;
+ * with none overlapping it returns [] (→ event.over === null).
+ */
+const zoneCollisionDetection: CollisionDetection = ({ collisionRect, droppableRects, droppableContainers, ...rest }) => {
+  const overlapping = droppableContainers.filter((container) => {
+    const rect = droppableRects.get(container.id);
+    if (!rect) return false;
+    return (
+      collisionRect.left < rect.right &&
+      collisionRect.right > rect.left &&
+      collisionRect.top < rect.bottom &&
+      collisionRect.bottom > rect.top
+    );
+  });
+  if (overlapping.length === 0) return [];
+  return closestCenter({ ...rest, collisionRect, droppableRects, droppableContainers: overlapping });
+};
 
 /**
  * WG2 – Visual report editor (Superset/eazyBI-like, minimal v1) – the
@@ -615,7 +639,7 @@ export function VisualReportEditor(props: {
             {config.cubeId && (
               <DndContext
                 sensors={sensors}
-                collisionDetection={closestCenter}
+                collisionDetection={zoneCollisionDetection}
                 onDragStart={handleDragStart}
                 onDragEnd={handleDragEnd}
                 onDragCancel={handleDragCancel}
