@@ -1,42 +1,12 @@
 import { redirect } from "next/navigation";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { NewReportButton } from "@/components/report/NewReportButton";
+import { ReportCard } from "@/components/report/ReportCard";
 import { getUser } from "@/lib/auth";
 import { canEditReportsIn } from "@/lib/roles";
-import { TEAM_LABEL } from "@/lib/teams";
-import { listReportsFor, type ReportCard } from "@/lib/report/reader";
+import { listReportsFor } from "@/lib/report/reader";
 
 export const dynamic = "force-dynamic";
-
-function EditableMark({ editable }: { editable: boolean }) {
-  if (!editable) return null;
-  return (
-    <span className="report-edit-badge" title="Diesen Report im Editor öffnen">
-      ✎
-    </span>
-  );
-}
-
-function ReportCardView({ report }: { report: ReportCard }) {
-  const href = report.status === "draft" ? `/reports/editor/${report.slug}` : `/reports/${report.slug}`;
-  const badge = report.status === "draft" ? <span className="badge draft">Entwurf</span> : null;
-  const owner = report.ownerName ? <span className="owner">· {report.ownerName}</span> : null;
-  return (
-    <a className="report-card" href={href}>
-      <span className="team">
-        {!report.editable ? null : <EditableMark editable />}
-        {TEAM_LABEL[report.team]}
-        {badge}
-      </span>
-      <h3>{report.title}</h3>
-      {report.description && <p>{report.description}</p>}
-      <span className="meta">
-        {report.source === "editor" ? "Editor-Report" : "VCS-Report"}
-        {owner}
-      </span>
-    </a>
-  );
-}
 
 export default async function ReportsPage() {
   const user = await getUser();
@@ -67,7 +37,7 @@ export default async function ReportsPage() {
           <h2>Entwürfe</h2>
           <div className="report-grid">
             {drafts.map((report) => (
-              <ReportCardView key={`d-${report.slug}`} report={report} />
+              <ReportCard key={`d-${report.slug}`} report={report} />
             ))}
           </div>
         </section>
@@ -79,7 +49,7 @@ export default async function ReportsPage() {
             {drafts.length > 0 && <h2>Veröffentlicht</h2>}
             <div className="report-grid">
               {published.map((report) => (
-                <ReportCardView key={`p-${report.slug}`} report={report} />
+                <ReportCard key={`p-${report.slug}`} report={report} />
               ))}
             </div>
           </>

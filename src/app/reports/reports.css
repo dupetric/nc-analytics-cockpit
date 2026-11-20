@@ -669,3 +669,94 @@
   box-shadow: var(--shadow);
 }
 
+/* --- Report card actions (management surface on /reports) ----------------
+ * Appended section for the card-level actions on the /reports list
+ * (Umbenennen, Löschen with two-step German confirmation, Veröffentlichen /
+ * Zurückziehen). Only NEW rules below – no existing selector was modified.
+ * The card itself keeps the existing `.report-card` class rules from above
+ * (class selector, so the `<div>` card picks them up); everything new here is
+ * prefixed `.report-card-actions-…` / `.report-card-rename-…`. Desktop-only,
+ * like the rest of the list page. */
+
+.report-card-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px;
+  margin-top: 10px;
+}
+
+.report-card-actions-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  background: transparent;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 4px 9px;
+  color: var(--ink-2);
+  font-size: 12.5px;
+  font-weight: 600;
+  line-height: 1.3;
+  cursor: pointer;
+  transition: border-color var(--fast) var(--ease), color var(--fast) var(--ease), background var(--fast) var(--ease);
+}
+.report-card-actions-btn:hover { border-color: var(--border-strong); color: var(--ink); background: var(--surface-2); }
+.report-card-actions-btn:focus-visible { outline: 2px solid var(--link); outline-offset: 1px; }
+.report-card-actions-btn:disabled { opacity: 0.55; cursor: not-allowed; }
+
+/* Destructive trigger (✕): danger tint on hover. */
+.report-card-actions-destructive:hover {
+  border-color: var(--bad);
+  color: var(--bad);
+  background: var(--bad-soft, var(--surface-2));
+}
+
+/* Solid destructive button ("Ja, löschen"), follows the `.btn.danger` idiom. */
+.report-card-actions-solid {
+  background: var(--bad);
+  border-color: var(--bad);
+  color: #2b1120;
+  font-weight: 700;
+}
+.report-card-actions-solid:hover { background: var(--bad); border-color: var(--bad); color: #2b1120; filter: brightness(0.95); }
+.report-card-actions-solid:focus-visible { outline: 2px solid var(--bad); outline-offset: 1px; }
+
+/* Rename mode: the card title becomes an input inside the <h3>. */
+.report-card-rename-input {
+  width: 100%;
+  max-width: 100%;
+  background: transparent;
+  border: 0;
+  border-bottom: 1px solid var(--link);
+  border-radius: 0;
+  padding: 2px 0;
+  color: var(--heading);
+  font-size: 16px;
+  font-weight: 700;
+  outline: none;
+}
+
+/* Two-step delete confirmation (replaces the action bar while active). */
+.report-card-actions-confirm {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 10px;
+  padding: 10px 12px;
+  border: 1px solid var(--bad);
+  border-radius: 10px;
+  background: var(--bad-soft, var(--surface-2));
+}
+.report-card-actions-confirm-text { color: var(--heading); font-size: 13px; font-weight: 600; }
+.report-card-actions-confirm-buttons { display: flex; justify-content: flex-end; gap: 6px; }
+
+/* Error surface (role="alert"), shown below the action bar. */
+.report-card-actions-error {
+  display: block;
+  margin-top: 8px;
+  color: var(--bad);
+  font-size: 12.5px;
+  line-height: 1.4;
+}
+
