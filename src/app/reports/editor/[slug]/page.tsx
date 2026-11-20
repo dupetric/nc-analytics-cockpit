@@ -27,6 +27,9 @@ export default async function EditorPage({ params }: { params: Promise<{ slug: s
           <small>{TEAM_LABEL[def.team]}</small>
         </h1>
         <div className="filters">
+          <Link className="btn small" href={`/reports/editor/${slug}/visual`}>
+            Visuell
+          </Link>
           <Link className="btn small" href="/reports">
             Zurück zu Reports
           </Link>
