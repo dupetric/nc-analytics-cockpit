@@ -127,6 +127,28 @@ async function main(): Promise<void> {
     }
   }
 
+  // Geschlossene Grammatik: alles außerhalb des MDX-Subsets muss der Parser
+  // abweisen – führender Text vor SELECT, nachlaufender Text, Stray-Tokens
+  // zwischen Achse und FROM, WHERE vor FROM, doppelte Achsen.
+  const grammarBreaks: Array<[string, string]> = [
+    ["führender Text vor SELECT", `garbage SELECT {Measures.offene} ON COLUMNS FROM [tickets]`],
+    ["nachlaufender Text nach FROM/WHERE", `SELECT {Measures.offene} ON COLUMNS FROM [tickets] OHNE WHERE`],
+    ["Stray-Token zwischen Achse und FROM", `SELECT {Measures.offene} ON COLUMNS ZEBRA FROM [tickets]`],
+    ["Stray-Token nach ON ROWS", `SELECT {Measures.offene} ON COLUMNS, {[Alter].Members} ON ROWS DELETE * FROM [tickets]`],
+    ["WHERE vor FROM", `SELECT {Measures.offene} ON COLUMNS WHERE [Queue].[x] FROM [tickets]`],
+    ["doppelte ON COLUMNS-Achse", `SELECT {Measures.offene} ON COLUMNS, {Measures.geschlossen} ON COLUMNS FROM [eingang]`],
+  ];
+  for (const [label, q] of grammarBreaks) {
+    try {
+      parseMdx(q);
+      console.error(`FEHLER: Grammatik-Regression (${label}) wurde NICHT abgewiesen: ${q}`);
+      process.exitCode = 1;
+    } catch (e) {
+      if (e instanceof MdxQueryError) console.log(`Closed-Grammar ok – abgewiesen (${label}): ${e.message}`);
+      else throw e;
+    }
+  }
+
   // Publish-guard helper: valid queries pass, invalid ones get a German error.
   const guardOk =
     validateCubeQuery("tickets", cases.tickets) === null &&
