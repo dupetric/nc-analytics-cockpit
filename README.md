@@ -1,4 +1,4 @@
-# netcup Analytics Cockpit
+# Analytics Cockpit
 
 Analytics for the team leads of netcup customer support (Team Basic and Team Technical). It shows daily KPIs, a list of things that need attention, ticket flow with a forecast, and team performance. It also has a question field ("Frag das Cockpit") that answers in German, using live TiDi data.
 
