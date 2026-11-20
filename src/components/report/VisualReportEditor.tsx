@@ -2,6 +2,20 @@
 
 import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
+import {
+  DndContext,
+  DragOverlay,
+  MouseSensor,
+  closestCenter,
+  useDraggable,
+  useDroppable,
+  useSensor,
+  useSensors,
+  type DragEndEvent,
+  type DragStartEvent,
+} from "@dnd-kit/core";
+import { SortableContext, arrayMove, rectSortingStrategy, useSortable } from "@dnd-kit/sortable";
+import { CSS } from "@dnd-kit/utilities";
 import type { EditorMeta } from "@/components/report/ReportEditorShell";
 import type { EditorReportDef as Def } from "@/lib/report/editor/store";
 import { TEAM_LABEL, type Team } from "@/lib/teams";
@@ -19,13 +33,36 @@ import { visualConfigFromMdx, visualConfigToMdx } from "@/lib/report/editor/buil
  * disabled until the user picks a cube and at least one measure. */
 const EMPTY_CONFIG: VisualChartConfig = { cubeId: "", measures: [], rowDim: [], chartType: "table" };
 
+/** Stable drop-zone identifiers (dnd-kit `useDroppable` ids). */
+const VALUES_ZONE_ID = "zone:values";
+const ROWS_ZONE_ID = "zone:rows";
+
 /**
  * WG2 – Visual report editor (Superset/eazyBI-like, minimal v1) – the
  * "Visuell" tab of the unified shell (WG1-A).
  *
- * A config panel (cube → measures → row-group dimension → chart type →
- * optional chart title/description) on the left and a live preview on the
- * right. The chart config is declaratively turned into the WG1 artifact
+ * A config panel on the left and a live preview on the right (shell-owned).
+ * The config panel holds the cube select, a DnD field panel (the chosen
+ * cube's "Dimensionen" + "Measures") with the two drop zones "Werte"
+ * (ordered measures) and "Zeilen" (v1: at most one row dimension), the chart
+ * type (Tabelle/Balken/Linie) and the optional chart title/description.
+ *
+ * DnD semantics (eazyBI/Superset-style): dropping a field chip into a zone
+ * adds/sets it; dragging a zone chip OUT of the zone (drop outside) removes
+ * it; dragging inside "Werte" reorders the measures (the order maps to the
+ * MDX projection). Every drop/remove/reorder routes through `updateConfig`
+ * (the frozen validate → derive MDX → `onMdxChange` → debounced silent-save
+ * pipeline) – the DnD handlers never touch config + MDX separately.
+ *
+ * DnD scope (binding for WG3): the `DndContext` wraps EXACTLY the
+ * field-panel + drop-zones subtree (the `.visual-editor-dnd` block) – not
+ * the shell, not the editor head, not the cube select, not the chart-type
+ * control, not the title/description inputs. `MouseSensor` with a 5 px
+ * activation distance, so plain clicks (e.g. in inputs) never start a drag;
+ * while the shell shows the "Quelltext" tab this whole subtree is
+ * `display:none` and therefore inert.
+ *
+ * The chart config is declaratively turned into the WG1 artifact
  * (`visualConfigToMdx`, exactly one allowlisted `<QueryCube … />` tag) and
  * that MDX is persisted as the *report body* through the existing
  * `PUT`/`DELETE /api/reports/[slug]` contract – no new storage format, no new
@@ -105,8 +142,19 @@ export function VisualReportEditor(props: {
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<StatusMsg>(null);
 
+  // DnD: the chip currently being dragged (rendered in the DragOverlay) and
+  // the transient German hint shown when a second, different row dimension
+  // is rejected (v1: at most one).
+  const [activeDrag, setActiveDrag] = useState<ActiveDrag | null>(null);
+  const [rowDropHint, setRowDropHint] = useState<string | null>(null);
+
   const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const pendingRef = useRef<SaveState | null>(null);
+  const rowHintTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  // Mouse only, with a 5 px activation distance so plain clicks (inputs,
+  // selects, the chart-type buttons) never start a drag.
+  const sensors = useSensors(useSensor(MouseSensor, { activationConstraint: { distance: 5 } }));
 
   // The visual-mode German labels for the three chart types (segmented control).
   const CHART_TYPE_LABEL: Record<ChartType, string> = { table: "Tabelle", bar: "Balken", line: "Linie" };
@@ -219,6 +267,7 @@ export function VisualReportEditor(props: {
   useEffect(() => {
     return () => {
       if (debounceRef.current) clearTimeout(debounceRef.current);
+      if (rowHintTimer.current) clearTimeout(rowHintTimer.current);
       const pending = pendingRef.current;
       pendingRef.current = null;
       if (pending) {
@@ -290,16 +339,105 @@ export function VisualReportEditor(props: {
     updateConfig({ ...config, cubeId, measures: [], rowDim: [] });
   }
 
-  function toggleMeasure(key: string): void {
-    if (!config) return;
-    const has = config.measures.includes(key);
-    const measures = has ? config.measures.filter((m) => m !== key) : [...config.measures, key];
-    updateConfig({ ...config, measures });
+  // ── DnD (eazyBI/Superset-style) ────────────────────────────────────────────
+  // Drop zones: "Werte" (ordered measures) + "Zeilen" (v1: at most one row
+  // dimension). The drag data carries the field's kind, key, label and origin
+  // ("panel" = field panel chip, "values"/"rows" = zone chip).
+
+  function showRowHint(message: string): void {
+    setRowDropHint(message);
+    if (rowHintTimer.current) clearTimeout(rowHintTimer.current);
+    rowHintTimer.current = setTimeout(() => {
+      rowHintTimer.current = null;
+      setRowDropHint(null);
+    }, 4000);
   }
 
-  function selectRowDim(dim: string): void {
-    if (!config) return;
-    updateConfig({ ...config, rowDim: dim ? [dim] : [] });
+  function handleDragStart(event: DragStartEvent): void {
+    const data = event.active.data.current as DragItemData | undefined;
+    if (!data) return;
+    setRowDropHint(null);
+    setActiveDrag({ kind: data.kind, label: data.label, calculated: data.calculated });
+  }
+
+  function handleDragCancel(): void {
+    setActiveDrag(null);
+  }
+
+  function handleDragEnd(event: DragEndEvent): void {
+    const data = event.active.data.current as DragItemData | undefined;
+    setActiveDrag(null);
+    if (!data || !config) return;
+    const over = event.over;
+
+    if (data.kind === "measure") {
+      if (data.from === "values") {
+        if (!over) {
+          // Dragged out of the zone = remove the measure.
+          updateConfig({ ...config, measures: config.measures.filter((key) => key !== data.key) });
+          return;
+        }
+        if (over.id === VALUES_ZONE_ID) return; // dropped onto the zone background: order unchanged
+        const overData = over.data.current as DragItemData | undefined;
+        if (overData && overData.kind === "measure" && overData.from === "values") {
+          // Reorder inside "Werte" – the order maps to the MDX projection.
+          const oldIndex = config.measures.indexOf(data.key);
+          const newIndex = config.measures.indexOf(overData.key);
+          if (oldIndex !== -1 && newIndex !== -1 && oldIndex !== newIndex) {
+            updateConfig({ ...config, measures: arrayMove(config.measures, oldIndex, newIndex) });
+          }
+        }
+        return;
+      }
+      // Measure chip from the field panel: add to "Werte" (no duplicates);
+      // dropping on a zone chip inserts it at that chip's position.
+      if (!over) return; // dropped outside any zone: nothing to do
+      if (over.id === VALUES_ZONE_ID) {
+        addMeasure(data.key);
+        return;
+      }
+      const overData = over.data.current as DragItemData | undefined;
+      if (overData && overData.kind === "measure" && overData.from === "values") {
+        insertMeasureBefore(data.key, overData.key);
+      }
+      return;
+    }
+
+    // Dimension
+    if (data.from === "rows") {
+      if (!over) {
+        // Dragged out of the zone = remove the row dimension.
+        updateConfig({ ...config, rowDim: [] });
+      }
+      return; // v1 has at most one row dimension → nothing to reorder
+    }
+    // Dimension chip from the field panel: only "Zeilen" accepts it.
+    if (!over) return;
+    const overData = over.data.current as DragItemData | undefined;
+    const overRowsZone = over.id === ROWS_ZONE_ID || (overData !== undefined && overData.kind === "dimension" && overData.from === "rows");
+    if (!overRowsZone) return; // a dimension dropped elsewhere is a no-op
+    if (config.rowDim.includes(data.key)) return; // already set
+    if (config.rowDim.length >= 1) {
+      // v1: at most one row dimension – a second, DIFFERENT dimension is
+      // rejected (same German message as `visualConfigError`).
+      showRowHint("Höchstens eine Zeilendimension wird unterstützt.");
+      return;
+    }
+    updateConfig({ ...config, rowDim: [data.key] });
+  }
+
+  function addMeasure(key: string): void {
+    if (!config || config.measures.includes(key)) return; // no duplicates
+    updateConfig({ ...config, measures: [...config.measures, key] });
+  }
+
+  function insertMeasureBefore(key: string, beforeKey: string): void {
+    if (!config || config.measures.includes(key)) return; // no duplicates
+    const index = config.measures.indexOf(beforeKey);
+    if (index === -1) return;
+    const measures = [...config.measures];
+    measures.splice(index, 0, key);
+    updateConfig({ ...config, measures });
   }
 
   function setChartType(chartType: ChartType): void {
@@ -471,46 +609,79 @@ export function VisualReportEditor(props: {
               )}
             </div>
 
+            {/* DnD field panel + drop zones. The DndContext wraps EXACTLY
+                this subtree (WG3 binding): nothing outside it is
+                draggable/droppable. */}
             {config.cubeId && (
-              <>
-                <div className="visual-editor-field">
-                  <span className="visual-editor-field-label">Measures</span>
-                  {metadataError ? (
-                    <p className="visual-editor-error">{metadataError}</p>
-                  ) : metadata === null ? (
-                    <p className="visual-editor-hint">Metadaten werden geladen …</p>
-                  ) : (
-                    <div className="visual-editor-measures">
-                      {metadata.measures.map((m) => (
-                        <label key={m.key}>
-                          <input
-                            type="checkbox"
-                            checked={config.measures.includes(m.key)}
-                            onChange={() => toggleMeasure(m.key)}
-                          />
-                          <span>
-                            {m.label}
-                            {m.calculated ? <span className="visual-editor-hint"> (berechnet)</span> : null}
-                          </span>
-                        </label>
-                      ))}
-                    </div>
-                  )}
-                </div>
+              <DndContext
+                sensors={sensors}
+                collisionDetection={closestCenter}
+                onDragStart={handleDragStart}
+                onDragEnd={handleDragEnd}
+                onDragCancel={handleDragCancel}
+              >
+                <div className="visual-editor-dnd">
+                  {/* Feld-Panel: Dimensionen + Measures des gewählten Cubes. */}
+                  <div className="visual-editor-dnd-panel">
+                    {metadataError ? (
+                      <p className="visual-editor-error">{metadataError}</p>
+                    ) : (
+                      <>
+                        <div className="visual-editor-field">
+                          <span className="visual-editor-field-label">Dimensionen</span>
+                          {metadata === null ? (
+                            <p className="visual-editor-hint">Metadaten werden geladen …</p>
+                          ) : metadata.dimensions.length === 0 ? (
+                            <p className="visual-editor-hint">Keine Dimensionen für diesen Cube.</p>
+                          ) : (
+                            <div className="visual-editor-dnd-chips">
+                              {metadata.dimensions.map((d) => (
+                                <PanelFieldChip key={d.key} kind="dimension" fieldKey={d.key} label={d.label} />
+                              ))}
+                            </div>
+                          )}
+                        </div>
+                        <div className="visual-editor-field">
+                          <span className="visual-editor-field-label">Measures</span>
+                          {metadata === null ? (
+                            <p className="visual-editor-hint">Metadaten werden geladen …</p>
+                          ) : metadata.measures.length === 0 ? (
+                            <p className="visual-editor-hint">Keine Measures für diesen Cube.</p>
+                          ) : (
+                            <div className="visual-editor-dnd-chips">
+                              {metadata.measures.map((m) => (
+                                <PanelFieldChip key={m.key} kind="measure" fieldKey={m.key} label={m.label} calculated={!!m.calculated} />
+                              ))}
+                            </div>
+                          )}
+                        </div>
+                      </>
+                    )}
+                  </div>
 
-                <div className="visual-editor-field">
-                  <label htmlFor="ve-rowdim">Zeilengruppe</label>
-                  <select id="ve-rowdim" className="visual-editor-select" value={config.rowDim[0] ?? ""} onChange={(e) => selectRowDim(e.target.value)}>
-                    <option value="">keine Zeilengruppe (Gesamt)</option>
-                    {(metadata?.dimensions ?? []).map((d) => (
-                      <option key={d.key} value={d.key}>
-                        {d.label}
-                      </option>
-                    ))}
-                  </select>
-                  <p className="visual-editor-hint">Eine Zeilendimension (v1); ohne ergibt sich eine Gesamt-Zeile.</p>
+                  {/* Drop-Zonen: „Werte“ (geordnete Measures) + „Zeilen“ (v1: max. 1 Dimension). */}
+                  <div className="visual-editor-dnd-zones">
+                    <div className="visual-editor-field">
+                      <span className="visual-editor-field-label">Werte</span>
+                      <ValuesDropZone config={config} metadata={metadata} />
+                    </div>
+                    <div className="visual-editor-field">
+                      <span className="visual-editor-field-label">Zeilen</span>
+                      <RowsDropZone config={config} metadata={metadata} />
+                      {rowDropHint && <p className="visual-editor-error">{rowDropHint}</p>}
+                      <p className="visual-editor-hint">Eine Zeilendimension (v1); ohne ergibt sich eine Gesamt-Zeile.</p>
+                    </div>
+                  </div>
                 </div>
-              </>
+                <DragOverlay dropAnimation={null}>
+                  {activeDrag ? (
+                    <span className="visual-editor-dnd-chip visual-editor-dnd-chip-overlay">
+                      {activeDrag.label}
+                      {activeDrag.calculated ? <span className="visual-editor-dnd-chip-note"> (berechnet)</span> : null}
+                    </span>
+                  ) : null}
+                </DragOverlay>
+              </DndContext>
             )}
 
             <div className="visual-editor-field">
@@ -593,3 +764,153 @@ type CubeMetadataResponse = {
   dimensions: CubeDimensionInfo[];
   measures: CubeMeasureInfo[];
 };
+
+/** Drag payload carried in dnd-kit `data.current` of every draggable chip. */
+type DragItemData = {
+  kind: "dimension" | "measure";
+  /** The cube's field key (declared on the cube; base or calculated). */
+  key: string;
+  /** Display label (the cube's German label; falls back to the key). */
+  label: string;
+  /** True for calculated measures (rendered as " (berechnet)"). */
+  calculated: boolean;
+  /** Origin: the field panel chip or one of the two drop zones. */
+  from: "panel" | "values" | "rows";
+};
+
+/** Minimal drag description for the DragOverlay chip. */
+type ActiveDrag = {
+  kind: "dimension" | "measure";
+  label: string;
+  calculated: boolean;
+};
+
+/**
+ * Draggable chip in the field panel (Dimensionen / Measures sections).
+ * Rendered inside the DndContext; dropping it into "Werte"/"Zeilen" adds the
+ * field (handled in `handleDragEnd`).
+ */
+function PanelFieldChip({ kind, fieldKey, label, calculated = false }: { kind: "dimension" | "measure"; fieldKey: string; label: string; calculated?: boolean }) {
+  const { attributes, listeners, setNodeRef, isDragging } = useDraggable({
+    id: `panel:${kind}:${fieldKey}`,
+    data: { kind, key: fieldKey, label, calculated, from: "panel" } satisfies DragItemData,
+  });
+  return (
+    <span
+      ref={setNodeRef}
+      {...attributes}
+      {...listeners}
+      className={
+        `visual-editor-dnd-chip visual-editor-dnd-panel-chip ${kind === "dimension" ? "dimension" : "measure"}` +
+        (isDragging ? " dragging" : "")
+      }
+      title={kind === "dimension" ? "Nach „Zeilen“ ziehen" : "Nach „Werte“ ziehen"}
+    >
+      {label}
+      {calculated ? <span className="visual-editor-dnd-chip-note"> (berechnet)</span> : null}
+    </span>
+  );
+}
+
+/**
+ * Sortable chip inside a drop zone (values: reorderable measures; rows: the
+ * single row dimension). Dragging it out of the zone (drop outside) removes
+ * it from the config.
+ */
+function ZoneChip({
+  id,
+  kind,
+  fieldKey,
+  from,
+  label,
+  calculated,
+}: {
+  id: string;
+  kind: "dimension" | "measure";
+  fieldKey: string;
+  from: "values" | "rows";
+  label: string;
+  calculated: boolean;
+}) {
+  const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({
+    id,
+    data: { kind, key: fieldKey, label, calculated, from } satisfies DragItemData,
+  });
+  return (
+    <span
+      ref={setNodeRef}
+      style={{ transform: CSS.Transform.toString(transform), transition }}
+      {...attributes}
+      {...listeners}
+      className={
+        `visual-editor-dnd-chip visual-editor-dnd-zone-chip ${kind === "dimension" ? "dimension" : "measure"}` +
+        (isDragging ? " dragging" : "")
+      }
+      title="Herausziehen = entfernen"
+    >
+      {label}
+      {calculated ? <span className="visual-editor-dnd-chip-note"> (berechnet)</span> : null}
+    </span>
+  );
+}
+
+/**
+ * "Werte" drop zone: droppable container for measure chips + sortable list of
+ * the ordered `config.measures`. Empty state: „Feld hierher ziehen …".
+ */
+function ValuesDropZone({ config, metadata }: { config: VisualChartConfig; metadata: CubeMetadataResponse | null }) {
+  const { setNodeRef, isOver } = useDroppable({ id: VALUES_ZONE_ID, data: { zone: "values" } });
+  return (
+    <div ref={setNodeRef} className={isOver ? "visual-editor-dnd-zone active" : "visual-editor-dnd-zone"} aria-label="Werte">
+      <SortableContext items={config.measures.map((key) => `value:${key}`)} strategy={rectSortingStrategy}>
+        {config.measures.length === 0 ? (
+          <p className="visual-editor-dnd-zone-empty">Feld hierher ziehen …</p>
+        ) : (
+          config.measures.map((key) => {
+            const info = metadata?.measures.find((m) => m.key === key);
+            return (
+              <ZoneChip
+                key={key}
+                id={`value:${key}`}
+                kind="measure"
+                fieldKey={key}
+                from="values"
+                label={info?.label ?? key}
+                calculated={!!info?.calculated}
+              />
+            );
+          })
+        )}
+      </SortableContext>
+    </div>
+  );
+}
+
+/**
+ * "Zeilen" drop zone (v1: at most one row dimension). Dropping a dimension
+ * sets/replaces `config.rowDim` (a second, different dimension is rejected by
+ * the parent with the v1 German hint); dragging the chip out removes it.
+ */
+function RowsDropZone({ config, metadata }: { config: VisualChartConfig; metadata: CubeMetadataResponse | null }) {
+  const { setNodeRef, isOver } = useDroppable({ id: ROWS_ZONE_ID, data: { zone: "rows" } });
+  const rowKey = config.rowDim[0] ?? null;
+  const rowInfo = rowKey ? metadata?.dimensions.find((d) => d.key === rowKey) : undefined;
+  return (
+    <div ref={setNodeRef} className={isOver ? "visual-editor-dnd-zone active" : "visual-editor-dnd-zone"} aria-label="Zeilen">
+      <SortableContext items={rowKey ? [`row:${rowKey}`] : []} strategy={rectSortingStrategy}>
+        {rowKey ? (
+          <ZoneChip
+            id={`row:${rowKey}`}
+            kind="dimension"
+            fieldKey={rowKey}
+            from="rows"
+            label={rowInfo?.label ?? rowKey}
+            calculated={false}
+          />
+        ) : (
+          <p className="visual-editor-dnd-zone-empty">Feld hierher ziehen …</p>
+        )}
+      </SortableContext>
+    </div>
+  );
+}

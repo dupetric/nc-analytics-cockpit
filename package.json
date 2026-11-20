@@ -26,6 +26,9 @@
     "node": ">=20.9"
   },
   "dependencies": {
+    "@dnd-kit/core": "^6.3.1",
+    "@dnd-kit/sortable": "^10.0.0",
+    "@dnd-kit/utilities": "^3.2.2",
     "@modelcontextprotocol/sdk": "^1.12.1",
     "bcryptjs": "^3.0.3",
     "echarts": "^6.1.0",

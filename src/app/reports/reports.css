@@ -572,3 +572,100 @@
 .report-shell .editor-split { grid-template-columns: minmax(0, 1fr); }
 .report-shell .visual-editor-layout { grid-template-columns: minmax(0, 1fr); }
 
+/* --- WG2: DnD field panel + drop zones (eazyBI/Superset-style) --------------
+ * Appended section for the visual editor's drag & drop (VisualReportEditor,
+ * the .visual-editor-dnd subtree): the field panel's draggable Dimensionen /
+ * Measures chips, the two drop zones "Werte" / "Zeilen" (dashed outline with
+ * drag-over highlight) and the drag overlay chip. Only NEW rules below – no
+ * existing selector was modified. New classes are prefixed .visual-editor-dnd-… */
+
+.visual-editor-dnd {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.visual-editor-dnd-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+/* Field panel chip rows (draggable Dimensionen / Measures chips). */
+.visual-editor-dnd-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 6px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--bg);
+}
+
+/* Chip – field panel, drop zones and drag overlay (dimension vs. measure
+   variants; "dragging" marks the source slot under the drag overlay). */
+.visual-editor-dnd-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  max-width: 100%;
+  padding: 4px 10px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--bg);
+  color: var(--ink);
+  font-size: 13px;
+  line-height: 1.3;
+  cursor: grab;
+  user-select: none;
+  touch-action: none;
+  transition: border-color var(--fast) var(--ease), background var(--fast) var(--ease);
+}
+.visual-editor-dnd-chip:hover { border-color: var(--link); }
+.visual-editor-dnd-chip:active { cursor: grabbing; }
+.visual-editor-dnd-chip:focus-visible { outline: 2px solid var(--link); outline-offset: 1px; }
+.visual-editor-dnd-chip.dimension { background: var(--surface-2); }
+.visual-editor-dnd-chip.measure { border-color: var(--accent); }
+.visual-editor-dnd-chip-note { color: var(--ink-3); font-size: 12px; }
+.visual-editor-dnd-chip.dragging { opacity: 0.35; }
+
+/* Drop zones "Werte" / "Zeilen" side by side (dashed outline, drag-over
+   highlight via .active, set from dnd-kit useDroppable `isOver`). */
+.visual-editor-dnd-zones {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+.visual-editor-dnd-zone {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  align-content: flex-start;
+  gap: 6px;
+  min-height: 58px;
+  padding: 6px;
+  border: 1px dashed var(--line);
+  border-radius: 10px;
+  background: var(--bg);
+  transition: border-color var(--fast) var(--ease), background var(--fast) var(--ease);
+}
+.visual-editor-dnd-zone.active {
+  border-color: var(--link);
+  background: var(--surface-2);
+}
+.visual-editor-dnd-zone-empty {
+  margin: auto;
+  width: 100%;
+  color: var(--ink-3);
+  font-size: 12.5px;
+  text-align: center;
+}
+
+/* Drag overlay chip (follows the cursor while a drag is active). */
+.visual-editor-dnd-chip-overlay {
+  cursor: grabbing;
+  border-color: var(--link);
+  background: var(--panel);
+  box-shadow: var(--shadow);
+}
+
