@@ -7,6 +7,7 @@ import { ReportDataProvider } from "@/lib/report/mdx/context";
 import { loadEditorReport } from "@/lib/report/reader";
 import { loadSnapshot } from "@/lib/report/store";
 import { renderReportError } from "@/lib/report/editor/validate";
+import { loadSourceFactsForReport } from "@/lib/cube/source-facts";
 
 export const dynamic = "force-dynamic";
 
@@ -37,6 +38,7 @@ export default async function ReportPreviewPage({ params }: { params: Promise<{ 
   }
 
   const snapshot = await loadSnapshot(def.team);
+  const sourceFacts = await loadSourceFactsForReport(def.mdx);
   const { content } = await compileMDX({
     source: def.mdx,
     components: mdReportComponents,
@@ -44,7 +46,7 @@ export default async function ReportPreviewPage({ params }: { params: Promise<{ 
 
   return (
     <div className="mdx preview">
-      <ReportDataProvider team={def.team} snapshot={snapshot}>
+      <ReportDataProvider team={def.team} snapshot={snapshot} sourceFacts={sourceFacts}>
         {content}
       </ReportDataProvider>
     </div>

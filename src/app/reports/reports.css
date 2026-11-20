@@ -107,6 +107,21 @@
 .mdx .card { margin-top: 14px; }
 .mdx .kpis { margin-top: 14px; margin-bottom: 14px; }
 
+.cube-chart { margin-bottom: 4px; }
+.cube-chart .echart { width: 100%; }
+.cube-query {
+  display: block;
+  margin-top: 10px;
+  white-space: pre-wrap;
+  word-break: break-word;
+  background: var(--surface-2);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 8px 12px;
+  font-size: 12px;
+  color: var(--ink-2);
+}
+
 /* --- Callout -------------------------------------------------------------- */
 
 .callout {

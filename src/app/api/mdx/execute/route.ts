@@ -4,6 +4,7 @@ import { getUser } from "@/lib/auth";
 import { isTeam, type Team } from "@/lib/teams";
 import { loadSnapshot } from "@/lib/report/store";
 import { runCubeQuery, validateCubeQuery } from "@/lib/cube/run";
+import { loadSourceFactsForCube } from "@/lib/cube/source-facts";
 
 export const runtime = "nodejs";
 
@@ -57,7 +58,8 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: "Kein Datenstand für dieses Team vorhanden." }, { status: 404 });
   }
 
-  const run = runCubeQuery(cube, query, snapshot);
+  const sourceFacts = await loadSourceFactsForCube(cube);
+  const run = runCubeQuery(cube, query, snapshot, sourceFacts);
   if (!run.ok) {
     return NextResponse.json({ error: run.error }, { status: 400 });
   }

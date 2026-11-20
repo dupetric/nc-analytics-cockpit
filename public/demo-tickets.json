@@ -1,0 +1,11 @@
+{
+  "rows": [
+    { "queue": "Support", "alter": "unter24h", "offene": 3 },
+    { "queue": "Support", "alter": "24-48h", "offene": 1 },
+    { "queue": "Support", "alter": "ueber48h", "offene": 2 },
+    { "queue": "Vertrieb", "alter": "unter24h", "offene": 1 },
+    { "queue": "Vertrieb", "alter": "ueber48h", "offene": 4 },
+    { "queue": "Billing", "alter": "unter24h", "offene": 5 },
+    { "queue": "Billing", "alter": "24-48h", "offene": 2 }
+  ]
+}

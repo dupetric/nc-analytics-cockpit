@@ -422,25 +422,116 @@
       "none": "Keine Datenquellen vorhanden.",
       "addTitle": "Neue Datenquelle",
       "editTitle": "Datenquelle bearbeiten",
+      "allTitle": "Alle Datenquellen",
+      "type": "Typ",
+      "settingsCol": "Einstellungen",
       "col": {
         "key": "Key",
         "name": "Name",
         "kind": "Typ",
         "status": "Aktiv"
       },
-      "label": {
-        "key": "Key",
-        "name": "Name",
-        "kind": "Typ",
-        "config": "Konfiguration (JSON)"
-      },
-      "edit": "Bearbeiten",
       "create": "Anlegen",
-      "extra": "& Konfiguration",
+      "rename": "Umbenennen",
       "saved": "Datenquelle gespeichert.",
       "confirmDelete": "Datenquelle {name} wirklich löschen?",
-      "hint": "TiDi ist nur eine mögliche Quelle – hier lassen sich weitere ergänzen. Das Einsammeln und tiefere Konfigurieren je Quelle folgt später (Sammler).",
-      "allTitle": "Alle Datenquellen"
+      "hint": "TiDi ist nur eine mögliche Quelle – hier lassen sich weitere ergänzen. Klick auf das Symbol öffnet die Einstellungen.",
+      "types": {
+        "tidi": "TiDi",
+        "api": "API",
+        "mcp": "MCP",
+        "jira": "Jira",
+        "excel": "Excel",
+        "csv": "CSV"
+      },
+      "dialog": {
+        "title": "Einstellungen: {name}",
+        "save": "Speichern",
+        "back": "Zurück",
+        "next": "Weiter",
+        "close": "Schließen",
+        "step1": "1 · Verbindungseinstellungen",
+        "step2": "2 · Zusätzliches JavaScript",
+        "step3": "3 · Data Mapping"
+      },
+      "conn": {
+        "baseUrl": "URL / Server",
+        "token": "Token / API-Key",
+        "username": "Benutzer",
+        "password": "Passwort"
+      },
+      "script": {
+        "label": "Zusätzliches JavaScript",
+        "hint": "Wird serverseitig beim Sammeln ausgeführt (optional)."
+      },
+      "mapping": {
+        "title": "Data Mapping",
+        "from": "Quellfeld",
+        "to": "Ziel-Kennzahl",
+        "type": "Typ",
+        "add": "Zeile hinzufügen",
+        "empty": "Noch kein Mapping.",
+        "cube": "Ziel-Cube",
+        "noCube": "(kein Cube)",
+        "cubeHint": "Welcher Cube bekommt die Fakten aus dieser Quelle?",
+        "typeDims": "Dimension (dims)",
+        "typeMeasure": "Measure (Ziel-Kennzahl)"
+      },
+      "renameFor": "Neuer Name für {name}:",
+      "wizard": {
+        "addButton": "Datenquelle hinzufügen",
+        "backTitle": "Zurück zu den Datenquellen",
+        "titleCreate": "Neue Datenquelle – Setup-Assistent",
+        "titleEdit": "Datenquelle bearbeiten – Setup-Assistent",
+        "steps": {
+          "type": "Typ wählen",
+          "basics": "Grunddaten",
+          "connection": "Verbindung",
+          "script": "JavaScript",
+          "mapping": "Data Mapping",
+          "finish": "Fertigstellen",
+          "schedule": "Zeitplan"
+        },
+        "typeTitle": "Welche Datenquelle möchtest du anlegen?",
+        "typeHint": "Wähle den Quellentyp. Die weiteren Schritte passen sich dem Typ an – Verbindung, Skript und Mapping sind für alle Typen identisch.",
+        "basicsTitle": "Name & Key",
+        "basicsHint": "Der Key ist die eindeutige, technische Kennung (a-z, 0-9, _ und -). Der Name erscheint in der Liste.",
+        "connectionTitle": "Verbindungseinstellungen",
+        "scriptTitle": "Zusätzliches JavaScript",
+        "mappingTitle": "Data Mapping",
+        "finishTitle": "Fertigstellen",
+        "finishHint": "Prüfe die Angaben und lege die Datenquelle an. Du kannst sie anschließend jederzeit über das Symbol bearbeiten.",
+        "review": "Übersicht",
+        "reviewKind": "Quellentyp",
+        "reviewKey": "Key",
+        "reviewName": "Name",
+        "reviewCube": "Ziel-Cube",
+        "reviewMapping": "Mapping-Zeilen",
+        "create": "Datenquelle anlegen",
+        "creating": "Wird angelegt…",
+        "scheduleTitle": "Import-Zeitplan",
+        "scheduleHint": "Wie oft sollen die Daten dieser Quelle importiert werden?",
+        "reviewSchedule": "Import"
+      },
+      "created": "Datenquelle „{name}“ angelegt.",
+      "schedule": {
+        "title": "Import-Zeitplan",
+        "modes": {
+          "hourly": "Einmal in der Stunde",
+          "daily": "Einmal am Tag",
+          "manual": "Nur manuell",
+          "cron": "Cron"
+        },
+        "timeLabel": "Uhrzeit",
+        "cronLabel": "Cron-Ausdruck",
+        "cronHint": "5 Felder, z. B. „0 8 * * *“ (täglich 08:00) oder „*/15 * * * *“ (alle 15 Minuten).",
+        "hints": {
+          "hourly": "Die Quelle wird jede volle Stunde importiert.",
+          "daily": "Die Quelle wird einmal am Tag zur angegebenen Uhrzeit importiert.",
+          "manual": "Die Quelle wird nur importiert, wenn du sie manuell anstößt.",
+          "cron": "Die Quelle wird nach dem Cron-Ausdruck importiert (Minute Stunde Tag Monat Wochentag)."
+        }
+      }
     }
   }
 }
