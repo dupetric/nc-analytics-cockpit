@@ -473,7 +473,7 @@
         "empty": "Noch kein Mapping.",
         "cube": "Ziel-Cube",
         "noCube": "(kein Cube)",
-        "cubeHint": "Welcher Cube bekommt die Fakten aus dieser Quelle?",
+        "cubeHint": "Welcher Cube bekommt die Fakten aus dieser Quelle? Die Quell-Fakten werden additiv zu den Snapshot-Daten gemischt (nicht ersetzend).",
         "typeDims": "Dimension (dims)",
         "typeMeasure": "Measure (Ziel-Kennzahl)"
       },
@@ -510,7 +510,7 @@
         "create": "Datenquelle anlegen",
         "creating": "Wird angelegt…",
         "scheduleTitle": "Import-Zeitplan",
-        "scheduleHint": "Wie oft sollen die Daten dieser Quelle importiert werden?",
+        "scheduleHint": "Wie oft sollen die Daten dieser Quelle importiert werden? (v1: Der Zeitplan wird gespeichert, ein automatischer Import ist noch nicht implementiert.)",
         "reviewSchedule": "Import"
       },
       "created": "Datenquelle „{name}“ angelegt.",
