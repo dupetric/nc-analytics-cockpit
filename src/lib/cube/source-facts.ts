@@ -17,6 +17,7 @@
  * Aufruferseite (runCubeQuery) mischt Quell-Fakten unter die Snapshot-Fakten.
  */
 
+import { isDatabaseConfigured } from "@/lib/db/pool";
 import { listSources } from "@/lib/sources";
 import { queryCubeProps } from "./guard";
 import type { CubeFact } from "./schema";
@@ -140,9 +141,11 @@ export function mapRowsToFacts(config: SourceConfig, rows: SourceRow[]): CubeFac
 /**
  * Lädt alle aktiven Quellen, die dem Cube `cubeId` Fakten liefern, und liefert
  * deren kombinierte Fakten. Leer wenn keine passende aktive Quelle existiert
- * (dann bleibt der Snapshot die Quelle).
+ * oder keine DB konfiguriert ist (dann bleibt der Snapshot die Quelle).
  */
 export async function loadSourceFactsForCube(cubeId: string): Promise<CubeFact[]> {
+  // Ohne konfigurierte DB gibt es keine Datenquellen → Snapshot bleibt Quelle.
+  if (!isDatabaseConfigured()) return [];
   const sources = await listSources();
   const facts: CubeFact[] = [];
   for (const source of sources) {
