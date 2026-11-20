@@ -12,6 +12,12 @@ import {
 } from "@/lib/report/editor/builder/config";
 import { visualConfigFromMdx, visualConfigToMdx } from "@/lib/report/editor/builder/mdx";
 
+/** The empty-start chart config for a brand-new (untouched) report: no cube
+ * selected, no measures, v1 chart-table default, no per-chart tile yet. It is
+ * deliberately NOT a persisted draft – `visualConfigError` keeps every save
+ * disabled until the user picks a cube and at least one measure. */
+const EMPTY_CONFIG: VisualChartConfig = { cubeId: "", measures: [], rowDim: [], chartType: "table" };
+
 /**
  * WG2 – Visual report editor (Superset/eazyBI-like, minimal v1).
  *
@@ -24,14 +30,32 @@ import { visualConfigFromMdx, visualConfigToMdx } from "@/lib/report/editor/buil
  * chart code here (the preview renders the compiled MDX through the existing
  * QueryCube/EChart path in the `/preview/[slug]` iframe).
  *
+ * Two start modes, decided by the server page:
+ * - `fresh` (empty-start): the report is brand-new (empty or untouched starter
+ *   body). The initial `VisualChartConfig` is empty (`cubeId: ""`, no
+ *   measures), so the builder shows „Cube wählen …" and nothing is persisted
+ *   until the user picks a cube and at least one measure (the shared
+ *   `visualConfigError` guard keeps every save/publish disabled meanwhile).
+ * - default (restore): the stored body is a single buildable `<QueryCube … />`
+ *   and the controls are restored from it.
+ *
  * Save semantics mirror `ReportEditor.tsx`: drafts are auto-saved debounced and
  * silently for the live preview; publish/withdraw run the existing publish
  * guard server-side and surface its German 422. A control change that would
- * produce an invalid config (`visualConfigError` non-null, e.g. zero measures)
- * is NEVER persisted – the German error is shown inline and the last valid
- * draft stays untouched.
+ * produce an invalid config (`visualConfigError` non-null, e.g. zero measures
+ * or no cube yet) is NEVER persisted – the German error is shown inline and the
+ * last valid draft stays untouched.
  */
-export function VisualReportEditor({ def: initial, editableTeams }: { def: Def; editableTeams: Team[] }) {
+export function VisualReportEditor({
+  def: initial,
+  editableTeams,
+  fresh = false,
+}: {
+  def: Def;
+  editableTeams: Team[];
+  /** Mount the empty-start builder for a brand-new/untouched report. */
+  fresh?: boolean;
+}) {
   // Report-level metadata (same fields the MDX editor edits in its header).
   const [meta, setMeta] = useState({
     title: initial.title,
@@ -41,7 +65,10 @@ export function VisualReportEditor({ def: initial, editableTeams }: { def: Def; 
   });
   // UI selections. May transiently be "invalid" (no save then); the source of
   // truth for the persisted report is the last *valid* derived draft.
-  const [config, setConfig] = useState<VisualChartConfig | null>(() => visualConfigFromMdx(initial.mdx));
+  // Fresh start ⇒ empty config; otherwise restored from the stored QueryCube.
+  const [config, setConfig] = useState<VisualChartConfig | null>(() =>
+    fresh ? { ...EMPTY_CONFIG } : visualConfigFromMdx(initial.mdx),
+  );
 
   const [cubes, setCubes] = useState<CubeListEntry[] | null>(null);
   const [cubesError, setCubesError] = useState<string | null>(null);
@@ -424,7 +451,7 @@ export function VisualReportEditor({ def: initial, editableTeams }: { def: Def; 
               <label htmlFor="ve-cube">Cube</label>
               <select id="ve-cube" className="visual-editor-select" value={config.cubeId} onChange={(e) => selectCube(e.target.value)}>
                 <option value="" disabled>
-                  {cubes === null ? "Cubes werden geladen …" : "Cube wählen …"}
+                  Cube wählen …
                 </option>
                 {(cubes ?? []).map((c) => (
                   <option key={c.id} value={c.id}>
@@ -432,7 +459,13 @@ export function VisualReportEditor({ def: initial, editableTeams }: { def: Def; 
                   </option>
                 ))}
               </select>
-              {selectedCube?.description && <p className="visual-editor-hint">{selectedCube.description}</p>}
+              {cubes === null ? (
+                <p className="visual-editor-hint">Cubes werden geladen …</p>
+              ) : cubes?.length === 0 ? (
+                <p className="visual-editor-hint">Keine Cubes verfügbar.</p>
+              ) : (
+                selectedCube?.description && <p className="visual-editor-hint">{selectedCube.description}</p>
+              )}
             </div>
 
             {config.cubeId && (
@@ -518,7 +551,11 @@ export function VisualReportEditor({ def: initial, editableTeams }: { def: Def; 
               />
             </div>
 
-            {configError && <p className="visual-editor-error">{configError}</p>}
+            {/* A fresh empty start shows no red error before a cube is picked –
+                the "Kein Cube ausgewählt." reason is still on the disabled
+                save buttons as a tooltip. Once a cube is chosen, any remaining
+                invalid state (e.g. zero measures) is shown inline. */}
+            {configError && config.cubeId !== "" && <p className="visual-editor-error">{configError}</p>}
           </div>
         </div>
 
