@@ -54,12 +54,18 @@ export async function loadSourceRows(source: DataSource): Promise<SourceRow[]> {
   return normalizeRows(data);
 }
 
-/** Lädt eine Datei relativ zu public/ (readonly, nur JSON). */
+/**
+ * Lädt eine Datei relativ zu public/ (readonly, nur JSON). Der Pfad wird
+ * normalisiert und muss innerhalb von public/ bleiben (kein `..`-Entkommen).
+ */
 async function loadLocalPublicRows(baseUrl: string): Promise<SourceRow[]> {
-  const path = baseUrl.replace(/^\/+/, "");
   const { readFile } = await import("node:fs/promises");
+  const { resolve, sep } = await import("node:path");
+  const publicDir = resolve(process.cwd(), "public");
+  const target = resolve(publicDir, baseUrl.replace(/^\/+/, ""));
+  if (target !== publicDir && !target.startsWith(publicDir + sep)) return [];
   try {
-    const text = await readFile(`${process.cwd()}/public/${path}`, "utf8");
+    const text = await readFile(target, "utf8");
     const data = JSON.parse(text) as unknown;
     return normalizeRows(data);
   } catch {
@@ -147,15 +153,17 @@ export async function loadSourceFactsForCube(cubeId: string): Promise<CubeFact[]
   // Ohne konfigurierte DB gibt es keine Datenquellen → Snapshot bleibt Quelle.
   if (!isDatabaseConfigured()) return [];
   const sources = await listSources();
-  const facts: CubeFact[] = [];
-  for (const source of sources) {
-    if (!source.enabled) continue;
-    if (source.config.cube !== cubeId) continue;
-    const rows = await loadSourceRows(source);
-    const mapped = await applySourceScript(source.config, rows);
-    facts.push(...mapRowsToFacts(source.config, mapped));
-  }
-  return facts;
+  const matching = sources.filter((s) => s.enabled && s.config.cube === cubeId);
+  // Quellen parallel laden: N Quellen kosten 1 × Timeout, nicht N × Timeout
+  // (Reihenfolge bleibt deterministisch via Promise.all).
+  const perSource = await Promise.all(
+    matching.map(async (source) => {
+      const rows = await loadSourceRows(source);
+      const mapped = await applySourceScript(source.config, rows);
+      return mapRowsToFacts(source.config, mapped);
+    }),
+  );
+  return perSource.flat();
 }
 
 /**

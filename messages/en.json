@@ -473,7 +473,7 @@
         "empty": "No mapping yet.",
         "cube": "Target cube",
         "noCube": "(no cube)",
-        "cubeHint": "Which cube receives the facts from this source?",
+        "cubeHint": "Which cube receives the facts from this source? Source facts are mixed additively with the snapshot data (not replacing it).",
         "typeDims": "Dimension (dims)",
         "typeMeasure": "Measure (target)"
       },
@@ -510,7 +510,7 @@
         "create": "Create data source",
         "creating": "Creating…",
         "scheduleTitle": "Import schedule",
-        "scheduleHint": "How often should this source be imported?",
+        "scheduleHint": "How often should this source be imported? (v1: The schedule is stored, but automatic import is not implemented yet.)",
         "reviewSchedule": "Import"
       },
       "created": "Data source \"{name}\" created.",
