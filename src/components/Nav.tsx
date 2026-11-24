@@ -34,17 +34,16 @@ export function Nav({
   // instead of flickering through every section on the way.
   const locked = useRef<string | null>(null);
 
-  // Active = last section whose top has scrolled past the reading line (below the mobile top nav);
+  // Active = last section whose top has scrolled past the reading line (below the top nav);
   // at the very bottom the last section wins even if it is short.
   useEffect(() => {
     const els = SECTIONS.map((s) => document.getElementById(s.id)).filter((e): e is HTMLElement => !!e);
     if (!els.length) return;
     let frame = 0;
-    // On phones the nav sits on top and wraps to a varying height – anchor jumps must clear it.
+    // The nav is the sticky top bar; it can wrap to a varying height – anchor jumps must clear it.
     const topOffset = () => {
       const nav = navRef.current;
-      const onTop = !!nav && nav.getBoundingClientRect().width >= document.documentElement.clientWidth - 1;
-      const h = onTop ? Math.ceil(nav.getBoundingClientRect().height) : 0;
+      const h = nav ? Math.ceil(nav.getBoundingClientRect().height) : 0;
       document.documentElement.style.setProperty("--nav-h", `${h}px`);
       return h;
     };

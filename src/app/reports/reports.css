@@ -1,6 +1,6 @@
 /* MDX reports – list page and rendered report bodies.
  * Follows the dashboard design system: CSS variables only, full width (no max-width on
- * the content column), usable on phones (the .app/.side grid handles the top-bar switch). */
+ * the content column), usable on phones (the .app/.side layout handles the top-bar switch). */
 
 /* --- Report overview ------------------------------------------------------ */
 
