@@ -131,12 +131,14 @@ export function DropZone({
   const { setNodeRef, isOver } = useDroppable({ id: `zone:${zone}`, data: { type: "zone", zone } satisfies DropData });
   return (
     <div ref={setNodeRef} className={`eb-zone${accepts ? " accepts" : ""}${isOver && accepts ? " over" : ""}`}>
-      <div className="eb-zone-label">{label}</div>
+      <div className="eb-zone-head">
+        <div className="eb-zone-label">{label}</div>
+        {extra}
+      </div>
       <div className="eb-zone-tiles">
         {children}
         {hint && <span className="eb-zone-hint">{hint}</span>}
       </div>
-      {extra}
     </div>
   );
 }

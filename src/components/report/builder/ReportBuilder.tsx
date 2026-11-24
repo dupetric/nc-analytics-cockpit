@@ -1,0 +1,781 @@
+"use client";
+
+import {
+  DndContext,
+  DragOverlay,
+  PointerSensor,
+  useSensor,
+  useSensors,
+  type DragEndEvent,
+  type DragStartEvent,
+} from "@dnd-kit/core";
+import { useEffect, useRef, useState } from "react";
+import { ChartIcon } from "@/components/report/ChartIcon";
+import { CubeTable, CubeView } from "@/components/report/CubeView";
+import { fmt } from "@/components/format";
+import { getCube, registerCubes } from "@/lib/cube/cubes";
+import type { CubeResult, CubeResultColumn } from "@/lib/cube/engine";
+import type { CalculatedMeasure, CubeQuery } from "@/lib/cube/query";
+import type { CubeDef, CubeDimension } from "@/lib/cube/schema";
+import {
+  analysisError,
+  analysisFromMdx,
+  analysisToMdx,
+  CHART_KINDS,
+  CHART_LABEL,
+  type Analysis,
+  type ChartKind,
+} from "@/lib/report/editor/builder/spec";
+import type { EditorReportDef, ReportStatus } from "@/lib/report/editor/store";
+import type { Team } from "@/lib/teams";
+import { downloadCsv } from "./csv";
+import {
+  AvailableTile,
+  DropZone,
+  ListDrop,
+  MeasuresTile,
+  Switch,
+  TileGhost,
+  ZoneTile,
+  type DragData,
+  type DropData,
+} from "./DimensionTile";
+import { FormulaDialog } from "./FormulaDialog";
+import { HeaderMenu, type MenuTarget } from "./HeaderMenu";
+import { Icon } from "./icons";
+import { applyHeaderAction, columnMarks, deleteCalculated, reorderMeasure, saveCalculated, toggleMeasure } from "./measures";
+import {
+  EMPTY,
+  TEMPLATES,
+  isEmptyAnalysis,
+  isRefusal,
+  isStarter,
+  moveDimension,
+  pageDims,
+  sameAnalysis,
+  selection,
+  setMembers,
+  type Members,
+  type Refusal,
+  type Zone,
+} from "./model";
+import { MeasuresPanel } from "./MeasuresPanel";
+import { MembersPanel } from "./MembersPanel";
+import { PageFilterButton } from "./PageFilterButton";
+import { useHistory } from "./useHistory";
+
+/**
+ * The report builder ("Baukasten"): the eazyBI-style zone editor.
+ *
+ * Three zones above the result: "Page filters" (dropdowns limiting the whole
+ * report), "Rows" (up to two dimensions) and "Columns" (one dimension plus the
+ * fixed "Measures" tile). Dimensions are dragged between the zones and the
+ * list of unused dimensions; measures and members are chosen in the panels the
+ * tiles open, and the headers of the result table offer ordering, top/bottom,
+ * row filters and calc columns.
+ *
+ * The whole report is one query: every interaction is a change of it (the rules
+ * live in `model.ts` and `measures.ts`). The shared MDX body stores it as a
+ * single `<QueryCube … />` tag, so the "Quelltext" tab always shows the same
+ * report. The result below is computed live on the server with the author's
+ * rights; drafts save themselves.
+ *
+ * The shell's contract is frozen: `meta` and `mdx` are owned by the editor
+ * shell, this component passes them on and writes the body through
+ * `onMdxChange`.
+ */
+
+type Meta = { title: string; description: string; team: Team; status: ReportStatus };
+type Saved = { title: string; description: string; team: Team; mdx: string };
+/** The panel below the zones: the measures of the report or the members of a zone tile. */
+type Panel = { kind: "measures" } | { kind: "dim"; zone: Zone; key: string };
+
+export function ReportBuilder({
+  def,
+  cubes,
+  meta,
+  onMetaChange,
+  mdx,
+  onMdxChange,
+  onSaved,
+  onOpenSource,
+}: {
+  def: EditorReportDef;
+  /** All data areas, loaded on the server (built-in and from "Datenmodell"). */
+  cubes: CubeDef[];
+  meta: Meta;
+  onMetaChange: (patch: Partial<Meta>) => void;
+  /** Shared report body (owned by the editor shell, also edited in "Quelltext"). */
+  mdx: string;
+  onMdxChange: (next: string) => void;
+  onSaved: () => void;
+  onOpenSource: () => void;
+}) {
+  // The browser has its own cube registry: fill it before the report body is read
+  const registered = useRef(false);
+  if (!registered.current) {
+    registerCubes(cubes.filter((c) => !["eingang", "tickets", "mitarbeiter"].includes(c.id)));
+    registered.current = true;
+  }
+
+  // The whole report, with undo and redo; null = a hand-written report
+  // the builder cannot show
+  const hist = useHistory<Analysis | null>(() => analysisFromMdx(def.mdx) ?? (isStarter(def.mdx) ? EMPTY : null), sameAnalysis);
+  const histReset = hist.reset;
+  const analysis = hist.value;
+  const [chartChosen, setChartChosen] = useState(() => analysisFromMdx(def.mdx) !== null);
+  const chartChosenRef = useRef(chartChosen);
+  chartChosenRef.current = chartChosen;
+
+  const [search, setSearch] = useState("");
+  const [members, setMembersState] = useState<Members>({});
+  const [result, setResult] = useState<{ result: CubeResult; source?: string; sourceLabel?: string } | null>(null);
+  const [queryError, setQueryError] = useState<string | null>(null);
+  const [loading, setLoading] = useState(false);
+  const [dragging, setDragging] = useState<DragData | null>(null);
+  const [hint, setHint] = useState<string | null>(null);
+  const [panel, setPanel] = useState<Panel | null>(null);
+  const [menu, setMenu] = useState<MenuTarget | null>(null);
+  const [formula, setFormula] = useState<{ editing?: CalculatedMeasure } | null>(null);
+
+  const [saved, setSaved] = useState<Saved>({ title: def.title, description: def.description ?? "", team: def.team, mdx: def.mdx });
+  const [saving, setSaving] = useState(false);
+  const [saveError, setSaveError] = useState<string | null>(null);
+
+  const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 6 } }));
+  const cube = analysis?.cube ? getCube(analysis.cube) : undefined;
+  const error = analysis && analysis.cube ? analysisError(analysis) : null;
+  const valid = !!analysis && !!cube && error === null;
+
+  // Keep the shared body in step with every valid change, so "Quelltext" shows the same report
+  const emitted = useRef(def.mdx);
+  useEffect(() => {
+    if (!valid || !analysis) return;
+    const next = analysisToMdx(analysis);
+    if (next !== emitted.current) {
+      emitted.current = next;
+      onMdxChange(next);
+    }
+  }, [analysis, valid, onMdxChange]);
+
+  // The body was changed in "Quelltext": show that report here. A report loaded
+  // from outside is not an editing step, so the history starts over.
+  useEffect(() => {
+    if (mdx === emitted.current) return;
+    emitted.current = mdx;
+    const parsed = analysisFromMdx(mdx);
+    histReset(parsed ?? (isStarter(mdx) ? EMPTY : null));
+    setChartChosen(parsed !== null);
+  }, [mdx, histReset]);
+
+  // Members for the panels, the tiles' summaries and the page filters
+  useEffect(() => {
+    if (!cube) return;
+    let stale = false;
+    fetch(`/api/cubes/${encodeURIComponent(cube.id)}/members`)
+      .then((r) => (r.ok ? r.json() : { members: {} }))
+      .then((d: { members?: Members }) => !stale && setMembersState(d.members ?? {}))
+      .catch(() => !stale && setMembersState({}));
+    return () => {
+      stale = true;
+    };
+  }, [cube]);
+
+  // Live result: runs on the server shortly after every change
+  const queryKey = valid && analysis ? JSON.stringify([analysis.cube, analysis.query]) : "";
+  useEffect(() => {
+    if (!queryKey || !analysis) {
+      setResult(null);
+      setQueryError(null);
+      return;
+    }
+    let stale = false;
+    setLoading(true);
+    const timer = window.setTimeout(() => {
+      fetch("/api/cubes/query", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ cube: analysis.cube, query: analysis.query }),
+      })
+        .then(
+          async (r) =>
+            ({ ok: r.ok, data: (await r.json().catch(() => null)) as { result?: CubeResult; source?: string; sourceLabel?: string; error?: string } | null }),
+        )
+        .then(({ ok, data }) => {
+          if (stale) return;
+          if (ok && data?.result) {
+            setResult({ result: data.result, source: data.source, sourceLabel: data.sourceLabel });
+            setQueryError(null);
+          } else {
+            setResult(null);
+            setQueryError(data?.error ?? "Die Auswertung konnte nicht berechnet werden.");
+          }
+        })
+        .catch(() => !stale && setQueryError("Netzwerkfehler – die Auswertung konnte nicht geladen werden."))
+        .finally(() => !stale && setLoading(false));
+    }, 200);
+    return () => {
+      stale = true;
+      window.clearTimeout(timer);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- queryKey covers analysis
+  }, [queryKey]);
+
+  // A panel stays open only while its tile is in the zone it was opened in
+  useEffect(() => {
+    if (!panel) return;
+    if (!analysis) {
+      setPanel(null);
+      return;
+    }
+    if (panel.kind === "dim") {
+      const inZone = panel.zone === "pages" ? analysis.query.pages ?? [] : analysis.query[panel.zone];
+      if (!inZone.includes(panel.key)) setPanel(null);
+    }
+  }, [panel, analysis]);
+
+  // ── Saving ────────────────────────────────────────────────────────────────
+  const dirty = meta.title !== saved.title || meta.description !== saved.description || meta.team !== saved.team || mdx !== saved.mdx;
+  const isDraft = meta.status === "draft";
+
+  async function save(status?: ReportStatus): Promise<boolean> {
+    if (!meta.title.trim()) {
+      setSaveError("Der Report braucht einen Titel.");
+      return false;
+    }
+    setSaving(true);
+    setSaveError(null);
+    const body = { title: meta.title, description: meta.description, team: meta.team, mdx };
+    try {
+      const res = await fetch(`/api/reports/${def.slug}`, {
+        method: "PUT",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ ...body, status }),
+      });
+      const data = (await res.json().catch(() => null)) as { report?: { status?: ReportStatus }; error?: string } | null;
+      if (!res.ok) {
+        setSaveError(data?.error ?? "Speichern fehlgeschlagen.");
+        return false;
+      }
+      setSaved(body);
+      onMetaChange({ status: data?.report?.status ?? meta.status });
+      onSaved();
+      return true;
+    } catch {
+      setSaveError("Netzwerkfehler beim Speichern.");
+      return false;
+    } finally {
+      setSaving(false);
+    }
+  }
+  const saveRef = useRef(save);
+  saveRef.current = save;
+
+  // Drafts save themselves; a published report only changes when you say so
+  useEffect(() => {
+    if (!isDraft || !dirty || !meta.title.trim()) return;
+    const timer = window.setTimeout(() => void saveRef.current(), 1200);
+    return () => window.clearTimeout(timer);
+  }, [isDraft, dirty, meta.title, meta.description, meta.team, mdx]);
+
+  async function remove() {
+    if (!window.confirm(`Report „${meta.title}“ endgültig löschen?`)) return;
+    const res = await fetch(`/api/reports/${def.slug}`, { method: "DELETE" });
+    if (res.ok) window.location.href = "/reports";
+    else setSaveError("Löschen fehlgeschlagen.");
+  }
+
+  // ── Changing the analysis ─────────────────────────────────────────────────
+  function flash(text: string) {
+    setHint(text);
+    window.setTimeout(() => setHint((h) => (h === text ? null : h)), 3500);
+  }
+
+  /** A change is the next query, or a `Refusal` shown as a hint. */
+  function apply(next: CubeQuery | Refusal) {
+    if (isRefusal(next)) {
+      flash(next.refused);
+      return;
+    }
+    const a = hist.latest();
+    if (!a || !a.cube) return;
+    const c = getCube(a.cube);
+    if (!c) return;
+    hist.set({ ...a, query: next, chart: chartChosenRef.current ? a.chart : autoChart(next, c) });
+  }
+
+  /** A change of the analysis that is not the query (chart, table, title). */
+  function setPart(patch: Partial<Pick<Analysis, "chart" | "showTable" | "title">>) {
+    const a = hist.latest();
+    if (!a) return;
+    hist.set({ ...a, ...patch });
+  }
+
+  function chooseCube(id: string) {
+    const a = hist.latest();
+    if (a?.cube === id) return;
+    if (a && a.cube && !isEmptyAnalysis(a) && !window.confirm("Den Cube wechseln? Die gewählten Felder und Kennzahlen gehen verloren.")) return;
+    hist.set({ ...EMPTY, cube: id });
+    setChartChosen(false);
+    setPanel(null);
+    setMenu(null);
+    setMembersState({});
+  }
+
+  function applyTemplate(t: (typeof TEMPLATES)[number]) {
+    hist.set({ ...t.analysis, title: t.title });
+    setChartChosen(true);
+    if (!meta.title.trim() || meta.title === "Neuer Report") onMetaChange({ title: t.title });
+  }
+
+  /** A sensible chart for the fields, as long as the author has not picked one. */
+  function autoChart(query: CubeQuery, c: CubeDef): ChartKind {
+    if (query.rows.length === 0) return query.columns.length ? "bar" : "kpi";
+    const first = c.dimensions.find((d) => d.key === query.rows[0]);
+    if (query.columns.length) return first?.kind === "time" ? "line" : "stacked";
+    return first?.kind === "time" ? "line" : "bar";
+  }
+
+  function onDragStart(e: DragStartEvent) {
+    setDragging((e.active.data.current as DragData | undefined) ?? null);
+  }
+
+  function onDragEnd(e: DragEndEvent) {
+    setDragging(null);
+    const data = e.active.data.current as DragData | undefined;
+    const over = e.over?.data.current as DropData | undefined;
+    if (!data || !analysis) return;
+    const q = analysis.query;
+    if (data.type === "measure") {
+      // a measure takes the position of the measure it was dropped on
+      if (over?.type === "measure" && over.key !== data.key) apply(reorderMeasure(q, data.key, over.key));
+      return;
+    }
+    if (over?.type === "zone") apply(moveDimension(q, data.key, data.from, over.zone, over.target));
+  }
+
+  // ── Rendering ─────────────────────────────────────────────────────────────
+  const header = (
+    <div className="rb-bar">
+      <div className="rb-titles">
+        <input
+          className="rb-title"
+          value={meta.title}
+          maxLength={160}
+          aria-label="Titel des Reports"
+          placeholder="Titel des Reports"
+          onChange={(e) => onMetaChange({ title: e.target.value })}
+        />
+        <input
+          className="rb-desc"
+          value={meta.description}
+          maxLength={400}
+          aria-label="Beschreibung"
+          placeholder="Beschreibung hinzufügen (optional)"
+          onChange={(e) => onMetaChange({ description: e.target.value })}
+        />
+      </div>
+      <div className="rb-actions">
+        <span className={`rb-state${saveError ? " err" : ""}`} role="status">
+          {saveError ?? (saving ? "Speichert …" : dirty ? (isDraft ? "Ungespeicherte Änderungen" : "Änderungen noch nicht veröffentlicht") : "Gespeichert")}
+        </span>
+        <span className={`badge ${isDraft ? "draft" : "published"}`}>{isDraft ? "Entwurf" : "Veröffentlicht"}</span>
+        {!isDraft && dirty && (
+          <button type="button" className="btn small" disabled={saving || !valid} onClick={() => void save()}>
+            Änderungen veröffentlichen
+          </button>
+        )}
+        {!isDraft && (
+          <a className="btn small ghost" href={`/reports/${def.slug}`}>
+            Ansehen
+          </a>
+        )}
+        <button
+          type="button"
+          className={`btn small${isDraft ? "" : " ghost"}`}
+          disabled={saving || (isDraft && !valid)}
+          title={isDraft && !valid ? "Erst eine Auswertung zusammenstellen" : undefined}
+          onClick={() => void save(isDraft ? "published" : "draft")}
+        >
+          {isDraft ? "Veröffentlichen" : "Zurückziehen"}
+        </button>
+        <button type="button" className="btn small ghost danger" disabled={saving} onClick={() => void remove()}>
+          Löschen
+        </button>
+      </div>
+    </div>
+  );
+
+  if (!analysis) {
+    return (
+      <div className="rb">
+        {header}
+        <div className="card rb-notice">
+          <h3>Dieser Report ist im Quelltext geschrieben</h3>
+          <p className="empty">
+            Er enthält mehrere Bausteine oder eigenen Text und lässt sich deshalb nicht im Baukasten bearbeiten. Du kannst ihn im Quelltext
+            weiter pflegen oder hier mit einer neuen Auswertung beginnen (der bisherige Inhalt wird dann ersetzt).
+          </p>
+          <div className="rb-notice-actions">
+            <button type="button" className="btn small" onClick={onOpenSource}>
+              Im Quelltext bearbeiten
+            </button>
+            <button
+              type="button"
+              className="btn small ghost"
+              onClick={() => {
+                if (window.confirm("Den bisherigen Inhalt durch eine neue Auswertung ersetzen?")) {
+                  hist.reset(EMPTY);
+                  setChartChosen(false);
+                }
+              }}
+            >
+              Neu im Baukasten beginnen
+            </button>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  const q = analysis.query;
+  const dimOf = (k: string): CubeDimension | undefined => cube?.dimensions.find((d) => d.key === k);
+  const measureLabel = (k: string) => cube?.measures.find((m) => m.key === k)?.label ?? q.calculated?.find((c) => c.key === k)?.label ?? k;
+  const dragDim = dragging?.type === "dim";
+  const needle = search.trim().toLowerCase();
+  const match = (f: { label: string; description?: string }) => !needle || f.label.toLowerCase().includes(needle) || (f.description ?? "").toLowerCase().includes(needle);
+  // a dimension is "available" while it is in no zone at all
+  const usedDims = new Set([...q.rows, ...q.columns, ...(q.pages ?? [])]);
+  const available = (cube?.dimensions ?? []).filter((d) => !usedDims.has(d.key) && match(d));
+
+  /** The member selection in short ("A, B" or "A +2"), if there is one. */
+  const summaryOf = (k: string): string | undefined => {
+    const sel = selection(q, k);
+    if (sel.length === 0) return undefined;
+    const all = members[k] ?? [];
+    const names = sel.map((m) => all.find((x) => x.key === m)?.label ?? m);
+    return names.length <= 2 ? names.join(", ") : `${names[0]} +${names.length - 1}`;
+  };
+
+  const zoneTile = (zone: Zone, k: string) => {
+    const d = dimOf(k);
+    if (!d) return null;
+    const open = panel?.kind === "dim" && panel.zone === zone && panel.key === k;
+    return (
+      <ZoneTile
+        key={k}
+        zone={zone}
+        dim={d}
+        summary={summaryOf(k)}
+        expanded={open}
+        onToggle={() => setPanel(open ? null : { kind: "dim", zone, key: k })}
+        onRemove={() => apply(moveDimension(q, k, zone, "list"))}
+      />
+    );
+  };
+
+  // "Time ago" is only a question when the last row dimension is a time one
+  const timeAgo = !!cube && q.rows.length > 0 && cube.dimensions.find((d) => d.key === q.rows[q.rows.length - 1])?.kind === "time";
+  const sortMark = q.sort ? { key: q.sort.by, member: q.sort.member, dir: q.sort.dir } : undefined;
+  const table = {
+    onMeasureHeader: (column: CubeResultColumn, anchor: DOMRect) => setMenu({ kind: "column", column, anchor }),
+    onRowMember: (dimIndex: number, memberKey: string, memberLabel: string, anchor: DOMRect) => {
+      const r = result?.result;
+      if (!r) return;
+      setMenu({ kind: "member", dim: r.rowDimKeys[dimIndex], dimLabel: r.rowDims[dimIndex], member: memberKey, memberLabel, anchor });
+    },
+    sortMark,
+    marks: columnMarks(q),
+  };
+
+  return (
+    <DndContext sensors={sensors} onDragStart={onDragStart} onDragEnd={onDragEnd} onDragCancel={() => setDragging(null)}>
+      <div className="rb">
+        {header}
+        <div className="rb-body">
+          {/* ── Left: data area and the unused dimensions ──────────────────── */}
+          <aside className="rb-fields" aria-label="Daten">
+            <div className="rb-label">1 · Cube</div>
+            <div className="rb-cubes" role="radiogroup" aria-label="Cube">
+              {cubes.map((c) => (
+                <button key={c.id} type="button" role="radio" aria-checked={c.id === analysis.cube} className="rb-cube" onClick={() => chooseCube(c.id)}>
+                  <b>
+                    {c.label}
+                    {c.perPerson && <span className="rb-tag">Personendaten</span>}
+                  </b>
+                  <small>{c.description}</small>
+                </button>
+              ))}
+            </div>
+            {cube && (
+              <p className="rb-origin">
+                Quelle: <b>{cube.source?.label ?? "–"}</b> ·{" "}
+                <a className="linkbtn" href={`/data/${cube.id}`} target="_blank" rel="noreferrer">
+                  Zuordnung ansehen
+                </a>
+              </p>
+            )}
+            <div className="rb-label">2 · Dimensions</div>
+            <input
+              className="eb-input eb-dimsearch"
+              type="search"
+              value={search}
+              placeholder="Dimensions durchsuchen …"
+              aria-label="Dimensions durchsuchen"
+              onChange={(e) => setSearch(e.target.value)}
+            />
+            <div className="rb-fieldlist">
+              <ListDrop accepts={dragDim}>
+                {available.map((d) => (
+                  <AvailableTile key={d.key} dim={d} onAdd={() => apply(moveDimension(q, d.key, "list", "rows"))} />
+                ))}
+                {available.length === 0 && <span className="eb-muted">Alle Dimensionen sind in einem Bereich.</span>}
+              </ListDrop>
+            </div>
+          </aside>
+
+          {/* ── Right: zones, panels, display, result ──────────────────────── */}
+          <section className="rb-main">
+            {!cube ? (
+              <div className="rb-start">
+                <h3>Womit möchtest du beginnen?</h3>
+                <p className="empty">Wähle links einen Cube – oder starte mit einer Vorlage und passe sie an.</p>
+                <div className="rb-templates">
+                  {TEMPLATES.map((t) => (
+                    <button key={t.title} type="button" className="rb-template" onClick={() => applyTemplate(t)}>
+                      <ChartIcon kind={t.analysis.chart} />
+                      <b>{t.title}</b>
+                      <small>{t.text}</small>
+                    </button>
+                  ))}
+                </div>
+              </div>
+            ) : (
+              <>
+                <div className="rb-label">3 · Aufbau</div>
+                <div className="eb-zones">
+                  <DropZone zone="pages" label="Page filters" hint="Dimension hierher: Auswahl als Dropdown über dem Ergebnis" accepts={dragDim}>
+                    {(q.pages ?? []).map((k) => zoneTile("pages", k))}
+                  </DropZone>
+                  <DropZone
+                    zone="rows"
+                    label="Rows"
+                    hint={q.rows.length === 0 ? "Dimension hierher ziehen (max. 2)" : undefined}
+                    accepts={dragDim}
+                    extra={
+                      q.rows.length > 0 ? (
+                        <Switch
+                          label="Nonempty"
+                          title="Zeilen ohne Daten ausblenden"
+                          checked={!q.showEmpty}
+                          onChange={(v) => apply({ ...q, showEmpty: v ? undefined : true })}
+                        />
+                      ) : undefined
+                    }
+                  >
+                    {q.rows.map((k) => zoneTile("rows", k))}
+                  </DropZone>
+                  <DropZone
+                    zone="columns"
+                    label="Columns"
+                    accepts={dragDim}
+                    extra={
+                      q.columns.length > 0 ? (
+                        <Switch
+                          label="Total"
+                          title="Summenspalte für die Kreuztabelle"
+                          checked={!!q.totalColumn}
+                          onChange={(v) => apply({ ...q, totalColumn: v ? true : undefined })}
+                        />
+                      ) : undefined
+                    }
+                  >
+                    <MeasuresTile count={q.measures.length} expanded={panel?.kind === "measures"} onToggle={() => setPanel(panel?.kind === "measures" ? null : { kind: "measures" })} />
+                    {q.columns.map((k) => zoneTile("columns", k))}
+                  </DropZone>
+                </div>
+
+                {panel &&
+                  cube &&
+                  (panel.kind === "measures" ? (
+                    <MeasuresPanel
+                      cube={cube}
+                      query={q}
+                      dragging={dragging?.type === "measure"}
+                      onToggle={(k) => apply(toggleMeasure(q, k))}
+                      onReorder={(k, t) => apply(reorderMeasure(q, k, t))}
+                      onDefine={() => setFormula({})}
+                      onEdit={(k) => {
+                        const m = (q.calculated ?? []).find((c) => c.key === k);
+                        if (m) setFormula({ editing: m });
+                      }}
+                    />
+                  ) : (
+                    (() => {
+                      const d = dimOf(panel.key);
+                      if (!d) return null;
+                      return (
+                        <MembersPanel
+                          dim={d}
+                          zone={panel.zone}
+                          members={members[panel.key]}
+                          selected={selection(q, panel.key)}
+                          inPages={(q.pages ?? []).includes(panel.key)}
+                          canMoveTo={panel.zone === "rows" ? ["columns"] : panel.zone === "columns" ? ["rows"] : ["rows", "columns"]}
+                          onChange={(next) => apply(setMembers(q, panel.key, next))}
+                          onAddPage={() => apply(moveDimension(q, panel.key, "list", "pages"))}
+                          onMove={(to) => apply(moveDimension(q, panel.key, panel.zone, to))}
+                        />
+                      );
+                    })()
+                  ))}
+
+                {hint && (
+                  <p className="rb-hint" role="status">
+                    {hint}
+                  </p>
+                )}
+
+                <div className="rb-label">4 · Darstellung</div>
+                <div className="eb-toolbar">
+                  <span className="eb-undo">
+                    <button type="button" className="eb-iconbtn" title="Rückgängig" aria-label="Rückgängig" disabled={!hist.canUndo} onClick={hist.undo}>
+                      <Icon name="undo" />
+                    </button>
+                    <button type="button" className="eb-iconbtn" title="Wiederholen" aria-label="Wiederholen" disabled={!hist.canRedo} onClick={hist.redo}>
+                      <Icon name="redo" />
+                    </button>
+                  </span>
+                  <div className="rb-kinds" role="radiogroup" aria-label="Darstellung">
+                    {CHART_KINDS.map((k) => (
+                      <button
+                        key={k}
+                        type="button"
+                        role="radio"
+                        aria-checked={analysis.chart === k}
+                        title={CHART_LABEL[k]}
+                        onClick={() => {
+                          setChartChosen(true);
+                          setPart({ chart: k });
+                        }}
+                      >
+                        <ChartIcon kind={k} />
+                        <span>{CHART_LABEL[k]}</span>
+                      </button>
+                    ))}
+                  </div>
+                  <span className="eb-toolbar-actions">
+                    {analysis.chart !== "table" && (
+                      <Switch label="Tabelle darunter" checked={analysis.showTable} onChange={(v) => setPart({ showTable: v })} />
+                    )}
+                    <button
+                      type="button"
+                      className="btn small ghost eb-csv"
+                      title="Das Ergebnis als CSV (für Excel) herunterladen"
+                      disabled={!result}
+                      onClick={() => result && downloadCsv(meta.title, result.result)}
+                    >
+                      <Icon name="export" /> CSV
+                    </button>
+                  </span>
+                </div>
+
+                <div className="card rb-result" data-loading={loading || undefined}>
+                  <input
+                    className="rb-result-title"
+                    value={analysis.title ?? ""}
+                    maxLength={120}
+                    placeholder={cube.label}
+                    aria-label="Überschrift der Auswertung"
+                    onChange={(e) => setPart({ title: e.target.value })}
+                  />
+                  {/* the page filters of the query, above the result */}
+                  {valid &&
+                    pageDims(q).length > 0 && (
+                      <div className="eb-pages">
+                        {pageDims(q).map((k) => {
+                          const d = dimOf(k);
+                          return d ? (
+                            <PageFilterButton
+                              key={k}
+                              dim={d}
+                              members={members[k]}
+                              selected={selection(q, k)}
+                              onChange={(next) => apply(setMembers(q, k, next))}
+                            />
+                          ) : null;
+                        })}
+                      </div>
+                    )}
+                  {!valid ? (
+                    <div className="rb-placeholder">
+                      <b>{error}</b>
+                      <span>
+                        Öffne die „Measures“-Kachel in „Columns“ und wähle eine Kennzahl, oder ziehe eine Dimension in „Rows“ – die Auswahl wird unten live berechnet.
+                      </span>
+                    </div>
+                  ) : queryError ? (
+                    <div className="rb-placeholder err">
+                      <b>{queryError}</b>
+                    </div>
+                  ) : result ? (
+                    <>
+                      <CubeView result={result.result} chart={analysis.chart} height={340} {...table} />
+                      {analysis.chart !== "table" && analysis.showTable && result.result.rows.length > 0 && <CubeTable result={result.result} {...table} />}
+                      <div className="src-note">
+                        {fmt(result.result.rows.length)} {result.result.rows.length === 1 ? "Zeile" : "Zeilen"}
+                        {result.sourceLabel ? ` · Quelle: ${result.sourceLabel}` : ""}
+                        {result.source === "sample" ? " (Beispieldaten)" : ""}
+                      </div>
+                    </>
+                  ) : (
+                    <div className="rb-placeholder">
+                      <span>Wird berechnet …</span>
+                    </div>
+                  )}
+                </div>
+              </>
+            )}
+          </section>
+        </div>
+      </div>
+
+      <DragOverlay dropAnimation={null}>
+        {dragging && <TileGhost label={dragging.type === "measure" ? measureLabel(dragging.key) : dimOf(dragging.key)?.label ?? dragging.key} />}
+      </DragOverlay>
+
+      {menu &&
+        cube && (
+          <HeaderMenu
+            target={menu}
+            query={q}
+            timeAgo={timeAgo}
+            known={menu.kind === "member" ? members[menu.dim] : undefined}
+            onAction={(action) => apply(applyHeaderAction(q, action))}
+            onClose={() => setMenu(null)}
+          />
+        )}
+      {formula &&
+        cube && (
+          <FormulaDialog
+            cube={cube}
+            calculated={q.calculated ?? []}
+            editing={formula.editing}
+            onSave={(m) => {
+              const r = saveCalculated(q, cube, m);
+              apply(r);
+              if (!isRefusal(r)) setFormula(null);
+            }}
+            onDelete={(key) => {
+              const r = deleteCalculated(q, cube, key);
+              if (isRefusal(r)) return r.refused;
+              apply(r);
+              setFormula(null);
+              return null;
+            }}
+            onClose={() => setFormula(null)}
+          />
+        )}
+    </DndContext>
+  );
+}
