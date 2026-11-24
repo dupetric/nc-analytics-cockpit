@@ -113,8 +113,8 @@ nav.side {
 .brand b { display: block; font-weight: 700; font-size: 15.5px; letter-spacing: 0.04em; line-height: 1.1; }
 .brand small { display: block; font-size: 11.5px; opacity: 0.85; }
 /* Die Dashboard-Nav nutzt dasselbe nav-item-Design wie die Einstellungen (Shiryo). */
+/* Gruppen ohne Label: die Trennung übernimmt die feine vertikale Linie. */
 .side .nav-group { display: flex; flex-direction: row; flex-wrap: wrap; align-items: center; gap: 4px; padding-left: 18px; border-left: 1px solid var(--line); }
-.side .nav-group-label { padding: 0 2px 0 8px; }
 .side .nav-item { text-decoration: none; width: auto; padding: 7px 12px; font-size: 13.5px; }
 /* Extra page entry below the section anchors (e.g. the Reports page). */
 .side .nav-item.navto { margin-top: 10px; }

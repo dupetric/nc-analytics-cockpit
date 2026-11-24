@@ -51,7 +51,6 @@ export const SideNav = forwardRef<
         </div>
       </div>
       <div className="nav-group">
-        <div className="nav-group-label">{t("group")}</div>
         {COCKPIT_SECTIONS.map((id) => (
           <Link
             key={id}
@@ -65,7 +64,6 @@ export const SideNav = forwardRef<
         ))}
       </div>
       <div className="nav-group">
-        <div className="nav-group-label">{t("analyze")}</div>
         {ANALYZE.map((a) => (
           <Link key={a.id} className={`nav-item${active === a.id ? " active" : ""}`} href={a.href} aria-current={active === a.id ? "page" : undefined}>
             {t(a.id)}

@@ -24,7 +24,6 @@
     "unknown": "Unbekannt"
   },
   "nav": {
-    "group": "Cockpit",
     "sections": {
       "lage": "Überblick",
       "handlung": "Handlungsbedarf",
@@ -35,7 +34,6 @@
     "settings": "Einstellungen",
     "logout": "Abmelden",
     "language": "Sprache",
-    "analyze": "Analyze",
     "sourceData": "Source Data",
     "dashboards": "Dashboards"
   },
