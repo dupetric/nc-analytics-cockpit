@@ -16,7 +16,9 @@ const ANALYZE: { id: AnalyzeArea; href: string }[] = [
 ];
 
 /**
- * The one side menu of the app, the same on every page:
+ * The one menu of the app, the same on every page: a sticky, horizontal top
+ * bar (brand on the left, the groups in the middle, settings/logout on the
+ * right).
  *
  * - "Cockpit": the sections of the start page.
  * - "Analyze": Source Data (sources and cubes), Reports (analyses built on a
@@ -25,8 +27,8 @@ const ANALYZE: { id: AnalyzeArea; href: string }[] = [
  *
  * On the start page the cockpit entries scroll to their section (`onSection`);
  * everywhere else they link to it. `active` marks the current place. The `ref`
- * points at the `<nav>` element; the start page uses it to measure the mobile
- * menu height for anchor offsets.
+ * points at the `<nav>` element; the start page uses it to measure the bar
+ * height for anchor offsets.
  */
 export const SideNav = forwardRef<
   HTMLElement,
@@ -49,7 +51,6 @@ export const SideNav = forwardRef<
         </div>
       </div>
       <div className="nav-group">
-        <div className="nav-group-label">{t("group")}</div>
         {COCKPIT_SECTIONS.map((id) => (
           <Link
             key={id}
@@ -63,7 +64,6 @@ export const SideNav = forwardRef<
         ))}
       </div>
       <div className="nav-group">
-        <div className="nav-group-label">{t("analyze")}</div>
         {ANALYZE.map((a) => (
           <Link key={a.id} className={`nav-item${active === a.id ? " active" : ""}`} href={a.href} aria-current={active === a.id ? "page" : undefined}>
             {t(a.id)}
