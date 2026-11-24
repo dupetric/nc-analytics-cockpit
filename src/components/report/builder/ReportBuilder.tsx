@@ -40,6 +40,7 @@ import {
   type DragData,
   type DropData,
 } from "./DimensionTile";
+import { DimensionTree } from "./DimensionTree";
 import { FormulaDialog } from "./FormulaDialog";
 import { HeaderMenu, type MenuTarget } from "./HeaderMenu";
 import { Icon } from "./icons";
@@ -55,6 +56,10 @@ import {
   sameAnalysis,
   selection,
   setMembers,
+  toggleBranch,
+  toggleMember,
+  type Hierarchies,
+  type HierNode,
   type Members,
   type Refusal,
   type Zone,
@@ -129,6 +134,9 @@ export function ReportBuilder({
 
   const [search, setSearch] = useState("");
   const [members, setMembersState] = useState<Members>({});
+  const [hierarchies, setHierarchies] = useState<Hierarchies>({});
+  /** The dimension whose element tree is open in the list (null = none). */
+  const [openDim, setOpenDim] = useState<string | null>(null);
   const [result, setResult] = useState<{ result: CubeResult; source?: string; sourceLabel?: string } | null>(null);
   const [queryError, setQueryError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
@@ -168,14 +176,23 @@ export function ReportBuilder({
     setChartChosen(parsed !== null);
   }, [mdx, histReset]);
 
-  // Members for the panels, the tiles' summaries and the page filters
+  // Members and the time hierarchies: for the panels, the tiles' summaries,
+  // the page filters and the element tree of the dimension list
   useEffect(() => {
     if (!cube) return;
     let stale = false;
     fetch(`/api/cubes/${encodeURIComponent(cube.id)}/members`)
-      .then((r) => (r.ok ? r.json() : { members: {} }))
-      .then((d: { members?: Members }) => !stale && setMembersState(d.members ?? {}))
-      .catch(() => !stale && setMembersState({}));
+      .then((r) => (r.ok ? r.json() : { members: {}, hierarchies: {} }))
+      .then((d: { members?: Members; hierarchies?: Hierarchies }) => {
+        if (stale) return;
+        setMembersState(d.members ?? {});
+        setHierarchies(d.hierarchies ?? {});
+      })
+      .catch(() => {
+        if (stale) return;
+        setMembersState({});
+        setHierarchies({});
+      });
     return () => {
       stale = true;
     };
@@ -320,6 +337,7 @@ export function ReportBuilder({
     setPanel(null);
     setMenu(null);
     setMembersState({});
+    setHierarchies({});
   }
 
   function applyTemplate(t: (typeof TEMPLATES)[number]) {
@@ -457,6 +475,21 @@ export function ReportBuilder({
     return names.length <= 2 ? names.join(", ") : `${names[0]} +${names.length - 1}`;
   };
 
+  // the open tree stays open only while its dimension is still in the list
+  const openKey = openDim && available.some((d) => d.key === openDim) ? openDim : null;
+
+  /**
+   * The elements of a dimension as a tree: the hierarchy the cube provides
+   * (years → months → weeks), otherwise the flat member list. Undefined while
+   * the members are being loaded.
+   */
+  const treeOf = (d: CubeDimension): HierNode[] | undefined => {
+    const h = hierarchies[d.key];
+    if (h?.length) return h;
+    const ms = members[d.key];
+    return ms ? ms.map((m) => ({ key: m.key, label: m.label })) : undefined;
+  };
+
   const zoneTile = (zone: Zone, k: string) => {
     const d = dimOf(k);
     if (!d) return null;
@@ -526,9 +559,32 @@ export function ReportBuilder({
             />
             <div className="rb-fieldlist">
               <ListDrop accepts={dragDim}>
-                {available.map((d) => (
-                  <AvailableTile key={d.key} dim={d} onAdd={() => apply(moveDimension(q, d.key, "list", "rows"))} />
-                ))}
+                {available.map((d) => {
+                  const tree = treeOf(d);
+                  return (
+                    <AvailableTile
+                      key={d.key}
+                      dim={d}
+                      summary={summaryOf(d.key)}
+                      expanded={openKey === d.key}
+                      onAdd={() => apply(moveDimension(q, d.key, "list", "rows"))}
+                      onToggle={() => setOpenDim(openKey === d.key ? null : d.key)}
+                    >
+                      {tree === undefined ? (
+                        <span className="eb-tree-hint eb-muted">Elemente werden geladen …</span>
+                      ) : tree.length === 0 ? (
+                        <span className="eb-tree-hint eb-muted">Für diese Dimension gibt es keine Werte.</span>
+                      ) : (
+                        <DimensionTree
+                          nodes={tree}
+                          selected={selection(q, d.key)}
+                          onToggleMember={(k) => apply(toggleMember(q, d.key, k))}
+                          onToggleBranch={(n) => apply(toggleBranch(q, d.key, n))}
+                        />
+                      )}
+                    </AvailableTile>
+                  );
+                })}
                 {available.length === 0 && <span className="eb-muted">Alle Dimensionen sind in einem Bereich.</span>}
               </ListDrop>
             </div>

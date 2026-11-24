@@ -918,6 +918,35 @@
 .eb-tile-x:hover { color: var(--bad); }
 .eb-tile-sum { flex: none; font-size: 11px; font-weight: 600; color: var(--ink-2); background: var(--surface-2); border-radius: 999px; padding: 1px 7px; }
 
+/* The unused dimension tiles ("2 · Dimensions"): the label goes on the rows,
+   the chevron opens the element tree of the dimension (eazyBI style) */
+.eb-tile-wrap { display: flex; flex-direction: column; min-width: 0; }
+.eb-tile.available { background: none; box-shadow: none; padding: 0; cursor: default; }
+.eb-tile.available:hover { background: none; }
+.eb-tile-caret { display: inline-flex; align-items: center; border: 0; background: none; color: var(--ink-2); padding: 5px 5px 5px 0; cursor: pointer; flex: none; }
+.eb-tile-caret:hover { color: var(--ink); }
+.eb-tile.available .eb-tile-main { flex: 1; min-width: 0; border-radius: 0 8px 8px 0; padding-left: 3px; cursor: pointer; }
+
+/* The element tree below an open tile: branches (year, month) and members */
+.eb-tree { display: flex; flex-direction: column; gap: 1px; margin: 1px 0 2px 13px; border-left: 1px solid var(--line); padding-left: 7px; min-width: 0; }
+.eb-tree-children { display: flex; flex-direction: column; gap: 1px; margin-left: 9px; border-left: 1px solid var(--line); padding-left: 6px; }
+.eb-tree-row { display: flex; align-items: center; gap: 2px; min-width: 0; border-radius: 6px; padding-right: 5px; }
+.eb-tree-row:hover { background: var(--hover); }
+.eb-tree-caret { display: inline-flex; align-items: center; justify-content: center; width: 21px; flex: none; border: 0; background: none; color: var(--ink-2); padding: 2px; border-radius: 4px; cursor: pointer; }
+.eb-tree-caret:hover { color: var(--ink); }
+.eb-tree-caret.blank { cursor: default; }
+.eb-tree-caret .rb-icon { width: 13px; height: 13px; }
+.eb-tree-label { display: flex; align-items: center; gap: 6px; flex: 1; min-width: 0; border: 0; background: none; text-align: left; font: inherit; font-size: 12.5px; font-weight: 500; color: var(--ink-2); padding: 3px 4px; cursor: pointer; }
+.eb-tree-label:hover { color: var(--ink); }
+.eb-tree-mark { position: relative; display: inline-flex; align-items: center; justify-content: center; flex: none; width: 13px; height: 13px; border-radius: 4px; background: var(--panel); box-shadow: inset 0 0 0 1px var(--line); }
+.eb-tree-mark.on { background: var(--link); box-shadow: none; }
+.eb-tree-mark.on .rb-icon { width: 9px; height: 9px; color: var(--panel); }
+.eb-tree-mark.some { box-shadow: inset 0 0 0 1px var(--link); }
+.eb-tree-mark.some::after { content: ""; position: absolute; left: 3px; right: 3px; top: 50%; height: 2px; margin-top: -1px; border-radius: 1px; background: var(--link); }
+.eb-tree-count { flex: none; font-size: 10.5px; color: var(--ink-3); font-variant-numeric: tabular-nums; }
+.eb-tree-row.sel .eb-tree-label { color: var(--ink); font-weight: 600; }
+.eb-tree-hint { padding: 3px 4px; font-size: 12px; }
+
 /* Switches ("Nonempty", "Total", "Tabelle darunter") */
 .eb-switch { display: inline-flex; align-items: center; gap: 7px; border: 0; background: none; color: var(--ink-2); font: inherit; font-size: 12.5px; font-weight: 600; padding: 4px 7px; border-radius: 7px; cursor: pointer; transition: color var(--fast) var(--ease), background-color var(--fast) var(--ease); }
 .eb-switch:hover { color: var(--ink); background: var(--hover); }
@@ -987,7 +1016,7 @@
 }
 
 /* Keyboard focus on the flat buttons */
-.eb-item:focus-visible, .eb-chip:focus-visible, .eb-tile:focus-visible, .eb-tile-main:focus-visible, .eb-chip-grip:focus-visible, .eb-switch:focus-visible, .eb-page:focus-visible, .eb-iconbtn:focus-visible, .eb-option:focus-visible { outline: 2px solid var(--link); outline-offset: 1px; }
+.eb-item:focus-visible, .eb-chip:focus-visible, .eb-tile:focus-visible, .eb-tile-main:focus-visible, .eb-tile-caret:focus-visible, .eb-chip-grip:focus-visible, .eb-switch:focus-visible, .eb-page:focus-visible, .eb-iconbtn:focus-visible, .eb-option:focus-visible, .eb-tree-caret:focus-visible, .eb-tree-label:focus-visible { outline: 2px solid var(--link); outline-offset: 1px; }
 
 /* Result views (builder and finished reports) */
 .cube-card .sub { margin-bottom: 10px; }

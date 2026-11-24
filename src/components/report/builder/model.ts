@@ -12,6 +12,7 @@
  * away with the last tile of the dimension.
  */
 
+import type { HierNode } from "@/lib/cube/definition";
 import { EMPTY_QUERY, querySpec, type CubeQuery } from "@/lib/cube/query";
 import type { Analysis } from "@/lib/report/editor/builder/spec";
 
@@ -22,6 +23,10 @@ export type Place = Zone | "list";
 export type Member = { key: string; label: string };
 /** Members per dimension key, as `/api/cubes/{id}/members` returns them. */
 export type Members = Record<string, Member[]>;
+/** A node of a dimension hierarchy: a branch (with children) or a real member (a leaf). */
+export type { HierNode };
+/** Hierarchies per dimension key, as `/api/cubes/{id}/members` returns them (time dimensions only). */
+export type Hierarchies = Record<string, HierNode[]>;
 
 /** A report folder as the editor needs it for "Move to". */
 export type EditorFolder = { id: string; cube: string; name: string };
@@ -265,4 +270,27 @@ export function removeMember(q: CubeQuery, dim: string, member: string, known: M
   const next = (current.length ? current : known.map((m) => m.key)).filter((k) => k !== member);
   if (next.length === 0) return { refused: "Der letzte Wert kann nicht entfernt werden. Wähle stattdessen andere Werte aus." };
   return setMembers(q, dim, next);
+}
+
+/** The selectable member keys of a hierarchy node: its leaves, or itself. */
+export function subtreeKeys(node: HierNode): string[] {
+  return node.children?.length ? node.children.flatMap(subtreeKeys) : [node.key];
+}
+
+/** Clicking one element of the dimension tree: toggles it in the selection. */
+export function toggleMember(q: CubeQuery, dim: string, member: string): CubeQuery | Refusal {
+  const current = selection(q, dim);
+  return setMembers(q, dim, current.includes(member) ? current.filter((k) => k !== member) : [...current, member]);
+}
+
+/**
+ * Clicking a branch of the dimension tree (a year or a month): if the branch is
+ * selected completely it is taken out of the selection, otherwise all its members
+ * are selected (on top of what is already selected).
+ */
+export function toggleBranch(q: CubeQuery, dim: string, node: HierNode): CubeQuery | Refusal {
+  const current = selection(q, dim);
+  const keys = subtreeKeys(node);
+  const allIn = current.length > 0 && keys.every((k) => current.includes(k));
+  return setMembers(q, dim, allIn ? current.filter((k) => !keys.includes(k)) : [...new Set([...current, ...keys])]);
 }
