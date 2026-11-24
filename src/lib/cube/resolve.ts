@@ -2,6 +2,7 @@ import "server-only";
 import { canSeePerPersonIn } from "@/lib/roles";
 import type { User } from "@/lib/session";
 import { getCube } from "./cubes";
+import { timeHierarchies, type TimePart } from "./definition";
 import { ensureCubes } from "./definition-store";
 import { dimensionMembers } from "./engine";
 import { queryCubeProps } from "./guard";
@@ -84,14 +85,24 @@ export async function runMdxForViewer(user: Viewer, cubeId: string, query: strin
   }
 }
 
-/** Members of all dimensions of a cube for the viewer (filter pickers of the builder). */
+/**
+ * Members of all dimensions of a cube for the viewer (filter pickers of the
+ * builder), plus the hierarchies of the time dimensions (years → months →
+ * weeks) for the dimension browser of the report editor.
+ */
 export async function cubeMembersForViewer(user: Viewer, cubeId: string) {
   await ensureCubes();
   const scope = cubeScope(user, cubeId);
   if ("error" in scope) return { ok: false as const, error: scope.error };
   try {
+    const cube = getCube(cubeId)!;
     const data = await loadCubeFacts(cubeId, scope.teams);
-    return { ok: true as const, members: dimensionMembers(getCube(cubeId)!, data.facts) };
+    const parts = cube.dimensions.filter((d) => d.kind === "time").map((d) => d.key as TimePart);
+    return {
+      ok: true as const,
+      members: dimensionMembers(cube, data.facts),
+      hierarchies: data.days.length > 0 ? timeHierarchies(data.days, parts) : {},
+    };
   } catch (err) {
     console.error(JSON.stringify({ event: "cube_facts_failed", cube: cubeId, error: String(err) }));
     return { ok: false as const, error: "Die Daten sind gerade nicht erreichbar." };

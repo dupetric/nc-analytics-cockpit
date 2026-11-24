@@ -275,6 +275,12 @@ function passes(def: CubeDefinition, row: SourceRow): boolean {
   return String(v ?? "").trim() === (f.value ?? "");
 }
 
+/** Whether a row belongs to the cube at all (the team selection and the row filter). */
+function ownsRow(def: CubeDefinition, row: SourceRow, teamColumn: string | undefined, teams?: readonly string[]): boolean {
+  if (teamColumn && teams && !teams.includes(String(row[teamColumn] ?? ""))) return false;
+  return passes(def, row);
+}
+
 /**
  * The facts of a cube from the rows of its source. With `teams` only the rows of
  * those teams count (when the definition has a team column); the caller derives
@@ -291,8 +297,7 @@ export function factsFromRows(def: CubeDefinition, rows: SourceRow[], teams?: re
   const dated: { day: string; fact: CubeFact }[] = [];
 
   for (const row of rows) {
-    if (teamColumn && teams && !teams.includes(String(row[teamColumn] ?? ""))) continue;
-    if (!passes(def, row)) continue;
+    if (!ownsRow(def, row, teamColumn, teams)) continue;
 
     const base: Record<string, string> = {};
     if (teamColumn && !isEmpty(row[teamColumn])) base[TEAM_KEY] = String(row[teamColumn]).trim();
@@ -323,6 +328,94 @@ export function factsFromRows(def: CubeDefinition, rows: SourceRow[], teams?: re
   // chronological, so the time dimensions come out in order
   dated.sort((a, b) => (a.day < b.day ? -1 : a.day > b.day ? 1 : 0));
   return dates.length ? dated.map((d) => d.fact) : plain;
+}
+
+/**
+ * The distinct days of the date columns of every row that belongs to the cube
+ * (the same selection as `factsFromRows`) – the basis of the time hierarchies.
+ */
+export function daysFromRows(def: CubeDefinition, rows: SourceRow[], teams?: readonly string[]): string[] {
+  const teamColumn = def.columns.find((c) => c.role === "team")?.column;
+  const dates = dateColumns(def);
+  const out = new Set<string>();
+  for (const row of rows) {
+    if (!ownsRow(def, row, teamColumn, teams)) continue;
+    for (const d of dates) {
+      const day = toDay(row[d.column]);
+      if (day) out.add(day);
+    }
+  }
+  return [...out];
+}
+
+/** A node of a dimension hierarchy: a branch (with children) or a real member (a leaf). */
+export type HierNode = { key: string; label: string; children?: HierNode[] };
+
+/**
+ * The hierarchies of the time dimensions, derived from the days of the data:
+ * the months are grouped by year, the weeks by their month and year (a week is
+ * placed under the month of its first day). The other time dimensions
+ * (weekdays) and the category dimensions have no hierarchy. `days` may come
+ * in any order.
+ */
+export function timeHierarchies(days: string[], parts: readonly TimePart[]): Record<string, HierNode[]> {
+  const sorted = [...new Set(days)].sort();
+  if (sorted.length === 0) return {};
+
+  const yearOrder: string[] = [];
+  const seenYears = new Set<string>();
+  const monthOrder: string[] = [];
+  const seenMonths = new Set<string>();
+  const weekAnchor = new Map<string, { month: string; year: string }>();
+
+  for (const day of sorted) {
+    const year = day.slice(0, 4);
+    if (!seenYears.has(year)) {
+      seenYears.add(year);
+      yearOrder.push(year);
+    }
+    const month = monthOf(day);
+    if (!seenMonths.has(month)) {
+      seenMonths.add(month);
+      monthOrder.push(month);
+    }
+    const week = weekOf(day);
+    if (!weekAnchor.has(week)) weekAnchor.set(week, { month, year });
+  }
+
+  const out: Record<string, HierNode[]> = {};
+
+  if (parts.includes("Monat")) {
+    const byYear = new Map<string, HierNode[]>();
+    for (const m of monthOrder) {
+      const y = m.slice(-4);
+      const list = byYear.get(y) ?? [];
+      list.push({ key: m, label: m });
+      byYear.set(y, list);
+    }
+    out.Monat = yearOrder.map((y) => ({ key: y, label: y, children: byYear.get(y) ?? [] }));
+  }
+
+  if (parts.includes("Zeit")) {
+    const weeksByMonth = new Map<string, HierNode[]>();
+    for (const [week, anchor] of weekAnchor) {
+      const list = weeksByMonth.get(anchor.month) ?? [];
+      list.push({ key: week, label: week });
+      weeksByMonth.set(anchor.month, list);
+    }
+    const monthsByYear = new Map<string, HierNode[]>();
+    for (const m of monthOrder) {
+      const weeks = weeksByMonth.get(m);
+      if (!weeks?.length) continue;
+      const y = m.slice(-4);
+      const list = monthsByYear.get(y) ?? [];
+      list.push({ key: m, label: m, children: weeks });
+      monthsByYear.set(y, list);
+    }
+    out.Zeit = yearOrder.map((y) => ({ key: y, label: y, children: monthsByYear.get(y) ?? [] }));
+  }
+
+  return out;
 }
 
 // ── Suggesting a mapping for a new source ────────────────────────────────────

@@ -19,6 +19,8 @@
 
 import { isDatabaseConfigured } from "@/lib/db/pool";
 import { listSources } from "@/lib/sources";
+import type { FetchedRow } from "@/lib/source-types";
+import { fetchSourceData } from "./source-fetch";
 import { queryCubeProps } from "./guard";
 import type { CubeFact } from "./schema";
 import type { DataSource, SourceConfig } from "@/lib/source-types";
@@ -29,59 +31,14 @@ export type SourceRow = Record<string, unknown>;
 /* ── Daten laden ─────────────────────────────────────────────────────────── */
 
 /**
- * Lädt die Datensätze einer Quelle. baseUrl ohne Protokoll wird relativ zu
- * `public/` aufgelöst (Demo-/Test-Quellen ohne externes Netz); http(s)-URLs
- * werden geholt (JSON-Array oder neugewrappte Objekte).
+ * Lädt die Datensätze einer Quelle über die gemeinsame Verbindung-Logik
+ * (source-fetch.ts): http(s) oder lokale Datei unter public/, JSON oder CSV,
+ * mit der konfigurierten Auth. Fehler bleiben importseitig still (wie bisher)
+ * – der Connection-Test im Assistenten zeigt sie dem Admin.
  */
 export async function loadSourceRows(source: DataSource): Promise<SourceRow[]> {
-  const conn = source.config.connection ?? {};
-  const baseUrl = (conn.baseUrl ?? "").trim();
-  if (!baseUrl) return [];
-
-  if (!/^https?:\/\//i.test(baseUrl)) {
-    return loadLocalPublicRows(baseUrl);
-  }
-
-  const headers: Record<string, string> = { accept: "application/json" };
-  if (conn.token) headers.authorization = `Bearer ${conn.token}`;
-  else if (conn.username || conn.password) {
-    headers.authorization = `Basic ${Buffer.from(`${conn.username ?? ""}:${conn.password ?? ""}`).toString("base64")}`;
-  }
-
-  const res = await fetch(baseUrl, { headers, signal: AbortSignal.timeout(10_000) });
-  if (!res.ok) return [];
-  const data = (await res.json().catch(() => null)) as unknown;
-  return normalizeRows(data);
-}
-
-/**
- * Lädt eine Datei relativ zu public/ (readonly, nur JSON). Der Pfad wird
- * normalisiert und muss innerhalb von public/ bleiben (kein `..`-Entkommen).
- */
-async function loadLocalPublicRows(baseUrl: string): Promise<SourceRow[]> {
-  const { readFile } = await import("node:fs/promises");
-  const { resolve, sep } = await import("node:path");
-  const publicDir = resolve(process.cwd(), "public");
-  const target = resolve(publicDir, baseUrl.replace(/^\/+/, ""));
-  if (target !== publicDir && !target.startsWith(publicDir + sep)) return [];
-  try {
-    const text = await readFile(target, "utf8");
-    const data = JSON.parse(text) as unknown;
-    return normalizeRows(data);
-  } catch {
-    return [];
-  }
-}
-
-/** Akzeptiert ein JSON-Array (array of objects) oder {"rows": [...]}. */
-function normalizeRows(data: unknown): SourceRow[] {
-  if (Array.isArray(data)) {
-    return data.filter((r): r is SourceRow => !!r && typeof r === "object");
-  }
-  if (data && typeof data === "object" && Array.isArray((data as { rows?: unknown }).rows)) {
-    return ((data as { rows: unknown[] }).rows).filter((r): r is SourceRow => !!r && typeof r === "object");
-  }
-  return [];
+  const result = await fetchSourceData(source.config.connection);
+  return (result.ok ? (result.rows ?? []) : []).map((r: FetchedRow) => ({ ...r }));
 }
 
 /* ── Optionales JS anwenden (Sandbox) ────────────────────────────────────── */

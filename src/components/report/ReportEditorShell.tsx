@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useState } from "react";
-import { ReportBuilder } from "@/components/report/ReportBuilder";
+import { ReportBuilder } from "@/components/report/builder/ReportBuilder";
 import { ReportEditor } from "@/components/report/ReportEditor";
 import type { EditorReportDef as Def, ReportStatus } from "@/lib/report/editor/store";
 import type { CubeDef } from "@/lib/cube/schema";

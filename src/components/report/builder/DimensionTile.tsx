@@ -19,25 +19,59 @@ export type DragData = { type: "dim"; key: string; from: Place } | { type: "meas
 /** Where it can be dropped: a zone (optionally on one of its tiles) or a selected measure. */
 export type DropData = { type: "zone"; zone: Place; target?: string } | { type: "measure"; key: string };
 
-/** A dimension that is not used yet, in the "Dimensions" row. */
-export function AvailableTile({ dim, onAdd }: { dim: CubeDimension; onAdd: () => void }) {
+/**
+ * A dimension that is not used yet, in the "Dimensions" row. Clicking the label
+ * puts it on the rows; the chevron opens the element tree of the dimension
+ * (the members grouped as a hierarchy, as in eazyBI's dimension browser).
+ */
+export function AvailableTile({
+  dim,
+  summary,
+  expanded,
+  onAdd,
+  onToggle,
+  children,
+}: {
+  dim: CubeDimension;
+  /** The member selection in short ("3 selected"), if there is one. */
+  summary?: string;
+  /** The element tree is open below the tile. */
+  expanded: boolean;
+  onAdd: () => void;
+  onToggle: () => void;
+  /** The element tree, shown below the tile while it is open. */
+  children: React.ReactNode;
+}) {
   const { attributes, listeners, setNodeRef, isDragging } = useDraggable({
     id: `list:${dim.key}`,
     data: { type: "dim", key: dim.key, from: "list" } satisfies DragData,
   });
   return (
-    <button
-      ref={setNodeRef}
-      type="button"
-      className={`eb-tile${isDragging ? " dragging" : ""}`}
-      title={dim.description ? `${dim.description} Klicken: in die Zeilen.` : "Klicken: in die Zeilen."}
-      {...listeners}
-      {...attributes}
-      onClick={onAdd}
-    >
-      <Icon name="chevron" />
-      <b>{dim.label}</b>
-    </button>
+    <span className="eb-tile-wrap">
+      <span ref={setNodeRef} className={`eb-tile available${expanded ? " open" : ""}${isDragging ? " dragging" : ""}`}>
+        <button
+          type="button"
+          className="eb-tile-caret"
+          aria-expanded={expanded}
+          title={expanded ? "Elemente schließen" : "Elemente der Dimension anzeigen"}
+          onClick={onToggle}
+        >
+          <Icon name={expanded ? "caret" : "chevron"} />
+        </button>
+        <button
+          type="button"
+          className="eb-tile-main"
+          title={dim.description ? `${dim.description} Klicken: in die Zeilen.` : "Klicken: in die Zeilen."}
+          {...listeners}
+          {...attributes}
+          onClick={onAdd}
+        >
+          <b>{dim.label}</b>
+          {summary && <span className="eb-tile-sum">{summary}</span>}
+        </button>
+      </span>
+      {expanded && children}
+    </span>
   );
 }
 
@@ -131,12 +165,14 @@ export function DropZone({
   const { setNodeRef, isOver } = useDroppable({ id: `zone:${zone}`, data: { type: "zone", zone } satisfies DropData });
   return (
     <div ref={setNodeRef} className={`eb-zone${accepts ? " accepts" : ""}${isOver && accepts ? " over" : ""}`}>
-      <div className="eb-zone-label">{label}</div>
+      <div className="eb-zone-head">
+        <div className="eb-zone-label">{label}</div>
+        {extra}
+      </div>
       <div className="eb-zone-tiles">
         {children}
         {hint && <span className="eb-zone-hint">{hint}</span>}
       </div>
-      {extra}
     </div>
   );
 }

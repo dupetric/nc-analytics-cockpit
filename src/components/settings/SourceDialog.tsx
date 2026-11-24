@@ -2,8 +2,10 @@
 
 import { useState } from "react";
 import { useTranslations } from "next-intl";
+import { SourceConnectionForm } from "./SourceConnectionForm";
 import { SourceIcon } from "./SourceIcon";
 import { SourceScheduleEditor } from "./SourceScheduleEditor";
+import { SourceTestPanel } from "./SourceTestPanel";
 import { SOURCE_CUBE_IDS, DEFAULT_SOURCE_SCHEDULE, type DataSource, type SourceConfig, type SourceMapping } from "@/lib/source-types";
 
 async function patchSource<T>(id: number, body: unknown): Promise<T> {
@@ -27,7 +29,7 @@ async function patchSource<T>(id: number, body: unknown): Promise<T> {
 
 function norm(s: Partial<SourceConfig>): SourceConfig {
   return {
-    connection: { baseUrl: "", token: "", username: "", password: "", ...(s.connection ?? {}) },
+    connection: { ...(s.connection ?? {}) },
     script: s.script ?? "",
     cube: s.cube ?? "",
     mapping: Array.isArray(s.mapping) ? s.mapping : [],
@@ -54,9 +56,6 @@ export function SourceDialog({
   const [draft, setDraft] = useState<SourceConfig>(norm(source.config));
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-
-  const conn = (patch: Partial<NonNullable<SourceConfig["connection"]>>) =>
-    setDraft((d) => ({ ...d, connection: { ...d.connection, ...patch } }));
 
   const setMapping = (i: number, patch: Partial<SourceMapping>) =>
     setDraft((d) => ({ ...d, mapping: (d.mapping ?? []).map((m, j) => (j === i ? { ...m, ...patch } : m)) }));
@@ -100,23 +99,13 @@ export function SourceDialog({
           {error && <p className="error-text">{error}</p>}
 
           {step === 1 && (
-            <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
-              {(
-                [
-                  ["baseUrl", t("conn.baseUrl")],
-                  ["token", t("conn.token")],
-                  ["username", t("conn.username")],
-                ] as const
-              ).map(([key, label]) => (
-                <label key={key} className="field-row">
-                  <span className="field-label">{label}</span>
-                  <input className="field-input" value={draft.connection?.[key] ?? ""} onChange={(e) => conn({ [key]: e.target.value })} />
-                </label>
-              ))}
-              <label className="field-row">
-                <span className="field-label">{t("conn.password")}</span>
-                <input className="field-input" type="password" value={draft.connection?.password ?? ""} onChange={(e) => conn({ password: e.target.value })} />
-              </label>
+            <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
+              <SourceConnectionForm
+                kind={source.kind}
+                value={draft.connection ?? {}}
+                onChange={(c) => setDraft((d) => ({ ...d, connection: c }))}
+              />
+              <SourceTestPanel connection={draft.connection ?? {}} />
             </div>
           )}
 
