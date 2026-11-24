@@ -479,13 +479,18 @@ td.name button:hover { color: var(--link); }
 .modal-foot { display: flex; justify-content: flex-end; gap: 8px; }
 
 /* ── New data source (assistant) ────────────────────────────────────────────
-   A section of the Source Data page, built from the same parts as the report
-   builder: a title bar, numbered steps, cards and a sticky action bar. */
+   A section of the Source Data page rendered as one single card: the title
+   bar, the numbered steps, the step content and the action bar are parts of
+   the same card, separated by thin dividers. */
 .wizard-backdrop { display: block; }
-.wizard { display: flex; flex-direction: column; gap: 14px; padding-bottom: 8px; }
+.wizard {
+  display: flex; flex-direction: column; gap: 16px;
+  background: var(--panel); border: 1px solid var(--line); border-radius: 14px;
+  padding: 18px 20px; box-shadow: var(--shadow);
+}
 .wizard-head {
-  display: flex; align-items: center; gap: 12px; background: var(--panel); border: 1px solid var(--line);
-  border-radius: 14px; padding: 12px 16px; box-shadow: var(--shadow);
+  display: flex; align-items: center; gap: 12px;
+  padding-bottom: 16px; border-bottom: 1px solid var(--line);
 }
 .wizard-head h3 { margin: 0; font-size: 20px; font-weight: 700; color: var(--heading); }
 .wizard-sub { margin: 2px 0 0; font-size: 13px; color: var(--ink-2); }
@@ -495,10 +500,7 @@ td.name button:hover { color: var(--link); }
 }
 .wizard-icon .source-icon { width: 20px; height: 20px; }
 .wizard-title { flex: 1; min-width: 0; }
-.wizard-steps {
-  display: flex; flex-wrap: wrap; gap: 2px; align-self: flex-start; max-width: 100%;
-  background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 3px;
-}
+.wizard-steps { display: flex; flex-wrap: wrap; gap: 4px; align-self: flex-start; max-width: 100%; }
 .wizard-step {
   display: inline-flex; align-items: center; gap: 8px; border: 0; background: transparent; color: var(--ink-3);
   border-radius: 9px; padding: 6px 12px 6px 8px; font: inherit; font-size: 12.5px; font-weight: 600; cursor: default;
@@ -514,10 +516,7 @@ td.name button:hover { color: var(--link); }
 .wizard-step.active .wizard-step-num { background: color-mix(in srgb, var(--on-link) 18%, transparent); }
 .wizard-step.done .wizard-step-num { background: color-mix(in srgb, var(--good) 22%, transparent); color: var(--good); }
 .wizard-body { display: flex; flex-direction: column; gap: 14px; }
-.wizard-card {
-  background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 18px 20px;
-  box-shadow: var(--shadow); display: flex; flex-direction: column; gap: 12px; max-width: 760px;
-}
+.wizard-card { display: flex; flex-direction: column; gap: 12px; max-width: 760px; }
 .wizard-card h4 { margin: 0; font-size: 16px; font-weight: 700; color: var(--heading); }
 .wizard-card .hint-text { color: var(--ink-2); font-size: 13px; }
 .wizard-card .field-input { max-width: none; }
@@ -533,8 +532,8 @@ td.name button:hover { color: var(--link); }
 .source-type-card .source-icon { width: 26px; height: 26px; color: var(--link); }
 .source-type-card span { font-size: 13.5px; font-weight: 600; }
 .wizard-foot {
-  position: sticky; bottom: 14px; display: flex; align-items: center; gap: 8px; background: var(--panel);
-  border: 1px solid var(--border-strong); border-radius: 14px; padding: 10px 14px; box-shadow: var(--shadow);
+  position: sticky; bottom: 14px; z-index: 1; display: flex; align-items: center; gap: 8px;
+  background: var(--panel); border-top: 1px solid var(--line); padding-top: 16px;
 }
 .wizard-foot-spacer { flex: 1; }
 
