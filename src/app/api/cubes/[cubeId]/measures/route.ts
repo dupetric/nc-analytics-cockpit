@@ -3,12 +3,15 @@ import { getUser } from "@/lib/auth";
 import { getCube } from "@/lib/cube/cubes";
 import { measureInfo } from "@/lib/cube/api";
 
+import { ensureCubes } from "@/lib/cube/definition-store";
+
 export const runtime = "nodejs";
 
 /** GET /api/cubes/{cubeId}/measures – measures of one cube, incl. calculated ones (schema only). */
 export async function GET(_req: NextRequest, ctx: { params: Promise<{ cubeId: string }> }) {
   const user = await getUser();
   if (!user) return NextResponse.json({ error: "Nicht angemeldet." }, { status: 401 });
+  await ensureCubes();
 
   const { cubeId } = await ctx.params;
   const cube = getCube(cubeId);

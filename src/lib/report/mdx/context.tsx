@@ -6,6 +6,13 @@ import type { Team } from "@/lib/teams";
 import type { CubeFact } from "@/lib/cube/schema";
 import { runCubeQuery, type CubeRun } from "@/lib/cube/run";
 
+/**
+ * A cube result that was computed on the server with the viewer's rights.
+ * `pageLine` is the page-filter selection of the query as text, built on the
+ * server from the cube's labels (see `CubeAnswer` in `cube/resolve.ts`).
+ */
+export type ServerCubeRun = CubeRun & { source?: "sample" | "csv"; sourceLabel?: string; asOf?: string; pageLine?: string };
+
 export type ReportData = {
   team: Team;
   snapshot: Snapshot | null;
@@ -22,6 +29,11 @@ export type ReportData = {
    * publish guard, so preview and publication always agree.
    */
   runCube: (cubeId: string, query: string) => CubeRun;
+  /**
+   * Results of the report's `<QueryCube … />` blocks, computed on the server and
+   * keyed by `resultKey`. Widgets read from here; no facts reach the browser.
+   */
+  cubeResults: Record<string, ServerCubeRun>;
 };
 
 /** Provides the report's team + snapshot to every allowlisted widget. */
@@ -31,11 +43,13 @@ export function ReportDataProvider({
   team,
   snapshot,
   sourceFacts = {},
+  cubeResults = {},
   children,
 }: {
   team: Team;
   snapshot: Snapshot | null;
   sourceFacts?: Record<string, CubeFact[]>;
+  cubeResults?: Record<string, ServerCubeRun>;
   children: React.ReactNode;
 }) {
   // Results map keyed by cubeId → (query → result). A report may embed queries
@@ -58,7 +72,7 @@ export function ReportDataProvider({
     [snapshot, sourceFacts],
   );
 
-  return <ReportDataContext.Provider value={{ team, snapshot, sourceFacts, runCube }}>{children}</ReportDataContext.Provider>;
+  return <ReportDataContext.Provider value={{ team, snapshot, sourceFacts, runCube, cubeResults }}>{children}</ReportDataContext.Provider>;
 }
 
 /** The snapshot the author picked via the front-matter "team" field; null outside a provider. */

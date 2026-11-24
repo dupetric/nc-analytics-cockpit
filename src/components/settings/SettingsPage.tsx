@@ -11,7 +11,6 @@ import { AboutSection } from "./AboutSection";
 import { DevSection } from "./DevSection";
 import { DesignSection } from "./DesignSection";
 import { AiSettingsSection } from "./AiSettingsSection";
-import { SourcesSection } from "./SourcesSection";
 import { PlaceholderSection } from "./PlaceholderSection";
 import { UserSettingsSection } from "./UserSettingsSection";
 
@@ -148,7 +147,6 @@ export function SettingsPage({ isAdmin = false, brandName, brandLogo = "/logo.sv
     {
       label: t("groups.data"),
       items: [
-        { id: "sources", label: t("sections.sources") },
         { id: "backupExport", label: t("sections.backupExport") },
         { id: "backupImport", label: t("sections.backupImport") },
       ],
@@ -174,7 +172,6 @@ export function SettingsPage({ isAdmin = false, brandName, brandLogo = "/logo.sv
     if (active === "dev") return <DevSection />;
     if (active === "theme") return <DesignSection />;
     if (active === "ai") return <AiSettingsSection />;
-    if (active === "sources") return <SourcesSection />;
     const key = PLACEHOLDER_KEY[active];
     return key ? <PlaceholderSection title={sectionTitle} text={t(`placeholders.${key}`)} repoUrl={brandRepoUrl} /> : null;
   };

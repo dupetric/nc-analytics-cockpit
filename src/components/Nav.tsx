@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { SideNav } from "./SideNav";
+import { SideNav, type CockpitSection } from "./SideNav";
 
 const SECTIONS = [
   { id: "lage" },
@@ -23,11 +23,9 @@ function flash(target: HTMLElement | null) {
 
 export function Nav({
   brandName = "Analytics Cockpit",
-  brandSub = "Cockpit",
   brandLogo = "/logo.svg",
 }: {
   brandName?: string;
-  brandSub?: string;
   brandLogo?: string;
 }) {
   const [active, setActive] = useState("lage");
@@ -99,21 +97,5 @@ export function Nav({
     timer = window.setTimeout(release, 1200); // no scrollend support
   }
 
-  return (
-    <SideNav
-      ref={navRef}
-      brandName={brandName}
-      brandSub={brandSub}
-      brandLogo={brandLogo}
-      items={[
-        ...SECTIONS.map((s) => ({
-          id: s.id,
-          href: `#${s.id}`,
-          active: active === s.id,
-          onClick: () => go(s.id),
-        })),
-        { id: "reports", href: "/reports", navto: true },
-      ]}
-    />
-  );
+  return <SideNav ref={navRef} brandName={brandName} brandLogo={brandLogo} active={active as CockpitSection} onSection={go} />;
 }

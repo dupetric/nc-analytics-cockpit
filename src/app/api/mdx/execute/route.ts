@@ -2,9 +2,10 @@ import { NextResponse, type NextRequest } from "next/server";
 import { z } from "zod";
 import { getUser } from "@/lib/auth";
 import { isTeam, type Team } from "@/lib/teams";
-import { loadSnapshot } from "@/lib/report/store";
-import { runCubeQuery, validateCubeQuery } from "@/lib/cube/run";
-import { loadSourceFactsForCube } from "@/lib/cube/source-facts";
+import { runMdxForViewer } from "@/lib/cube/resolve";
+import { validateCubeQuery } from "@/lib/cube/run";
+
+import { ensureCubes } from "@/lib/cube/definition-store";
 
 export const runtime = "nodejs";
 
@@ -35,6 +36,7 @@ const executeSchema = z
 export async function POST(req: NextRequest) {
   const user = await getUser();
   if (!user) return NextResponse.json({ error: "Nicht angemeldet." }, { status: 401 });
+  await ensureCubes();
 
   const parsed = executeSchema.safeParse(await req.json().catch(() => null));
   if (!parsed.success) {
@@ -47,19 +49,9 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ validateOnly: true, ok: error === null, error });
   }
 
-  // After the refine above `team` is guaranteed present when we reach this point.
-  const team = parsed.data.team as Team;
-  if (user.role !== "admin" && !user.teams.includes(team)) {
-    return NextResponse.json({ error: "Keine Berechtigung für dieses Team." }, { status: 403 });
-  }
-
-  const snapshot = await loadSnapshot(team);
-  if (!snapshot) {
-    return NextResponse.json({ error: "Kein Datenstand für dieses Team vorhanden." }, { status: 404 });
-  }
-
-  const sourceFacts = await loadSourceFactsForCube(cube);
-  const run = runCubeQuery(cube, query, snapshot, sourceFacts);
+  // Runs with the rights of the caller. The `team` of older clients is ignored:
+  // which teams a query shows is a filter on the "Team" dimension.
+  const run = await runMdxForViewer(user, cube, query);
   if (!run.ok) {
     return NextResponse.json({ error: run.error }, { status: 400 });
   }

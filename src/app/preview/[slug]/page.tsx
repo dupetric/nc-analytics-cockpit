@@ -7,7 +7,8 @@ import { ReportDataProvider } from "@/lib/report/mdx/context";
 import { loadEditorReport } from "@/lib/report/reader";
 import { loadSnapshot } from "@/lib/report/store";
 import { renderReportError } from "@/lib/report/editor/validate";
-import { loadSourceFactsForReport } from "@/lib/cube/source-facts";
+import { resolveReportCubes } from "@/lib/cube/resolve";
+import { canSeePerPersonIn } from "@/lib/roles";
 
 export const dynamic = "force-dynamic";
 
@@ -37,8 +38,9 @@ export default async function ReportPreviewPage({ params }: { params: Promise<{ 
     );
   }
 
-  const snapshot = await loadSnapshot(def.team);
-  const sourceFacts = await loadSourceFactsForReport(def.mdx);
+  const [fullSnapshot, cubeResults] = await Promise.all([loadSnapshot(def.team), resolveReportCubes(user, def.mdx)]);
+  // Per-person rows never leave the server for viewers without the per-person right
+  const snapshot = fullSnapshot && !canSeePerPersonIn(user, [def.team]) ? { ...fullSnapshot, members: [] } : fullSnapshot;
   const { content } = await compileMDX({
     source: def.mdx,
     components: mdReportComponents,
@@ -46,7 +48,7 @@ export default async function ReportPreviewPage({ params }: { params: Promise<{ 
 
   return (
     <div className="mdx preview">
-      <ReportDataProvider team={def.team} snapshot={snapshot} sourceFacts={sourceFacts}>
+      <ReportDataProvider team={def.team} snapshot={snapshot} cubeResults={cubeResults}>
         {content}
       </ReportDataProvider>
     </div>

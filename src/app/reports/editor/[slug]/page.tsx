@@ -3,11 +3,12 @@ import { notFound, redirect } from "next/navigation";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { ReportEditorShell } from "@/components/report/ReportEditorShell";
 import { getUser } from "@/lib/auth";
+import { CUBES } from "@/lib/cube/cubes";
+import { ensureCubes } from "@/lib/cube/definition-store";
 import { canEditReportsIn } from "@/lib/roles";
 import { loadEditorReport } from "@/lib/report/reader";
 import { starterMdx } from "@/lib/report/editor/blocks";
-import { visualConfigFromMdx } from "@/lib/report/editor/builder/mdx";
-import { TEAM_LABEL } from "@/lib/teams";
+import { analysisFromMdx } from "@/lib/report/editor/builder/spec";
 
 export const dynamic = "force-dynamic";
 
@@ -38,8 +39,11 @@ export default async function EditorPage({ params }: { params: Promise<{ slug: s
   if (!def) notFound();
 
   const editableTeams = user.teams.filter((t) => canEditReportsIn(user, t));
+  // stored data areas must be known before the report body is read
+  await ensureCubes();
+  const cubes = [...CUBES];
 
-  const restored = visualConfigFromMdx(def.mdx) !== null;
+  const restored = analysisFromMdx(def.mdx) !== null;
   const fresh =
     !restored && (def.mdx.trim().length === 0 || def.mdx.trim() === starterMdx().trim());
   const mode: "restored" | "fresh" | "hand" = restored ? "restored" : fresh ? "fresh" : "hand";
@@ -48,18 +52,17 @@ export default async function EditorPage({ params }: { params: Promise<{ slug: s
     <>
       <header className="top reports-head">
         <h1>
-          Editor
-          <small>{TEAM_LABEL[def.team]}</small>
+          Report bearbeiten
         </h1>
         <div className="filters">
           <Link className="btn small" href="/reports">
-            Zurück zu Reports
+            ← Alle Reports
           </Link>
           <ThemeToggle />
         </div>
       </header>
 
-      <ReportEditorShell def={def} editableTeams={editableTeams} mode={mode} />
+      <ReportEditorShell def={def} editableTeams={editableTeams} mode={mode} cubes={cubes} />
     </>
   );
 }

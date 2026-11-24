@@ -70,6 +70,10 @@ const schema = z.object({
   REPORTS_DIR: z.string().default("./data/reports"),
   /** Editor-Berichte (Issue #3): JSON-Ablage je Slug, immer beschrieben (DB zusätzlich). */
   REPORT_DEFINITIONS_DIR: z.string().default("./data/report-definitions"),
+  /** Data model: uploaded source tables and cube definitions (column mappings). */
+  DATA_MODEL_DIR: z.string().default("./data/data-model"),
+  /** Dashboards: which saved reports are arranged on which page. */
+  DASHBOARDS_DIR: z.string().default("./data/dashboards"),
   REPORTS_TOKEN: optional,
 
   /** PostgreSQL history store. Empty = JSON file fallback (REPORTS_DIR). */

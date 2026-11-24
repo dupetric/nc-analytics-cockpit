@@ -36,7 +36,6 @@ type Props = {
   canSeePerPerson?: boolean;
   /** Whitelabel branding (Issue #17), from getBrand(). */
   brandName?: string;
-  brandSub?: string;
   brandLogo?: string;
   title: string;
   subtitle: string;
@@ -62,7 +61,7 @@ function Unavailable({ title, id }: { title: string; id?: string }) {
   );
 }
 
-export function Cockpit({ snapshot, live, scope, scopes, scopeLabel, canSeePerPerson = true, brandName, brandSub, brandLogo, title, subtitle }: Props) {
+export function Cockpit({ snapshot, live, scope, scopes, scopeLabel, canSeePerPerson = true, brandName, brandLogo, title, subtitle }: Props) {
   const router = useRouter();
   const t = useTranslations("dashboard.cockpit");
   const tRange = useTranslations("dashboard.range");
@@ -93,7 +92,7 @@ export function Cockpit({ snapshot, live, scope, scopes, scopeLabel, canSeePerPe
 
   return (
     <div className="app">
-      <Nav brandName={brandName} brandSub={brandSub} brandLogo={brandLogo} />
+      <Nav brandName={brandName} brandLogo={brandLogo} />
       <main className={entering ? "entering" : undefined}>
         <header className="top">
           <h1>

@@ -31,7 +31,7 @@ export async function getUser(): Promise<User | null> {
 }
 
 export function firstName(user: User): string {
-  // "Petric, Dominik" (AD style) or "Dominik Petric"
+  // "Nachname, Vorname" (AD style) or "Vorname Nachname"
   const n = user.name.includes(",") ? user.name.split(",")[1] : user.name.split(" ")[0];
   return (n ?? user.name).trim();
 }

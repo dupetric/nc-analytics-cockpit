@@ -1,5 +1,7 @@
 import { CUBES, getCube } from "./cubes";
-import { executeMdx, type CubeResult } from "./eval";
+import { executeQuery, type CubeResult } from "./engine";
+import { executeMdx } from "./eval";
+import type { CubeQuery } from "./query";
 import { extractFacts } from "./facts";
 import { MdxQueryError, parseMdx } from "./mdx";
 import type { CubeFact } from "./schema";
@@ -55,4 +57,33 @@ export function runCubeQuery(cubeId: string, query: string, snapshot: Snapshot |
 export function validateCubeQuery(cubeId: string, query: string): string | null {
   const run = runCubeQuery(cubeId, query, null);
   return run.ok ? null : run.error;
+}
+
+/**
+ * Runs a structured query (report builder, `spec` attribute) against facts that
+ * were loaded on the server. Same result shape and error handling as `runCubeQuery`.
+ */
+export function runStructuredQuery(cubeId: string, query: CubeQuery, facts: CubeFact[]): CubeRun {
+  const cube = getCube(cubeId);
+  if (!cube) {
+    return { ok: false, error: `Unbekannter Cube „[${cubeId}]“. Bekannte Cubes: ${knownCubeList()}.` };
+  }
+  try {
+    return { ok: true, result: executeQuery(cube, facts, query) };
+  } catch (e) {
+    return { ok: false, error: e instanceof MdxQueryError ? e.message : String(e) };
+  }
+}
+
+/** Runs an MDX-subset query against facts that were loaded on the server. */
+export function runMdxOnFacts(cubeId: string, query: string, facts: CubeFact[]): CubeRun {
+  const cube = getCube(cubeId);
+  if (!cube) {
+    return { ok: false, error: `Unbekannter Cube „[${cubeId}]“. Bekannte Cubes: ${knownCubeList()}.` };
+  }
+  try {
+    return { ok: true, result: executeMdx(cube, facts, parseMdx(query)) };
+  } catch (e) {
+    return { ok: false, error: e instanceof MdxQueryError ? e.message : String(e) };
+  }
 }

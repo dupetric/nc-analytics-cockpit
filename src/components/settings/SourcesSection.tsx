@@ -72,22 +72,27 @@ export function SourcesSection() {
     }
   }
 
+  if (wizardOpen) {
+    return (
+      <section className="settings-section">
+        <SourceSetupWizard
+          onDone={(created) => {
+            setWizardOpen(false);
+            setFlash(t("created", { name: created.name }));
+            load().catch((e) => setError(e instanceof Error ? e.message : String(e)));
+          }}
+          onCancel={() => setWizardOpen(false)}
+        />
+      </section>
+    );
+  }
+
   return (
     <section className="settings-section">
       {error && <p className="error-text">{error}</p>}
       {flash && <p className="success-text">{flash}</p>}
 
       {openSource && <SourceDialog source={openSource} onClose={() => setOpenSource(null)} />}
-      {wizardOpen && (
-        <SourceSetupWizard
-          onDone={(s) => {
-            setWizardOpen(false);
-            setFlash(t("created", { name: s.name }));
-            load().catch((e) => setError(e instanceof Error ? e.message : String(e)));
-          }}
-          onCancel={() => setWizardOpen(false)}
-        />
-      )}
 
       <div className="admin-card">
         <div className="card-title card-title-row">

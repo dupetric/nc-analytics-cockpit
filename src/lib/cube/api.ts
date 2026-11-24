@@ -25,6 +25,8 @@ export interface CubeDimensionInfo {
   label: string;
   members?: string[];
   memberLabels?: Record<string, string>;
+  kind?: "category" | "time";
+  description?: string;
 }
 
 export interface CubeMeasureInfo {
@@ -34,6 +36,10 @@ export interface CubeMeasureInfo {
   decimals?: number;
   /** Present only for calculated measures – the `+ - * /` expression (see schema.ts). */
   calculated?: string;
+  unit?: string;
+  description?: string;
+  /** Legacy measure: still valid in old reports, not offered in the report builder. */
+  hidden?: boolean;
 }
 
 export interface CubeMetadataResponse {
@@ -42,6 +48,8 @@ export interface CubeMetadataResponse {
   description: string;
   dimensions: CubeDimensionInfo[];
   measures: CubeMeasureInfo[];
+  /** Per-person cube: only for people with the per-person right in the team. */
+  perPerson?: boolean;
 }
 
 export function dimensionInfo(d: CubeDimension): CubeDimensionInfo {
@@ -50,6 +58,8 @@ export function dimensionInfo(d: CubeDimension): CubeDimensionInfo {
     label: d.label,
     ...(d.members ? { members: d.members } : {}),
     ...(d.memberLabels ? { memberLabels: d.memberLabels } : {}),
+    ...(d.kind ? { kind: d.kind } : {}),
+    ...(d.description ? { description: d.description } : {}),
   };
 }
 
@@ -60,6 +70,9 @@ export function measureInfo(m: CubeMeasure): CubeMeasureInfo {
     ...(m.aggregate ? { aggregate: m.aggregate } : {}),
     ...(m.decimals !== undefined ? { decimals: m.decimals } : {}),
     ...(m.calculated ? { calculated: m.calculated } : {}),
+    ...(m.unit ? { unit: m.unit } : {}),
+    ...(m.description ? { description: m.description } : {}),
+    ...(m.hidden ? { hidden: true } : {}),
   };
 }
 
@@ -82,5 +95,6 @@ export function cubeMetadata(cube: CubeDef): CubeMetadataResponse {
     description: cube.description,
     dimensions: cube.dimensions.map(dimensionInfo),
     measures: cube.measures.map(measureInfo),
+    ...(cube.perPerson ? { perPerson: true } : {}),
   };
 }

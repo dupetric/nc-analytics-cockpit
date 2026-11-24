@@ -5,7 +5,7 @@ import { useRef, useState } from "react";
 import type { EditorMeta } from "@/components/report/ReportEditorShell";
 import type { EditorReportDef as Def } from "@/lib/report/editor/store";
 import { BLOCK_GROUPS, BLOCK_BY_KEY, REPORT_BLOCKS } from "@/lib/report/editor/blocks";
-import { TEAM_LABEL, type Team } from "@/lib/teams";
+import type { Team } from "@/lib/teams";
 
 type SaveState = {
   title: string;
@@ -48,7 +48,7 @@ export function ReportEditor(props: {
   /** Shell-owned preview refresh – reserved by the frozen shared contract. */
   onRefresh: () => void;
 }) {
-  const { def: initial, editableTeams, meta, onMetaChange, mdx, onMdxChange, live, onSaved } = props;
+  const { def: initial, meta, onMetaChange, mdx, onMdxChange, live, onSaved } = props;
   // Baseline of the last persisted state – only used for the dirty dot.
   const [saved, setSaved] = useState<SaveState>({
     title: initial.title,
@@ -98,7 +98,7 @@ export function ReportEditor(props: {
         headers: { "content-type": "application/json" },
         body: JSON.stringify({
           title: patchBody.title,
-          description: patchBody.description || undefined,
+          description: patchBody.description,
           mdx: patchBody.mdx,
           status: patchBody.status,
           team: patchBody.team,
@@ -210,19 +210,6 @@ export function ReportEditor(props: {
             aria-label="Beschreibung"
             placeholder="Kurzbeschreibung (optional)"
           />
-          <select
-            className="editor-team"
-            value={meta.team}
-            aria-label="Team"
-            title="Team, für das dieser Report steht (Daten & Sichtbarkeit)"
-            onChange={(e) => onMetaChange({ team: e.target.value as Team })}
-          >
-            {editableTeams.map((t) => (
-              <option key={t} value={t}>
-                {TEAM_LABEL[t]}
-              </option>
-            ))}
-          </select>
         </div>
         <div className="editor-status">
           <span className={`badge ${isDraft ? "draft" : "published"}`}>{isDraft ? "Entwurf" : "Veröffentlicht"}</span>

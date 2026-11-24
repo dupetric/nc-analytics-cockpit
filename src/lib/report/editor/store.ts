@@ -40,6 +40,12 @@ export type EditorReportDef = {
   ownerName: string;
   status: ReportStatus;
   updatedBySub: string;
+  /** Display name of the last editor (older reports: missing). */
+  updatedByName?: string;
+  /** Folder (id from `folders.ts`) inside the report's cube; missing = top level. */
+  folder?: string;
+  /** Private reports are only visible to their owner. */
+  private?: boolean;
   publishedAt?: string;
   createdAt: string;
   updatedAt: string;
@@ -58,6 +64,9 @@ export const editorReportDefSchema = z.object({
   ownerName: z.string().min(1),
   status: z.enum(REPORT_STATUSES),
   updatedBySub: z.string().min(1),
+  updatedByName: z.string().max(160).optional(),
+  folder: z.string().max(40).optional(),
+  private: z.boolean().optional(),
   publishedAt: z.string().optional(),
   createdAt: z.string(),
   updatedAt: z.string(),
@@ -88,13 +97,27 @@ function fileFor(slug: string): string | null {
 
 /** What we actually persist in the DB `definition` jsonb (mdx + history). */
 function dbPayload(def: EditorReportDefParsed): string {
-  return JSON.stringify({ mdx: def.mdx, revisions: def.revisions, ownerName: def.ownerName });
+  return JSON.stringify({
+    mdx: def.mdx,
+    revisions: def.revisions,
+    ownerName: def.ownerName,
+    updatedByName: def.updatedByName,
+    folder: def.folder,
+    private: def.private,
+  });
 }
 
 function webRowToDef(row: { [key: string]: unknown }): EditorReportDef | null {
   const team = row.team;
   if (!isTeam(team)) return null;
-  const definition = (row.definition ?? {}) as { mdx?: unknown; revisions?: unknown; ownerName?: unknown };
+  const definition = (row.definition ?? {}) as {
+    mdx?: unknown;
+    revisions?: unknown;
+    ownerName?: unknown;
+    updatedByName?: unknown;
+    folder?: unknown;
+    private?: unknown;
+  };
   /** Postgres returns real Date objects for timestamptz columns – zod wants ISO strings. */
   const iso = (v: unknown): string => (v instanceof Date ? v.toISOString() : typeof v === "string" ? v : "");
   const parsed = editorReportDefSchema.safeParse({
@@ -106,6 +129,9 @@ function webRowToDef(row: { [key: string]: unknown }): EditorReportDef | null {
     ownerName: typeof definition.ownerName === "string" ? definition.ownerName : "–",
     status: row.status ?? "draft",
     updatedBySub: row.updated_by_sub ?? row.owner_sub ?? "",
+    updatedByName: typeof definition.updatedByName === "string" ? definition.updatedByName : undefined,
+    folder: typeof definition.folder === "string" ? definition.folder : undefined,
+    private: definition.private === true ? true : undefined,
     publishedAt: row.published_at ? iso(row.published_at) : undefined,
     createdAt: iso(row.created_at),
     updatedAt: iso(row.updated_at),
@@ -328,6 +354,7 @@ export function newDraft(input: {
     ownerName: input.userName,
     status: "draft",
     updatedBySub: input.userSub,
+    updatedByName: input.userName,
     createdAt: now,
     updatedAt: now,
     mdx: input.mdx,
@@ -347,7 +374,11 @@ export function applyEdit(
     mdx?: string;
     status?: ReportStatus;
     team?: Team;
+    /** Folder id, or null to move the report to the top level of its cube. */
+    folder?: string | null;
+    private?: boolean;
     userSub: string;
+    userName?: string;
   },
 ): EditorReportDefParsed {
   const now = new Date().toISOString();
@@ -363,11 +394,15 @@ export function applyEdit(
   return {
     ...current,
     title: patch.title?.trim() ? patch.title.trim() : current.title,
-    description: patch.description?.trim() || undefined,
+    // only a description that was sent changes it ("" clears it)
+    description: patch.description !== undefined ? patch.description.trim() || undefined : current.description,
     team: patch.team ?? current.team,
+    folder: patch.folder === undefined ? current.folder : (patch.folder ?? undefined),
+    private: patch.private === undefined ? current.private : patch.private || undefined,
     status,
     publishedAt,
     updatedBySub: patch.userSub,
+    updatedByName: patch.userName ?? current.updatedByName,
     updatedAt: now,
     mdx: patch.mdx ?? current.mdx,
     revisions,

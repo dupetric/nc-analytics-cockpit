@@ -1,153 +1,73 @@
 "use client";
 
-import { useCallback, useMemo } from "react";
-import { EChart, type ChartOption, type ChartTheme } from "@/components/EChart";
-import { fmt } from "@/components/format";
-import type { CubeResult } from "@/lib/cube/eval";
+import { CubeTable, CubeView } from "@/components/report/CubeView";
+import { resultKey } from "@/lib/cube/query";
+import { chartKindOf } from "@/lib/report/editor/builder/spec";
 import { useReportData } from "./context";
 
 /**
- * Allowlisted cube-query widget — the render half of the MDX-subset engine.
+ * Allowlisted cube widget: one analysis from the report builder.
  *
- * Usage in a report:
+ *   <QueryCube cube="eingang" spec='{"measures":["eingang"],"rows":["Zeit"]}' chart="line" title="Eingang pro Woche" />
  *
- *   <QueryCube cube="tickets" query="SELECT {Measures.offene} ON COLUMNS, {[Alter].Members} ON ROWS FROM [tickets]" />
- *   <QueryCube cube="eingang" query="..." chart="line" />
- *
- * The query runs through the SAME parse + sandbox-evaluate pipeline as the
- * publish guard (`runCubeQuery`), scoped to the report's team snapshot. Nothing
- * user-provided is ever evaluated as code; a broken or disallowed query is
- * shown as a German error card instead of crashing the report.
- *
- * Optional `chart` prop: "auto" (chart when it makes sense, default), "bar",
- * "line" or "off" (table only).
+ * `spec` is the structured query of the builder. Old reports carry an MDX-subset
+ * `query="SELECT …"` instead; both run through the same engine. The query was
+ * already run on the server with the viewer's rights (`resolveReportCubes`), this
+ * component only shows the result. A broken or forbidden query is shown as a
+ * message instead of crashing the report.
  */
 export function QueryCube({
   cube,
+  spec,
   query,
-  chart = "auto",
+  chart,
+  table,
   title,
+  description,
 }: {
   cube: string;
-  query: string;
+  spec?: string;
+  query?: string;
   chart?: string;
+  table?: string;
   title?: string;
+  description?: string;
 }) {
   const data = useReportData();
-  const run = data ? data.runCube(cube, query) : null;
+  const run = data?.cubeResults[resultKey(cube, spec, query)] ?? (data && !spec && query ? data.runCube(cube, query) : null);
 
-  const kind = (/^(auto|bar|line|off)$/.exec(chart ?? "")?.[1] ?? "auto") as "auto" | "bar" | "line" | "off";
-
-  const resultError = useMemo(() => {
-    if (!run) return "Für die Cube-Vorschau fehlt der Datenstand des Teams.";
-    return run.ok ? null : run.error;
-  }, [run]);
-
-  const result = run?.ok ? (run as { ok: true; result: CubeResult }).result : undefined;
-  const chartable = !!result && kind !== "off" && result.rows.length > 0;
-  const chartKind = kind === "auto" ? (result && result.rows.length > 3 ? "line" : "bar") : kind;
-
-  const build = useCallback(
-    (t: ChartTheme): ChartOption => {
-      const res = result as CubeResult;
-      const categories = res.rows.map((r) => r.label);
-      const series = res.columns.map((col, ci) => ({
-        name: col,
-        type: chartKind,
-        data: res.rows.map((r) => r.values[ci]),
-        itemStyle: ci === 1 ? { color: t.accent2, borderRadius: [4, 4, 0, 0] } : { color: t.accent, borderRadius: [4, 4, 0, 0] },
-        color: ci === 1 ? t.accent2 : t.accent,
-        lineStyle: { width: 2.2 },
-        symbol: "circle",
-        symbolSize: 6,
-        areaStyle: chartKind === "line" ? { color: ci === 1 ? t.accent2 : t.accent, opacity: 0.08 } : undefined,
-      }));
-      return {
-        grid: { left: 8, right: 16, top: 34, bottom: 4, containLabel: true },
-        legend: {
-          top: 0,
-          right: 0,
-          textStyle: { color: t.ink2, fontSize: 11.5 },
-          icon: "roundRect",
-          itemWidth: 12,
-          itemHeight: 6,
-        },
-        tooltip: {
-          trigger: "axis",
-          axisPointer: { type: "line", lineStyle: { color: t.ink3, type: "dashed" } },
-          formatter: (raw: unknown) => {
-            const items = (raw as { dataIndex: number; seriesName?: string; value?: number | null }[]).map((p) => {
-              const v = p.value ?? null;
-              return `${p.seriesName ?? ""}: <b>${v === null ? "–" : fmt(v)}</b>`;
-            });
-            const i = (raw as { dataIndex: number }[])[0]?.dataIndex ?? 0;
-            return `<b>${categories[i] ?? ""}</b><br>${items.join("<br>")}`;
-          },
-        },
-        xAxis: {
-          type: "category",
-          data: categories,
-          axisLine: { lineStyle: { color: t.line } },
-          axisTick: { show: false },
-          axisLabel: { color: t.ink2, margin: 12 },
-        },
-        yAxis: {
-          type: "value",
-          splitLine: { lineStyle: { color: t.line } },
-          axisLabel: { color: t.ink2, formatter: (v: number) => fmt(v) },
-        },
-        series,
-      } as ChartOption;
-    },
-    [result, chartKind],
-  );
-
-  if (resultError) {
+  if (!run || !run.ok) {
     return (
       <div className="card preview-error">
-        <h3>{title ?? `Cube „[${cube}]“`}</h3>
-        <p className="empty">{resultError}</p>
-        <code className="cube-query">{query}</code>
+        <h3>{title ?? "Auswertung"}</h3>
+        <p className="empty">{run ? run.error : "Diese Auswertung konnte nicht berechnet werden."}</p>
       </div>
     );
   }
 
-  if (!result) return null;
+  const result = run.result;
+  // where the numbers come from and what they are limited to; only server-computed results carry it
+  const origin = run as { source?: string; sourceLabel?: string; pageLine?: string };
+  // reports of the first builder: chart="auto|off|bar|line", table always below the chart
+  const legacy = !spec;
+  const kind = chartKindOf(legacy && (chart === undefined || chart === "auto") ? undefined : chart, result.rows.length);
+  const withTable = kind !== "table" && (legacy || table === "on");
 
   return (
-    <div className="card">
-      <h3>{title ?? result.cubeLabel}</h3>
-      {chartable && (
-        <div className="cube-chart">
-          <EChart build={build} height={240} ariaLabel={`${title ?? result.cubeLabel} – ${result.columns.join(", ")}`} />
+    <div className="card cube-card">
+      {/* a builder report is one analysis: without an own heading the page title says what it is */}
+      {(title || legacy) && <h3>{title ?? result.cubeLabel}</h3>}
+      {description && <div className="sub">{description}</div>}
+      {/* the page filters of the editor, read-only: a finished report is computed once per spec */}
+      {origin.pageLine && <p className="cube-pages">{origin.pageLine}</p>}
+      <CubeView result={result} chart={kind} />
+      {withTable && result.rows.length > 0 && <CubeTable result={result} />}
+      {origin.sourceLabel && (
+        <div className="src-note">
+          Cube {result.cubeLabel} · Quelle: {origin.sourceLabel}
+          {origin.source === "sample" ? " (Beispieldaten)" : ""}
         </div>
       )}
-      <div className="tablewrap">
-        <table>
-          <thead>
-            <tr>
-              <th>Zeile</th>
-              {result.columns.map((c) => (
-                <th key={c} className="n">
-                  {c}
-                </th>
-              ))}
-            </tr>
-          </thead>
-          <tbody>
-            {result.rows.map((row) => (
-              <tr key={row.key}>
-                <td>{row.label}</td>
-                {row.values.map((v, i) => (
-                  <td key={i} className="n">
-                    {v === null ? "–" : fmt(v)}
-                  </td>
-                ))}
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
     </div>
   );
 }

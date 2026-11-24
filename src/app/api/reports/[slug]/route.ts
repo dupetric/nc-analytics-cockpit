@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { z } from "zod";
 import { getUser } from "@/lib/auth";
+import { loadFolder } from "@/lib/report/folders";
 import { canEditReportsIn } from "@/lib/roles";
 import { renderReportError } from "@/lib/report/editor/validate";
 import {
@@ -15,10 +16,13 @@ export const runtime = "nodejs";
 const updateSchema = z
   .object({
     title: z.string().min(1).max(160).optional().transform((s) => s?.trim()),
-    description: z.string().max(400).nullable().optional().transform((s) => s?.trim() || undefined),
+    description: z.string().max(400).nullable().optional().transform((s) => (s === null ? "" : s?.trim())),
     mdx: z.string().max(200_000).optional(),
     status: z.enum(["draft", "published"]).optional(),
     team: z.enum(["basic", "technical"]).optional(),
+    /** Folder id inside the cube of the report; null = top level. */
+    folder: z.string().max(40).nullable().optional(),
+    private: z.boolean().optional(),
   })
   .refine((o) => Object.keys(o).length > 0, { message: "Leeres Update." });
 
@@ -76,7 +80,18 @@ export async function PUT(req: NextRequest, ctx: { params: Promise<{ slug: strin
     }
   }
 
-  const updated = applyEdit(current, { ...patch, userSub: user.sub });
+  // Only the owner sees a private report, so only the owner may make it private
+  if (patch.private !== undefined && current.ownerSub !== user.sub && user.role !== "admin") {
+    return NextResponse.json({ error: "Nur die Person, die den Report angelegt hat, kann ihn privat stellen." }, { status: 403 });
+  }
+  if (current.private && current.ownerSub !== user.sub) {
+    return NextResponse.json({ error: "Report nicht gefunden." }, { status: 404 });
+  }
+  if (typeof patch.folder === "string" && !(await loadFolder(patch.folder))) {
+    return NextResponse.json({ error: "Diesen Ordner gibt es nicht mehr." }, { status: 400 });
+  }
+
+  const updated = applyEdit(current, { ...patch, userSub: user.sub, userName: user.name });
   await saveReportDefinition(updated);
   return NextResponse.json({ report: updated });
 }

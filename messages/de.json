@@ -24,7 +24,7 @@
     "unknown": "Unbekannt"
   },
   "nav": {
-    "group": "Dashboard",
+    "group": "Cockpit",
     "sections": {
       "lage": "Überblick",
       "handlung": "Handlungsbedarf",
@@ -34,7 +34,10 @@
     "reports": "Reports",
     "settings": "Einstellungen",
     "logout": "Abmelden",
-    "language": "Sprache"
+    "language": "Sprache",
+    "analyze": "Analyze",
+    "sourceData": "Source Data",
+    "dashboards": "Dashboards"
   },
   "auth": {
     "login": {
@@ -481,8 +484,8 @@
       "wizard": {
         "addButton": "Datenquelle hinzufügen",
         "backTitle": "Zurück zu den Datenquellen",
-        "titleCreate": "Neue Datenquelle – Setup-Assistent",
-        "titleEdit": "Datenquelle bearbeiten – Setup-Assistent",
+        "titleCreate": "Neue Datenquelle",
+        "titleEdit": "Datenquelle bearbeiten",
         "steps": {
           "type": "Typ wählen",
           "basics": "Grunddaten",
