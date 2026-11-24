@@ -1,0 +1,162 @@
+"use client";
+
+import { useDraggable, useDroppable } from "@dnd-kit/core";
+import { useCallback } from "react";
+import type { CubeDimension } from "@/lib/cube/schema";
+import { Icon } from "./icons";
+import type { Place, Zone } from "./model";
+
+/**
+ * The tiles of the report editor and the zones they are dragged between.
+ *
+ * A tile is a button first: clicking an unused dimension puts it on the rows,
+ * clicking a tile in a zone opens its member selection. Dragging starts after a few
+ * pixels (see the sensor in `ReportBuilder`), so a click stays a click.
+ */
+
+/** What is being dragged. */
+export type DragData = { type: "dim"; key: string; from: Place } | { type: "measure"; key: string };
+/** Where it can be dropped: a zone (optionally on one of its tiles) or a selected measure. */
+export type DropData = { type: "zone"; zone: Place; target?: string } | { type: "measure"; key: string };
+
+/** A dimension that is not used yet, in the "Dimensions" row. */
+export function AvailableTile({ dim, onAdd }: { dim: CubeDimension; onAdd: () => void }) {
+  const { attributes, listeners, setNodeRef, isDragging } = useDraggable({
+    id: `list:${dim.key}`,
+    data: { type: "dim", key: dim.key, from: "list" } satisfies DragData,
+  });
+  return (
+    <button
+      ref={setNodeRef}
+      type="button"
+      className={`eb-tile${isDragging ? " dragging" : ""}`}
+      title={dim.description ? `${dim.description} Klicken: in die Zeilen.` : "Klicken: in die Zeilen."}
+      {...listeners}
+      {...attributes}
+      onClick={onAdd}
+    >
+      <Icon name="chevron" />
+      <b>{dim.label}</b>
+    </button>
+  );
+}
+
+/** A dimension in a zone: opens its members on click, can be dragged on and dropped on. */
+export function ZoneTile({
+  zone,
+  dim,
+  summary,
+  expanded,
+  onToggle,
+  onRemove,
+}: {
+  zone: Zone;
+  dim: CubeDimension;
+  /** The member selection in short ("3 selected"), if there is one. */
+  summary?: string;
+  expanded: boolean;
+  onToggle: () => void;
+  onRemove: () => void;
+}) {
+  const id = `${zone}:${dim.key}`;
+  const drag = useDraggable({ id, data: { type: "dim", key: dim.key, from: zone } satisfies DragData });
+  // dropping another tile on this one puts it at this position
+  const drop = useDroppable({ id: `tile:${id}`, data: { type: "zone", zone, target: dim.key } satisfies DropData });
+  const setDrag = drag.setNodeRef;
+  const setDrop = drop.setNodeRef;
+  // one element is both: the thing that is dragged and a place to drop on
+  const setRef = useCallback(
+    (el: HTMLElement | null) => {
+      setDrag(el);
+      setDrop(el);
+    },
+    [setDrag, setDrop],
+  );
+  return (
+    <span
+      ref={setRef}
+      className={`eb-tile in-zone${expanded ? " open" : ""}${drag.isDragging ? " dragging" : ""}${drop.isOver && !drag.isDragging ? " over" : ""}`}
+    >
+      <button type="button" className="eb-tile-main" aria-expanded={expanded} title={dim.description} {...drag.listeners} {...drag.attributes} onClick={onToggle}>
+        <Icon name={expanded ? "caret" : "chevron"} />
+        <b>{dim.label}</b>
+        {summary && <span className="eb-tile-sum">{summary}</span>}
+      </button>
+      <button type="button" className="eb-tile-x" aria-label={`${dim.label} entfernen`} title="Entfernen" onClick={onRemove}>
+        <Icon name="close" />
+      </button>
+    </span>
+  );
+}
+
+/** The fixed tile on the columns that stands for all measures. It cannot be moved or removed. */
+export function MeasuresTile({ count, expanded, onToggle }: { count: number; expanded: boolean; onToggle: () => void }) {
+  return (
+    <button type="button" className={`eb-tile measures${expanded ? " open" : ""}`} aria-expanded={expanded} onClick={onToggle}>
+      <Icon name={expanded ? "caret" : "chevron"} />
+      <b>Measures</b>
+      {count > 0 && <span className="eb-tile-sum">{count} selected</span>}
+    </button>
+  );
+}
+
+/** The tile under the pointer while dragging. */
+export function TileGhost({ label }: { label: string }) {
+  return (
+    <span className="eb-tile ghost">
+      <Icon name="chevron" />
+      <b>{label}</b>
+    </span>
+  );
+}
+
+/** A dashed zone tiles are dropped into. `accepts` is true while a dimension is being dragged. */
+export function DropZone({
+  zone,
+  label,
+  hint,
+  accepts,
+  extra,
+  children,
+}: {
+  zone: Zone;
+  label: string;
+  /** Shown while the zone holds no dimension. */
+  hint?: string;
+  accepts: boolean;
+  /** Control at the right end of the zone (the "Nonempty" switch). */
+  extra?: React.ReactNode;
+  children: React.ReactNode;
+}) {
+  const { setNodeRef, isOver } = useDroppable({ id: `zone:${zone}`, data: { type: "zone", zone } satisfies DropData });
+  return (
+    <div ref={setNodeRef} className={`eb-zone${accepts ? " accepts" : ""}${isOver && accepts ? " over" : ""}`}>
+      <div className="eb-zone-label">{label}</div>
+      <div className="eb-zone-tiles">
+        {children}
+        {hint && <span className="eb-zone-hint">{hint}</span>}
+      </div>
+      {extra}
+    </div>
+  );
+}
+
+/** The area of the unused dimensions. Dropping a tile from a zone here removes it. */
+export function ListDrop({ accepts, children }: { accepts: boolean; children: React.ReactNode }) {
+  const { setNodeRef, isOver } = useDroppable({ id: "zone:list", data: { type: "zone", zone: "list" } satisfies DropData });
+  return (
+    <div ref={setNodeRef} className={`eb-dimlist${accepts ? " accepts" : ""}${isOver && accepts ? " over" : ""}`}>
+      {children}
+    </div>
+  );
+}
+
+/** A switch with its label in front ("Nonempty", "Auto refresh", "Stacked" …). */
+export function Switch({ label, checked, onChange, title }: { label: string; checked: boolean; onChange: (next: boolean) => void; title?: string }) {
+  return (
+    <button type="button" role="switch" aria-checked={checked} className="eb-switch" title={title} onClick={() => onChange(!checked)}>
+      <span>{label}</span>
+      <i aria-hidden="true" />
+    </button>
+  );
+}

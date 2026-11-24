@@ -1,0 +1,145 @@
+/**
+ * Report builder: the model of one analysis and how it is stored.
+ *
+ * A report made with the builder is one analysis: a cube, a structured query
+ * (measures, rows, columns, filters, sorting) and how to show it. It is stored
+ * as a single allowlisted tag in the report's MDX body:
+ *
+ *   <QueryCube cube="eingang" spec='{"measures":["eingang"],"rows":["Zeit"]}' chart="line" title="…" />
+ *
+ * `analysisFromMdx` reads that tag back, including the old form with an MDX
+ * `query="SELECT …"`, so reports from the first builder open in the new one.
+ *
+ * PURE module: importable from client components, server code and scripts.
+ */
+
+import { getCube } from "../../../cube/cubes";
+import { parseMdx } from "../../../cube/mdx";
+import { cubeQueryError, fromMdx, parseQuerySpec, querySpec, type CubeQuery } from "../../../cube/query";
+
+/**
+ * The values of the `chart` attribute. They are stored in reports: a kind is only
+ * ever added at the end, never renamed or removed.
+ */
+export const CHART_KINDS = ["table", "bar", "hbar", "stacked", "line", "area", "pie", "kpi", "scatter", "timeline", "gauge", "radar"] as const;
+export type ChartKind = (typeof CHART_KINDS)[number];
+
+/**
+ * English names, as on the chart tabs of the editor. The tabs "Bar" and "Line"
+ * cover several stored kinds (toggles "Stacked", "Vertical", "Area"); those
+ * variants carry a name of their own here so that every kind can be told apart.
+ */
+export const CHART_LABEL: Record<ChartKind, string> = {
+  table: "Table",
+  bar: "Bar",
+  hbar: "Horizontal bar",
+  stacked: "Stacked bar",
+  line: "Line",
+  area: "Area",
+  pie: "Pie",
+  kpi: "KPI tiles",
+  scatter: "Scatter",
+  timeline: "Timeline",
+  gauge: "Gauge",
+  radar: "Radar",
+};
+
+export function isChartKind(v: unknown): v is ChartKind {
+  return typeof v === "string" && (CHART_KINDS as readonly string[]).includes(v);
+}
+
+/** `chart` attribute → kind. "off" and "auto" are the values of the first builder. */
+export function chartKindOf(attr: string | undefined, rowCount = 0): ChartKind {
+  if (isChartKind(attr)) return attr;
+  if (attr === "off") return "table";
+  return rowCount > 3 ? "line" : "bar";
+}
+
+export type Analysis = {
+  cube: string;
+  query: CubeQuery;
+  chart: ChartKind;
+  /** Show the table below the chart as well. */
+  showTable: boolean;
+  title?: string;
+  description?: string;
+};
+
+/** German message when the analysis cannot be saved yet, or null. */
+export function analysisError(a: Analysis): string | null {
+  const cube = getCube(a.cube);
+  if (!cube) return "Wähle zuerst einen Cube.";
+  if (a.query.measures.length === 0) return "Ziehe mindestens eine Kennzahl in „Werte“.";
+  return cubeQueryError(cube, a.query);
+}
+
+/** Attribute values are literal strings in the tag: no quotes or angle brackets. */
+function attrText(s: string): string {
+  return s.replace(/["<>{}]/g, "").replace(/\s+/g, " ").trim();
+}
+
+function attr(body: string, name: string): string | undefined {
+  const m = new RegExp(`\\b${name}\\s*=\\s*("[^"]*"|'[^']*')`).exec(body);
+  return m ? m[1].slice(1, -1) : undefined;
+}
+
+/** The stored form of an analysis: exactly one `<QueryCube … />` tag. */
+export function analysisToMdx(a: Analysis): string {
+  const parts = [`cube="${a.cube}"`, `spec='${querySpec(a.query)}'`, `chart="${a.chart}"`];
+  if (a.chart !== "table" && a.showTable) parts.push(`table="on"`);
+  if (a.title?.trim()) parts.push(`title="${attrText(a.title)}"`);
+  if (a.description?.trim()) parts.push(`description="${attrText(a.description)}"`);
+  return `<QueryCube ${parts.join(" ")} />`;
+}
+
+/**
+ * Reads an analysis from a report body, or null when the body is not exactly one
+ * `<QueryCube … />` the builder can show (hand-written reports stay in "Quelltext").
+ */
+export function analysisFromMdx(source: string): Analysis | null {
+  if (typeof source !== "string") return null;
+  const tag = /^\s*<QueryCube\b([^>]*?)\/?>\s*$/.exec(source);
+  if (!tag) return null;
+  const body = tag[1] ?? "";
+
+  const cubeId = attr(body, "cube");
+  const cube = cubeId ? getCube(cubeId) : undefined;
+  if (!cubeId || !cube) return null;
+
+  let query: CubeQuery;
+  const spec = attr(body, "spec");
+  if (spec) {
+    const parsed = parseQuerySpec(spec);
+    if (!parsed.ok) return null;
+    query = parsed.query;
+  } else {
+    const mdx = attr(body, "query");
+    if (!mdx) return null;
+    try {
+      const parsed = parseMdx(mdx);
+      if (parsed.cube !== cubeId) return null;
+      query = fromMdx(parsed);
+    } catch {
+      return null;
+    }
+  }
+  if (cubeQueryError(cube, query)) return null;
+
+  // The spec holds free text (names of report-specific measures, filter members).
+  // The attributes written after it are read from the tag without the spec, so a
+  // name like "chart=" inside the JSON can never be taken for an attribute.
+  const rest = spec ? body.replace(/\bspec\s*=\s*'[^']*'/, " ") : body;
+  const chartAttr = attr(rest, "chart");
+  const chart = chartKindOf(chartAttr === "auto" || chartAttr === undefined ? "off" : chartAttr);
+  const title = attr(rest, "title");
+  const description = attr(rest, "description");
+  return {
+    cube: cubeId,
+    query,
+    chart,
+    // the first builder always showed the table below a chart
+    showTable: spec ? attr(rest, "table") === "on" : true,
+    ...(title ? { title } : {}),
+    ...(description ? { description } : {}),
+  };
+}

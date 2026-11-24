@@ -1,69 +1,43 @@
 import { redirect } from "next/navigation";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { NewReportButton } from "@/components/report/NewReportButton";
-import { ReportCard } from "@/components/report/ReportCard";
+import { ReportBrowser } from "@/components/report/ReportBrowser";
 import { getUser } from "@/lib/auth";
-import { canEditReportsIn } from "@/lib/roles";
+import { CUBES } from "@/lib/cube/cubes";
+import { folderOpenFor, listFolders } from "@/lib/report/folders";
 import { listReportsFor } from "@/lib/report/reader";
+import { canEditReportsIn } from "@/lib/roles";
 
 export const dynamic = "force-dynamic";
 
+/** Analyze → Reports: all reports the user may see, grouped by cube and folder. */
 export default async function ReportsPage() {
   const user = await getUser();
   if (!user) redirect("/api/auth/login");
 
-  const [reports] = await Promise.all([listReportsFor(user)]);
-  const editableTeams = user.teams.filter((t) => canEditReportsIn(user, t));
-  const canCreate = editableTeams.length > 0;
-  const defaultTeam = editableTeams[0];
-  const drafts = reports.filter((r) => r.status === "draft");
-  const published = reports.filter((r) => r.status !== "draft");
+  // listReportsFor also loads the cubes from "Source Data" into the registry
+  const [reports, folders] = await Promise.all([listReportsFor(user), listFolders()]);
+  const defaultTeam = user.teams.filter((t) => canEditReportsIn(user, t))[0];
+  const cubes = CUBES.map((c) => ({ id: c.id, label: c.label }));
 
   return (
     <>
       <header className="top reports-head">
         <h1>
           Reports
-          <small>Veröffentlichte und eigene Reports aus dem Editor, plus gepflegte MDX-Reports</small>
         </h1>
         <div className="filters">
-          {canCreate && defaultTeam && <NewReportButton defaultTeam={defaultTeam} />}
+          {defaultTeam && <NewReportButton defaultTeam={defaultTeam} />}
           <ThemeToggle />
         </div>
       </header>
 
-      {drafts.length > 0 && (
-        <section className="report-section">
-          <h2>Entwürfe</h2>
-          <div className="report-grid">
-            {drafts.map((report) => (
-              <ReportCard key={`d-${report.slug}`} report={report} />
-            ))}
-          </div>
-        </section>
-      )}
-
-      <section className="report-section">
-        {published.length > 0 ? (
-          <>
-            {drafts.length > 0 && <h2>Veröffentlicht</h2>}
-            <div className="report-grid">
-              {published.map((report) => (
-                <ReportCard key={`p-${report.slug}`} report={report} />
-              ))}
-            </div>
-          </>
-        ) : (
-          <div className="card">
-            <h3>{drafts.length > 0 ? "Noch keine veröffentlichten Reports" : "Noch keine Reports"}</h3>
-            <p className="empty">
-              {canCreate
-                ? "Lege über „+ Neuer Report“ deinen ersten Bericht an – mit Bausteinen, Live-Vorschau und Veröffentlichen für dein Team."
-                : "Berichte erscheinen hier, sobald sie für dein Team veröffentlicht wurden."}
-            </p>
-          </div>
-        )}
-      </section>
+      <ReportBrowser
+        reports={reports}
+        cubes={cubes}
+        folders={folders.filter((f) => folderOpenFor(user, f)).map((f) => ({ id: f.id, cube: f.cube, name: f.name, roles: f.roles }))}
+        canEdit={!!defaultTeam}
+      />
     </>
   );
 }

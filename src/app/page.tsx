@@ -59,7 +59,6 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ t
       scopeLabel={tDash(`scope.${scope}`)}
       canSeePerPerson={canSeePerPersonIn(user, scopeTeams(scope))}
       brandName={brand.name}
-      brandSub={brand.sub}
       brandLogo={brand.logo}
       title={`${tDash(`greeting.${greetingOf(now)}`)}, ${firstName(user)}!`}
       subtitle={`${tDash(`scope.${scope}`)} · ${new Intl.DateTimeFormat("de-DE", { weekday: "long", day: "numeric", month: "long", year: "numeric", timeZone: "Europe/Berlin" }).format(now)}`}

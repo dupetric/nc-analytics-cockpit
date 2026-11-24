@@ -24,7 +24,7 @@
     "unknown": "Unknown"
   },
   "nav": {
-    "group": "Dashboard",
+    "group": "Cockpit",
     "sections": {
       "lage": "Overview",
       "handlung": "Needs attention",
@@ -34,7 +34,10 @@
     "reports": "Reports",
     "settings": "Settings",
     "logout": "Sign out",
-    "language": "Language"
+    "language": "Language",
+    "analyze": "Analyze",
+    "sourceData": "Source Data",
+    "dashboards": "Dashboards"
   },
   "auth": {
     "login": {
@@ -481,8 +484,8 @@
       "wizard": {
         "addButton": "Add data source",
         "backTitle": "Back to data sources",
-        "titleCreate": "New data source – setup wizard",
-        "titleEdit": "Edit data source – setup wizard",
+        "titleCreate": "New data source",
+        "titleEdit": "Edit data source",
         "steps": {
           "type": "Choose type",
           "basics": "Basics",

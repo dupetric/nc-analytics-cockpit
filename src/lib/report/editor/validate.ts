@@ -1,4 +1,6 @@
 import { compileMDX } from "next-mdx-remote/rsc";
+import { ensureCubes } from "@/lib/cube/definition-store";
+import { queryCubeErrors } from "@/lib/cube/guard";
 import { mdReportComponents } from "@/lib/report/mdx/allowlist";
 
 /**
@@ -59,5 +61,7 @@ export async function renderReportError(source: string): Promise<string | null> 
   if (unknown.length > 0) {
     return `Nicht erlaubte Bausteine: ${unknown.join(", ")}.`;
   }
-  return null;
+  // every cube query must fit its data area (unknown measure, dimension, filter value)
+  await ensureCubes();
+  return queryCubeErrors(source);
 }

@@ -1,0 +1,373 @@
+/**
+ * Cube definitions: a data area described as a mapping of source columns.
+ *
+ * A source is a flat table (rows with named columns): the sample ticket table or
+ * an uploaded CSV file. A definition says what every column is – a dimension, a
+ * measure, a date, the team – and from that the cube schema (`cubeFromDefinition`)
+ * and the facts (`factsFromRows`) are derived. There is no per-cube code.
+ *
+ * How rows become facts:
+ * - Without a date column every row is one fact group: its dimension values, the
+ *   row count (if the definition has one) and its measure values.
+ * - A date column turns the cube into a time series. Every date in a row is an
+ *   event on that day: the date's own count measure ("Eingang" for the date of
+ *   arrival) and all measures booked by that date. The time dimensions (calendar
+ *   week, month, weekday) come from the date of the event.
+ *
+ * PURE module: importable from client components, server code and scripts.
+ */
+
+import { z } from "zod";
+import { monthOf, weekdayOf, weekOf } from "./dataset";
+import type { CubeDef, CubeDimension, CubeFact, CubeMeasure } from "./schema";
+
+export type SourceRow = Record<string, unknown>;
+
+export const COLUMN_ROLES = ["dimension", "measure", "date", "team", "ignore"] as const;
+export type ColumnRole = (typeof COLUMN_ROLES)[number];
+
+export const ROLE_LABEL: Record<ColumnRole, string> = {
+  dimension: "Dimension",
+  measure: "Kennzahl",
+  date: "Datum",
+  team: "Team",
+  ignore: "Ignorieren",
+};
+
+export const ROLE_HELP: Record<ColumnRole, string> = {
+  dimension: "Merkmal, nach dem aufgeteilt und gefiltert wird (z. B. Queue).",
+  measure: "Zahl, die zusammengefasst wird (Summe, Durchschnitt, Minimum, Maximum).",
+  date: "Datum eines Ereignisses. Erzeugt die Zeit-Dimensionen und zählt die Ereignisse.",
+  team: "Team, zu dem die Zeile gehört. Wird zur Dimension „Team“; personenbezogene Cubes zeigen Leads nur ihr eigenes Team.",
+  ignore: "Die Spalte wird nicht verwendet.",
+};
+
+export const TIME_PARTS = ["Zeit", "Monat", "Wochentag"] as const;
+export type TimePart = (typeof TIME_PARTS)[number];
+
+const key = z.string().trim().regex(/^[A-Za-z0-9_-]{1,40}$/, "Schlüssel: nur Buchstaben, Ziffern, _ und -.");
+const label = z.string().trim().min(1, "Name fehlt.").max(80);
+
+export const columnMappingSchema = z.object({
+  /** Column of the source table. One column may be mapped more than once (e.g. Ø and maximum). */
+  column: z.string().min(1).max(120),
+  role: z.enum(COLUMN_ROLES),
+  /** Stable key of the dimension / measure; for a date: key of its count measure (optional). */
+  key: key.optional(),
+  label: label.optional(),
+  description: z.string().max(300).optional(),
+  // dimension
+  group: z.string().max(40).optional(),
+  /** Fixed order of the members; other values follow in the order of the data. */
+  members: z.array(z.string().max(120)).max(100).optional(),
+  memberLabels: z.record(z.string().max(120)).optional(),
+  /** The values identify a person: the cube is then only for team leads and management. */
+  personal: z.boolean().optional(),
+  // measure
+  aggregate: z.enum(["sum", "avg", "min", "max"]).optional(),
+  unit: z.string().max(12).optional(),
+  decimals: z.number().int().min(0).max(4).optional(),
+  /** Date column whose day the value is booked on (time series only). */
+  bookedBy: z.string().max(120).optional(),
+  hidden: z.boolean().optional(),
+});
+export type ColumnMapping = z.infer<typeof columnMappingSchema>;
+
+export const cubeDefinitionSchema = z.object({
+  id: key,
+  label,
+  description: z.string().max(300).default(""),
+  /** Id of the source table (`sources.ts`). */
+  source: z.string().min(1).max(80),
+  /** Only rows that pass this test belong to the cube. */
+  rowFilter: z
+    .object({ column: z.string().min(1).max(120), op: z.enum(["empty", "notEmpty", "equals"]), value: z.string().max(120).optional() })
+    .optional(),
+  /** Counts the rows (cubes without a date column), e.g. "Aktive Tickets". */
+  rowCount: z.object({ key, label, description: z.string().max(300).optional() }).optional(),
+  columns: z.array(columnMappingSchema).max(80),
+  /** Measures calculated from other measures after aggregation: `+ - * /` and parentheses. */
+  calculated: z
+    .array(
+      z.object({
+        key,
+        label,
+        formula: z.string().min(1).max(200),
+        unit: z.string().max(12).optional(),
+        decimals: z.number().int().min(0).max(4).optional(),
+        description: z.string().max(300).optional(),
+        hidden: z.boolean().optional(),
+      }),
+    )
+    .max(30)
+    .default([]),
+  /** Time dimensions derived from the date columns; default: all three. */
+  timeParts: z.array(z.enum(TIME_PARTS)).optional(),
+});
+export type CubeDefinition = z.infer<typeof cubeDefinitionSchema>;
+
+const TIME_DIMS: Record<TimePart, CubeDimension> = {
+  Zeit: { key: "Zeit", label: "Kalenderwoche", group: "Zeit", kind: "time", description: "Kalenderwoche (Montag bis Sonntag)." },
+  Monat: { key: "Monat", label: "Monat", group: "Zeit", kind: "time", description: "Kalendermonat." },
+  Wochentag: { key: "Wochentag", label: "Wochentag", group: "Zeit", description: "Wochentag des Ereignisses.", members: ["Mo", "Di", "Mi", "Do", "Fr", "Sa", "So"] },
+};
+
+/** Key of the dimension a team column becomes. */
+export const TEAM_KEY = "Team";
+
+function dateColumns(def: CubeDefinition): ColumnMapping[] {
+  return def.columns.filter((c) => c.role === "date");
+}
+
+/** German message when the definition is inconsistent, or null. */
+export function definitionError(def: CubeDefinition, sourceColumns?: string[]): string | null {
+  const keys = new Set<string>();
+  const claim = (k: string, what: string): string | null => {
+    if (keys.has(k)) return `Der Schlüssel „${k}“ ist doppelt vergeben (${what}).`;
+    keys.add(k);
+    return null;
+  };
+  const dates = dateColumns(def);
+  if (dates.length) for (const part of def.timeParts ?? TIME_PARTS) keys.add(part);
+  if (def.rowCount) {
+    const e = claim(def.rowCount.key, "Zeilenzähler");
+    if (e) return e;
+  }
+  let measures = def.rowCount ? 1 : 0;
+  for (const c of def.columns) {
+    if (sourceColumns && !sourceColumns.includes(c.column)) return `Die Spalte „${c.column}“ gibt es in der Quelle nicht.`;
+    if (c.role === "ignore") continue;
+    if (c.role === "team") {
+      const e = claim(TEAM_KEY, "Team-Spalte");
+      if (e) return e;
+      continue;
+    }
+    if (c.role === "date" && !c.key) continue;
+    if (!c.key || !c.label) return `Die Spalte „${c.column}“ braucht einen Namen und einen Schlüssel.`;
+    const e = claim(c.key, `Spalte „${c.column}“`);
+    if (e) return e;
+    if (c.role !== "dimension") measures++;
+    if (c.role === "measure" && c.bookedBy && !dates.some((d) => d.column === c.bookedBy)) {
+      return `Die Kennzahl „${c.label}“ wird nach „${c.bookedBy}“ gebucht, das ist aber keine Datumsspalte.`;
+    }
+    if (c.role === "measure" && dates.length && !c.bookedBy) {
+      return `Die Kennzahl „${c.label}“ braucht ein Datum, nach dem sie gebucht wird.`;
+    }
+  }
+  for (const c of def.calculated) {
+    const e = claim(c.key, `berechnete Kennzahl „${c.label}“`);
+    if (e) return e;
+  }
+  if (def.columns.filter((c) => c.role === "team").length > 1) return "Es kann nur eine Team-Spalte geben.";
+  if (measures === 0) return "Der Cube braucht mindestens eine Kennzahl (Kennzahl-Spalte, gezähltes Datum oder Zeilenzähler).";
+  return null;
+}
+
+/** The cube schema the engine and the report builder work with. */
+export function cubeFromDefinition(def: CubeDefinition, source?: { id: string; label: string }): CubeDef {
+  const dimensions: CubeDimension[] = [];
+  const measures: CubeMeasure[] = [];
+  const dates = dateColumns(def);
+  let timeAdded = false;
+  const addTime = () => {
+    if (timeAdded || !dates.length) return;
+    timeAdded = true;
+    for (const part of def.timeParts ?? TIME_PARTS) dimensions.push({ ...TIME_DIMS[part], from: dates.map((d) => d.column).join(", ") });
+  };
+  if (def.rowCount) measures.push({ ...def.rowCount, aggregate: "sum", from: "Anzahl der Zeilen" });
+  for (const c of def.columns) {
+    if (c.role === "team") {
+      dimensions.push({ key: TEAM_KEY, label: "Team", from: c.column, group: "Organisation", description: "Team, zu dem der Vorgang gehört.", ...(c.memberLabels ? { memberLabels: c.memberLabels } : {}) });
+    } else if (c.role === "dimension" && c.key) {
+      dimensions.push({
+        key: c.key,
+        label: c.label ?? c.key,
+        from: c.column,
+        ...(c.group ? { group: c.group } : {}),
+        ...(c.description ? { description: c.description } : {}),
+        ...(c.members?.length ? { members: c.members } : {}),
+        ...(c.memberLabels ? { memberLabels: c.memberLabels } : {}),
+      });
+    } else if (c.role === "date") {
+      addTime();
+      if (c.key) {
+        measures.push({ key: c.key, label: c.label ?? c.key, aggregate: "sum", from: `Anzahl nach ${c.column}`, ...(c.description ? { description: c.description } : {}), ...(c.hidden ? { hidden: true } : {}) });
+      }
+    } else if (c.role === "measure" && c.key) {
+      measures.push({
+        key: c.key,
+        label: c.label ?? c.key,
+        aggregate: c.aggregate ?? "sum",
+        from: c.column,
+        ...(c.unit ? { unit: c.unit } : {}),
+        ...(c.decimals !== undefined ? { decimals: c.decimals } : {}),
+        ...(c.description ? { description: c.description } : {}),
+        ...(c.hidden ? { hidden: true } : {}),
+      });
+    }
+  }
+  for (const c of def.calculated) {
+    measures.push({
+      key: c.key,
+      label: c.label,
+      calculated: c.formula,
+      from: c.formula,
+      ...(c.unit ? { unit: c.unit } : {}),
+      ...(c.decimals !== undefined ? { decimals: c.decimals } : {}),
+      ...(c.description ? { description: c.description } : {}),
+      ...(c.hidden ? { hidden: true } : {}),
+    });
+  }
+  return {
+    id: def.id,
+    label: def.label,
+    description: def.description,
+    dimensions,
+    measures,
+    ...(def.columns.some((c) => c.role === "dimension" && c.personal) ? { perPerson: true } : {}),
+    ...(source ? { source } : {}),
+  };
+}
+
+// ── Reading values ───────────────────────────────────────────────────────────
+
+export function isEmpty(v: unknown): boolean {
+  return v === null || v === undefined || (typeof v === "string" && v.trim() === "");
+}
+
+/** A number from a cell: 12, "12", "1.234,5", "12,5", "12.5". */
+export function toNumber(v: unknown): number | null {
+  if (typeof v === "number") return Number.isFinite(v) ? v : null;
+  if (typeof v !== "string") return null;
+  let s = v.trim().replace(/\s/g, "");
+  if (!/^[-+]?[\d.,]+$/.test(s)) return null;
+  if (s.includes(",")) s = s.replace(/\./g, "").replace(",", ".");
+  const n = Number(s);
+  return Number.isFinite(n) ? n : null;
+}
+
+/** The day "YYYY-MM-DD" of a cell: ISO dates and "TT.MM.JJJJ". */
+export function toDay(v: unknown): string | null {
+  if (typeof v !== "string") return null;
+  const s = v.trim();
+  let m = /^(\d{4})-(\d{2})-(\d{2})/.exec(s);
+  if (!m) {
+    const g = /^(\d{1,2})\.(\d{1,2})\.(\d{4})/.exec(s);
+    if (g) m = [s, g[3], g[2].padStart(2, "0"), g[1].padStart(2, "0")] as unknown as RegExpExecArray;
+  }
+  if (!m) return null;
+  const day = `${m[1]}-${m[2]}-${m[3]}`;
+  return Number.isNaN(Date.parse(`${day}T00:00:00Z`)) ? null : day;
+}
+
+function timeDims(day: string, parts: readonly TimePart[]): Record<string, string> {
+  const out: Record<string, string> = {};
+  for (const p of parts) out[p] = p === "Zeit" ? weekOf(day) : p === "Monat" ? monthOf(day) : weekdayOf(day);
+  return out;
+}
+
+function passes(def: CubeDefinition, row: SourceRow): boolean {
+  const f = def.rowFilter;
+  if (!f) return true;
+  const v = row[f.column];
+  if (f.op === "empty") return isEmpty(v);
+  if (f.op === "notEmpty") return !isEmpty(v);
+  return String(v ?? "").trim() === (f.value ?? "");
+}
+
+/**
+ * The facts of a cube from the rows of its source. With `teams` only the rows of
+ * those teams count (when the definition has a team column); the caller derives
+ * that from the rights of the viewer.
+ */
+export function factsFromRows(def: CubeDefinition, rows: SourceRow[], teams?: readonly string[]): CubeFact[] {
+  const teamColumn = def.columns.find((c) => c.role === "team")?.column;
+  const dims = def.columns.filter((c) => c.role === "dimension" && c.key);
+  const measures = def.columns.filter((c) => c.role === "measure" && c.key);
+  const dates = dateColumns(def);
+  const parts = def.timeParts ?? TIME_PARTS;
+
+  const plain: CubeFact[] = [];
+  const dated: { day: string; fact: CubeFact }[] = [];
+
+  for (const row of rows) {
+    if (teamColumn && teams && !teams.includes(String(row[teamColumn] ?? ""))) continue;
+    if (!passes(def, row)) continue;
+
+    const base: Record<string, string> = {};
+    if (teamColumn && !isEmpty(row[teamColumn])) base[TEAM_KEY] = String(row[teamColumn]).trim();
+    for (const d of dims) if (!isEmpty(row[d.column])) base[d.key!] = String(row[d.column]).trim();
+
+    if (dates.length === 0) {
+      if (def.rowCount) plain.push({ dims: base, measure: def.rowCount.key, value: 1 });
+      for (const m of measures) {
+        const v = toNumber(row[m.column]);
+        if (v !== null) plain.push({ dims: base, measure: m.key!, value: v });
+      }
+      continue;
+    }
+
+    for (const d of dates) {
+      const day = toDay(row[d.column]);
+      if (!day) continue;
+      const at = { ...base, ...timeDims(day, parts) };
+      if (d.key) dated.push({ day, fact: { dims: at, measure: d.key, value: 1 } });
+      for (const m of measures) {
+        if (m.bookedBy !== d.column) continue;
+        const v = toNumber(row[m.column]);
+        if (v !== null) dated.push({ day, fact: { dims: at, measure: m.key!, value: v } });
+      }
+    }
+  }
+
+  // chronological, so the time dimensions come out in order
+  dated.sort((a, b) => (a.day < b.day ? -1 : a.day > b.day ? 1 : 0));
+  return dates.length ? dated.map((d) => d.fact) : plain;
+}
+
+// ── Suggesting a mapping for a new source ────────────────────────────────────
+
+function slug(name: string): string {
+  const s = name
+    .replace(/ä/g, "ae").replace(/ö/g, "oe").replace(/ü/g, "ue").replace(/Ä/g, "Ae").replace(/Ö/g, "Oe").replace(/Ü/g, "Ue").replace(/ß/g, "ss")
+    .replace(/[^A-Za-z0-9]+/g, "_")
+    .replace(/^_+|_+$/g, "");
+  return (s || "feld").slice(0, 40);
+}
+
+function nice(name: string): string {
+  const s = name.replace(/[_-]+/g, " ").trim();
+  return s.charAt(0).toUpperCase() + s.slice(1);
+}
+
+/** A first mapping from the column names and the values of the first rows. */
+export function suggestMapping(columns: string[], rows: SourceRow[]): ColumnMapping[] {
+  const sample = rows.slice(0, 200);
+  const used = new Set<string>();
+  const unique = (k: string): string => {
+    let out = k;
+    for (let i = 2; used.has(out); i++) out = `${k}_${i}`;
+    used.add(out);
+    return out;
+  };
+  const roles = columns.map((column) => {
+    const values = sample.map((r) => r[column]).filter((v) => !isEmpty(v));
+    const distinct = new Set(values.map(String)).size;
+    if (values.length === 0) return "ignore" as const;
+    if (values.every((v) => toDay(v) !== null)) return "date" as const;
+    if (/^team$/i.test(column)) return "team" as const;
+    // ids: (almost) every value is different
+    if (/(^|_)id$|nummer|number|key$/i.test(column) && distinct > values.length * 0.9) return "ignore" as const;
+    if (values.every((v) => toNumber(v) !== null) && distinct > 6) return "measure" as const;
+    return distinct > Math.max(60, values.length * 0.9) ? ("ignore" as const) : ("dimension" as const);
+  });
+  const firstDate = columns[roles.indexOf("date")];
+  return columns.map((column, i): ColumnMapping => {
+    const role = roles[i];
+    if (role === "ignore" || role === "team") return { column, role };
+    const k = unique(slug(column));
+    if (role === "date") return { column, role, key: k, label: `Anzahl nach ${nice(column)}` };
+    if (role === "measure") return { column, role, key: k, label: nice(column), aggregate: "sum", ...(firstDate ? { bookedBy: firstDate } : {}) };
+    return { column, role, key: k, label: nice(column), ...(/name|bearbeiter|mitarbeiter|agent|assignee|person|user/i.test(column) ? { personal: true } : {}) };
+  });
+}

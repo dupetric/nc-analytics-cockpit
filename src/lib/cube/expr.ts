@@ -164,6 +164,40 @@ export function calcRefs(node: ExprNode): string[] {
 }
 
 /**
+ * Parses all calculated measures of a cube and checks that they do not depend on
+ * each other in a circle. Throws `MdxQueryError` otherwise.
+ *
+ * It lives here (not in the engine) because two callers need the same answer: the
+ * engine before it evaluates anything, and `extendCube` (`query.ts`) when a report
+ * adds its own calculated measures – a circle must be rejected at validation
+ * time, never found as an endless recursion during evaluation.
+ */
+export function parseCalculatedMeasures(cube: CubeDef): Map<string, ExprNode> {
+  const ast = new Map<string, ExprNode>();
+  const deps = new Map<string, string[]>();
+  for (const m of cube.measures) {
+    if (!m.calculated) continue;
+    const node = parseCalcExpr(m.calculated, cube);
+    ast.set(m.key, node);
+    deps.set(m.key, calcRefs(node));
+  }
+  const visiting = new Set<string>();
+  const done = new Set<string>();
+  const visit = (k: string): void => {
+    if (done.has(k)) return;
+    if (visiting.has(k)) {
+      throw new MdxQueryError(`Zirkuläre Abhängigkeit unter den berechneten Measures des Cubes „[${cube.id}]“.`);
+    }
+    visiting.add(k);
+    for (const d of deps.get(k) ?? []) if (deps.has(d)) visit(d);
+    visiting.delete(k);
+    done.add(k);
+  };
+  for (const k of deps.keys()) visit(k);
+  return ast;
+}
+
+/**
  * Evaluates an AST with a row-level resolver for measure values.
  * Returns null when any dependency has no data; division by zero → null.
  */

@@ -11,8 +11,8 @@ import { ReportDataProvider } from "@/lib/report/mdx/context";
 import { loadViewReport } from "@/lib/report/reader";
 import { loadSnapshot } from "@/lib/report/store";
 import { renderReportError } from "@/lib/report/editor/validate";
-import { loadSourceFactsForReport } from "@/lib/cube/source-facts";
-import { TEAM_LABEL } from "@/lib/teams";
+import { resolveReportCubes } from "@/lib/cube/resolve";
+import { canSeePerPersonIn } from "@/lib/roles";
 
 export const dynamic = "force-dynamic";
 
@@ -36,8 +36,9 @@ export default async function ReportPage({ params }: { params: Promise<{ slug: s
   if (!report) notFound();
 
   const validationError = await renderReportError(report.content);
-  const snapshot = await loadSnapshot(report.meta.team);
-  const sourceFacts = await loadSourceFactsForReport(report.content);
+  const [fullSnapshot, cubeResults] = await Promise.all([loadSnapshot(report.meta.team), resolveReportCubes(user, report.content)]);
+  // Per-person rows never leave the server for viewers without the per-person right
+  const snapshot = fullSnapshot && !canSeePerPersonIn(user, [report.meta.team]) ? { ...fullSnapshot, members: [] } : fullSnapshot;
   let content: React.ReactNode = null;
   if (!validationError) {
     const compiled = await compileMDX({
@@ -57,7 +58,7 @@ export default async function ReportPage({ params }: { params: Promise<{ slug: s
       <header className="top reports-head print-hide">
         <h1>
           {report.meta.title}
-          <small>{report.meta.description ?? report.meta.title}</small>
+          {report.meta.description && <small>{report.meta.description}</small>}
         </h1>
         <div className="filters">
           {report.meta.editable && (
@@ -71,7 +72,7 @@ export default async function ReportPage({ params }: { params: Promise<{ slug: s
       </header>
 
       <p className="crumbs print-hide">
-        <Link href="/reports">Alle Reports</Link> · {TEAM_LABEL[report.meta.team]} · {sourceLine}
+        <Link href="/reports">Alle Reports</Link> · {sourceLine}
       </p>
 
       {validationError ? (
@@ -81,7 +82,7 @@ export default async function ReportPage({ params }: { params: Promise<{ slug: s
         </div>
       ) : (
         <div className="mdx">
-          <ReportDataProvider team={report.meta.team} snapshot={snapshot} sourceFacts={sourceFacts}>
+          <ReportDataProvider team={report.meta.team} snapshot={snapshot} cubeResults={cubeResults}>
             {content}
           </ReportDataProvider>
         </div>

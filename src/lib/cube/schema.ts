@@ -12,7 +12,7 @@
  * extractor (see `facts.ts`) – nothing else changes.
  */
 
-export type CubeAggregate = "sum" | "avg";
+export type CubeAggregate = "sum" | "avg" | "min" | "max";
 
 export interface CubeDimension {
   /** Identifier used in MDX, e.g. "Queue" → `[Queue]`. */
@@ -27,6 +27,14 @@ export interface CubeDimension {
   members?: string[];
   /** Optional display labels for member ids that differ from the raw id. */
   memberLabels?: Record<string, string>;
+  /** Where the values come from: the source column(s). Shown in the builder and the data model. */
+  from?: string;
+  /** Heading under which the report builder lists the dimension, e.g. "Zeit". */
+  group?: string;
+  /** "time" dimensions keep their chronological order and default to line charts. */
+  kind?: "category" | "time";
+  /** One sentence for the field list of the report builder. */
+  description?: string;
 }
 
 export interface CubeMeasure {
@@ -49,6 +57,17 @@ export interface CubeMeasure {
    * expression may reference base AND calculated measures (chaining).
    */
   calculated?: string;
+  /** Where the values come from: source column, "Anzahl nach <Datum>" or the formula. */
+  from?: string;
+  /** Unit shown behind values, e.g. "h" or "%". */
+  unit?: string;
+  /** One sentence for the field list of the report builder (what is counted, from where). */
+  description?: string;
+  /**
+   * Legacy measures stay queryable (old reports, sample data) but are not offered
+   * in the report builder.
+   */
+  hidden?: boolean;
 }
 
 export interface CubeDef {
@@ -59,6 +78,13 @@ export interface CubeDef {
   description: string;
   dimensions: CubeDimension[];
   measures: CubeMeasure[];
+  /**
+   * The cube holds per-person data. It may only be queried by someone who may see
+   * per-person data in the report's team (`canSeePerPersonIn`), checked on the server.
+   */
+  perPerson?: boolean;
+  /** The source table the cube is built from. */
+  source?: { id: string; label: string };
 }
 
 /**

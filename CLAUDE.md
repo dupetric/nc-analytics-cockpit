@@ -523,3 +523,84 @@ Do not assume answers for anything this file does not cover. Ask first. Known op
 - Production hostname (needed for the ADFS redirect URL) and the scheduler for reports.
 - Whether to add a test framework and which one.
 - Git hosting and CI.
+
+## Cube engine and report builder (since 2026-11-23)
+
+Read `docs/datenmodell.md` first. In short:
+
+- One chain: source table → column mapping (`definition.ts`) → cube → structured
+  query (`query.ts`) → engine (`engine.ts`) → `CubeView.tsx`. Do not add a second
+  way to compute a number.
+- Cubes are data, not code: a cube definition maps source columns to dimension,
+  measure, date or team. `cubeFromDefinition` builds the schema, `factsFromRows` the
+  facts. The built-in cubes are definitions too (`builtin.ts`). Never write
+  per-cube extraction code.
+- Sources are flat tables: the sample ticket table (`dataset.ts`) and uploaded CSV
+  files. Sources and custom definitions are stored as files in `DATA_MODEL_DIR`
+  (`definition-store.ts`). A real source becomes another table in `loadSourceTable`.
+- Custom cubes are loaded into the registry by `ensureCubes()`: call it on the
+  server before anything that looks up a cube by id. The browser gets the cubes as
+  props (`registerCubes`).
+- The data model UI is `/data` (`src/app/data`, `src/components/data`, CSS prefix
+  `.dm-`). Everyone logged in may read mappings, only admins change them. Raw source
+  rows are only shown to admins (or people with the per-person right).
+- A dimension marked `personal` makes its cube `perPerson`.
+- Reports have no team selection. "Team" is a dimension (the column mapped as
+  `team`); the author filters or splits by it. The server only enforces what the
+  viewer may see (`cubeScope` in `resolve.ts`): per-person cubes return only rows
+  of teams in which the viewer has the per-person right, admins all. The `team`
+  field of a stored report still decides who may see and edit it; it is not shown.
+- Queries are JSON (`CubeQuery`), validated with zod and against the cube schema.
+  The MDX-subset text (`mdx.ts`) only exists for old reports and is mapped onto the
+  same query (`fromMdx`). Do not extend the MDX grammar.
+- Cube queries run on the server with the viewer's rights (`src/lib/cube/resolve.ts`,
+  `cubeAccessError`). Cubes marked `perPerson` need `canSeePerPersonIn` for the team.
+  Never ship facts or per-person rows to the browser, only result grids.
+- Cube, dimension and measure keys are stored in reports: never rename one. Add a
+  new key and mark the old one `hidden`.
+- A builder report is exactly one `<QueryCube cube spec chart … />` tag
+  (`src/lib/report/editor/builder/spec.ts`). The builder is
+  `src/components/report/ReportBuilder.tsx`; CSS classes are prefixed `.rb-`,
+  shared result views `.cube-`.
+- After changes to the engine, cubes or the storage format run
+  `npm run builder:check`, `npm run cube:check` and `npm run guard:check`.
+- The builder texts are German literals and not yet in `messages/*.json` (i18n open).
+
+## Navigation (since 2026-11-23)
+
+- One side menu on every page (`src/components/SideNav.tsx`), two groups:
+  "Cockpit" (the sections of the start page) and "Analyze" with Source Data
+  (`/data`), Reports (`/reports`) and Dashboards (`/dashboards`) – the eazyBI
+  flow: sources and cubes → reports on a cube → dashboards of saved reports.
+- The Analyze pages use `AppShell` (`src/components/AppShell.tsx`) as their layout.
+- The brand shows the name only; `BRAND_SUB` is no longer displayed in the menu.
+- Dashboards (`src/lib/dashboard/store.ts`, `src/components/dashboard`, CSS prefix
+  `.db-`) store which reports they show and how wide, never numbers. Tiles run the
+  report query on the server with the viewer rights (`runCubeForViewer`). Stored as
+  files in `DASHBOARDS_DIR`. Whoever may edit reports in any team may edit dashboards.
+
+## Reports page (since 2026-11-23)
+
+- Laid out like the eazyBI "Analyze" tab (`src/components/report/ReportBrowser.tsx`,
+  CSS prefix `.rp-`): "Select cube:" (default "All Cubes"), reports grouped by cube,
+  inside a cube optionally in folders. List columns: Name, Created, Owner, Updated,
+  Updated by, Actions. Tiles show the name only. These labels and the menu items
+  (Rename, Make Private, Export Definition, Delete; folders: Edit, Delete) are
+  English on purpose; the other texts of the page are German.
+- Folders (`src/lib/report/folders.ts`) belong to one cube and may carry "data
+  access roles": only people with one of the roles see the folder and its reports,
+  admins always. A report is moved by dragging it onto a folder or the cube heading.
+- Private reports are only visible to their owner. Both rules are enforced in
+  `src/lib/report/reader.ts` (`mayOpen`), never only in the UI.
+- Reports no longer show draft/publish actions in the list; publishing happens in
+  the editor.
+
+## Source Data page (since 2026-11-23)
+
+- `/data` lists where data comes from, like the eazyBI tab – not the cubes. Two
+  tabs: "Source applications" (the data source administration that used to be in
+  Settings → Datenquellen: `SourcesSection`, needs `DATABASE_URL`, admin only) and
+  "Source files" (uploaded CSV files, `src/components/data/SourceFiles.tsx`).
+- The column mapping of a cube is opened from its source (`/data/[id]`). The
+  built-in sample data is listed below the source applications with links to the
+  mappings of its cubes.
