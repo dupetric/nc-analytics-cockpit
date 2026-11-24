@@ -27,9 +27,84 @@ export type SourceSchedule = {
 
 export const DEFAULT_SOURCE_SCHEDULE: SourceSchedule = { mode: "manual" };
 
+/** Authentifizierung einer API-Quelle. */
+export type SourceAuthType = "none" | "apikey" | "bearer" | "basic" | "oauth2";
+
+export type SourceAuth = {
+  type: SourceAuthType;
+  /** "apikey": Name des-Headers (Default "X-API-Key"). */
+  headerName?: string;
+  /** "apikey": Key als Query-Parameter statt Header (Name des Parameters). */
+  paramName?: string;
+  /** "apikey"/"bearer": der Key bzw. Token. */
+  apiKey?: string;
+  /** "basic": Benutzer + Passwort. */
+  username?: string;
+  password?: string;
+  /** "oauth2" (Client Credentials): Token-Endpunkt + Client-ID/Secret. */
+  tokenUrl?: string;
+  clientId?: string;
+  clientSecret?: string;
+};
+
+/** Key-Value-Zeile (Header, Query-Parameter). */
+export type SourceKvRow = { name: string; value: string };
+
+/**
+ * Pagination wie bei eazyBI REST-Quellen: einmalig, Seiten-Parameter,
+ * Offset+Limit, Nächste-URL (JSON-Pfad oder Link-Header) oder Cursor.
+ */
+export type SourcePaginationMode = "none" | "page" | "offset" | "nexturl" | "cursor";
+
+export type SourcePagination = {
+  mode: SourcePaginationMode;
+  /** "page": Name des Seiten-Parameters (Default "page"). "cursor": Name des Cursor-Parameters (Default "cursor"). */
+  param?: string;
+  /** "offset": Name des Offset-Parameters (Default "offset"). */
+  offsetParam?: string;
+  /** "offset": Name des Limit-Parameters (Default "limit"). */
+  limitParam?: string;
+  /** "page"/"offset": Zeilen pro Seite (Default 100). */
+  limit?: number;
+  /** "nexturl"/"cursor": JSON-Pfad (Dot-Notation) zur nächsten URL bzw. zum nächsten Cursor-Wert. */
+  path?: string;
+};
+
+/**
+ * Verbindungs-Struktur einer Quelle. Die ersten vier Felder sind die Legacy-
+ * Form alter Quellen (wird weiterhin vom Importer verstanden); der Rest ist
+ * die professionelle Form, die der Assistent je nach Quellentyp erfragt.
+ */
+export type SourceConnection = {
+  /* ── Legacy (kompatibel, wird bei Migration/Import weiter gelesen) ── */
+  baseUrl?: string;
+  token?: string;
+  username?: string;
+  password?: string;
+  /* ── Professionelle Form ── */
+  /** URL des Endpunkts (http(s)) oder lokale Datei unter public/. */
+  url?: string;
+  method?: "GET" | "POST";
+  /** Datenformat des Endpunkts. */
+  format?: "json" | "csv";
+  /** JSON: Dot-Pfad zum Daten-Array (z. B. "data.issues"). Leer: Root-Array oder { rows: […] }. */
+  dataPath?: string;
+  auth?: SourceAuth;
+  headers?: SourceKvRow[];
+  params?: SourceKvRow[];
+  /** Request-Body (JSON-Text) für POST. */
+  body?: string;
+  /** Seitenweise Laden (eazyBI-artig). */
+  pagination?: SourcePagination;
+  /** Timeout in ms (Default 10 000). */
+  timeoutMs?: number;
+  /** CSV-Optionen (Delimiter, Quote-Char, Kopfzeile vorhanden). */
+  csv?: { delimiter?: string; quote?: string; header?: boolean };
+};
+
 /** config-Struktur einer Quelle (Step 1–3 des Einstellungsdialogs). */
 export type SourceConfig = {
-  connection?: { baseUrl?: string; token?: string; username?: string; password?: string };
+  connection?: SourceConnection;
   /** Optionales JavaScript – wird serverseitig beim Anbinden ausgeführt (entwicklungs-/adminseitig). */
   script?: string;
   /** Data-Mapping-Zeilen (Step 3). */
@@ -49,4 +124,26 @@ export type DataSource = {
   enabled: boolean;
   createdAt: string;
   updatedAt: string;
+};
+
+/** Eine flache Datensatz-Zeile (Feld → Wert) aus einem Verbindungstest. */
+export type FetchedRow = Record<string, string>;
+
+/** Ergebnis eines Verbindungstests (POST /api/admin/sources/test). */
+export type SourceFetchResult = {
+  ok: boolean;
+  /** Menschlesbarer Fehler (nur bei ok=false). */
+  error?: string;
+  /** HTTP-Status (nur bei http(s)-Zielen). */
+  status?: number;
+  /** Verstrichene Zeit in ms. */
+  ms?: number;
+  /** Alle Zeilen (leer bei ok=false). */
+  rows?: FetchedRow[];
+  /** Erkannte Feldnamen (in Reihenfolge des Auftritts). */
+  fields?: string[];
+  /** Erste Zeilen zur Vorschau (max. 5). */
+  sample?: FetchedRow[];
+  /** Zahl der geladenen Seiten (1 bei einmaligem Laden). */
+  pages?: number;
 };

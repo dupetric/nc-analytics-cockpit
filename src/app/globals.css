@@ -537,6 +537,58 @@ td.name button:hover { color: var(--link); }
 }
 .wizard-foot-spacer { flex: 1; }
 
+/* Verbindung (typspezifisch, eazyBI-artig): Grids, Auth-Optionen, KV-Zeilen */
+.conn-form { display: flex; flex-direction: column; gap: 14px; max-width: none; }
+.conn-form .field-input { max-width: none; }
+.conn-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.conn-grid-3 { display: grid; grid-template-columns: 1fr 1fr 0.7fr; gap: 12px; }
+.auth-fields { display: flex; flex-direction: column; gap: 12px; }
+.conn-auth { display: flex; flex-wrap: wrap; gap: 8px; }
+.auth-option {
+  border: 1px solid var(--line); background: var(--surface-2); color: var(--ink-2); border-radius: 999px;
+  padding: 7px 14px; font: inherit; font-size: 13px; font-weight: 600; cursor: pointer;
+  transition: border-color var(--fast) var(--ease), color var(--fast) var(--ease), background-color var(--fast) var(--ease);
+}
+.auth-option:hover { border-color: var(--ink-3); }
+.auth-option.on { border-color: var(--link); color: var(--link); background: color-mix(in srgb, var(--link) 8%, transparent); }
+.kv-rows { display: flex; flex-direction: column; gap: 8px; }
+.kv-row { display: grid; grid-template-columns: 1fr 1.4fr auto; gap: 8px; align-items: center; }
+.kv-row .field-input { max-width: none; }
+.check-row { display: flex; align-items: center; gap: 8px; font-size: 13.5px; color: var(--ink); cursor: pointer; }
+.check-row input { accent-color: var(--link); }
+.timeout-row { display: grid; grid-template-columns: auto 110px; gap: 5px 12px; }
+.timeout-row .hint-text { grid-column: 2; margin: 0; }
+.timeout-input { max-width: 110px; }
+.notice-text { margin: 0; font-size: 13px; color: var(--ink-2); background: var(--surface-2); border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; }
+.key-suggest { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.key-suggest code { font-family: ui-monospace, monospace; font-size: 12.5px; background: var(--track); border-radius: 6px; padding: 2px 8px; color: var(--ink); }
+
+/* Verbindungstest: Button + Ergebnis-Panel (Status, Felder, Vorschau) */
+.test-block { display: flex; flex-direction: column; gap: 10px; }
+.test-actions { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.test-panel {
+  border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; background: var(--surface-2);
+  display: flex; flex-direction: column; gap: 10px;
+}
+.test-panel.ok { border-color: color-mix(in srgb, var(--good) 45%, var(--line)); background: color-mix(in srgb, var(--good) 6%, var(--surface-2)); }
+.test-panel.err { border-color: color-mix(in srgb, var(--bad) 45%, var(--line)); background: color-mix(in srgb, var(--bad) 6%, var(--surface-2)); }
+.test-line { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.test-chip { font-size: 12px; font-weight: 700; border-radius: 999px; padding: 3px 10px; }
+.test-chip.ok { background: color-mix(in srgb, var(--good) 18%, transparent); color: var(--good); }
+.test-chip.err { background: color-mix(in srgb, var(--bad) 18%, transparent); color: var(--bad); }
+.test-meta { font-size: 13px; color: var(--ink-2); }
+.test-fields { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.test-label { font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.03em; color: var(--ink-3); }
+.chip { font-size: 12px; font-weight: 600; border-radius: 6px; padding: 2px 8px; background: var(--track); color: var(--ink); }
+.test-table { max-height: 220px; overflow: auto; }
+
+/* Mapping-Vorschlag aus einem erfolgreichen Test */
+.adopt-banner {
+  display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap;
+  border: 1px dashed var(--link); border-radius: 10px; padding: 10px 12px;
+  background: color-mix(in srgb, var(--link) 6%, transparent); font-size: 13px; color: var(--ink-2);
+}
+
 /* The mapping and schedule steps use the full width. */
 .wizard-card--mapping-wide { max-width: none; }
 .wizard-card--mapping-wide .field-row .field-input { max-width: 420px; }
