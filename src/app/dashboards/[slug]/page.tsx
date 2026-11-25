@@ -35,7 +35,7 @@ export default async function DashboardPage({ params }: { params: Promise<{ slug
       const analysis = analysisFromMdx(report.content);
       if (!analysis) return { ...base, linkOnly: true };
       const run = await runCubeForViewer(user, analysis.cube, analysis.query);
-      return run.ok ? { ...base, chart: analysis.chart, showTable: analysis.showTable, result: run.result } : { ...base, error: run.error };
+      return run.ok ? { ...base, chart: analysis.chart, result: run.result } : { ...base, error: run.error };
     }),
   );
 

@@ -44,7 +44,7 @@ export const MAX_FILTERS = 8;
 /** The members API lists at most this many members; a filter holds at most as many. */
 export const MAX_MEMBERS = 300;
 
-export const EMPTY: Analysis = { cube: "", chart: "table", showTable: false, query: EMPTY_QUERY };
+export const EMPTY: Analysis = { cube: "", chart: "table", query: EMPTY_QUERY };
 
 /** Ready-made starting points, shown while the report is still empty. */
 export const TEMPLATES: { title: string; text: string; analysis: Analysis }[] = [
@@ -54,7 +54,6 @@ export const TEMPLATES: { title: string; text: string; analysis: Analysis }[] = 
     analysis: {
       cube: "eingang",
       chart: "line",
-      showTable: false,
       query: { ...EMPTY_QUERY, measures: ["eingang", "geschlossen"], rows: ["Zeit"] },
     },
   },
@@ -64,7 +63,6 @@ export const TEMPLATES: { title: string; text: string; analysis: Analysis }[] = 
     analysis: {
       cube: "tickets",
       chart: "stacked",
-      showTable: true,
       query: { ...EMPTY_QUERY, measures: ["offene"], rows: ["Queue"], columns: ["Alter"] },
     },
   },
@@ -74,7 +72,6 @@ export const TEMPLATES: { title: string; text: string; analysis: Analysis }[] = 
     analysis: {
       cube: "eingang",
       chart: "hbar",
-      showTable: false,
       query: { ...EMPTY_QUERY, measures: ["reopenquote"], rows: ["Queue"], sort: { by: "reopenquote", dir: "desc" } },
     },
   },
@@ -95,7 +92,7 @@ export function isEmptyAnalysis(a: Analysis): boolean {
 /** Two states of the editor are the same when they would be stored as the same text. */
 export function sameAnalysis(a: Analysis | null, b: Analysis | null): boolean {
   if (a === null || b === null) return a === b;
-  const text = (x: Analysis) => JSON.stringify([x.cube, x.chart, x.showTable, x.title ?? "", x.description ?? "", querySpec(x.query)]);
+  const text = (x: Analysis) => JSON.stringify([x.cube, x.chart, x.title ?? "", x.description ?? "", querySpec(x.query)]);
   return a === b || text(a) === text(b);
 }
 

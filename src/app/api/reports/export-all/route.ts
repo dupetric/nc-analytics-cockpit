@@ -35,7 +35,7 @@ export async function GET() {
       team: card.team,
       source: card.source,
       ...(card.status ? { status: card.status } : {}),
-      ...(analysis ? { cube: analysis.cube, chart: analysis.chart, showTable: analysis.showTable, query: analysis.query } : {}),
+      ...(analysis ? { cube: analysis.cube, chart: analysis.chart, query: analysis.query } : {}),
       mdx,
     });
   }

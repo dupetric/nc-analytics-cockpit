@@ -1,6 +1,6 @@
 "use client";
 
-import { CubeTable, CubeView } from "@/components/report/CubeView";
+import { CubeView } from "@/components/report/CubeView";
 import { resultKey } from "@/lib/cube/query";
 import { chartKindOf } from "@/lib/report/editor/builder/spec";
 import { useReportData } from "./context";
@@ -21,7 +21,6 @@ export function QueryCube({
   spec,
   query,
   chart,
-  table,
   title,
   description,
 }: {
@@ -29,7 +28,6 @@ export function QueryCube({
   spec?: string;
   query?: string;
   chart?: string;
-  table?: string;
   title?: string;
   description?: string;
 }) {
@@ -48,10 +46,9 @@ export function QueryCube({
   const result = run.result;
   // where the numbers come from and what they are limited to; only server-computed results carry it
   const origin = run as { source?: string; sourceLabel?: string; pageLine?: string };
-  // reports of the first builder: chart="auto|off|bar|line", table always below the chart
+  // reports of the first builder: chart="auto|off|bar|line"
   const legacy = !spec;
   const kind = chartKindOf(legacy && (chart === undefined || chart === "auto") ? undefined : chart, result.rows.length);
-  const withTable = kind !== "table" && (legacy || table === "on");
 
   return (
     <div className="card cube-card">
@@ -61,7 +58,6 @@ export function QueryCube({
       {/* the page filters of the editor, read-only: a finished report is computed once per spec */}
       {origin.pageLine && <p className="cube-pages">{origin.pageLine}</p>}
       <CubeView result={result} chart={kind} />
-      {withTable && result.rows.length > 0 && <CubeTable result={result} />}
       {origin.sourceLabel && (
         <div className="src-note">
           Cube {result.cubeLabel} · Quelle: {origin.sourceLabel}

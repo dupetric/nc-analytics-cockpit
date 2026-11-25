@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ChartIcon } from "@/components/report/ChartIcon";
-import { CubeTable, CubeView } from "@/components/report/CubeView";
+import { CubeView } from "@/components/report/CubeView";
 import type { CubeResult } from "@/lib/cube/engine";
 import type { ChartKind } from "@/lib/report/editor/builder/spec";
 
@@ -31,7 +31,6 @@ export type BoardTile = {
   title: string | null;
   description?: string;
   chart?: ChartKind;
-  showTable?: boolean;
   result?: CubeResult;
   error?: string;
   /** Reports written as text cannot be shown as a tile; they are linked instead. */
@@ -331,8 +330,7 @@ export function DashboardBoard({
                     <p className="empty">{tile.error}</p>
                   ) : tile.result && tile.chart ? (
                     <>
-                      <CubeView result={tile.result} chart={tile.chart} height={tile.showTable && tile.chart !== "table" ? Math.max(120, inner * 0.6) : inner} />
-                      {tile.chart !== "table" && tile.showTable && tile.result.rows.length > 0 && <CubeTable result={tile.result} />}
+                      <CubeView result={tile.result} chart={tile.chart} height={inner} />
                     </>
                   ) : null}
                 </div>

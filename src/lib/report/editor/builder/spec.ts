@@ -59,8 +59,6 @@ export type Analysis = {
   cube: string;
   query: CubeQuery;
   chart: ChartKind;
-  /** Show the table below the chart as well. */
-  showTable: boolean;
   title?: string;
   description?: string;
 };
@@ -86,7 +84,6 @@ function attr(body: string, name: string): string | undefined {
 /** The stored form of an analysis: exactly one `<QueryCube … />` tag. */
 export function analysisToMdx(a: Analysis): string {
   const parts = [`cube="${a.cube}"`, `spec='${querySpec(a.query)}'`, `chart="${a.chart}"`];
-  if (a.chart !== "table" && a.showTable) parts.push(`table="on"`);
   if (a.title?.trim()) parts.push(`title="${attrText(a.title)}"`);
   if (a.description?.trim()) parts.push(`description="${attrText(a.description)}"`);
   return `<QueryCube ${parts.join(" ")} />`;
@@ -137,8 +134,6 @@ export function analysisFromMdx(source: string): Analysis | null {
     cube: cubeId,
     query,
     chart,
-    // the first builder always showed the table below a chart
-    showTable: spec ? attr(rest, "table") === "on" : true,
     ...(title ? { title } : {}),
     ...(description ? { description } : {}),
   };

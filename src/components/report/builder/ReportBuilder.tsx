@@ -11,7 +11,7 @@ import {
 } from "@dnd-kit/core";
 import { useEffect, useRef, useState } from "react";
 import { ChartIcon } from "@/components/report/ChartIcon";
-import { CubeTable, CubeView } from "@/components/report/CubeView";
+import { CubeView } from "@/components/report/CubeView";
 import { fmt } from "@/components/format";
 import { getCube, registerCubes } from "@/lib/cube/cubes";
 import type { CubeResult, CubeResultColumn } from "@/lib/cube/engine";
@@ -332,8 +332,8 @@ export function ReportBuilder({
     hist.set({ ...a, query: next, chart: chartChosenRef.current ? a.chart : autoChart(next, c) });
   }
 
-  /** A change of the analysis that is not the query (chart, table, title). */
-  function setPart(patch: Partial<Pick<Analysis, "chart" | "showTable" | "title">>) {
+  /** A change of the analysis that is not the query (chart, title). */
+  function setPart(patch: Partial<Pick<Analysis, "chart" | "title">>) {
     const a = hist.latest();
     if (!a) return;
     hist.set({ ...a, ...patch });
@@ -692,7 +692,6 @@ export function ReportBuilder({
                   </p>
                 )}
 
-                <div className="rb-label">Darstellung</div>
                 <div className="eb-toolbar">
                   <span className="eb-undo">
                     <button type="button" className="eb-iconbtn" title="Rückgängig" aria-label="Rückgängig" disabled={!hist.canUndo} onClick={hist.undo}>
@@ -721,9 +720,6 @@ export function ReportBuilder({
                     ))}
                   </div>
                   <span className="eb-toolbar-actions">
-                    {analysis.chart !== "table" && (
-                      <Switch label="Tabelle darunter" checked={analysis.showTable} onChange={(v) => setPart({ showTable: v })} />
-                    )}
                     <button
                       type="button"
                       className="btn small ghost eb-csv"
@@ -777,7 +773,6 @@ export function ReportBuilder({
                   ) : result ? (
                     <>
                       <CubeView result={result.result} chart={analysis.chart} height={340} {...table} />
-                      {analysis.chart !== "table" && analysis.showTable && result.result.rows.length > 0 && <CubeTable result={result.result} {...table} />}
                       <div className="src-note">
                         {fmt(result.result.rows.length)} {result.result.rows.length === 1 ? "Zeile" : "Zeilen"}
                         {result.sourceLabel ? ` · Quelle: ${result.sourceLabel}` : ""}
