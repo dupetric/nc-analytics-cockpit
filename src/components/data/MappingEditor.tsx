@@ -8,6 +8,8 @@ import {
   definitionError,
   ROLE_HELP,
   ROLE_LABEL,
+  TIME_PARTS,
+  timePartLabel,
   type ColumnMapping,
   type ColumnRole,
   type CubeDefinition,
@@ -335,7 +337,7 @@ export function MappingEditor({
                             entfernen
                           </button>
                         )}
-                        {c.role === "date" && <span className="dm-muted">erzeugt Kalenderwoche, Monat, Wochentag</span>}
+                        {c.role === "date" && <span className="dm-muted">erzeugt die Zeit-Dimension: {(def.timeParts ?? TIME_PARTS).map(timePartLabel).join(", ")}</span>}
                         {c.role === "team" && <span className="dm-muted">zum Aufteilen und Filtern nach Team</span>}
                       </div>
                     </td>

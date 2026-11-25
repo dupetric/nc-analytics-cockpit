@@ -13,6 +13,7 @@
     "cube:check": "tsx scripts/cube-check.ts",
     "guard:check": "tsx scripts/guard-check.ts",
     "builder:check": "tsx scripts/builder-check.ts",
+    "time:check": "tsx scripts/time-check.ts",
     "db:migrate": "tsx scripts/db-migrate.ts",
     "db:status": "tsx scripts/db-status.ts",
     "db:smoke": "tsx scripts/db-smoke.ts",

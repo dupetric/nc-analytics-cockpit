@@ -36,11 +36,12 @@ import {
   MeasuresTile,
   Switch,
   TileGhost,
+  TimeGroupTile,
   ZoneTile,
   type DragData,
   type DropData,
 } from "./DimensionTile";
-import { DimensionTree } from "./DimensionTree";
+import { DimensionTree, TimeLevelRow } from "./DimensionTree";
 import { FormulaDialog } from "./FormulaDialog";
 import { HeaderMenu, type MenuTarget } from "./HeaderMenu";
 import { Icon } from "./icons";
@@ -148,6 +149,10 @@ export function ReportBuilder({
   const [hierarchies, setHierarchies] = useState<Hierarchies>({});
   /** The dimension whose element tree is open in the list (null = none). */
   const [openDim, setOpenDim] = useState<string | null>(null);
+  /** The consolidated time levels tree is open in the list. */
+  const [timeTree, setTimeTree] = useState(false);
+  /** The time level whose own tree is open in the levels tree (null = none). */
+  const [openLevel, setOpenLevel] = useState<string | null>(null);
   const [result, setResult] = useState<{ result: CubeResult; source?: string; sourceLabel?: string } | null>(null);
   const [queryError, setQueryError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
@@ -463,7 +468,20 @@ export function ReportBuilder({
   const match = (f: { label: string; description?: string }) => !needle || f.label.toLowerCase().includes(needle) || (f.description ?? "").toLowerCase().includes(needle);
   // a dimension is "available" while it is in no zone at all
   const usedDims = new Set([...q.rows, ...q.columns, ...(q.pages ?? [])]);
-  const available = (cube?.dimensions ?? []).filter((d) => !usedDims.has(d.key) && match(d));
+  // The time levels are ONE dimension in the list ("Zeit"): the group tile
+  // stands for them, the levels only appear in the zones (rows, columns,
+  // page filters) and in the consolidated levels tree below the row
+  const timeHead = (cube?.dimensions ?? []).find((d) => d.levels?.length);
+  const timeLevels: CubeDimension[] = timeHead
+    ? (timeHead.levels ?? []).map((l) => dimOf(l.key)).filter((d): d is CubeDimension => !!d)
+    : [];
+  const levelSet = new Set(timeLevels.map((d) => d.key));
+  const levelFree = timeLevels.filter((d) => !usedDims.has(d.key));
+  // a click or drag on the group tile puts the week on the rows, if the week is
+  // still free; otherwise the coarsest free level
+  const levelDefault = levelFree.find((d) => d.key === "Zeit") ?? levelFree[0];
+  const timeTileShown = !!timeHead && levelFree.length > 0 && (!needle || (timeHead.group ?? "Zeit").toLowerCase().includes(needle) || timeLevels.some(match));
+  const available = (cube?.dimensions ?? []).filter((d) => !usedDims.has(d.key) && !levelSet.has(d.key) && match(d));
 
   /** The member selection in short ("A, B" or "A +2"), if there is one. */
   const summaryOf = (k: string): string | undefined => {
@@ -474,14 +492,27 @@ export function ReportBuilder({
     return names.length <= 2 ? names.join(", ") : `${names[0]} +${names.length - 1}`;
   };
 
+  /** The member selection of the whole time group in short, if any level has one. */
+  const groupSummary = (() => {
+    const names: string[] = [];
+    for (const l of timeLevels) {
+      const all = members[l.key] ?? [];
+      for (const m of selection(q, l.key)) names.push(all.find((x) => x.key === m)?.label ?? m);
+    }
+    if (names.length === 0) return undefined;
+    return names.length <= 2 ? names.join(", ") : `${names[0]} +${names.length - 1}`;
+  })();
+
   // the open tree stays open only while its dimension is still in the list
   const openKey = openDim && available.some((d) => d.key === openDim) ? openDim : null;
   const openDef = openKey ? dimOf(openKey) : undefined;
+  // the consolidated levels tree stays open only while the group tile is shown
+  const timeTreeOpen = timeTree && timeTileShown;
 
   /**
    * The elements of a dimension as a tree: the hierarchy the cube provides
-   * (years → months → weeks), otherwise the flat member list. Undefined while
-   * the members are being loaded.
+   * (years → months → weeks → days), otherwise the flat member list. Undefined
+   * while the members are being loaded.
    */
   const treeOf = (d: CubeDimension): HierNode[] | undefined => {
     const h = hierarchies[d.key];
@@ -548,6 +579,18 @@ export function ReportBuilder({
             />
             <div className="rb-fieldlist">
               <ListDrop accepts={dragDim}>
+                {timeTileShown && timeHead && levelDefault && (
+                  <TimeGroupTile
+                    key="zeit-gruppe"
+                    label={timeHead.group ?? "Zeit"}
+                    sub={timeLevels.map((d) => d.label).join(" · ")}
+                    summary={groupSummary}
+                    defaultKey={levelDefault.key}
+                    expanded={timeTreeOpen}
+                    onAdd={() => apply(moveDimension(q, levelDefault.key, "list", "rows"))}
+                    onToggle={() => setTimeTree((v) => !v)}
+                  />
+                )}
                 {available.map((d) => (
                   <AvailableTile
                     key={d.key}
@@ -558,10 +601,36 @@ export function ReportBuilder({
                     onToggle={() => setOpenDim(openKey === d.key ? null : d.key)}
                   />
                 ))}
-                {available.length === 0 && (
+                {available.length === 0 && !timeTileShown && (
                   <span className="eb-muted">{cube ? "Alle Dimensionen sind in einem Bereich." : "Für diesen Report ist noch kein Cube ausgewählt."}</span>
                 )}
               </ListDrop>
+              {timeTreeOpen && timeHead && (
+                <div className="rb-dimtree">
+                  <div className="rb-dimtree-head">
+                    <b>{timeHead.group ?? "Zeit"}</b>
+                    <span className="eb-muted">Ebenen der Zeit-Dimension</span>
+                    <button type="button" className="linkbtn" onClick={() => setTimeTree(false)}>
+                      Schließen
+                    </button>
+                  </div>
+                  {timeLevels.map((l) => (
+                    <TimeLevelRow
+                      key={l.key}
+                      dim={l}
+                      nodes={treeOf(l)}
+                      selected={selection(q, l.key)}
+                      inZone={usedDims.has(l.key)}
+                      open={openLevel === l.key}
+                      onToggleOpen={() => setOpenLevel(openLevel === l.key ? null : l.key)}
+                      onToggleAll={() => apply(toggleBranch(q, l.key, { key: l.key, label: l.label, children: treeOf(l) ?? [] }))}
+                      onToggleMember={(k) => apply(toggleMember(q, l.key, k))}
+                      onToggleBranch={(n) => apply(toggleBranch(q, l.key, n))}
+                      onAddToRows={() => apply(moveDimension(q, l.key, "list", "rows"))}
+                    />
+                  ))}
+                </div>
+              )}
               {openKey && openDef && (
                 <div className="rb-dimtree">
                   <div className="rb-dimtree-head">

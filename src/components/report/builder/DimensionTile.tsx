@@ -70,6 +70,66 @@ export function AvailableTile({
   );
 }
 
+/**
+ * The consolidated time group in the "Dimensions" row: ONE tile for the whole
+ * time hierarchy (Jahr, Monat, Woche, Tag, Wochentag) instead of one tile per
+ * level. Clicking the name puts the default level (the week, if still free,
+ * otherwise the coarsest free level) on the rows; the chevron opens the
+ * consolidated levels tree in the panel below the row.
+ */
+export function TimeGroupTile({
+  label,
+  sub,
+  defaultKey,
+  summary,
+  expanded,
+  onAdd,
+  onToggle,
+}: {
+  /** The group label of the time levels ("Zeit"). */
+  label: string;
+  /** The levels, in hierarchy order, as small subtext on the tile. */
+  sub: string;
+  /** The level a click or drag puts on the rows. */
+  defaultKey: string;
+  /** The member selection of the levels in short, if there is one. */
+  summary?: string;
+  /** The levels tree is open below the row. */
+  expanded: boolean;
+  onAdd: () => void;
+  onToggle: () => void;
+}) {
+  const { attributes, listeners, setNodeRef, isDragging } = useDraggable({
+    id: `list:${defaultKey}`,
+    data: { type: "dim", key: defaultKey, from: "list" } satisfies DragData,
+  });
+  return (
+    <span ref={setNodeRef} className={`eb-tile available group${expanded ? " open" : ""}${isDragging ? " dragging" : ""}`}>
+      <button
+        type="button"
+        className="eb-tile-caret"
+        aria-expanded={expanded}
+        title={expanded ? "Ebenen schließen" : "Ebenen der Zeit-Dimension anzeigen"}
+        onClick={onToggle}
+      >
+        <Icon name={expanded ? "caret" : "chevron"} />
+      </button>
+      <button
+        type="button"
+        className="eb-tile-main"
+        title={`Zeit-Dimension mit den Ebenen ${sub}. Klicken: eine Ebene in die Zeilen.`}
+        {...listeners}
+        {...attributes}
+        onClick={onAdd}
+      >
+        <b>{label}</b>
+        <span className="eb-tile-levels">{sub}</span>
+        {summary && <span className="eb-tile-sum">{summary}</span>}
+      </button>
+    </span>
+  );
+}
+
 /** A dimension in a zone: opens its members on click, can be dragged on and dropped on. */
 export function ZoneTile({
   zone,

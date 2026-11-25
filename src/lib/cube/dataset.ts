@@ -207,6 +207,11 @@ export function weekdayOf(day: string): string {
   return WEEKDAYS[(new Date(`${day}T00:00:00Z`).getUTCDay() + 6) % 7];
 }
 
+/** Day of a day as the member of the day dimension, e.g. "24. Nov. 2026". */
+export function dayLabel(day: string): string {
+  return `${Number(day.slice(8, 10))}. ${MONTHS[Number(day.slice(5, 7)) - 1]}. ${day.slice(0, 4)}`;
+}
+
 /** Age of an active Ticket at the end of the sample data, in hours. */
 export function ageHoursOf(t: TicketRow): number {
   return (Date.parse(`${SAMPLE_TODAY}T23:59:59Z`) - t.createdAtMs) / 3_600_000;
