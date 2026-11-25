@@ -20,9 +20,10 @@ export type DragData = { type: "dim"; key: string; from: Place } | { type: "meas
 export type DropData = { type: "zone"; zone: Place; target?: string } | { type: "measure"; key: string };
 
 /**
- * A dimension that is not used yet, in the "Dimensions" row. Clicking the label
- * puts it on the rows; the chevron opens the element tree of the dimension
- * (the members grouped as a hierarchy, as in eazyBI's dimension browser).
+ * A dimension that is not used yet, in the "Dimensions" row: one card with the
+ * chevron and the name. Clicking the name puts the dimension on the rows; the
+ * chevron opens the element tree of the dimension (the members grouped as a
+ * hierarchy, as in eazyBI's dimension browser) in the panel below the row.
  */
 export function AvailableTile({
   dim,
@@ -30,47 +31,41 @@ export function AvailableTile({
   expanded,
   onAdd,
   onToggle,
-  children,
 }: {
   dim: CubeDimension;
   /** The member selection in short ("3 selected"), if there is one. */
   summary?: string;
-  /** The element tree is open below the tile. */
+  /** The element tree is open below the row. */
   expanded: boolean;
   onAdd: () => void;
   onToggle: () => void;
-  /** The element tree, shown below the tile while it is open. */
-  children: React.ReactNode;
 }) {
   const { attributes, listeners, setNodeRef, isDragging } = useDraggable({
     id: `list:${dim.key}`,
     data: { type: "dim", key: dim.key, from: "list" } satisfies DragData,
   });
   return (
-    <span className="eb-tile-wrap">
-      <span ref={setNodeRef} className={`eb-tile available${expanded ? " open" : ""}${isDragging ? " dragging" : ""}`}>
-        <button
-          type="button"
-          className="eb-tile-caret"
-          aria-expanded={expanded}
-          title={expanded ? "Elemente schließen" : "Elemente der Dimension anzeigen"}
-          onClick={onToggle}
-        >
-          <Icon name={expanded ? "caret" : "chevron"} />
-        </button>
-        <button
-          type="button"
-          className="eb-tile-main"
-          title={dim.description ? `${dim.description} Klicken: in die Zeilen.` : "Klicken: in die Zeilen."}
-          {...listeners}
-          {...attributes}
-          onClick={onAdd}
-        >
-          <b>{dim.label}</b>
-          {summary && <span className="eb-tile-sum">{summary}</span>}
-        </button>
-      </span>
-      {expanded && children}
+    <span ref={setNodeRef} className={`eb-tile available${expanded ? " open" : ""}${isDragging ? " dragging" : ""}`}>
+      <button
+        type="button"
+        className="eb-tile-caret"
+        aria-expanded={expanded}
+        title={expanded ? "Elemente schließen" : "Elemente der Dimension anzeigen"}
+        onClick={onToggle}
+      >
+        <Icon name={expanded ? "caret" : "chevron"} />
+      </button>
+      <button
+        type="button"
+        className="eb-tile-main"
+        title={dim.description ? `${dim.description} Klicken: in die Zeilen.` : "Klicken: in die Zeilen."}
+        {...listeners}
+        {...attributes}
+        onClick={onAdd}
+      >
+        <b>{dim.label}</b>
+        {summary && <span className="eb-tile-sum">{summary}</span>}
+      </button>
     </span>
   );
 }

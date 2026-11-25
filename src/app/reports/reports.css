@@ -794,12 +794,12 @@
 .rb-body .rb-dims { grid-column: 1 / -1; }
 .rb-body.solo { grid-template-columns: minmax(0, 1fr); }
 .rb-label { font-size: 11.5px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--ink-3); margin: 2px 0 8px; }
-.rb-main > .rb-label:not(:first-child), .rb-side > .rb-label:not(:first-child) { margin-top: 18px; }
+.rb-main > .rb-label:not(:first-child) { margin-top: 18px; }
 
 /* Top: the unused dimensions, full width */
 .rb-dims { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 14px; box-shadow: var(--shadow); }
 .rb-dims .rb-origin { margin: 0 0 8px; }
-.rb-dims .rb-fieldlist { max-height: 260px; }
+.rb-dims .rb-fieldlist { max-height: 320px; }
 /* Left: page filters and rows – where the cube picker used to be */
 .rb-side { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 14px; box-shadow: var(--shadow); position: sticky; top: 16px; display: flex; flex-direction: column; gap: 10px; box-sizing: border-box; }
 .rb-fieldlist { overflow-y: auto; min-height: 0; margin: 8px -6px 0; padding: 0 6px; }
@@ -892,7 +892,8 @@
 .eb-zone-label { font-size: 11px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--ink-3); }
 .eb-zone-tiles { display: flex; flex-wrap: wrap; gap: 6px; align-content: flex-start; }
 .eb-zone-hint { color: var(--ink-3); font-size: 12.5px; padding: 4px 0; }
-.eb-dimlist { display: flex; flex-direction: column; gap: 4px; border-radius: 10px; }
+/* The unused dimensions: compact cards like the zone tiles, wrapping rows */
+.eb-dimlist { display: flex; flex-wrap: wrap; gap: 6px; align-items: flex-start; border-radius: 10px; }
 .eb-dimlist.accepts { box-shadow: inset 0 0 0 1px var(--link); }
 .eb-dimlist.over { background: var(--hover); }
 
@@ -918,20 +919,20 @@
 .eb-tile-x:hover { color: var(--bad); background: color-mix(in srgb, var(--bad) 12%, transparent); }
 .eb-tile-sum { flex: none; font-size: 11px; font-weight: 600; color: var(--ink-2); background: var(--surface-2); border-radius: 999px; padding: 1px 7px; }
 
-/* The unused dimension tiles: the label goes on the rows,
-   the chevron opens the element tree of the dimension (eazyBI style) */
-.eb-tile-wrap { display: flex; flex-direction: column; min-width: 0; }
 /* Dimensions-Karte: Chevron und Dimensionsname sind ein einziges Kärtchen –
-   das Kärtchen trägt der Wrapper, beide Buttons darin sind transparent. */
+   das Kärtchen trägt der Wrapper, beide Buttons darin sind transparent.
+   The chevron opens the element tree below the row (eazyBI style). */
 .eb-tile.available { display: inline-flex; align-items: center; background: color-mix(in srgb, var(--accent) 14%, var(--panel)); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 40%, var(--line)); border-radius: 8px; padding: 0; cursor: default; }
 .eb-tile.available:hover { background: color-mix(in srgb, var(--accent) 20%, var(--panel)); }
 .eb-tile.available.open { background: color-mix(in srgb, var(--accent) 26%, var(--panel)); }
 .eb-tile-caret { display: inline-flex; align-items: center; border: 0; background: none; color: var(--ink-2); padding: 5px 6px 5px 9px; border-radius: 8px 0 0 8px; cursor: pointer; flex: none; transition: color var(--fast) var(--ease), background-color var(--fast) var(--ease); }
 .eb-tile-caret:hover { color: var(--ink); background: color-mix(in srgb, var(--accent) 14%, transparent); }
-.eb-tile.available .eb-tile-main { flex: 1; min-width: 0; background: none; box-shadow: none; border-radius: 0 8px 8px 0; padding: 5px 9px 5px 3px; cursor: pointer; }
+.eb-tile.available .eb-tile-main { min-width: 0; background: none; box-shadow: none; border-radius: 0 8px 8px 0; padding: 5px 9px 5px 3px; cursor: pointer; }
 .eb-tile.available .eb-tile-main:hover { background: none; }
 
-/* The element tree below an open tile: branches (year, month) and members */
+/* The element tree of an open dimension: a panel below the chip row */
+.rb-dimtree { margin-top: 8px; background: var(--surface-2); border: 1px solid var(--line); border-radius: 10px; padding: 8px 10px; }
+.rb-dimtree-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 4px; font-size: 13px; }
 .eb-tree { display: flex; flex-direction: column; gap: 1px; margin: 1px 0 2px 13px; border-left: 1px solid var(--line); padding-left: 7px; min-width: 0; }
 .eb-tree-children { display: flex; flex-direction: column; gap: 1px; margin-left: 9px; border-left: 1px solid var(--line); padding-left: 6px; }
 .eb-tree-row { display: flex; align-items: center; gap: 2px; min-width: 0; border-radius: 6px; padding-right: 5px; }

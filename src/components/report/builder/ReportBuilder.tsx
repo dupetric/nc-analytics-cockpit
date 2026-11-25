@@ -476,6 +476,7 @@ export function ReportBuilder({
 
   // the open tree stays open only while its dimension is still in the list
   const openKey = openDim && available.some((d) => d.key === openDim) ? openDim : null;
+  const openDef = openKey ? dimOf(openKey) : undefined;
 
   /**
    * The elements of a dimension as a tree: the hierarchy the cube provides
@@ -488,6 +489,7 @@ export function ReportBuilder({
     const ms = members[d.key];
     return ms ? ms.map((m) => ({ key: m.key, label: m.label })) : undefined;
   };
+  const openTree = openDef ? treeOf(openDef) : undefined;
 
   const zoneTile = (zone: Zone, k: string) => {
     const d = dimOf(k);
@@ -546,43 +548,48 @@ export function ReportBuilder({
             />
             <div className="rb-fieldlist">
               <ListDrop accepts={dragDim}>
-                {available.map((d) => {
-                  const tree = treeOf(d);
-                  return (
-                    <AvailableTile
-                      key={d.key}
-                      dim={d}
-                      summary={summaryOf(d.key)}
-                      expanded={openKey === d.key}
-                      onAdd={() => apply(moveDimension(q, d.key, "list", "rows"))}
-                      onToggle={() => setOpenDim(openKey === d.key ? null : d.key)}
-                    >
-                      {tree === undefined ? (
-                        <span className="eb-tree-hint eb-muted">Elemente werden geladen …</span>
-                      ) : tree.length === 0 ? (
-                        <span className="eb-tree-hint eb-muted">Für diese Dimension gibt es keine Werte.</span>
-                      ) : (
-                        <DimensionTree
-                          nodes={tree}
-                          selected={selection(q, d.key)}
-                          onToggleMember={(k) => apply(toggleMember(q, d.key, k))}
-                          onToggleBranch={(n) => apply(toggleBranch(q, d.key, n))}
-                        />
-                      )}
-                    </AvailableTile>
-                  );
-                })}
+                {available.map((d) => (
+                  <AvailableTile
+                    key={d.key}
+                    dim={d}
+                    summary={summaryOf(d.key)}
+                    expanded={openKey === d.key}
+                    onAdd={() => apply(moveDimension(q, d.key, "list", "rows"))}
+                    onToggle={() => setOpenDim(openKey === d.key ? null : d.key)}
+                  />
+                ))}
                 {available.length === 0 && (
                   <span className="eb-muted">{cube ? "Alle Dimensionen sind in einem Bereich." : "Für diesen Report ist noch kein Cube ausgewählt."}</span>
                 )}
               </ListDrop>
+              {openKey && openDef && (
+                <div className="rb-dimtree">
+                  <div className="rb-dimtree-head">
+                    <b>{openDef.label}</b>
+                    <button type="button" className="linkbtn" onClick={() => setOpenDim(null)}>
+                      Schließen
+                    </button>
+                  </div>
+                  {openTree === undefined ? (
+                    <span className="eb-tree-hint eb-muted">Elemente werden geladen …</span>
+                  ) : openTree.length === 0 ? (
+                    <span className="eb-tree-hint eb-muted">Für diese Dimension gibt es keine Werte.</span>
+                  ) : (
+                    <DimensionTree
+                      nodes={openTree}
+                      selected={selection(q, openKey)}
+                      onToggleMember={(k) => apply(toggleMember(q, openKey, k))}
+                      onToggleBranch={(n) => apply(toggleBranch(q, openKey, n))}
+                    />
+                  )}
+                </div>
+              )}
             </div>
           </div>
 
           {/* ── Left: page filters and rows – where the cube picker used to be */}
           {cube && (
             <aside className="rb-side" aria-label="Page filters und Zeilen">
-              <div className="rb-label">Aufbau</div>
               <DropZone zone="pages" label="Page filters" accepts={dragDim}>
                 {(q.pages ?? []).map((k) => zoneTile("pages", k))}
               </DropZone>
