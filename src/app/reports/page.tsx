@@ -1,7 +1,6 @@
 import { redirect } from "next/navigation";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { ReportBrowser } from "@/components/report/ReportBrowser";
-import { ReportsTransfer } from "@/components/report/ReportsTransfer";
 import { getUser } from "@/lib/auth";
 import { CUBES } from "@/lib/cube/cubes";
 import { folderOpenFor, listFolders } from "@/lib/report/folders";
@@ -27,7 +26,6 @@ export default async function ReportsPage() {
           Reports
         </h1>
         <div className="filters">
-          <ReportsTransfer count={reports.length} />
           <ThemeToggle />
         </div>
       </header>

@@ -196,6 +196,66 @@ function FolderDialog({
   );
 }
 
+/**
+ * "Import" under a cube name: a file picker. Every definition (one JSON file
+ * per report, or the bundle from "Export") becomes a new draft report and
+ * keeps the cube from its own MDX.
+ */
+function ImportReports() {
+  const router = useRouter();
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState<string | null>(null);
+  const inputRef = useRef<HTMLInputElement>(null);
+
+  async function onFiles(e: React.ChangeEvent<HTMLInputElement>) {
+    const files = Array.from(e.target.files ?? []);
+    e.target.value = "";
+    if (files.length === 0) return;
+    setBusy(true);
+    setErr(null);
+    try {
+      // one report per file, or all reports of an exported bundle
+      const reports: unknown[] = [];
+      for (const file of files) {
+        const data: unknown = JSON.parse(await file.text());
+        if (Array.isArray(data)) reports.push(...data);
+        else if (data && typeof data === "object" && Array.isArray((data as { reports?: unknown[] }).reports))
+          reports.push(...(data as { reports: unknown[] }).reports);
+        else reports.push(data);
+      }
+      const res = await fetch("/api/reports/import", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ reports }),
+      });
+      const out = (await res.json().catch(() => null)) as { error?: string } | null;
+      if (!res.ok) {
+        setErr(out?.error ?? "Der Import ist fehlgeschlagen.");
+        return;
+      }
+      router.refresh();
+    } catch {
+      setErr("Datei konnte nicht gelesen werden – ein JSON-Report wird erwartet.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <>
+      <button type="button" className={busy ? "btn small busy" : "btn small"} disabled={busy} onClick={() => inputRef.current?.click()}>
+        {busy ? "Importiere …" : "Import"}
+      </button>
+      <input ref={inputRef} type="file" accept=".json,application/json" multiple hidden disabled={busy} onChange={(e) => void onFiles(e)} />
+      {err && (
+        <span className="report-create-err" role="alert">
+          {err}
+        </span>
+      )}
+    </>
+  );
+}
+
 export function ReportBrowser({
   reports,
   cubes,
@@ -272,6 +332,8 @@ export function ReportBrowser({
     ...(cube === "all" && shown.some((r) => !r.cubeId || !cubes.some((c) => c.id === r.cubeId)) ? [{ id: OTHER, label: "Other reports" }] : []),
   ];
   const inSection = (id: string) => shown.filter((r) => (id === OTHER ? !r.cubeId || !cubes.some((c) => c.id === r.cubeId) : r.cubeId === id));
+  // what the per-cube "Export" downloads: everything the user may see, search not applied
+  const countIn = (id: string) => reports.filter((r) => (id === OTHER ? !r.cubeId || !cubes.some((c) => c.id === r.cubeId) : r.cubeId === id)).length;
 
   function reportMenu(r: Report): MenuItem[] {
     const items: MenuItem[] = [];
@@ -518,14 +580,22 @@ export function ReportBrowser({
           <section key={section.id || "other"} className="rp-cube">
             <header {...(section.id ? drop(section.id, null) : {})}>
               <h2>{section.label}</h2>
-              {canEdit && section.id && defaultTeam && (
-                <span className="rp-cube-actions">
-                  <NewReportButton defaultTeam={defaultTeam} cube={section.id} small />
+              <div className="rp-cube-actions">
+                {canEdit && section.id && defaultTeam && <NewReportButton defaultTeam={defaultTeam} cube={section.id} small />}
+                {canEdit && section.id && (
                   <button type="button" className="btn ghost small" onClick={() => setDialog({ cube: section.id, folder: null })}>
                     New folder
                   </button>
-                </span>
-              )}
+                )}
+                {canEdit && defaultTeam && <ImportReports />}
+                <a
+                  className="btn small"
+                  href={`/api/reports/export-all?cube=${encodeURIComponent(section.id || "other")}`}
+                  title={section.id ? "Alle Reports dieses Cubes als JSON laden" : "Alle Reports ohne Cube als JSON laden"}
+                >
+                  Export <span className="btn-count">{countIn(section.id)}</span>
+                </a>
+              </div>
             </header>
             {empty ? (
               <p className="empty rp-none">{needle ? "Kein Report passt zur Suche." : "Noch keine Reports in diesem Cube."}</p>
