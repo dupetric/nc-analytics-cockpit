@@ -247,7 +247,7 @@ function CubeTransfer({ cube, count }: { cube: string | null; count: number }) {
       <span className="btn-split">
         <button
           type="button"
-          className={busy ? "btn small ghost busy" : "btn small ghost"}
+          className={busy ? "btn small busy" : "btn small"}
           disabled={busy}
           onClick={() => inputRef.current?.click()}
         >
