@@ -789,19 +789,19 @@
 .btn.ghost.danger { color: var(--bad); }
 
 .rb-body { display: grid; grid-template-columns: 290px minmax(0, 1fr); gap: 16px; align-items: start; }
+/* The dimensions span the top; the page-filters/rows column sits where the
+   cube picker used to be, the result column on the right. */
+.rb-body .rb-dims { grid-column: 1 / -1; }
+.rb-body.solo { grid-template-columns: minmax(0, 1fr); }
 .rb-label { font-size: 11.5px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--ink-3); margin: 2px 0 8px; }
-.rb-main > .rb-label:not(:first-child), .rb-fields > .rb-label:not(:first-child) { margin-top: 18px; }
+.rb-main > .rb-label:not(:first-child), .rb-side > .rb-label:not(:first-child) { margin-top: 18px; }
 
-/* Left: data area and fields */
-.rb-fields { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 14px; box-shadow: var(--shadow); position: sticky; top: 16px; max-height: calc(100vh - 32px); display: flex; flex-direction: column; min-height: 0; box-sizing: border-box; }
-.rb-cubes { display: flex; flex-direction: column; gap: 6px; }
-.rb-cube { text-align: left; border: 1px solid var(--line); background: var(--surface-2); color: var(--ink); border-radius: 10px; padding: 8px 10px; cursor: pointer; font: inherit; transition: border-color var(--fast) var(--ease), background-color var(--fast) var(--ease); }
-.rb-cube:hover { border-color: var(--border-hover); }
-.rb-cube[aria-checked="true"] { border-color: var(--link); background: var(--hover); box-shadow: inset 3px 0 0 var(--link); }
-.rb-cube b { display: flex; align-items: center; gap: 8px; font-size: 13.5px; font-weight: 600; }
-.rb-cube small { display: block; color: var(--ink-3); font-size: 12px; line-height: 1.35; margin-top: 2px; }
-.rb-cube:not([aria-checked="true"]) small { display: none; }
-.rb-tag { font-size: 10.5px; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; color: var(--warn); border: 1px solid var(--warn); border-radius: 999px; padding: 0 6px; }
+/* Top: the unused dimensions, full width */
+.rb-dims { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 14px; box-shadow: var(--shadow); }
+.rb-dims .rb-origin { margin: 0 0 8px; }
+.rb-dims .rb-fieldlist { max-height: 260px; }
+/* Left: page filters and rows – where the cube picker used to be */
+.rb-side { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 14px; box-shadow: var(--shadow); position: sticky; top: 16px; display: flex; flex-direction: column; gap: 10px; box-sizing: border-box; }
 .rb-fieldlist { overflow-y: auto; min-height: 0; margin: 8px -6px 0; padding: 0 6px; }
 .rb-hint { margin: 8px 0 0; font-size: 12.5px; color: var(--warn); }
 
@@ -884,8 +884,7 @@
 .eb-pagelist-foot button:hover { border-color: var(--border-hover); color: var(--ink); }
 .eb-pagelist-foot button[aria-checked="true"] { background: var(--link); border-color: var(--link); color: var(--on-link); }
 
-/* The three zones and the unused-dimension list */
-.eb-zones { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 10px; align-items: start; }
+/* The zones and the unused-dimension list */
 .eb-zone { display: flex; flex-direction: column; gap: 6px; background: var(--panel); border: 1px dashed var(--border-strong); border-radius: 12px; padding: 8px 10px; box-sizing: border-box; transition: border-color var(--fast) var(--ease), background-color var(--fast) var(--ease); }
 .eb-zone.accepts { border-color: var(--link); }
 .eb-zone.over { background: var(--hover); border-style: solid; }
@@ -918,7 +917,7 @@
 .eb-tile-x:hover { color: var(--bad); }
 .eb-tile-sum { flex: none; font-size: 11px; font-weight: 600; color: var(--ink-2); background: var(--surface-2); border-radius: 999px; padding: 1px 7px; }
 
-/* The unused dimension tiles ("2 · Dimensions"): the label goes on the rows,
+/* The unused dimension tiles: the label goes on the rows,
    the chevron opens the element tree of the dimension (eazyBI style) */
 .eb-tile-wrap { display: flex; flex-direction: column; min-width: 0; }
 .eb-tile.available { background: none; box-shadow: none; padding: 0; cursor: default; }
@@ -1057,7 +1056,7 @@
 
 @media (max-width: 980px) {
   .rb-body { grid-template-columns: minmax(0, 1fr); }
-  .rb-fields { position: static; max-height: none; }
+  .rb-side { position: static; }
   .rb-fieldlist { max-height: 300px; }
   .rb-shelves { grid-template-columns: minmax(0, 1fr); }
   .rb-field-actions { display: flex; }
@@ -1130,9 +1129,13 @@
 .rp-select { display: inline-flex; align-items: center; gap: 8px; font-size: 14px; font-weight: 600; color: var(--ink); }
 .rp-select .select { border-radius: 10px; padding: 8px 12px; min-width: 220px; }
 
-.rp-cube > header { display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; padding: 6px 8px; margin: 0 -8px 6px; border-radius: 10px; }
+.rp-cube > header { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; padding: 6px 8px; margin: 0 -8px 6px; border-radius: 10px; }
 .rp-cube > header h2 { margin: 0; font-size: 16px; font-weight: 700; color: var(--heading); }
-.rp-cube > header .linkbtn { margin-left: auto; font-weight: 600; }
+/* Right of the cube name: the colored "New report" button and "New folder". */
+.rp-cube-actions { display: inline-flex; align-items: center; gap: 6px; flex: none; }
+/* The import/export pair in the page header, grouped in one div. */
+.rp-transfer { display: inline-flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.btn-count { margin-left: 4px; padding: 1px 7px; border-radius: 999px; background: color-mix(in srgb, var(--on-link) 24%, transparent); font-size: 11px; font-weight: 700; }
 .rp-cube > header[data-over], .rp-folder[data-over] { background: color-mix(in srgb, var(--link) 16%, transparent); outline: 1px dashed var(--link); }
 .rp-none { margin: 0; padding: 10px 0; }
 

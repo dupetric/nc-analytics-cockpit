@@ -33,12 +33,15 @@ export function ReportEditorShell({
   editableTeams,
   mode,
   cubes,
+  initialCube,
 }: {
   def: Def;
   editableTeams: Team[];
   mode: "restored" | "fresh" | "hand";
   /** All data areas (built-in and from "Datenmodell"), loaded on the server. */
   cubes: CubeDef[];
+  /** A fresh report opened from a cube's "New report" starts with this cube selected. */
+  initialCube?: string;
 }) {
   const [meta, setMeta] = useState<EditorMeta>({
     title: def.title,
@@ -91,6 +94,7 @@ export function ReportEditorShell({
           onMdxChange={onMdxChange}
           onSaved={refresh}
           onOpenSource={() => setTab("source")}
+          initialCube={initialCube}
         />
       </div>
 

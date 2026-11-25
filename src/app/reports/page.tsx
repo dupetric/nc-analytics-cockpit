@@ -1,7 +1,7 @@
 import { redirect } from "next/navigation";
 import { ThemeToggle } from "@/components/ThemeToggle";
-import { NewReportButton } from "@/components/report/NewReportButton";
 import { ReportBrowser } from "@/components/report/ReportBrowser";
+import { ReportsTransfer } from "@/components/report/ReportsTransfer";
 import { getUser } from "@/lib/auth";
 import { CUBES } from "@/lib/cube/cubes";
 import { folderOpenFor, listFolders } from "@/lib/report/folders";
@@ -27,7 +27,7 @@ export default async function ReportsPage() {
           Reports
         </h1>
         <div className="filters">
-          {defaultTeam && <NewReportButton defaultTeam={defaultTeam} />}
+          <ReportsTransfer count={reports.length} />
           <ThemeToggle />
         </div>
       </header>
@@ -37,6 +37,7 @@ export default async function ReportsPage() {
         cubes={cubes}
         folders={folders.filter((f) => folderOpenFor(user, f)).map((f) => ({ id: f.id, cube: f.cube, name: f.name, roles: f.roles }))}
         canEdit={!!defaultTeam}
+        defaultTeam={defaultTeam}
       />
     </>
   );

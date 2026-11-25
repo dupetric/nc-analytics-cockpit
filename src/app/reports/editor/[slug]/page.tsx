@@ -30,18 +30,26 @@ export const dynamic = "force-dynamic";
  * Both editors share ONE state (owned by ReportEditorShell), so the tabs can
  * never diverge.
  */
-export default async function EditorPage({ params }: { params: Promise<{ slug: string }> }) {
+export default async function EditorPage({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ slug: string }>;
+  searchParams: Promise<{ cube?: string }>;
+}) {
   const user = await getUser();
   if (!user) redirect("/api/auth/login");
 
   const { slug } = await params;
-  const def = await loadEditorReport(user, slug);
+  const [def, sp] = await Promise.all([loadEditorReport(user, slug), searchParams]);
   if (!def) notFound();
 
   const editableTeams = user.teams.filter((t) => canEditReportsIn(user, t));
   // stored data areas must be known before the report body is read
   await ensureCubes();
   const cubes = [...CUBES];
+  // "New report" under a cube name passes ?cube=…; it only ever applies to a fresh draft
+  const initialCube = sp.cube && cubes.some((c) => c.id === sp.cube) ? sp.cube : undefined;
 
   const restored = analysisFromMdx(def.mdx) !== null;
   const fresh =
@@ -62,7 +70,7 @@ export default async function EditorPage({ params }: { params: Promise<{ slug: s
         </div>
       </header>
 
-      <ReportEditorShell def={def} editableTeams={editableTeams} mode={mode} cubes={cubes} />
+      <ReportEditorShell def={def} editableTeams={editableTeams} mode={mode} cubes={cubes} initialCube={initialCube} />
     </>
   );
 }

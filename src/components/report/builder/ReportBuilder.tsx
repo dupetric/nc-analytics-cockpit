@@ -48,7 +48,6 @@ import { applyHeaderAction, columnMarks, deleteCalculated, reorderMeasure, saveC
 import {
   EMPTY,
   TEMPLATES,
-  isEmptyAnalysis,
   isRefusal,
   isStarter,
   moveDimension,
@@ -72,12 +71,14 @@ import { useHistory } from "./useHistory";
 /**
  * The report builder ("Baukasten"): the eazyBI-style zone editor.
  *
- * Three zones above the result: "Page filters" (dropdowns limiting the whole
- * report), "Rows" (up to two dimensions) and "Columns" (one dimension plus the
- * fixed "Measures" tile). Dimensions are dragged between the zones and the
- * list of unused dimensions; measures and members are chosen in the panels the
- * tiles open, and the headers of the result table offer ordering, top/bottom,
- * row filters and calc columns.
+ * The unused dimensions span the top of the page; "Page filters" (dropdowns
+ * limiting the whole report) and "Rows" (up to two dimensions) sit on the
+ * left, "Columns" (one dimension plus the fixed "Measures" tile) directly
+ * above the result. The cube is not chosen here – the Reports page sets it
+ * ("New report" under a cube). Dimensions are dragged between the zones and
+ * the list of unused dimensions; measures and members are chosen in the
+ * panels the tiles open, and the headers of the result table offer ordering,
+ * top/bottom, row filters and calc columns.
  *
  * The whole report is one query: every interaction is a change of it (the rules
  * live in `model.ts` and `measures.ts`). The shared MDX body stores it as a
@@ -104,6 +105,7 @@ export function ReportBuilder({
   onMdxChange,
   onSaved,
   onOpenSource,
+  initialCube,
 }: {
   def: EditorReportDef;
   /** All data areas, loaded on the server (built-in and from "Datenmodell"). */
@@ -115,6 +117,8 @@ export function ReportBuilder({
   onMdxChange: (next: string) => void;
   onSaved: () => void;
   onOpenSource: () => void;
+  /** A fresh report opened from a cube's "New report" starts with this cube selected. */
+  initialCube?: string;
 }) {
   // The browser has its own cube registry: fill it before the report body is read
   const registered = useRef(false);
@@ -125,7 +129,14 @@ export function ReportBuilder({
 
   // The whole report, with undo and redo; null = a hand-written report
   // the builder cannot show
-  const hist = useHistory<Analysis | null>(() => analysisFromMdx(def.mdx) ?? (isStarter(def.mdx) ? EMPTY : null), sameAnalysis);
+  const hist = useHistory<Analysis | null>(() => {
+    const parsed = analysisFromMdx(def.mdx);
+    if (parsed) return parsed;
+    if (!isStarter(def.mdx)) return null;
+    // opened from a cube's "New report": that cube is already selected
+    if (initialCube && cubes.some((c) => c.id === initialCube)) return { ...EMPTY, cube: initialCube };
+    return EMPTY;
+  }, sameAnalysis);
   const histReset = hist.reset;
   const analysis = hist.value;
   const [chartChosen, setChartChosen] = useState(() => analysisFromMdx(def.mdx) !== null);
@@ -328,18 +339,6 @@ export function ReportBuilder({
     hist.set({ ...a, ...patch });
   }
 
-  function chooseCube(id: string) {
-    const a = hist.latest();
-    if (a?.cube === id) return;
-    if (a && a.cube && !isEmptyAnalysis(a) && !window.confirm("Den Cube wechseln? Die gewählten Felder und Kennzahlen gehen verloren.")) return;
-    hist.set({ ...EMPTY, cube: id });
-    setChartChosen(false);
-    setPanel(null);
-    setMenu(null);
-    setMembersState({});
-    setHierarchies({});
-  }
-
   function applyTemplate(t: (typeof TEMPLATES)[number]) {
     hist.set({ ...t.analysis, title: t.title });
     setChartChosen(true);
@@ -397,7 +396,7 @@ export function ReportBuilder({
         <span className={`rb-state${saveError ? " err" : ""}`} role="status">
           {saveError ?? (saving ? "Speichert …" : dirty ? (isDraft ? "Ungespeicherte Änderungen" : "Änderungen noch nicht veröffentlicht") : "Gespeichert")}
         </span>
-        <span className={`badge ${isDraft ? "draft" : "published"}`}>{isDraft ? "Entwurf" : "Veröffentlicht"}</span>
+        {!isDraft && <span className="badge published">Veröffentlicht</span>}
         {!isDraft && dirty && (
           <button type="button" className="btn small" disabled={saving || !valid} onClick={() => void save()}>
             Änderungen veröffentlichen
@@ -525,21 +524,10 @@ export function ReportBuilder({
     <DndContext sensors={sensors} onDragStart={onDragStart} onDragEnd={onDragEnd} onDragCancel={() => setDragging(null)}>
       <div className="rb">
         {header}
-        <div className="rb-body">
-          {/* ── Left: data area and the unused dimensions ──────────────────── */}
-          <aside className="rb-fields" aria-label="Daten">
-            <div className="rb-label">1 · Cube</div>
-            <div className="rb-cubes" role="radiogroup" aria-label="Cube">
-              {cubes.map((c) => (
-                <button key={c.id} type="button" role="radio" aria-checked={c.id === analysis.cube} className="rb-cube" onClick={() => chooseCube(c.id)}>
-                  <b>
-                    {c.label}
-                    {c.perPerson && <span className="rb-tag">Personendaten</span>}
-                  </b>
-                  <small>{c.description}</small>
-                </button>
-              ))}
-            </div>
+        <div className={`rb-body${cube ? "" : " solo"}`}>
+          {/* ── Top: the unused dimensions, full width ────────────────────── */}
+          <div className="rb-dims" aria-label="Dimensions">
+            <div className="rb-label">Dimensions</div>
             {cube && (
               <p className="rb-origin">
                 Quelle: <b>{cube.source?.label ?? "–"}</b> ·{" "}
@@ -548,7 +536,6 @@ export function ReportBuilder({
                 </a>
               </p>
             )}
-            <div className="rb-label">2 · Dimensions</div>
             <input
               className="eb-input eb-dimsearch"
               type="search"
@@ -585,17 +572,47 @@ export function ReportBuilder({
                     </AvailableTile>
                   );
                 })}
-                {available.length === 0 && <span className="eb-muted">Alle Dimensionen sind in einem Bereich.</span>}
+                {available.length === 0 && (
+                  <span className="eb-muted">{cube ? "Alle Dimensionen sind in einem Bereich." : "Für diesen Report ist noch kein Cube ausgewählt."}</span>
+                )}
               </ListDrop>
             </div>
-          </aside>
+          </div>
+
+          {/* ── Left: page filters and rows – where the cube picker used to be */}
+          {cube && (
+            <aside className="rb-side" aria-label="Page filters und Zeilen">
+              <div className="rb-label">Aufbau</div>
+              <DropZone zone="pages" label="Page filters" accepts={dragDim}>
+                {(q.pages ?? []).map((k) => zoneTile("pages", k))}
+              </DropZone>
+              <DropZone
+                zone="rows"
+                label="Rows"
+                hint={q.rows.length === 0 ? "Dimension hierher ziehen (max. 2)" : undefined}
+                accepts={dragDim}
+                extra={
+                  q.rows.length > 0 ? (
+                    <Switch
+                      label="Nonempty"
+                      title="Zeilen ohne Daten ausblenden"
+                      checked={!q.showEmpty}
+                      onChange={(v) => apply({ ...q, showEmpty: v ? undefined : true })}
+                    />
+                  ) : undefined
+                }
+              >
+                {q.rows.map((k) => zoneTile("rows", k))}
+              </DropZone>
+            </aside>
+          )}
 
           {/* ── Right: zones, panels, display, result ──────────────────────── */}
           <section className="rb-main">
             {!cube ? (
               <div className="rb-start">
                 <h3>Womit möchtest du beginnen?</h3>
-                <p className="empty">Wähle links einen Cube – oder starte mit einer Vorlage und passe sie an.</p>
+                <p className="empty">Starte mit einer Vorlage und passe sie an – der Cube wird auf der Reports-Seite über „New report“ unter dem jeweiligen Cube festgelegt.</p>
                 <div className="rb-templates">
                   {TEMPLATES.map((t) => (
                     <button key={t.title} type="button" className="rb-template" onClick={() => applyTemplate(t)}>
@@ -608,48 +625,24 @@ export function ReportBuilder({
               </div>
             ) : (
               <>
-                <div className="rb-label">3 · Aufbau</div>
-                <div className="eb-zones">
-                  <DropZone zone="pages" label="Page filters" hint="Dimension hierher: Auswahl als Dropdown über dem Ergebnis" accepts={dragDim}>
-                    {(q.pages ?? []).map((k) => zoneTile("pages", k))}
-                  </DropZone>
-                  <DropZone
-                    zone="rows"
-                    label="Rows"
-                    hint={q.rows.length === 0 ? "Dimension hierher ziehen (max. 2)" : undefined}
-                    accepts={dragDim}
-                    extra={
-                      q.rows.length > 0 ? (
-                        <Switch
-                          label="Nonempty"
-                          title="Zeilen ohne Daten ausblenden"
-                          checked={!q.showEmpty}
-                          onChange={(v) => apply({ ...q, showEmpty: v ? undefined : true })}
-                        />
-                      ) : undefined
-                    }
-                  >
-                    {q.rows.map((k) => zoneTile("rows", k))}
-                  </DropZone>
-                  <DropZone
-                    zone="columns"
-                    label="Columns"
-                    accepts={dragDim}
-                    extra={
-                      q.columns.length > 0 ? (
-                        <Switch
-                          label="Total"
-                          title="Summenspalte für die Kreuztabelle"
-                          checked={!!q.totalColumn}
-                          onChange={(v) => apply({ ...q, totalColumn: v ? true : undefined })}
-                        />
-                      ) : undefined
-                    }
-                  >
-                    <MeasuresTile count={q.measures.length} expanded={panel?.kind === "measures"} onToggle={() => setPanel(panel?.kind === "measures" ? null : { kind: "measures" })} />
-                    {q.columns.map((k) => zoneTile("columns", k))}
-                  </DropZone>
-                </div>
+                <DropZone
+                  zone="columns"
+                  label="Columns"
+                  accepts={dragDim}
+                  extra={
+                    q.columns.length > 0 ? (
+                      <Switch
+                        label="Total"
+                        title="Summenspalte für die Kreuztabelle"
+                        checked={!!q.totalColumn}
+                        onChange={(v) => apply({ ...q, totalColumn: v ? true : undefined })}
+                      />
+                    ) : undefined
+                  }
+                >
+                  <MeasuresTile count={q.measures.length} expanded={panel?.kind === "measures"} onToggle={() => setPanel(panel?.kind === "measures" ? null : { kind: "measures" })} />
+                  {q.columns.map((k) => zoneTile("columns", k))}
+                </DropZone>
 
                 {panel &&
                   cube &&
@@ -692,7 +685,7 @@ export function ReportBuilder({
                   </p>
                 )}
 
-                <div className="rb-label">4 · Darstellung</div>
+                <div className="rb-label">Darstellung</div>
                 <div className="eb-toolbar">
                   <span className="eb-undo">
                     <button type="button" className="eb-iconbtn" title="Rückgängig" aria-label="Rückgängig" disabled={!hist.canUndo} onClick={hist.undo}>

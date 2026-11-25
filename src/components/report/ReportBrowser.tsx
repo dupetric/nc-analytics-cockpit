@@ -3,6 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ChartIcon } from "@/components/report/ChartIcon";
+import { NewReportButton } from "@/components/report/NewReportButton";
 import type { ReportCard as Report } from "@/lib/report/reader";
 import { ROLE_LABEL, ROLES, type Role } from "@/lib/roles";
 
@@ -195,7 +196,20 @@ function FolderDialog({
   );
 }
 
-export function ReportBrowser({ reports, cubes, folders, canEdit }: { reports: Report[]; cubes: BrowserCube[]; folders: BrowserFolder[]; canEdit: boolean }) {
+export function ReportBrowser({
+  reports,
+  cubes,
+  folders,
+  canEdit,
+  defaultTeam,
+}: {
+  reports: Report[];
+  cubes: BrowserCube[];
+  folders: BrowserFolder[];
+  canEdit: boolean;
+  /** The team a new report is created in (undefined = the user may not create). */
+  defaultTeam?: string;
+}) {
   const router = useRouter();
   const [view, setView] = useState<View>("list");
   const [cube, setCube] = useState("all");
@@ -504,10 +518,13 @@ export function ReportBrowser({ reports, cubes, folders, canEdit }: { reports: R
           <section key={section.id || "other"} className="rp-cube">
             <header {...(section.id ? drop(section.id, null) : {})}>
               <h2>{section.label}</h2>
-              {canEdit && section.id && (
-                <button type="button" className="linkbtn" onClick={() => setDialog({ cube: section.id, folder: null })}>
-                  + New folder
-                </button>
+              {canEdit && section.id && defaultTeam && (
+                <span className="rp-cube-actions">
+                  <NewReportButton defaultTeam={defaultTeam} cube={section.id} small />
+                  <button type="button" className="btn ghost small" onClick={() => setDialog({ cube: section.id, folder: null })}>
+                    New folder
+                  </button>
+                </span>
               )}
             </header>
             {empty ? (

@@ -212,7 +212,7 @@ export function ReportEditor(props: {
           />
         </div>
         <div className="editor-status">
-          <span className={`badge ${isDraft ? "draft" : "published"}`}>{isDraft ? "Entwurf" : "Veröffentlicht"}</span>
+          {!isDraft && <span className="badge published">Veröffentlicht</span>}
           {dirty && <span className="dirty-dot" title="Ungespeicherte Änderungen" />}
         </div>
         <div className="editor-actions">
