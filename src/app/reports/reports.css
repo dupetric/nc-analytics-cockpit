@@ -921,11 +921,15 @@
 /* The unused dimension tiles ("2 · Dimensions"): the label goes on the rows,
    the chevron opens the element tree of the dimension (eazyBI style) */
 .eb-tile-wrap { display: flex; flex-direction: column; min-width: 0; }
-.eb-tile.available { background: none; box-shadow: none; padding: 0; cursor: default; }
-.eb-tile.available:hover { background: none; }
-.eb-tile-caret { display: inline-flex; align-items: center; border: 0; background: none; color: var(--ink-2); padding: 5px 5px 5px 0; cursor: pointer; flex: none; }
-.eb-tile-caret:hover { color: var(--ink); }
-.eb-tile.available .eb-tile-main { flex: 1; min-width: 0; border-radius: 0 8px 8px 0; padding-left: 3px; cursor: pointer; }
+/* Dimensions-Karte: Chevron und Dimensionsname sind ein einziges Kärtchen –
+   das Kärtchen trägt der Wrapper, beide Buttons darin sind transparent. */
+.eb-tile.available { display: inline-flex; align-items: center; background: color-mix(in srgb, var(--accent) 14%, var(--panel)); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 40%, var(--line)); border-radius: 8px; padding: 0; cursor: default; }
+.eb-tile.available:hover { background: color-mix(in srgb, var(--accent) 20%, var(--panel)); }
+.eb-tile.available.open { background: color-mix(in srgb, var(--accent) 26%, var(--panel)); }
+.eb-tile-caret { display: inline-flex; align-items: center; border: 0; background: none; color: var(--ink-2); padding: 5px 6px 5px 9px; border-radius: 8px 0 0 8px; cursor: pointer; flex: none; transition: color var(--fast) var(--ease), background-color var(--fast) var(--ease); }
+.eb-tile-caret:hover { color: var(--ink); background: color-mix(in srgb, var(--accent) 14%, transparent); }
+.eb-tile.available .eb-tile-main { flex: 1; min-width: 0; background: none; box-shadow: none; border-radius: 0 8px 8px 0; padding: 5px 9px 5px 3px; cursor: pointer; }
+.eb-tile.available .eb-tile-main:hover { background: none; }
 
 /* The element tree below an open tile: branches (year, month) and members */
 .eb-tree { display: flex; flex-direction: column; gap: 1px; margin: 1px 0 2px 13px; border-left: 1px solid var(--line); padding-left: 7px; min-width: 0; }
