@@ -195,8 +195,6 @@
   font-size: 14px;
   font-weight: 400;
 }
-.report-new input:focus,
-.report-new select:focus { border-color: var(--link); outline: none; }
 .report-new .req { color: var(--bad); }
 .report-new .form-actions { display: flex; justify-content: flex-end; }
 .form-error { color: var(--bad); font-size: 13px; margin: 0; }
@@ -428,8 +426,7 @@
   color: var(--ink);
   font-size: 13.5px;
 }
-.visual-editor-select:focus,
-.visual-editor-input:focus { border-color: var(--link); outline: none; }
+
 
 .visual-editor-hint { margin: 0; font-size: 12.5px; color: var(--ink-3); }
 .visual-editor-error { margin: 0; font-size: 13px; color: var(--bad); }
@@ -778,7 +775,7 @@
 .rb-title { font-size: 20px; font-weight: 700; }
 .rb-desc { font-size: 13px; color: var(--ink-2); }
 .rb-title:hover, .rb-desc:hover, .rb-result-title:hover { border-color: var(--line); }
-.rb-title:focus, .rb-desc:focus, .rb-result-title:focus { border-color: var(--link); background: var(--surface-2); }
+.rb-title:focus, .rb-desc:focus, .rb-result-title:focus { background: var(--surface-2); }
 .rb-title::placeholder, .rb-desc::placeholder, .rb-result-title::placeholder { color: var(--ink-3); }
 .rb-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .rb-actions .badge { margin: 0; }
@@ -839,7 +836,6 @@
 .eb-dialog h3 { margin: 0; font-size: 16px; font-weight: 700; }
 .eb-field { display: flex; flex-direction: column; gap: 5px; font-size: 12.5px; font-weight: 600; color: var(--ink-2); }
 .eb-input { border: 1px solid var(--line); background: var(--surface-2); color: var(--ink); font: inherit; font-size: 13px; border-radius: 8px; padding: 7px 10px; outline: none; transition: border-color var(--fast) var(--ease); }
-.eb-input:focus { border-color: var(--link); }
 .eb-dialog-actions { display: flex; align-items: center; justify-content: flex-end; gap: 8px; flex-wrap: wrap; }
 .eb-dialog-actions.spread { justify-content: space-between; }
 .eb-dialog-buttons { display: inline-flex; align-items: center; gap: 8px; }
@@ -1080,7 +1076,6 @@
 .rl-search { flex: 1 1 240px; max-width: 360px; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; color: var(--ink); font: inherit; font-size: 13px; font-weight: 500; padding: 8px 14px; outline: none; transition: border-color var(--fast) var(--ease); }
 .rl-search::placeholder { color: var(--ink-3); }
 .rl-search:hover { border-color: var(--border-hover); }
-.rl-search:focus { border-color: var(--link); }
 .rl-tabs { display: inline-flex; gap: 2px; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 3px; }
 .rl-tabs button { border: 0; background: transparent; color: var(--ink-2); font: inherit; font-size: 12.5px; font-weight: 600; padding: 6px 11px; border-radius: 8px; cursor: pointer; display: inline-flex; align-items: center; transition: color var(--fast) var(--ease), background-color var(--fast) var(--ease); }
 .rl-tabs button:hover { color: var(--ink); background: var(--hover); }
