@@ -167,17 +167,23 @@ export function EChart({ build, height, ariaLabel }: Props) {
     const t = chartTheme();
     const base = baseOption(t);
     const option = build(t);
-    chart.current?.setOption({
-      ...base,
-      animation: !prefersReducedMotion(),
-      animationDuration: 700,
-      animationEasing: "cubicOut",
-      animationDurationUpdate: 480,
-      animationEasingUpdate: "cubicOut",
-      ...option,
-      // The chart's own tooltip settings extend the shared look instead of replacing it
-      tooltip: { ...(base.tooltip as object), ...(option.tooltip as object) },
-    });
+    // notMerge: the option is rebuilt from scratch every time. Merging (the default)
+    // would keep whatever the previous chart left behind – e.g. an old line/area
+    // series when the kind switches to pie, or dataZoom/stack from another kind.
+    chart.current?.setOption(
+      {
+        ...base,
+        animation: !prefersReducedMotion(),
+        animationDuration: 700,
+        animationEasing: "cubicOut",
+        animationDurationUpdate: 480,
+        animationEasingUpdate: "cubicOut",
+        ...option,
+        // The chart's own tooltip settings extend the shared look instead of replacing it
+        tooltip: { ...(base.tooltip as object), ...(option.tooltip as object) },
+      },
+      { notMerge: true },
+    );
   }, [build, themeVersion]);
 
   return <div ref={el} className="echart" style={{ height }} role="img" aria-label={ariaLabel} />;
