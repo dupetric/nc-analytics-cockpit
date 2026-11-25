@@ -197,11 +197,12 @@ function FolderDialog({
 }
 
 /**
- * "Import" under a cube name: a file picker. Every definition (one JSON file
- * per report, or the bundle from "Export") becomes a new draft report and
- * keeps the cube from its own MDX.
+ * "Import | Export" under a cube name: one split button, the two halves
+ * separated by a vertical line. The left half opens a file picker (every
+ * definition becomes a new draft report and keeps the cube from its own MDX);
+ * the right half downloads the reports of the cube as JSON.
  */
-function ImportReports() {
+function CubeTransfer({ cube, count }: { cube: string | null; count: number }) {
   const router = useRouter();
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
@@ -243,10 +244,25 @@ function ImportReports() {
 
   return (
     <>
-      <button type="button" className={busy ? "btn small busy" : "btn small"} disabled={busy} onClick={() => inputRef.current?.click()}>
-        {busy ? "Importiere …" : "Import"}
-      </button>
-      <input ref={inputRef} type="file" accept=".json,application/json" multiple hidden disabled={busy} onChange={(e) => void onFiles(e)} />
+      <span className="btn-split">
+        <button
+          type="button"
+          className={busy ? "btn small ghost busy" : "btn small ghost"}
+          disabled={busy}
+          onClick={() => inputRef.current?.click()}
+        >
+          {busy ? "Importiere …" : "Import"}
+        </button>
+        <span className="btn-sep" aria-hidden="true" />
+        <a
+          className="btn small"
+          href={`/api/reports/export-all?cube=${encodeURIComponent(cube ?? "other")}`}
+          title={cube ? "Alle Reports dieses Cubes als JSON laden" : "Alle Reports ohne Cube als JSON laden"}
+        >
+          Export <span className="btn-count">{count}</span>
+        </a>
+        <input ref={inputRef} type="file" accept=".json,application/json" multiple hidden disabled={busy} onChange={(e) => void onFiles(e)} />
+      </span>
       {err && (
         <span className="report-create-err" role="alert">
           {err}
@@ -587,14 +603,7 @@ export function ReportBrowser({
                     New folder
                   </button>
                 )}
-                {canEdit && defaultTeam && <ImportReports />}
-                <a
-                  className="btn small"
-                  href={`/api/reports/export-all?cube=${encodeURIComponent(section.id || "other")}`}
-                  title={section.id ? "Alle Reports dieses Cubes als JSON laden" : "Alle Reports ohne Cube als JSON laden"}
-                >
-                  Export <span className="btn-count">{countIn(section.id)}</span>
-                </a>
+                {canEdit && defaultTeam && <CubeTransfer cube={section.id || null} count={countIn(section.id)} />}
               </div>
             </header>
             {empty ? (
