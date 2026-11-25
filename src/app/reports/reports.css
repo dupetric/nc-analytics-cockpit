@@ -1076,7 +1076,11 @@
  * (`ReportCard`) is laid out as a tile (`.rl-card`) or as a list row (`.rl-row`). */
 
 .rl-toolbar { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin: 6px 0 16px; }
-.rl-search { flex: 1 1 240px; max-width: 360px; background: var(--panel); padding: 9px 12px; border-radius: 10px; }
+/* Same size and frame as the "Select cube" field next to it. */
+.rl-search { flex: 1 1 240px; max-width: 360px; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; color: var(--ink); font: inherit; font-size: 13px; font-weight: 500; padding: 8px 14px; outline: none; transition: border-color var(--fast) var(--ease); }
+.rl-search::placeholder { color: var(--ink-3); }
+.rl-search:hover { border-color: var(--border-hover); }
+.rl-search:focus { border-color: var(--link); }
 .rl-tabs { display: inline-flex; gap: 2px; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 3px; }
 .rl-tabs button { border: 0; background: transparent; color: var(--ink-2); font: inherit; font-size: 12.5px; font-weight: 600; padding: 6px 11px; border-radius: 8px; cursor: pointer; display: inline-flex; align-items: center; transition: color var(--fast) var(--ease), background-color var(--fast) var(--ease); }
 .rl-tabs button:hover { color: var(--ink); background: var(--hover); }
@@ -1131,7 +1135,9 @@
  * of a folder (and of a report tile) turns into the ⋯ menu on hover. */
 
 .rp { display: flex; flex-direction: column; gap: 18px; }
-.rp-top { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+/* stretch makes the search field exactly as tall as the "Select cube" field */
+.rp-top { display: flex; align-items: stretch; gap: 12px; flex-wrap: wrap; }
+.rp-top > .rp-select, .rp-top > .rl-view { align-self: center; }
 .rp-select { display: inline-flex; align-items: center; gap: 8px; font-size: 14px; font-weight: 600; color: var(--ink); }
 .rp-select .select { border-radius: 10px; padding: 8px 12px; min-width: 220px; }
 
