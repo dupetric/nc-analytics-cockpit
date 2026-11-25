@@ -128,8 +128,9 @@ nav.side {
   transition: background var(--fast) var(--ease), color var(--fast) var(--ease);
 }
 .locale-switch button.on { background: var(--link); color: var(--on-link); }
-/* Settings/Logout ragen in der Top-Bar nach rechts. */
+/* Settings/Logout ragen in der Top-Bar nach rechts, davor der Theme-Switch. */
 .navfoot { margin-left: auto; display: flex; flex-direction: row; align-items: center; gap: 4px; }
+.navfoot .theme-toggle { margin-right: 8px; }
 .navfoot-item {
   display: flex; align-items: center; gap: 8px; width: auto; text-align: left;
   padding: 7px 12px; border-radius: 10px; border: 0; background: none;

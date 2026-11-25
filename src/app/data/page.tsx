@@ -1,6 +1,5 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { ThemeToggle } from "@/components/ThemeToggle";
 import { SourceFiles, type SourceFileRow } from "@/components/data/SourceFiles";
 import { fmt } from "@/components/format";
 import { SourcesSection } from "@/components/settings/SourcesSection";
@@ -54,9 +53,6 @@ export default async function SourceDataPage({ searchParams }: { searchParams: P
         <h1>
           Source Data
         </h1>
-        <div className="filters">
-          <ThemeToggle />
-        </div>
       </header>
 
       <div className="sd-tabs" role="tablist" aria-label="Source Data">

@@ -1,6 +1,5 @@
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
-import { ThemeToggle } from "@/components/ThemeToggle";
 import { ReportEditorShell } from "@/components/report/ReportEditorShell";
 import { getUser } from "@/lib/auth";
 import { CUBES } from "@/lib/cube/cubes";
@@ -58,7 +57,6 @@ export default async function EditorPage({ params }: { params: Promise<{ slug: s
           <Link className="btn small" href="/reports">
             ← Alle Reports
           </Link>
-          <ThemeToggle />
         </div>
       </header>
 

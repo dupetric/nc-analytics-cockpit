@@ -1,6 +1,5 @@
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
-import { ThemeToggle } from "@/components/ThemeToggle";
 import { MappingEditor } from "@/components/data/MappingEditor";
 import { getUser } from "@/lib/auth";
 import { loadDefinition, loadSourceTable } from "@/lib/cube/definition-store";
@@ -43,7 +42,6 @@ export default async function DataAreaPage({ params }: { params: Promise<{ id: s
           <Link className="btn small" href="/data">
             ← Source Data
           </Link>
-          <ThemeToggle />
         </div>
       </header>
       <MappingEditor

@@ -1,6 +1,5 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { ThemeToggle } from "@/components/ThemeToggle";
 import { NewDashboardButton } from "@/components/dashboard/NewDashboardButton";
 import { getUser } from "@/lib/auth";
 import { listDashboards } from "@/lib/dashboard/store";
@@ -26,7 +25,6 @@ export default async function DashboardsPage() {
         </h1>
         <div className="filters">
           {canEdit && <NewDashboardButton />}
-          <ThemeToggle />
         </div>
       </header>
 

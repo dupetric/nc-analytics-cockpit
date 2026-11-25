@@ -3,6 +3,7 @@
 import { forwardRef } from "react";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
+import { ThemeToggle } from "./ThemeToggle";
 
 /** The cockpit sections (in-page on `/`) and the three Analyze areas. */
 export const COCKPIT_SECTIONS = ["lage", "handlung", "fluss", "team"] as const;
@@ -17,8 +18,8 @@ const ANALYZE: { id: AnalyzeArea; href: string }[] = [
 
 /**
  * The one menu of the app, the same on every page: a sticky, horizontal top
- * bar (brand on the left, the groups in the middle, settings/logout on the
- * right).
+ * bar (brand on the left, the groups in the middle, the theme switch and
+ * settings/logout on the right).
  *
  * - "Cockpit": the sections of the start page.
  * - "Analyze": Source Data (sources and cubes), Reports (analyses built on a
@@ -71,6 +72,7 @@ export const SideNav = forwardRef<
         ))}
       </div>
       <div className="navfoot">
+        <ThemeToggle />
         <a className="navfoot-item" href="/settings">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
             <circle cx="12" cy="12" r="3" />

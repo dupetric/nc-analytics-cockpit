@@ -1,5 +1,4 @@
 import { redirect } from "next/navigation";
-import { ThemeToggle } from "@/components/ThemeToggle";
 import { NewReportButton } from "@/components/report/NewReportButton";
 import { ReportBrowser } from "@/components/report/ReportBrowser";
 import { getUser } from "@/lib/auth";
@@ -28,7 +27,6 @@ export default async function ReportsPage() {
         </h1>
         <div className="filters">
           {defaultTeam && <NewReportButton defaultTeam={defaultTeam} />}
-          <ThemeToggle />
         </div>
       </header>
 
