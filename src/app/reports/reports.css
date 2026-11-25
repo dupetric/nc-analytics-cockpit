@@ -907,14 +907,15 @@
 .eb-tile.measures:hover { background: color-mix(in srgb, var(--lime) 24%, var(--panel)); }
 .eb-tile.measures.open { background: color-mix(in srgb, var(--lime) 30%, var(--panel)); }
 .eb-tile.ghost { background: var(--panel); box-shadow: var(--shadow), inset 0 0 0 1px var(--link); cursor: grabbing; }
-/* a tile in a zone is a button (open the members) and a remove button, side by side */
-.eb-tile.in-zone { background: none; box-shadow: none; padding: 0; font-weight: inherit; cursor: default; }
+/* A tile in a zone: chevron, name and the remove button form one card –
+   the wrapper carries the card look, main and x stay transparent inside. */
+.eb-tile.in-zone { background: color-mix(in srgb, var(--accent) 14%, var(--panel)); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 40%, var(--line)); padding: 0; gap: 0; font-weight: inherit; cursor: default; }
+.eb-tile.in-zone.open { background: color-mix(in srgb, var(--accent) 24%, var(--panel)); }
+.eb-tile.in-zone .eb-tile-main { background: none; box-shadow: none; }
 .eb-tile-main { display: inline-flex; align-items: center; gap: 5px; max-width: 100%; border: 0; background: color-mix(in srgb, var(--accent) 14%, var(--panel)); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 40%, var(--line)); color: var(--ink); font: inherit; font-size: 13px; font-weight: 600; padding: 5px 6px 5px 9px; border-radius: 8px 0 0 8px; cursor: grab; touch-action: none; transition: background-color var(--fast) var(--ease); }
-.eb-tile-main:hover { background: color-mix(in srgb, var(--accent) 22%, var(--panel)); }
 .eb-tile-main b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.eb-tile.open .eb-tile-main { background: color-mix(in srgb, var(--accent) 24%, var(--panel)); }
-.eb-tile-x { display: inline-flex; align-items: center; border: 0; background: none; color: var(--ink-2); padding: 4px 7px 4px 3px; border-radius: 0 8px 8px 0; cursor: pointer; }
-.eb-tile-x:hover { color: var(--bad); }
+.eb-tile-x { display: inline-flex; align-items: center; border: 0; background: none; color: var(--ink-2); padding: 4px 7px 4px 3px; border-radius: 0 8px 8px 0; cursor: pointer; transition: color var(--fast) var(--ease), background-color var(--fast) var(--ease); }
+.eb-tile-x:hover { color: var(--bad); background: color-mix(in srgb, var(--bad) 12%, transparent); }
 .eb-tile-sum { flex: none; font-size: 11px; font-weight: 600; color: var(--ink-2); background: var(--surface-2); border-radius: 999px; padding: 1px 7px; }
 
 /* The unused dimension tiles: the label goes on the rows,
