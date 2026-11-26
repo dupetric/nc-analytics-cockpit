@@ -3,6 +3,7 @@
 import { forwardRef, useLayoutEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
+import { ThemeToggle } from "@/components/ThemeToggle";
 
 /** The cockpit sections (in-page on `/`) and the three Analyze areas. */
 export const COCKPIT_SECTIONS = ["lage", "handlung", "fluss", "team"] as const;
@@ -190,6 +191,7 @@ export const SideNav = forwardRef<
         ))}
       </div>
       <div className="navfoot">
+        <ThemeToggle />
         <a className="navfoot-item" href="/settings">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
             <circle cx="12" cy="12" r="3" />

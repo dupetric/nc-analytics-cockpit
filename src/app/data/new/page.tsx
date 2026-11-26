@@ -1,6 +1,5 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { ThemeToggle } from "@/components/ThemeToggle";
 import { NewDataArea } from "@/components/data/NewDataArea";
 import { getUser } from "@/lib/auth";
 import { isAdmin } from "@/lib/roles";
@@ -23,7 +22,6 @@ export default async function NewDataAreaPage() {
           <Link className="btn small" href="/data">
             ← Source Data
           </Link>
-          <ThemeToggle />
         </div>
       </header>
       <NewDataArea />

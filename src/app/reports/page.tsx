@@ -1,5 +1,4 @@
 import { redirect } from "next/navigation";
-import { ThemeToggle } from "@/components/ThemeToggle";
 import { ReportBrowser } from "@/components/report/ReportBrowser";
 import { getUser } from "@/lib/auth";
 import { CUBES } from "@/lib/cube/cubes";
@@ -25,9 +24,6 @@ export default async function ReportsPage() {
         <h1>
           Reports
         </h1>
-        <div className="filters">
-          <ThemeToggle />
-        </div>
       </header>
 
       <ReportBrowser

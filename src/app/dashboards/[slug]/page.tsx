@@ -1,6 +1,5 @@
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
-import { ThemeToggle } from "@/components/ThemeToggle";
 import { DashboardBoard, type AvailableReport, type BoardTile } from "@/components/dashboard/DashboardBoard";
 import { getUser } from "@/lib/auth";
 import { ensureCubes } from "@/lib/cube/definition-store";
@@ -54,7 +53,6 @@ export default async function DashboardPage({ params }: { params: Promise<{ slug
           <Link className="btn small" href="/dashboards">
             ← Alle Dashboards
           </Link>
-          <ThemeToggle />
         </div>
       </header>
       <DashboardBoard slug={dashboard.slug} title={dashboard.title} description={dashboard.description} tiles={tiles} available={available} canEdit={canEdit} />

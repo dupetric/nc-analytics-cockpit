@@ -2,7 +2,6 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { compileMDX } from "next-mdx-remote/rsc";
-import { ThemeToggle } from "@/components/ThemeToggle";
 import { PrintButton } from "@/components/report/PrintButton";
 import { getUser } from "@/lib/auth";
 import { loadBrand } from "@/lib/brand";
@@ -67,7 +66,6 @@ export default async function ReportPage({ params }: { params: Promise<{ slug: s
             </Link>
           )}
           <PrintButton />
-          <ThemeToggle />
         </div>
       </header>
 

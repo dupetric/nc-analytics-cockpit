@@ -156,6 +156,8 @@ nav.side {
 .navfoot-item svg { width: 16px; height: 16px; flex: none; }
 .navfoot-item:hover { background: var(--surface-2); color: var(--ink); }
 .navfoot-form { margin: 0; display: contents; }
+/* Hell/Dunkel-Switch in der Top-Bar: etwas kompakter als in den Seitenköpfen */
+.side .theme-toggle button { padding: 4px 10px; }
 .linkbtn { border: 0; background: none; color: var(--link); padding: 0; cursor: pointer; font-size: 12.5px; text-decoration: none; transition: opacity var(--fast) var(--ease); }
 .linkbtn:hover { opacity: 0.75; }
 /* Sliding highlight for the segmented controls (team/time-range/theme switch).
