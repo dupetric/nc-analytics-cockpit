@@ -68,7 +68,7 @@ export const SideNav = forwardRef<
   const innerNavRef = useRef<HTMLElement | null>(null);
   const itemRefs = useRef(new Map<string, HTMLAnchorElement>());
   const [glow, setGlow] = useState<Glow | null>(null);
-  const pending = useRef<number[]>([]);
+  const pending = useRef<Array<{ raf: number; timer: number }>>([]);
 
   // The forwarded ref (bar-height measurement) and our own (bubble coordinates).
   const attachNav = (el: HTMLElement | null) => {
@@ -82,38 +82,49 @@ export const SideNav = forwardRef<
   };
 
   // Place – or slide – the highlight bubble whenever the active entry changes.
+  // `lastActiveKey` is only updated once the move has completed (or on snap):
+  // React StrictMode (dev) double-invokes this effect, and consuming the
+  // hand-off during setup would make the second run snap instead of glide.
+  // The setTimeout is the fallback for occluded tabs, where
+  // requestAnimationFrame does not fire at all.
   useLayoutEffect(() => {
-    pending.current.forEach(cancelAnimationFrame);
-    pending.current = [];
+    const cancel = () => {
+      pending.current.forEach((h) => {
+        cancelAnimationFrame(h.raf);
+        clearTimeout(h.timer);
+      });
+      pending.current = [];
+    };
+    cancel();
     const key = active ?? null;
     if (!key) {
       lastActiveKey = null;
       setGlow(null);
-      return;
+      return cancel;
     }
     const target = measure(itemRefs.current, innerNavRef.current, key);
-    if (!target) return;
+    if (!target) return cancel;
     const fromKey = lastActiveKey;
-    lastActiveKey = key;
     if (fromKey && fromKey !== key) {
       const from = measure(itemRefs.current, innerNavRef.current, fromKey);
       if (from) {
-        // First paint the bubble where the old highlight sat, then move it two
-        // frames later – the CSS transition does the gliding.
+        // First paint the bubble where the old highlight sat, then let it move
+        // on the next frame – the CSS transition does the gliding.
         setGlow(from);
-        const outer = requestAnimationFrame(() => {
-          const inner = requestAnimationFrame(() => setGlow(target));
-          pending.current.push(inner);
-        });
-        pending.current.push(outer);
-        return;
+        let done = false;
+        const fire = () => {
+          if (done) return;
+          done = true;
+          lastActiveKey = key;
+          setGlow(target);
+        };
+        pending.current.push({ raf: requestAnimationFrame(fire), timer: window.setTimeout(fire, 120) });
+        return cancel;
       }
     }
+    lastActiveKey = key;
     setGlow(target);
-    return () => {
-      pending.current.forEach(cancelAnimationFrame);
-      pending.current = [];
-    };
+    return cancel;
   }, [active]);
 
   // Keep the bubble glued to its entry: wrap, resize and font load change
