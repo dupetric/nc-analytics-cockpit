@@ -45,6 +45,14 @@ function FolderIcon() {
   );
 }
 
+function CubeIcon() {
+  return (
+    <svg viewBox="0 0 24 24" aria-hidden="true" className="rb-icon">
+      <path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16zM3.27 6.96 12 12.01l8.73-5.05M12 22.08V12" />
+    </svg>
+  );
+}
+
 /** A ⋯ menu. With `icon`, the icon is shown and turns into ⋯ on hover or focus. */
 function Menu({ items, label, icon }: { items: MenuItem[]; label: string; icon?: React.ReactNode }) {
   // where the open menu sits, in viewport coordinates; null = closed
@@ -595,7 +603,10 @@ export function ReportBrowser({
         return (
           <section key={section.id || "other"} className="rp-cube">
             <header {...(section.id ? drop(section.id, null) : {})}>
-              <h2>{section.label}</h2>
+              <h2>
+                {section.id && <CubeIcon />}
+                {section.label}
+              </h2>
               <div className="rp-cube-actions">
                 {canEdit && section.id && defaultTeam && <NewReportButton defaultTeam={defaultTeam} cube={section.id} small />}
                 {canEdit && section.id && (
