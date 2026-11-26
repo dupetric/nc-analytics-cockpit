@@ -1,6 +1,6 @@
 "use client";
 
-import { forwardRef } from "react";
+import { forwardRef, useLayoutEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
 
@@ -14,6 +14,26 @@ const ANALYZE: { id: AnalyzeArea; href: string }[] = [
   { id: "reports", href: "/reports" },
   { id: "dashboards", href: "/dashboards" },
 ];
+
+/** Padding box of an entry, relative to the nav (the bubble's coordinate space). */
+type Glow = { left: number; top: number; width: number; height: number };
+
+/**
+ * The id of the highlighted entry of the last mounted SideNav instance. The
+ * module state survives client-side navigation: each Analyze area has its own
+ * layout, so navigating between areas mounts a fresh instance. Remembering the
+ * old key lets the new instance start its highlight bubble where the old one
+ * sat and glide it over to the new entry – across the page transition.
+ */
+let lastActiveKey: string | null = null;
+
+function measure(items: Map<string, HTMLAnchorElement>, nav: HTMLElement | null, key: string): Glow | null {
+  const el = items.get(key);
+  if (!el || !nav) return null;
+  const r = el.getBoundingClientRect();
+  const n = nav.getBoundingClientRect();
+  return { left: r.left - n.left, top: r.top - n.top, width: r.width, height: r.height };
+}
 
 /**
  * The one menu of the app, the same on every page: a sticky, horizontal top
@@ -29,6 +49,10 @@ const ANALYZE: { id: AnalyzeArea; href: string }[] = [
  * everywhere else they link to it. `active` marks the current place. The `ref`
  * points at the `<nav>` element; the start page uses it to measure the bar
  * height for anchor offsets.
+ *
+ * The highlight of the active entry is a single bubble (`.nav-glow`) that
+ * glides to the next entry instead of appearing there – same recipe as the
+ * `.pill` of the segmented controls.
  */
 export const SideNav = forwardRef<
   HTMLElement,
@@ -41,8 +65,91 @@ export const SideNav = forwardRef<
   }
 >(function SideNav({ brandName = "Analytics Cockpit", brandLogo = "/logo.svg", active, onSection }, navRef) {
   const t = useTranslations("nav");
+  const innerNavRef = useRef<HTMLElement | null>(null);
+  const itemRefs = useRef(new Map<string, HTMLAnchorElement>());
+  const [glow, setGlow] = useState<Glow | null>(null);
+  const pending = useRef<number[]>([]);
+
+  // The forwarded ref (bar-height measurement) and our own (bubble coordinates).
+  const attachNav = (el: HTMLElement | null) => {
+    innerNavRef.current = el;
+    if (typeof navRef === "function") navRef(el);
+    else if (navRef) navRef.current = el;
+  };
+  const setItemRef = (key: string) => (el: HTMLAnchorElement | null) => {
+    if (el) itemRefs.current.set(key, el);
+    else itemRefs.current.delete(key);
+  };
+
+  // Place – or slide – the highlight bubble whenever the active entry changes.
+  useLayoutEffect(() => {
+    pending.current.forEach(cancelAnimationFrame);
+    pending.current = [];
+    const key = active ?? null;
+    if (!key) {
+      lastActiveKey = null;
+      setGlow(null);
+      return;
+    }
+    const target = measure(itemRefs.current, innerNavRef.current, key);
+    if (!target) return;
+    const fromKey = lastActiveKey;
+    lastActiveKey = key;
+    if (fromKey && fromKey !== key) {
+      const from = measure(itemRefs.current, innerNavRef.current, fromKey);
+      if (from) {
+        // First paint the bubble where the old highlight sat, then move it two
+        // frames later – the CSS transition does the gliding.
+        setGlow(from);
+        const outer = requestAnimationFrame(() => {
+          const inner = requestAnimationFrame(() => setGlow(target));
+          pending.current.push(inner);
+        });
+        pending.current.push(outer);
+        return;
+      }
+    }
+    setGlow(target);
+    return () => {
+      pending.current.forEach(cancelAnimationFrame);
+      pending.current = [];
+    };
+  }, [active]);
+
+  // Keep the bubble glued to its entry: wrap, resize and font load change
+  // widths – and the entry can also MOVE without being resized (the bar wraps
+  // to more lines when a page scrollbar appears), hence the nav itself is
+  // observed as well.
+  useLayoutEffect(() => {
+    if (!active) return;
+    const el = itemRefs.current.get(active);
+    const nav = innerNavRef.current;
+    if (!el || !nav || typeof ResizeObserver === "undefined") return;
+    const reposition = () => {
+      const target = measure(itemRefs.current, nav, active);
+      if (!target) return;
+      setGlow((prev) =>
+        prev && prev.left === target.left && prev.top === target.top && prev.width === target.width && prev.height === target.height ? prev : target,
+      );
+    };
+    const ro = new ResizeObserver(reposition);
+    ro.observe(el);
+    ro.observe(nav);
+    let dead = false;
+    void document.fonts.ready.then(() => {
+      if (!dead) reposition();
+    });
+    return () => {
+      dead = true;
+      ro.disconnect();
+    };
+  }, [active]);
+
   return (
-    <nav className="side" aria-label="Bereiche" ref={navRef}>
+    <nav className={`side${glow ? " glow-ready" : ""}`} aria-label="Bereiche" ref={attachNav}>
+      {glow && (
+        <span className="nav-glow" aria-hidden="true" style={{ left: glow.left, top: glow.top, width: glow.width, height: glow.height }} />
+      )}
       <div className="brand">
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img src={brandLogo} alt="" />
@@ -54,6 +161,7 @@ export const SideNav = forwardRef<
         {COCKPIT_SECTIONS.map((id) => (
           <Link
             key={id}
+            ref={setItemRef(id)}
             className={`nav-item${active === id ? " active" : ""}`}
             href={onSection ? `#${id}` : id === "lage" ? "/" : `/#${id}`}
             aria-current={active === id ? "location" : undefined}
@@ -65,7 +173,7 @@ export const SideNav = forwardRef<
       </div>
       <div className="nav-group">
         {ANALYZE.map((a) => (
-          <Link key={a.id} className={`nav-item${active === a.id ? " active" : ""}`} href={a.href} aria-current={active === a.id ? "page" : undefined}>
+          <Link key={a.id} ref={setItemRef(a.id)} className={`nav-item${active === a.id ? " active" : ""}`} href={a.href} aria-current={active === a.id ? "page" : undefined}>
             {t(a.id)}
           </Link>
         ))}
