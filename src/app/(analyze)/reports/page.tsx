@@ -1,5 +1,6 @@
 import { redirect } from "next/navigation";
 import { ReportBrowser } from "@/components/report/ReportBrowser";
+import { ReportChat } from "@/components/report/ReportChat";
 import { getUser } from "@/lib/auth";
 import { CUBES } from "@/lib/cube/cubes";
 import { folderOpenFor, listFolders } from "@/lib/report/folders";
@@ -33,6 +34,8 @@ export default async function ReportsPage() {
         canEdit={!!defaultTeam}
         defaultTeam={defaultTeam}
       />
+
+      {defaultTeam && <ReportChat mode="create" />}
     </>
   );
 }

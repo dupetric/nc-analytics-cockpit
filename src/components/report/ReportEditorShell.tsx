@@ -3,7 +3,9 @@
 import { useCallback, useState } from "react";
 import { ReportBuilder } from "@/components/report/builder/ReportBuilder";
 import { ReportEditor } from "@/components/report/ReportEditor";
+import { ReportChat } from "@/components/report/ReportChat";
 import type { EditorReportDef as Def, ReportStatus } from "@/lib/report/editor/store";
+import { analysisToMdx } from "@/lib/report/editor/builder/spec";
 import type { CubeDef } from "@/lib/cube/schema";
 import type { Team } from "@/lib/teams";
 
@@ -116,6 +118,17 @@ export function ReportEditorShell({
           <iframe key={previewKey} src={`/preview/${def.slug}?v=${previewKey}`} title="Vorschau des Reports" className="editor-preview-frame" />
         </div>
       </div>
+
+      {editableTeams.includes(def.team) && (
+        <ReportChat
+          mode="edit"
+          slug={def.slug}
+          onApply={(a, patch) => {
+            onMdxChange(analysisToMdx(a));
+            if (patch) onMetaChange(patch);
+          }}
+        />
+      )}
     </div>
   );
 }
