@@ -461,7 +461,7 @@ export function ReportBrowser({
     <div key={r.slug} className="rp-row" role="row" {...drag(r)}>
       <span className="rp-name" role="cell">
         <span className="rp-symbol">
-          <ChartIcon kind={r.chart ?? "text"} />
+          <ChartIcon kind="table" />
         </span>
         {name(r)}
       </span>
@@ -477,7 +477,7 @@ export function ReportBrowser({
 
   const tile = (r: Report) => (
     <div key={r.slug} className="rp-tile" {...drag(r)}>
-      <Menu items={reportMenu(r)} label={`Aktionen für ${r.title}`} icon={<ChartIcon kind={r.chart ?? "text"} />} />
+      <Menu items={reportMenu(r)} label={`Aktionen für ${r.title}`} icon={<ChartIcon kind="table" />} />
       <span className="rp-name">{name(r)}</span>
     </div>
   );
