@@ -1190,7 +1190,7 @@
 /* tiles */
 .rp-grid { display: flex; flex-direction: column; gap: 12px; }
 .rp-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 10px; }
-.rp-tile { display: flex; align-items: center; gap: 8px; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; box-shadow: var(--shadow); min-width: 0; transition: border-color var(--fast) var(--ease); }
+.rp-tile { display: flex; align-items: center; gap: 8px; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; min-width: 0; transition: border-color var(--fast) var(--ease); }
 .rp-tile:hover { border-color: var(--border-strong); }
 .rp-folder-block { border: 1px solid var(--line); border-radius: 14px; padding: 8px 12px 12px; background: var(--surface-2); }
 .rp-folder-block .rp-folder { padding: 4px 0 8px; border-radius: 8px; }
