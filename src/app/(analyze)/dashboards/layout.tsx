@@ -1,5 +1,4 @@
 import type { Metadata } from "next";
-import { AppShell } from "@/components/AppShell";
 import { loadBrand } from "@/lib/brand";
 import "../reports/reports.css";
 import "../data/data.css";
@@ -12,5 +11,5 @@ export async function generateMetadata(): Promise<Metadata> {
 
 /** Analyze → Dashboards: saved reports arranged on one page. */
 export default function DashboardsLayout({ children }: { children: React.ReactNode }) {
-  return <AppShell active="dashboards">{children}</AppShell>;
+  return <>{children}</>;
 }

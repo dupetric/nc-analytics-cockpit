@@ -2,6 +2,7 @@
 
 import { forwardRef, useLayoutEffect, useRef, useState } from "react";
 import Link from "next/link";
+import { usePathname } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { ThemeToggle } from "@/components/ThemeToggle";
 
@@ -21,12 +22,20 @@ type Glow = { left: number; top: number; width: number; height: number };
 
 /**
  * The id of the highlighted entry of the last mounted SideNav instance. The
- * module state survives client-side navigation: each Analyze area has its own
- * layout, so navigating between areas mounts a fresh instance. Remembering the
- * old key lets the new instance start its highlight bubble where the old one
- * sat and glide it over to the new entry – across the page transition.
+ * module state survives client-side navigation: the Analyze areas share one
+ * SideNav instance (route group), but the start page has its own. Remembering
+ * the old key lets an instance start its highlight bubble where the previous
+ * one sat and glide it over to the new entry – across the page transition.
  */
 let lastActiveKey: string | null = null;
+
+/** The Analyze area of a pathname (`/data…` / `/reports…` / `/dashboards…`), else null. */
+function areaFromPathname(pathname: string): AnalyzeArea | null {
+  if (pathname === "/data" || pathname.startsWith("/data/")) return "sourceData";
+  if (pathname === "/reports" || pathname.startsWith("/reports/")) return "reports";
+  if (pathname === "/dashboards" || pathname.startsWith("/dashboards/")) return "dashboards";
+  return null;
+}
 
 function measure(items: Map<string, HTMLAnchorElement>, nav: HTMLElement | null, key: string): Glow | null {
   const el = items.get(key);
@@ -47,7 +56,8 @@ function measure(items: Map<string, HTMLAnchorElement>, nav: HTMLElement | null,
  *   steps, in the same order, as in eazyBI.
  *
  * On the start page the cockpit entries scroll to their section (`onSection`);
- * everywhere else they link to it. `active` marks the current place. The `ref`
+ * everywhere else they link to it. `active` marks the current place; when it
+ * is omitted the current Analyze area is derived from the URL. The `ref`
  * points at the `<nav>` element; the start page uses it to measure the bar
  * height for anchor offsets.
  *
@@ -70,6 +80,11 @@ export const SideNav = forwardRef<
   const itemRefs = useRef(new Map<string, HTMLAnchorElement>());
   const [glow, setGlow] = useState<Glow | null>(null);
   const pending = useRef<Array<{ raf: number; timer: number }>>([]);
+
+  // Without an explicit prop (the Analyze areas) the highlight follows the
+  // URL; the start page passes its section key explicitly and wins.
+  const pathname = usePathname();
+  const activeKey = active ?? areaFromPathname(pathname) ?? null;
 
   // The forwarded ref (bar-height measurement) and our own (bubble coordinates).
   const attachNav = (el: HTMLElement | null) => {
@@ -97,7 +112,7 @@ export const SideNav = forwardRef<
       pending.current = [];
     };
     cancel();
-    const key = active ?? null;
+    const key = activeKey;
     if (!key) {
       lastActiveKey = null;
       setGlow(null);
@@ -126,19 +141,19 @@ export const SideNav = forwardRef<
     lastActiveKey = key;
     setGlow(target);
     return cancel;
-  }, [active]);
+  }, [activeKey]);
 
   // Keep the bubble glued to its entry: wrap, resize and font load change
   // widths – and the entry can also MOVE without being resized (the bar wraps
   // to more lines when a page scrollbar appears), hence the nav itself is
   // observed as well.
   useLayoutEffect(() => {
-    if (!active) return;
-    const el = itemRefs.current.get(active);
+    if (!activeKey) return;
+    const el = itemRefs.current.get(activeKey);
     const nav = innerNavRef.current;
     if (!el || !nav || typeof ResizeObserver === "undefined") return;
     const reposition = () => {
-      const target = measure(itemRefs.current, nav, active);
+      const target = measure(itemRefs.current, nav, activeKey);
       if (!target) return;
       setGlow((prev) =>
         prev && prev.left === target.left && prev.top === target.top && prev.width === target.width && prev.height === target.height ? prev : target,
@@ -155,12 +170,12 @@ export const SideNav = forwardRef<
       dead = true;
       ro.disconnect();
     };
-  }, [active]);
+  }, [activeKey]);
 
   return (
     <nav className={`side${glow ? " glow-ready" : ""}`} aria-label="Bereiche" ref={attachNav}>
       {glow && (
-        <span className="nav-glow" aria-hidden="true" style={{ left: glow.left, top: glow.top, width: glow.width, height: glow.height }} />
+        <span className="nav-glow" aria-hidden="true" style={{ transform: `translate(${glow.left}px, ${glow.top}px)`, width: glow.width, height: glow.height }} />
       )}
       <div className="brand">
         {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -174,9 +189,9 @@ export const SideNav = forwardRef<
           <Link
             key={id}
             ref={setItemRef(id)}
-            className={`nav-item${active === id ? " active" : ""}`}
+            className={`nav-item${activeKey === id ? " active" : ""}`}
             href={onSection ? `#${id}` : id === "lage" ? "/" : `/#${id}`}
-            aria-current={active === id ? "location" : undefined}
+            aria-current={activeKey === id ? "location" : undefined}
             onClick={onSection ? () => onSection(id) : undefined}
           >
             {t(`sections.${id}`)}
@@ -185,7 +200,7 @@ export const SideNav = forwardRef<
       </div>
       <div className="nav-group">
         {ANALYZE.map((a) => (
-          <Link key={a.id} ref={setItemRef(a.id)} className={`nav-item${active === a.id ? " active" : ""}`} href={a.href} aria-current={active === a.id ? "page" : undefined}>
+          <Link key={a.id} ref={setItemRef(a.id)} className={`nav-item${activeKey === a.id ? " active" : ""}`} href={a.href} aria-current={activeKey === a.id ? "page" : undefined}>
             {t(a.id)}
           </Link>
         ))}

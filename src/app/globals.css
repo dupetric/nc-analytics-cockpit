@@ -126,9 +126,9 @@ nav.side {
    bubble is in place (before hydration / without JS) the static .active
    background is the fallback; `glow-ready` switches it off. */
 .side .nav-glow {
-  position: absolute; z-index: 0; pointer-events: none;
+  position: absolute; left: 0; top: 0; z-index: 0; pointer-events: none;
   background: color-mix(in srgb, var(--link) 14%, transparent); border-radius: 10px;
-  transition: left var(--slow) var(--ease), top var(--slow) var(--ease), width var(--slow) var(--ease), height var(--slow) var(--ease);
+  transition: transform var(--slow) var(--ease), width var(--slow) var(--ease), height var(--slow) var(--ease);
 }
 .side.glow-ready .nav-item.active { background: none; }
 @media (prefers-reduced-motion: reduce) {

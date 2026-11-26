@@ -1,6 +1,6 @@
 import { notFound, redirect } from "next/navigation";
 import { compileMDX } from "next-mdx-remote/rsc";
-import "../../reports/reports.css";
+import "../../(analyze)/reports/reports.css";
 import { getUser } from "@/lib/auth";
 import { mdReportComponents } from "@/lib/report/mdx/allowlist";
 import { ReportDataProvider } from "@/lib/report/mdx/context";
