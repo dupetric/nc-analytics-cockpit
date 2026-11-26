@@ -1145,6 +1145,11 @@
 .rp-select { display: inline-flex; align-items: center; gap: 8px; font-size: 14px; font-weight: 600; color: var(--ink); }
 .rp-select .select { border-radius: 10px; padding: 8px 12px; min-width: 220px; }
 
+/* Each cube section is its own group panel (same recipe as .rp-folder-block):
+   surface-2 + 1px border + 14px radius, no shadow. The inner tiles/table keep
+   their --panel background, so the section reads as a clear group. */
+.rp-cube { background: var(--surface-2); border: 1px solid var(--line); border-radius: 14px; padding: 12px; }
+
 /* Cube heading: the name on top, the action buttons in a row underneath. */
 .rp-cube > header { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; padding: 6px 8px; margin: 0 -8px 6px; border-radius: 10px; }
 .rp-cube > header h2 { margin: 0; display: inline-flex; align-items: center; gap: 7px; font-size: 18px; font-weight: 700; color: var(--heading); }
