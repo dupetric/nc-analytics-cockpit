@@ -83,7 +83,7 @@ export default async function ReportPage({ params }: { params: Promise<{ slug: s
         </div>
       ) : (
         <div className="mdx">
-          <ReportDataProvider team={report.meta.team} snapshot={snapshot} cubeResults={cubeResults}>
+          <ReportDataProvider team={report.meta.team} snapshot={snapshot} cubeResults={cubeResults} report={{ title: report.meta.title, description: report.meta.description }}>
             {content}
           </ReportDataProvider>
         </div>

@@ -309,7 +309,8 @@ export function ReportBuilder({
   }
 
   function applyTemplate(t: (typeof TEMPLATES)[number]) {
-    hist.set({ ...t.analysis, title: t.title });
+    // the template names the report (below), not the chart: the report shows its name once
+    hist.set({ ...t.analysis });
     setChartChosen(true);
     // "Neuer Report" is the default title of drafts created before 2026-11-30
     if (!meta.title.trim() || meta.title === "New report" || meta.title === "Neuer Report") onMetaChange({ title: t.title });
@@ -809,24 +810,8 @@ export function ReportBuilder({
                   </Popover>
                 )}
 
+                {/* title and description are edited once, in the report header above */}
                 <div className="card rb-result" data-loading={loading || undefined}>
-                  <input
-                    className="rb-result-title"
-                    value={analysis.title ?? ""}
-                    maxLength={120}
-                    placeholder={cube.label}
-                    aria-label="Report title"
-                    onChange={(e) => setPart({ title: e.target.value })}
-                  />
-                  <textarea
-                    className="rb-result-desc"
-                    value={analysis.description ?? ""}
-                    maxLength={200}
-                    rows={1}
-                    placeholder="Description (Markdown, optional)"
-                    aria-label="Description"
-                    onChange={(e) => setPart({ description: e.target.value || undefined })}
-                  />
                   {/* the page filters of the query, above the result */}
                   {valid &&
                     pageDims(q).length > 0 && (
