@@ -66,7 +66,6 @@ import {
   type Zone,
 } from "./model";
 import { MeasuresPanel } from "./MeasuresPanel";
-import { MembersPanel } from "./MembersPanel";
 import { PageFilterButton } from "./PageFilterButton";
 import { Popover, useDropdown } from "./Popover";
 import { useHistory } from "./useHistory";
@@ -434,7 +433,65 @@ export function ReportBuilder({
     const ms = members[d.key];
     return ms ? ms.map((m) => ({ key: m.key, label: m.label })) : undefined;
   };
-  const openTree = openDef ? treeOf(openDef) : undefined;
+  /**
+   * The members of one opened dimension as a tree, with its name and "Close" on
+   * top: the same block under "Dimensions" and inside a zone, so a dimension opens
+   * the same way wherever it is. `actions` adds the zone moves of a zone tile.
+   */
+  const memberTree = (d: CubeDimension, onClose: () => void, actions?: React.ReactNode) => {
+    const tree = treeOf(d);
+    return (
+      <div className="rb-dimtree">
+        <div className="rb-dimtree-head">
+          <b>{d.label}</b>
+          <span className="eb-muted">{selection(q, d.key).length === 0 ? "All members" : `${selection(q, d.key).length} selected`}</span>
+          <button type="button" className="linkbtn" onClick={onClose}>
+            Close
+          </button>
+        </div>
+        {tree === undefined ? (
+          <span className="eb-tree-hint eb-muted">Loading members…</span>
+        ) : tree.length === 0 ? (
+          <span className="eb-tree-hint eb-muted">This dimension has no values.</span>
+        ) : (
+          <DimensionTree
+            nodes={tree}
+            selected={selection(q, d.key)}
+            onToggleMember={(k) => apply(toggleMember(q, d.key, k))}
+            onToggleBranch={(n) => apply(toggleBranch(q, d.key, n))}
+          />
+        )}
+        {actions && <div className="rb-dimtree-foot">{actions}</div>}
+      </div>
+    );
+  };
+
+  const ZONE_NAME: Record<Zone, string> = { pages: "Page filters", rows: "Rows", columns: "Columns" };
+
+  /** The opened tile of a zone, shown inside that zone's card. */
+  const zonePanel = (zone: Zone) => {
+    if (panel?.kind !== "dim" || panel.zone !== zone) return undefined;
+    const d = dimOf(panel.key);
+    if (!d) return undefined;
+    const moves: Zone[] = zone === "rows" ? ["columns"] : zone === "columns" ? ["rows"] : ["rows", "columns"];
+    const inPages = (q.pages ?? []).includes(d.key);
+    return memberTree(
+      d,
+      () => setPanel(null),
+      <>
+        {moves.map((to) => (
+          <button key={to} type="button" className="linkbtn" title={`Move ${d.label} from “${ZONE_NAME[zone]}” to “${ZONE_NAME[to]}”`} onClick={() => apply(moveDimension(q, d.key, zone, to))}>
+            Move to {ZONE_NAME[to]}
+          </button>
+        ))}
+        {!inPages && (
+          <button type="button" className="linkbtn" title="Also show as a page filter above the result" onClick={() => apply(moveDimension(q, d.key, "list", "pages"))}>
+            Add to page filters
+          </button>
+        )}
+      </>,
+    );
+  };
 
   const zoneTile = (zone: Zone, k: string) => {
     const d = dimOf(k);
@@ -478,14 +535,11 @@ export function ReportBuilder({
    * the result.
    */
   const dims = (
-    // laid out like a section of the Reports page: heading with icon, then the card
-    <section className="rb-dims" aria-label="Dimensions">
-      <header className="section-head">
-        <h2>
-          <Icon name="cube" />
-          Dimensions
-        </h2>
-      </header>
+    // a card with a title bar like the tables of the Reports page, as the zones
+    <section className="rb-card rb-dims" aria-label="Dimensions">
+      <div className="rb-card-head">
+        <span>Dimensions</span>
+      </div>
       <div className="rb-dims-body">
         <input
           className="eb-input eb-dimsearch"
@@ -548,28 +602,7 @@ export function ReportBuilder({
               ))}
             </div>
           )}
-          {openKey && openDef && (
-            <div className="rb-dimtree">
-              <div className="rb-dimtree-head">
-                <b>{openDef.label}</b>
-                <button type="button" className="linkbtn" onClick={() => setOpenDim(null)}>
-                  Close
-                </button>
-              </div>
-              {openTree === undefined ? (
-                <span className="eb-tree-hint eb-muted">Loading members…</span>
-              ) : openTree.length === 0 ? (
-                <span className="eb-tree-hint eb-muted">This dimension has no values.</span>
-              ) : (
-                <DimensionTree
-                  nodes={openTree}
-                  selected={selection(q, openKey)}
-                  onToggleMember={(k) => apply(toggleMember(q, openKey, k))}
-                  onToggleBranch={(n) => apply(toggleBranch(q, openKey, n))}
-                />
-              )}
-            </div>
-          )}
+          {openKey && openDef && memberTree(openDef, () => setOpenDim(null))}
         </div>
       </div>
     </section>
@@ -585,7 +618,7 @@ export function ReportBuilder({
           {/* ── Left: page filters and rows ──────────────────────────────── */}
           {cube && (
             <aside className="rb-side" aria-label="Page filters and rows">
-              <DropZone zone="pages" label="Page filters" accepts={dragDim}>
+              <DropZone zone="pages" label="Page filters" accepts={dragDim} panel={zonePanel("pages")}>
                 {(q.pages ?? []).map((k) => zoneTile("pages", k))}
               </DropZone>
               <DropZone
@@ -593,6 +626,7 @@ export function ReportBuilder({
                 label="Rows"
                 hint={q.rows.length === 0 ? "Drop a dimension here (max. 2)" : undefined}
                 accepts={dragDim}
+                panel={zonePanel("rows")}
                 extra={
                   q.rows.length > 0 ? (
                     <Switch
@@ -631,6 +665,24 @@ export function ReportBuilder({
                   zone="columns"
                   label="Columns"
                   accepts={dragDim}
+                  panel={
+                    panel?.kind === "measures" ? (
+                      <MeasuresPanel
+                        cube={cube}
+                        query={q}
+                        dragging={dragging?.type === "measure"}
+                        onToggle={(k) => apply(toggleMeasure(q, k))}
+                        onReorder={(k, t) => apply(reorderMeasure(q, k, t))}
+                        onDefine={() => setFormula({})}
+                        onEdit={(k) => {
+                          const m = (q.calculated ?? []).find((c) => c.key === k);
+                          if (m) setFormula({ editing: m });
+                        }}
+                      />
+                    ) : (
+                      zonePanel("columns")
+                    )
+                  }
                   extra={
                     q.columns.length > 0 ? (
                       <Switch
@@ -645,41 +697,6 @@ export function ReportBuilder({
                   <MeasuresTile count={q.measures.length} expanded={panel?.kind === "measures"} onToggle={() => setPanel(panel?.kind === "measures" ? null : { kind: "measures" })} />
                   {q.columns.map((k) => zoneTile("columns", k))}
                 </DropZone>
-
-                {panel &&
-                  cube &&
-                  (panel.kind === "measures" ? (
-                    <MeasuresPanel
-                      cube={cube}
-                      query={q}
-                      dragging={dragging?.type === "measure"}
-                      onToggle={(k) => apply(toggleMeasure(q, k))}
-                      onReorder={(k, t) => apply(reorderMeasure(q, k, t))}
-                      onDefine={() => setFormula({})}
-                      onEdit={(k) => {
-                        const m = (q.calculated ?? []).find((c) => c.key === k);
-                        if (m) setFormula({ editing: m });
-                      }}
-                    />
-                  ) : (
-                    (() => {
-                      const d = dimOf(panel.key);
-                      if (!d) return null;
-                      return (
-                        <MembersPanel
-                          dim={d}
-                          zone={panel.zone}
-                          members={members[panel.key]}
-                          selected={selection(q, panel.key)}
-                          inPages={(q.pages ?? []).includes(panel.key)}
-                          canMoveTo={panel.zone === "rows" ? ["columns"] : panel.zone === "columns" ? ["rows"] : ["rows", "columns"]}
-                          onChange={(next) => apply(setMembers(q, panel.key, next))}
-                          onAddPage={() => apply(moveDimension(q, panel.key, "list", "pages"))}
-                          onMove={(to) => apply(moveDimension(q, panel.key, panel.zone, to))}
-                        />
-                      );
-                    })()
-                  ))}
 
                 {hint && (
                   <p className="rb-hint" role="status">

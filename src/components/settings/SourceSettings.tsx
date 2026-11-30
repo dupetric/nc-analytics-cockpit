@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { fmt } from "@/components/format";
+import { ROLE_HELP, ROLE_LABEL } from "@/lib/cube/definition";
 import type { SourceCubeLink } from "@/lib/cube/source-links";
 import {
   DEFAULT_SOURCE_SCHEDULE,
@@ -239,44 +240,77 @@ export function SourceSettings({
       {(config.mapping ?? []).length === 0 ? (
         <p className="empty-text">{t("mapping.empty")}</p>
       ) : (
-        <div className="tablewrap">
-          <table className="admin-table src-mapping">
-            <thead>
-              <tr>
-                <th>{t("mapping.from")}</th>
-                <th>{t("mapping.to")}</th>
-                <th>{t("mapping.type")}</th>
-                <th className="row-actions" aria-hidden="true" />
-              </tr>
-            </thead>
-            <tbody>
-              {(config.mapping ?? []).map((m, i) => (
-                <tr key={i}>
-                  <td>
-                    <input className="field-input" aria-label={t("mapping.from")} value={m.from} onChange={(e) => setMapping(i, { from: e.target.value })} />
-                  </td>
-                  <td>
-                    <input className="field-input" aria-label={t("mapping.to")} value={m.to} onChange={(e) => setMapping(i, { to: e.target.value })} />
-                  </td>
-                  <td>
-                    <select className="field-input" aria-label={t("mapping.type")} value={m.type === "measure" ? "measure" : "dims"} onChange={(e) => setMapping(i, { type: e.target.value })}>
-                      <option value="dims">{t("mapping.typeDims")}</option>
-                      <option value="measure">{t("mapping.typeMeasure")}</option>
-                    </select>
-                  </td>
-                  <td className="row-actions">
-                    <button type="button" className="btn small danger" onClick={() => patchConfig({ mapping: (config.mapping ?? []).filter((_, j) => j !== i) })}>
-                      {tc("remove")}
-                    </button>
-                  </td>
+        <>
+          {/* the same transposed table as the column mapping of a cube (MappingEditor, .dm-map):
+              one column per source field, the properties as rows */}
+          <div className="dm-legend">
+            {(["dimension", "measure"] as const).map((r) => (
+              <span key={r} title={ROLE_HELP[r]}>
+                <i className={`dm-dot ${r}`} />
+                <b>{ROLE_LABEL[r]}</b> {ROLE_HELP[r]}
+              </span>
+            ))}
+          </div>
+          <div className="tablewrap">
+            <table className="dm-map">
+              <tbody>
+                <tr>
+                  <th scope="row">Feldname:</th>
+                  {(config.mapping ?? []).map((m, i) => (
+                    <td key={i}>
+                      <input className="dm-input mono" aria-label={`${t("mapping.from")} ${i + 1}`} value={m.from} onChange={(e) => setMapping(i, { from: e.target.value })} />
+                    </td>
+                  ))}
                 </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+                <tr>
+                  <th scope="row">Datentyp:</th>
+                  {(config.mapping ?? []).map((m, i) => (
+                    <td key={i}>
+                      <span className="dm-type" title="Wird aus der Rolle abgeleitet.">
+                        {m.type === "measure" ? "Zahl" : "Zeichenkette"}
+                      </span>
+                    </td>
+                  ))}
+                </tr>
+                <tr>
+                  <th scope="row">Dimension:</th>
+                  {(config.mapping ?? []).map((m, i) => (
+                    <td key={i}>
+                      <span className="dm-role">
+                        <i className={`dm-dot ${m.type === "measure" ? "measure" : "dimension"}`} />
+                        <select className="dm-input" aria-label={`Rolle von ${m.from || `Feld ${i + 1}`}`} value={m.type === "measure" ? "measure" : "dims"} onChange={(e) => setMapping(i, { type: e.target.value })}>
+                          <option value="measure">(Kennzahl)</option>
+                          <option value="dims">Dimension</option>
+                        </select>
+                      </span>
+                    </td>
+                  ))}
+                </tr>
+                <tr>
+                  <th scope="row">Level oder Kennzahl:</th>
+                  {(config.mapping ?? []).map((m, i) => (
+                    <td key={i}>
+                      <input className="dm-input" aria-label={`${t("mapping.to")} ${i + 1}`} value={m.to} onChange={(e) => setMapping(i, { to: e.target.value })} />
+                    </td>
+                  ))}
+                </tr>
+                <tr>
+                  <th scope="row" aria-label="Aktionen" />
+                  {(config.mapping ?? []).map((m, i) => (
+                    <td key={i}>
+                      <button type="button" className="btn small danger" onClick={() => patchConfig({ mapping: (config.mapping ?? []).filter((_, j) => j !== i) })}>
+                        {tc("remove")}
+                      </button>
+                    </td>
+                  ))}
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </>
       )}
       <button type="button" className="btn small src-add" onClick={() => patchConfig({ mapping: [...(config.mapping ?? []), { from: "", to: "", type: "dims" }] })}>
-        {t("mapping.add")}
+        Feld hinzufügen
       </button>
     </>
   );

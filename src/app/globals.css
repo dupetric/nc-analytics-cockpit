@@ -41,6 +41,9 @@
   --track: rgba(255, 255, 255, 0.09);
   --surface-2: rgba(255, 255, 255, 0.025);
   --hover: rgba(255, 255, 255, 0.045);
+  /* dims the page behind a dialog; shadow of a switch knob */
+  --overlay: rgba(3, 6, 20, 0.55);
+  --knob-shadow: 0 1px 3px rgba(3, 6, 20, 0.35);
   /* Motion: one soft, decelerating curve everywhere */
   --ease: cubic-bezier(0.22, 1, 0.36, 1);
   --fast: 180ms;
@@ -80,6 +83,8 @@
   --track: rgba(10, 20, 45, 0.08);
   --surface-2: rgba(10, 20, 45, 0.02);
   --hover: rgba(10, 20, 45, 0.04);
+  --overlay: rgba(10, 20, 45, 0.4);
+  --knob-shadow: 0 1px 3px rgba(10, 20, 45, 0.25);
   color-scheme: light;
 }
 
@@ -179,7 +184,7 @@ nav.side {
 /* Sliding highlight for the segmented controls (team/time-range/theme switch).
    The dashboard section nav uses .nav-item.active and does not need this. */
 .pill { position: absolute; left: 0; top: 0; z-index: 0; border-radius: 999px; background: var(--link); pointer-events: none;
-  box-shadow: 0 4px 14px rgba(0, 200, 190, 0.25);
+  box-shadow: 0 4px 14px color-mix(in srgb, var(--link) 25%, transparent);
   transition: transform var(--slow) var(--ease), width var(--slow) var(--ease), height var(--slow) var(--ease); }
 /* Rule: the content always uses 100% of the available width – never cap <main> with max-width. */
 main { padding: 26px 32px 48px; width: 100%; min-width: 0; }
@@ -206,7 +211,7 @@ h1 small { display: block; font-size: 13px; font-weight: 400; color: var(--subhe
 /* Ask */
 .ask { background: var(--panel); border: 1px solid var(--border-strong); border-radius: 16px; padding: 8px 8px 8px 18px; display: flex; align-items: center; gap: 12px; box-shadow: var(--shadow);
   transition: border-color var(--fast) var(--ease), box-shadow var(--slow) var(--ease); }
-.ask:focus-within { border-color: rgba(0, 200, 190, 0.55); box-shadow: var(--shadow), 0 0 0 4px rgba(0, 200, 190, 0.12); }
+.ask:focus-within { border-color: var(--link); box-shadow: var(--shadow), var(--ring); }
 .ask input { flex: 1; border: 0; background: transparent; font: inherit; font-size: 16px; color: var(--ink); outline: none; min-width: 0; }
 .ask input::placeholder { color: var(--ink-3); }
 .ask button { border: 0; background: var(--link); color: var(--on-link); width: 38px; height: 38px; border-radius: 50%; cursor: pointer; display: grid; place-items: center; flex: none; padding: 0;
@@ -528,7 +533,7 @@ td.name button:hover { color: var(--link); }
 .switch { position: relative; display: inline-block; width: 40px; height: 22px; flex: none; cursor: pointer; vertical-align: middle; }
 .switch input { position: absolute; opacity: 0; width: 100%; height: 100%; margin: 0; cursor: pointer; z-index: 1; }
 .switch .track { position: absolute; inset: 0; border-radius: 999px; background: var(--ink-3); transition: background var(--fast) var(--ease); }
-.switch .track::after { content: ""; position: absolute; top: 3px; left: 3px; width: 16px; height: 16px; border-radius: 999px; background: var(--heading); box-shadow: 0 1px 3px rgba(3, 6, 20, 0.35); transition: left var(--fast) var(--ease); }
+.switch .track::after { content: ""; position: absolute; top: 3px; left: 3px; width: 16px; height: 16px; border-radius: 999px; background: var(--heading); box-shadow: var(--knob-shadow); transition: left var(--fast) var(--ease); }
 .switch input:checked + .track { background: var(--link); }
 .switch input:checked + .track::after { left: 21px; }
 .field-actions { display: flex; gap: 8px; margin-top: 2px; align-items: center; }

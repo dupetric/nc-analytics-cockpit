@@ -121,7 +121,6 @@
 .src-kind-text b { color: var(--heading); }
 .src-kind-change { margin-left: 8px; font-size: 13px; }
 .src-script { min-height: 180px; resize: vertical; }
-.src-mapping td { vertical-align: top; }
 .src-add { align-self: flex-start; }
 .src-savebar { margin-top: 16px; flex-wrap: wrap; }
 

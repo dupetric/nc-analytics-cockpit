@@ -199,12 +199,11 @@ export function TileGhost({ label }: { label: string }) {
   );
 }
 
-const ZONE_ICON: Record<Zone, "filter" | "rows" | "columns"> = { pages: "filter", rows: "rows", columns: "columns" };
-
 /**
- * A zone tiles are dropped into, laid out like a section of the Reports page: the
- * heading with its icon above, the tiles in a card below. `accepts` is true while
- * a dimension is being dragged.
+ * A zone tiles are dropped into: a card with a title bar like the tables of the
+ * Reports page (.rb-card, .rb-card-head). An opened tile shows its members inside
+ * the same card (`panel`), as an opened dimension does under "Dimensions".
+ * `accepts` is true while a dimension is being dragged.
  */
 export function DropZone({
   zone,
@@ -212,6 +211,7 @@ export function DropZone({
   hint,
   accepts,
   extra,
+  panel,
   children,
 }: {
   zone: Zone;
@@ -219,24 +219,24 @@ export function DropZone({
   /** Shown while the zone holds no dimension. */
   hint?: string;
   accepts: boolean;
-  /** Control at the right end of the zone (the "Nonempty" switch). */
+  /** Control at the right end of the title bar (the "Nonempty" switch). */
   extra?: React.ReactNode;
+  /** The members of the opened tile, below the tiles. */
+  panel?: React.ReactNode;
   children: React.ReactNode;
 }) {
   const { setNodeRef, isOver } = useDroppable({ id: `zone:${zone}`, data: { type: "zone", zone } satisfies DropData });
   return (
-    <section ref={setNodeRef} aria-label={label} className={`eb-zone${accepts ? " accepts" : ""}${isOver && accepts ? " over" : ""}`}>
-      <header className="section-head eb-zone-head">
-        <h2>
-          <Icon name={ZONE_ICON[zone]} />
-          {label}
-        </h2>
+    <section ref={setNodeRef} aria-label={label} className={`rb-card eb-zone${accepts ? " accepts" : ""}${isOver && accepts ? " over" : ""}`}>
+      <div className="rb-card-head">
+        <span>{label}</span>
         {extra}
-      </header>
+      </div>
       <div className="eb-zone-tiles">
         {children}
         {hint && <span className="eb-zone-hint">{hint}</span>}
       </div>
+      {panel}
     </section>
   );
 }

@@ -381,6 +381,9 @@ DB-gestützte Rate-Limits/Sessions (#4) und die OIDC-User-Spiegelung.
   - light: background #F3F6F9, panels #FFFFFF, text #0A142D, link #00807A, lime #7FAE00
   - Use `--on-link` for text on a `--link`/`--accent` background, `--track` for empty bar
     parts, `--hover`/`--surface-2` for subtle backgrounds, `--heading` instead of white.
+  - No color literals (hex, `rgb()`/`rgba()`) outside the two token blocks, not even in
+    shadows: dialog backdrops use `--overlay`, switch knobs `--knob-shadow`, tints of the
+    brand color `color-mix(in srgb, var(--link) N%, …)` (so whitelabel colors follow).
 - Theme switch: `ThemeToggle` (sun/moon segmented control, styled like the team and time
   switches with `.seg` and a sliding pill, top right) sets `data-theme` on `<html>` and
   stores the choice in localStorage (`cockpit-theme`, per viewer). `THEME_INIT_SCRIPT` in
@@ -575,6 +578,14 @@ Read `docs/datenmodell.md` first. In short:
   (`src/lib/report/editor/builder/spec.ts`). The builder is
   `src/components/report/ReportBuilder.tsx`; CSS classes are prefixed `.rb-`,
   shared result views `.cube-`.
+- The builder sections Dimensions, Page filters, Rows and Columns are cards with a
+  title bar like the tables of the Reports page (`.rb-card`/`.rb-card-head` share their
+  rules with `.rp-table`/`.rp-head`). An opened dimension shows its member tree inside
+  its own section (`memberTree` in `ReportBuilder.tsx`, the same block in every
+  section); the measures open inside "Columns". No separate panel elsewhere.
+- Column mappings look the same everywhere: the transposed eazyBI table `.dm-map`
+  (one column per source field) in the cube (`MappingEditor`) and in the Data Mapping
+  tab of the source settings.
 - After changes to the engine, cubes or the storage format run
   `npm run builder:check`, `npm run cube:check` and `npm run guard:check`.
 - **The whole report editor is English** (decided 2026-11-30, like eazyBI): builder,
