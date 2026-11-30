@@ -188,11 +188,12 @@ export function ReportEditorShell({
       </div>
 
       <div className="report-shell-head">
-        <div className="report-tabs" role="tablist" aria-label="Editor view">
-          <button type="button" role="tab" aria-selected={tab === "builder"} className={tab === "builder" ? "active" : undefined} onClick={() => setTab("builder")}>
+        {/* the page tabs of every Analyze page (.tabs), not a control of their own */}
+        <div className="tabs" role="tablist" aria-label="Editor view">
+          <button type="button" role="tab" aria-selected={tab === "builder"} onClick={() => setTab("builder")}>
             Builder
           </button>
-          <button type="button" role="tab" aria-selected={tab === "source"} className={tab === "source" ? "active" : undefined} onClick={() => setTab("source")}>
+          <button type="button" role="tab" aria-selected={tab === "source"} onClick={() => setTab("source")}>
             Source
           </button>
         </div>

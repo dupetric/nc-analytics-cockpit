@@ -224,38 +224,11 @@
  * the shell renders the tab bar, the shared live-preview toolbar (moved from
  * both editors) and BOTH preview iframes (one per editor). Only NEW rules
  * further down – no existing selector was modified. New classes are prefixed
- * .report-shell-… / .report-tabs-…; the scoped descendant rules adapt the
+ * .report-shell-…; the scoped descendant rules adapt the
  * editors' inner two-column grids inside the shell (their preview column is
  * now the shell's own panel next to the editor). Desktop-only, full width. */
 
-.report-shell { display: flex; flex-direction: column; gap: 12px; margin-top: 4px; }
-
-/* Tab bar – segmented control. */
-.report-tabs {
-  display: inline-flex;
-  align-self: flex-start;
-  border: 1px solid var(--line);
-  border-radius: 10px;
-  overflow: hidden;
-  background: var(--bg);
-}
-.report-tabs button {
-  background: transparent;
-  border: 0;
-  color: var(--ink-2);
-  font-size: 13px;
-  font-weight: 600;
-  padding: 9px 18px;
-  cursor: pointer;
-  transition: background var(--fast) var(--ease), color var(--fast) var(--ease);
-}
-.report-tabs button + button { border-left: 1px solid var(--line); }
-.report-tabs button:hover { background: var(--surface-2); color: var(--ink); }
-.report-tabs button.active,
-.report-tabs button[aria-selected="true"] {
-  background: var(--accent);
-  color: var(--bg);
-}
+.report-shell { display: flex; flex-direction: column; gap: 16px; }
 
 /* Shared toolbar row (drafts save automatically; only "Vorschau aktualisieren"
    stays), rendered once by the shell instead of in both editors. Reuses the
@@ -302,12 +275,13 @@
  * with finished reports are prefixed `.cube-`. Dimensions are teal, measures
  * lime: the same two colors in the field list, on the shelves and while dragging. */
 
-.report-shell-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 12px; }
-.report-shell-head .report-tabs,
+.report-shell-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+/* the tab underline runs across the row; "Refresh preview" sits at its right end */
+.report-shell-head .tabs { flex: 1 1 auto; margin: 0; }
 .report-shell-head .report-shell-toolbar { margin: 0; }
 
-.rb { display: flex; flex-direction: column; gap: 14px; }
-.rb-bar { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 12px 16px; box-shadow: var(--shadow); }
+.rb { display: flex; flex-direction: column; gap: 16px; }
+.rb-bar { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; background: var(--panel); border: 1px solid var(--line); border-radius: var(--r-card); padding: 12px 16px; box-shadow: var(--shadow); }
 .rb-titles { flex: 1 1 320px; min-width: 0; display: flex; flex-direction: column; }
 .rb-title, .rb-desc, .rb-result-title, .rb-result-desc { border: 1px solid transparent; background: transparent; font: inherit; border-radius: 8px; padding: 3px 8px; margin-left: -8px; min-width: 0; outline: none; transition: border-color var(--fast) var(--ease), background-color var(--fast) var(--ease); }
 .rb-title { font-size: 20px; font-weight: 700; color: var(--heading); }
@@ -344,6 +318,9 @@
 /* Left: page filters and rows, each its own panel. Sticky, so they stay in view
    next to a long result. */
 .rb-side { position: sticky; top: 16px; display: flex; flex-direction: column; gap: 16px; }
+/* Right: columns, toolbar and result – the same 16px rhythm as every other block */
+.rb-main { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+.rb-main > * { margin-top: 0; margin-bottom: 0; }
 .rb-fieldlist { overflow-y: auto; min-height: 0; margin: 8px -6px 0; padding: 0 6px; }
 .rb-hint { margin: 8px 0 0; font-size: 12.5px; color: var(--warn); }
 
@@ -365,7 +342,7 @@
 .rb-kinds .rb-kinds-more .rb-icon { width: 13px; height: 13px; }
 .rb-icon { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; flex: none; }
 
-.rb-result { margin-top: 12px; transition: opacity var(--fast) var(--ease); }
+.rb-result { transition: opacity var(--fast) var(--ease); }
 .rb-result[data-loading] { opacity: 0.6; }
 .rb-result-title { display: block; width: 100%; box-sizing: border-box; font-size: 16px; font-weight: 700; color: var(--heading); margin-bottom: 4px; }
 /* Markdown description of the analysis: one line that can be pulled open */
@@ -568,7 +545,7 @@
 /* Toolbar: undo/redo, chart kinds, table toggle, CSV. Sits under the zones,
  * so it needs a little more distance from the box above than the zones have
  * from each other – the icons and the kind buttons are light elements. */
-.eb-toolbar { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-top: 16px; }
+.eb-toolbar { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
 .eb-undo { display: inline-flex; gap: 2px; }
 .eb-iconbtn { display: inline-flex; align-items: center; justify-content: center; width: 30px; height: 30px; border: 0; background: transparent; color: var(--ink-2); border-radius: 8px; cursor: pointer; transition: background-color var(--fast) var(--ease), color var(--fast) var(--ease); }
 .eb-iconbtn:hover:not(:disabled) { background: var(--hover); color: var(--ink); }
