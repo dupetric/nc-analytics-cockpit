@@ -478,93 +478,101 @@ export function ReportBuilder({
    * the result.
    */
   const dims = (
-    <div className="rb-dims" aria-label="Dimensions">
-      <div className="rb-label">Dimensions</div>
-      <input
-        className="eb-input eb-dimsearch"
-        type="search"
-        value={search}
-        placeholder="Search dimensions…"
-        aria-label="Search dimensions"
-        onChange={(e) => setSearch(e.target.value)}
-      />
-      <div className="rb-fieldlist">
-        <ListDrop accepts={dragDim}>
-          {timeTileShown && timeHead && levelDefault && (
-            <TimeGroupTile
-              key="zeit-gruppe"
-              label={timeHead.group ?? "Zeit"}
-              summary={groupSummary}
-              defaultKey={levelDefault.key}
-              expanded={timeTreeOpen}
-              onAdd={() => apply(moveDimension(q, levelDefault.key, "list", "rows"))}
-              onToggle={() => setTimeTree((v) => !v)}
-            />
-          )}
-          {available.map((d) => (
-            <AvailableTile
-              key={d.key}
-              dim={d}
-              summary={summaryOf(d.key)}
-              expanded={openKey === d.key}
-              onAdd={() => apply(moveDimension(q, d.key, "list", "rows"))}
-              onToggle={() => setOpenDim(openKey === d.key ? null : d.key)}
-            />
-          ))}
-          {available.length === 0 && !timeTileShown && (
-            <span className="eb-muted">{cube ? "All dimensions are already in a zone." : "No cube is selected for this report yet."}</span>
-          )}
-        </ListDrop>
-        {timeTreeOpen && timeHead && (
-          <div className="rb-dimtree">
-            <div className="rb-dimtree-head">
-              <b>{timeHead.group ?? "Zeit"}</b>
-              <span className="eb-muted">Levels of the time dimension</span>
-              <button type="button" className="linkbtn" onClick={() => setTimeTree(false)}>
-                Close
-              </button>
-            </div>
-            {timeLevels.map((l) => (
-              <TimeLevelRow
-                key={l.key}
-                dim={l}
-                nodes={treeOf(l)}
-                selected={selection(q, l.key)}
-                inZone={usedDims.has(l.key)}
-                open={openLevel === l.key}
-                onToggleOpen={() => setOpenLevel(openLevel === l.key ? null : l.key)}
-                onToggleAll={() => apply(toggleBranch(q, l.key, { key: l.key, label: l.label, children: treeOf(l) ?? [] }))}
-                onToggleMember={(k) => apply(toggleMember(q, l.key, k))}
-                onToggleBranch={(n) => apply(toggleBranch(q, l.key, n))}
-                onAddToRows={() => apply(moveDimension(q, l.key, "list", "rows"))}
-              />
-            ))}
-          </div>
-        )}
-        {openKey && openDef && (
-          <div className="rb-dimtree">
-            <div className="rb-dimtree-head">
-              <b>{openDef.label}</b>
-              <button type="button" className="linkbtn" onClick={() => setOpenDim(null)}>
-                Close
-              </button>
-            </div>
-            {openTree === undefined ? (
-              <span className="eb-tree-hint eb-muted">Loading members…</span>
-            ) : openTree.length === 0 ? (
-              <span className="eb-tree-hint eb-muted">This dimension has no values.</span>
-            ) : (
-              <DimensionTree
-                nodes={openTree}
-                selected={selection(q, openKey)}
-                onToggleMember={(k) => apply(toggleMember(q, openKey, k))}
-                onToggleBranch={(n) => apply(toggleBranch(q, openKey, n))}
+    // laid out like a section of the Reports page: heading with icon, then the card
+    <section className="rb-dims" aria-label="Dimensions">
+      <header className="section-head">
+        <h2>
+          <Icon name="cube" />
+          Dimensions
+        </h2>
+      </header>
+      <div className="rb-dims-body">
+        <input
+          className="eb-input eb-dimsearch"
+          type="search"
+          value={search}
+          placeholder="Search dimensions…"
+          aria-label="Search dimensions"
+          onChange={(e) => setSearch(e.target.value)}
+        />
+        <div className="rb-fieldlist">
+          <ListDrop accepts={dragDim}>
+            {timeTileShown && timeHead && levelDefault && (
+              <TimeGroupTile
+                key="zeit-gruppe"
+                label={timeHead.group ?? "Zeit"}
+                summary={groupSummary}
+                defaultKey={levelDefault.key}
+                expanded={timeTreeOpen}
+                onAdd={() => apply(moveDimension(q, levelDefault.key, "list", "rows"))}
+                onToggle={() => setTimeTree((v) => !v)}
               />
             )}
-          </div>
-        )}
+            {available.map((d) => (
+              <AvailableTile
+                key={d.key}
+                dim={d}
+                summary={summaryOf(d.key)}
+                expanded={openKey === d.key}
+                onAdd={() => apply(moveDimension(q, d.key, "list", "rows"))}
+                onToggle={() => setOpenDim(openKey === d.key ? null : d.key)}
+              />
+            ))}
+            {available.length === 0 && !timeTileShown && (
+              <span className="eb-muted">{cube ? "All dimensions are already in a zone." : "No cube is selected for this report yet."}</span>
+            )}
+          </ListDrop>
+          {timeTreeOpen && timeHead && (
+            <div className="rb-dimtree">
+              <div className="rb-dimtree-head">
+                <b>{timeHead.group ?? "Zeit"}</b>
+                <span className="eb-muted">Levels of the time dimension</span>
+                <button type="button" className="linkbtn" onClick={() => setTimeTree(false)}>
+                  Close
+                </button>
+              </div>
+              {timeLevels.map((l) => (
+                <TimeLevelRow
+                  key={l.key}
+                  dim={l}
+                  nodes={treeOf(l)}
+                  selected={selection(q, l.key)}
+                  inZone={usedDims.has(l.key)}
+                  open={openLevel === l.key}
+                  onToggleOpen={() => setOpenLevel(openLevel === l.key ? null : l.key)}
+                  onToggleAll={() => apply(toggleBranch(q, l.key, { key: l.key, label: l.label, children: treeOf(l) ?? [] }))}
+                  onToggleMember={(k) => apply(toggleMember(q, l.key, k))}
+                  onToggleBranch={(n) => apply(toggleBranch(q, l.key, n))}
+                  onAddToRows={() => apply(moveDimension(q, l.key, "list", "rows"))}
+                />
+              ))}
+            </div>
+          )}
+          {openKey && openDef && (
+            <div className="rb-dimtree">
+              <div className="rb-dimtree-head">
+                <b>{openDef.label}</b>
+                <button type="button" className="linkbtn" onClick={() => setOpenDim(null)}>
+                  Close
+                </button>
+              </div>
+              {openTree === undefined ? (
+                <span className="eb-tree-hint eb-muted">Loading members…</span>
+              ) : openTree.length === 0 ? (
+                <span className="eb-tree-hint eb-muted">This dimension has no values.</span>
+              ) : (
+                <DimensionTree
+                  nodes={openTree}
+                  selected={selection(q, openKey)}
+                  onToggleMember={(k) => apply(toggleMember(q, openKey, k))}
+                  onToggleBranch={(n) => apply(toggleBranch(q, openKey, n))}
+                />
+              )}
+            </div>
+          )}
+        </div>
       </div>
-    </div>
+    </section>
   );
 
   return (

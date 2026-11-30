@@ -41,8 +41,6 @@
   --track: rgba(255, 255, 255, 0.09);
   --surface-2: rgba(255, 255, 255, 0.025);
   --hover: rgba(255, 255, 255, 0.045);
-  /* head band of a builder section (Dimensions, Page filters, Rows, Columns) */
-  --zone-head: color-mix(in srgb, var(--link) 14%, var(--panel));
   /* Motion: one soft, decelerating curve everywhere */
   --ease: cubic-bezier(0.22, 1, 0.36, 1);
   --fast: 180ms;
@@ -82,7 +80,6 @@
   --track: rgba(10, 20, 45, 0.08);
   --surface-2: rgba(10, 20, 45, 0.02);
   --hover: rgba(10, 20, 45, 0.04);
-  --zone-head: color-mix(in srgb, var(--link) 12%, var(--panel));
   color-scheme: light;
 }
 

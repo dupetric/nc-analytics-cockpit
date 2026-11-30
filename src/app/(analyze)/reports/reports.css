@@ -325,22 +325,18 @@
    and the result sit on the right. Without a cube the unused dimensions are the
    full-width top bar. */
 .rb-body.solo { grid-template-columns: minmax(0, 1fr); }
-.rb-label { font-size: 13px; font-weight: 600; color: var(--ink-3); margin: 2px 0 8px; }
-.rb-main > .rb-label:not(:first-child) { margin-top: 18px; }
 
 /* The unused dimensions: without a cube the full-width top bar (card look), with
    a cube the first section of the side column (the column carries the card, so
    this section has no frame of its own). */
 .rb-body .rb-dims { grid-column: 1 / -1; }
 /* The four sections of the builder – Dimensions, Page filters, Rows and Columns –
-   are panels of their own with the same tinted head (.rb-dims > .rb-label and
-   .eb-zone-head), so they read as separate areas at a glance. */
-.rb-dims { background: var(--panel); border: 1px solid var(--line); border-radius: var(--r-card); padding: 0 14px 14px; box-shadow: var(--shadow); }
-.rb-dims > .rb-label {
-  margin: 0 -14px 12px; padding: 9px 14px; border-radius: calc(var(--r-card) - 1px) calc(var(--r-card) - 1px) 0 0;
-  background: var(--zone-head); border-bottom: 1px solid var(--line);
-  font-size: 14px; font-weight: 700; color: var(--heading);
-}
+   look like the cube sections of the Reports page: the heading with its icon
+   (.section-head), then a plain card (.rb-dims-body, .eb-zone-tiles). */
+.rb-dims { min-width: 0; }
+.rb-dims > .section-head, .eb-zone-head { margin: 0 0 10px; min-height: 28px; }
+.rb-dims > .section-head h2 .rb-icon, .eb-zone-head h2 .rb-icon { width: 20px; height: 20px; color: var(--title); }
+.rb-dims-body { background: var(--panel); border: 1px solid var(--line); border-radius: var(--r-card); padding: 14px; box-shadow: var(--shadow); }
 .rb-dims .rb-fieldlist { max-height: 320px; }
 /* Left: page filters and rows, each its own panel. Sticky, so they stay in view
    next to a long result. */
@@ -452,18 +448,16 @@
 .eb-pagelist-foot button[aria-checked="true"] { background: var(--link); border-color: var(--link); color: var(--on-link); }
 
 /* The zones and the unused-dimension list */
-.eb-zone { display: flex; flex-direction: column; background: var(--panel); border: 1px solid var(--line); border-radius: var(--r-card); box-shadow: var(--shadow); box-sizing: border-box; transition: border-color var(--fast) var(--ease), background-color var(--fast) var(--ease); }
-/* while a dimension is dragged, every zone that takes it shows a dashed accent frame */
-.eb-zone.accepts { border-color: var(--link); border-style: dashed; }
-.eb-zone.over { border-style: solid; }
-.eb-zone.over .eb-zone-tiles { background: var(--hover); }
-.eb-zone-head {
-  display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 22px;
-  padding: 8px 12px; border-radius: calc(var(--r-card) - 1px) calc(var(--r-card) - 1px) 0 0;
-  background: var(--zone-head); border-bottom: 1px solid var(--line);
+.eb-zone { display: flex; flex-direction: column; min-width: 0; }
+.eb-zone-head { flex-wrap: nowrap; }
+.eb-zone-tiles {
+  display: flex; flex-wrap: wrap; gap: 6px; align-content: flex-start; min-height: 54px; padding: 12px 14px; box-sizing: border-box;
+  background: var(--panel); border: 1px solid var(--line); border-radius: var(--r-card); box-shadow: var(--shadow);
+  transition: border-color var(--fast) var(--ease), background-color var(--fast) var(--ease);
 }
-.eb-zone-label { font-size: 14px; font-weight: 700; color: var(--heading); }
-.eb-zone-tiles { display: flex; flex-wrap: wrap; gap: 6px; align-content: flex-start; min-height: 50px; padding: 10px 12px; box-sizing: border-box; border-radius: 0 0 calc(var(--r-card) - 1px) calc(var(--r-card) - 1px); transition: background-color var(--fast) var(--ease); }
+/* while a dimension is dragged, every zone that takes it shows a dashed accent frame */
+.eb-zone.accepts .eb-zone-tiles { border-color: var(--link); border-style: dashed; }
+.eb-zone.over .eb-zone-tiles { border-style: solid; background: color-mix(in srgb, var(--link) 8%, var(--panel)); }
 .eb-zone-hint { color: var(--ink-3); font-size: 12.5px; padding: 4px 0; }
 /* The unused dimensions: compact cards like the zone tiles, wrapping rows */
 .eb-dimlist { display: flex; flex-wrap: wrap; gap: 6px; align-items: flex-start; border-radius: 10px; }

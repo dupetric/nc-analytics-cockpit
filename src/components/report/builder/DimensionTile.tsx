@@ -199,7 +199,13 @@ export function TileGhost({ label }: { label: string }) {
   );
 }
 
-/** A dashed zone tiles are dropped into. `accepts` is true while a dimension is being dragged. */
+const ZONE_ICON: Record<Zone, "filter" | "rows" | "columns"> = { pages: "filter", rows: "rows", columns: "columns" };
+
+/**
+ * A zone tiles are dropped into, laid out like a section of the Reports page: the
+ * heading with its icon above, the tiles in a card below. `accepts` is true while
+ * a dimension is being dragged.
+ */
 export function DropZone({
   zone,
   label,
@@ -219,16 +225,19 @@ export function DropZone({
 }) {
   const { setNodeRef, isOver } = useDroppable({ id: `zone:${zone}`, data: { type: "zone", zone } satisfies DropData });
   return (
-    <div ref={setNodeRef} className={`eb-zone${accepts ? " accepts" : ""}${isOver && accepts ? " over" : ""}`}>
-      <div className="eb-zone-head">
-        <div className="eb-zone-label">{label}</div>
+    <section ref={setNodeRef} aria-label={label} className={`eb-zone${accepts ? " accepts" : ""}${isOver && accepts ? " over" : ""}`}>
+      <header className="section-head eb-zone-head">
+        <h2>
+          <Icon name={ZONE_ICON[zone]} />
+          {label}
+        </h2>
         {extra}
-      </div>
+      </header>
       <div className="eb-zone-tiles">
         {children}
         {hint && <span className="eb-zone-hint">{hint}</span>}
       </div>
-    </div>
+    </section>
   );
 }
 
