@@ -1,0 +1,112 @@
+/* --- Data model ("Datenmodell") -------------------------------------------
+ * `/data`: overview of cubes and sources; `/data/[id]`: column mapping.
+ * Prefixed `.dm-`. Role colors match the report builder: dimension teal,
+ * measure lime, date amber. */
+
+.dm-flow { display: flex; align-items: stretch; gap: 10px; flex-wrap: wrap; margin-bottom: 8px; }
+.dm-flow > div { flex: 1 1 170px; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; display: flex; flex-direction: column; gap: 2px; }
+.dm-flow b { font-size: 13px; color: var(--link); }
+.dm-flow span { font-size: 12.5px; color: var(--ink-2); line-height: 1.4; }
+.dm-flow > i { align-self: center; color: var(--ink-3); font-style: normal; }
+
+.dm-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(340px, 1fr)); gap: 14px; }
+.dm-card { display: flex; flex-direction: column; text-decoration: none; color: inherit; transition: border-color var(--fast) var(--ease), transform var(--fast) var(--ease); }
+.dm-card:hover { border-color: var(--link); transform: translateY(-2px); }
+.dm-card-head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.dm-card-head h3 { margin: 0; flex: 1; }
+.dm-card-head .badge { margin: 0; }
+.dm-facts { margin: 0; display: grid; gap: 8px; }
+.dm-facts div { display: grid; grid-template-columns: 124px minmax(0, 1fr); gap: 8px; font-size: 13px; }
+.dm-facts dt { color: var(--ink-3); }
+.dm-facts dd { margin: 0; color: var(--ink-2); }
+.dm-more { margin-top: auto; padding-top: 12px; color: var(--link); font-size: 13px; font-weight: 600; }
+.dm-muted { color: var(--ink-3); font-size: 12.5px; }
+.dm-muted code, .dm-map code, .card .sub code { font-size: 12.5px; background: var(--surface-2); border: 1px solid var(--line); border-radius: 5px; padding: 0 4px; color: var(--ink-2); }
+
+.dm-editor { display: flex; flex-direction: column; gap: 14px; padding-bottom: 76px; }
+.dm-banner { margin: 0; background: var(--warn-soft); border: 1px solid var(--warn); color: var(--ink); border-radius: 12px; padding: 10px 14px; font-size: 13.5px; }
+.dm-head-fields { display: flex; gap: 12px; flex-wrap: wrap; margin-bottom: 8px; }
+.dm-head-fields label, .dm-new label { display: flex; flex-direction: column; gap: 4px; font-size: 12.5px; color: var(--ink-2); flex: 1 1 220px; }
+.dm-head-fields label.wide { flex: 3 1 360px; }
+.dm-input { border: 1px solid var(--border-strong); background: var(--surface-2); color: var(--ink); font: inherit; font-size: 13.5px; border-radius: 8px; padding: 6px 9px; min-width: 0; max-width: 100%; box-sizing: border-box; outline: none; }
+.dm-input:disabled { opacity: 0.75; cursor: default; }
+.dm-input.small { width: 150px; }
+.dm-input.tiny { width: 78px; }
+.dm-input.wide { flex: 1 1 260px; }
+.dm-input.mono { font-family: ui-monospace, Consolas, monospace; font-size: 13px; }
+.dm-inline { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.dm-check { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: var(--ink-2); }
+.dm-editor section > .dm-check { margin-top: 12px; }
+.dm-calc { margin-bottom: 8px; }
+
+.dm-legend { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 4px 16px; margin-bottom: 12px; font-size: 12.5px; color: var(--ink-3); }
+.dm-legend b { color: var(--ink-2); }
+.dm-dot { display: inline-block; width: 9px; height: 9px; border-radius: 2px; margin-right: 6px; background: var(--ink-3); flex: none; }
+.dm-dot.dimension { background: var(--accent); }
+.dm-dot.measure { background: var(--lime); border-radius: 50%; }
+.dm-dot.date { background: var(--warn); }
+.dm-dot.team { background: var(--accent-2); }
+.dm-dot.ignore { background: transparent; box-shadow: inset 0 0 0 1px var(--ink-3); }
+.dm-role { display: inline-flex; align-items: center; }
+/* eazyBI mapping table (transposed): one label column that stays put (sticky)
+   while the per-column cells scroll horizontally inside .tablewrap */
+.dm-map { border-collapse: separate; border-spacing: 0; }
+.dm-map th[scope="row"] { position: sticky; left: 0; z-index: 1; min-width: 170px; background: var(--panel); }
+.dm-map td { vertical-align: top; min-width: 200px; }
+.dm-map th[scope="row"], .dm-map td { border-right: 1px solid var(--line); }
+.dm-map td.ignored { opacity: 0.6; }
+/* the advanced options stack vertically in the expandable column cell */
+.dm-map .dm-adv { flex-direction: column; align-items: flex-start; gap: 6px; margin-top: 8px; }
+.dm-type { font-size: 12.5px; color: var(--ink-2); }
+.dm-adv-btn { width: 28px; height: 28px; padding: 0; border: 1px solid var(--border-strong); background: var(--surface-2); color: var(--ink-2); border-radius: 7px; font-size: 16px; line-height: 1; cursor: pointer; transition: border-color var(--fast) var(--ease), color var(--fast) var(--ease); }
+.dm-adv-btn:hover { border-color: var(--link); color: var(--link); }
+
+.dm-result { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 8px 28px; }
+.dm-field { display: flex; align-items: baseline; gap: 2px 6px; flex-wrap: wrap; padding: 4px 0; font-size: 13.5px; }
+.dm-preview table { font-size: 12.5px; white-space: nowrap; }
+
+.dm-savebar { position: sticky; bottom: 14px; display: flex; align-items: center; justify-content: flex-end; gap: 10px; background: var(--panel); border: 1px solid var(--border-strong); border-radius: 14px; padding: 10px 14px; box-shadow: var(--shadow); }
+.dm-savebar span { margin-right: auto; font-size: 13px; color: var(--ink-2); }
+.dm-savebar span.err { color: var(--bad); }
+
+.dm-new { display: flex; flex-direction: column; gap: 14px; max-width: 640px; }
+.dm-new h3, .dm-new p { margin: 0; }
+
+
+/* Source Data page: tabs for source applications and source files */
+.sd-tabs { display: inline-flex; gap: 2px; margin: 0 0 14px; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 3px; }
+.sd-tabs a { text-decoration: none; color: var(--ink-2); font-size: 13px; font-weight: 600; padding: 7px 14px; border-radius: 8px; transition: color var(--fast) var(--ease), background-color var(--fast) var(--ease); }
+.sd-tabs a:hover { color: var(--ink); background: var(--hover); }
+.sd-tabs a.active { background: var(--link); color: var(--on-link); }
+.sd-intro { margin: 0 0 14px; max-width: 760px; color: var(--ink-2); font-size: 13.5px; }
+.sd-cardhead { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 8px; }
+.sd-cardhead h3 { margin: 0; }
+.sd-actions { text-align: right; white-space: nowrap; }
+.sd-actions .btn { margin-left: 6px; }
+.sd-link { color: var(--link); text-decoration: none; font-weight: 600; }
+.sd-link:hover { text-decoration: underline; }
+.dm-banner + .settings-section, .sd-intro + .dm-banner { margin-top: 0; }
+.dm-banner { margin-bottom: 14px; }
+
+/* long names and descriptions stay inside their card */
+.dm-card { min-width: 0; }
+.dm-card h3, .dm-card .sub { overflow-wrap: anywhere; min-width: 0; }
+.dm-card .sub { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+
+/* API sources in the data model: CSV/API badge in the files list, endpoint
+   URL, and the "Neu laden" bar of the mapping editor. */
+.sd-src-name { display: inline-flex; align-items: center; gap: 7px; min-width: 0; }
+.sd-src-badge { flex: none; font-size: 10.5px; font-weight: 700; letter-spacing: 0.5px; text-transform: uppercase; border-radius: 5px; padding: 1px 6px; }
+.sd-src-badge-csv { background: color-mix(in srgb, var(--accent) 16%, transparent); color: var(--accent-2); }
+.sd-src-badge-api { background: color-mix(in srgb, var(--accent-2) 18%, transparent); color: var(--accent-2); }
+.sd-src-url { margin-top: 3px; font-size: 12px; overflow-wrap: anywhere; }
+.sd-src-url a { color: var(--link); text-decoration: none; }
+.sd-src-url a:hover { text-decoration: underline; }
+
+.dm-api-url { color: var(--link); text-decoration: none; overflow-wrap: anywhere; }
+.dm-api-url:hover { text-decoration: underline; }
+.dm-api-bar { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-top: 10px; }
+.dm-refresh-msg { font-size: 13px; }
+.dm-refresh-msg.ok { color: var(--good); }
+.dm-refresh-msg.err { color: var(--bad); }
+.dm-removed code { font-size: 12.5px; background: var(--surface-2); border: 1px solid var(--line); border-radius: 5px; padding: 0 4px; }

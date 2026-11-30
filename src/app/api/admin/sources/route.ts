@@ -1,6 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { getUser } from "@/lib/auth";
-import { isDatabaseConfigured } from "@/lib/db/pool";
 import { isAdmin } from "@/lib/roles";
 import { createSource, listSources } from "@/lib/sources";
 
@@ -13,8 +12,7 @@ async function forbidden(): Promise<boolean> {
 
 export async function GET() {
   if (await forbidden()) return NextResponse.json({ error: "Kein Zugriff" }, { status: 403 });
-  // without a database there are no stored sources yet; the page says so itself
-  if (!isDatabaseConfigured()) return NextResponse.json([]);
+  // ohne Datenbank: Datei-Store (listSources routet intern, A4)
   return NextResponse.json(await listSources());
 }
 

@@ -1,13 +1,16 @@
 "use client";
 
 import { useState } from "react";
+import type { CubeDimension } from "@/lib/cube/schema";
 import { Icon } from "./icons";
 import type { HierNode } from "./model";
 
 /**
- * The element tree of an open dimension tile in the "Dimensions" list, as in
- * eazyBI's dimension browser: the members grouped by hierarchy (years → months
- * → weeks), and for a flat dimension the plain member list.
+ * The element trees of the "Dimensions" list, as in eazyBI's dimension
+ * browser: `DimensionTree` is the members of one dimension grouped by
+ * hierarchy (years → months → weeks → days) or the plain member list, and
+ * `TimeLevelRow` is one level of the time dimension ("Zeit") with its own
+ * tree, its whole-range selection and a shortcut to put the level on the rows.
  *
  * Clicking an element toggles it in the member selection; clicking a branch
  * (a year or a month) selects or removes the whole branch at once.
@@ -54,7 +57,7 @@ type TreeRowProps = {
   onToggleBranch: (node: HierNode) => void;
 };
 
-function TreeRow({ node, depth, selected, onToggleMember, onToggleBranch }: TreeRowProps) {
+export function TreeRow({ node, depth, selected, onToggleMember, onToggleBranch }: TreeRowProps) {
   const children = node.children ?? [];
   const isBranch = children.length > 0;
   // a top branch with a single child (one year) starts open; everything else closed
@@ -65,7 +68,7 @@ function TreeRow({ node, depth, selected, onToggleMember, onToggleBranch }: Tree
     <div>
       <div className={`eb-tree-row${mark === "on" ? " sel" : ""}`}>
         {isBranch ? (
-          <button type="button" className="eb-tree-caret" aria-expanded={open} title={open ? "Zweig schließen" : "Zweig öffnen"} onClick={() => setOpen(!open)}>
+          <button type="button" className="eb-tree-caret" aria-expanded={open} title={open ? "Collapse branch" : "Expand branch"} onClick={() => setOpen(!open)}>
             <Icon name={open ? "caret" : "chevron"} />
           </button>
         ) : (
@@ -75,7 +78,7 @@ function TreeRow({ node, depth, selected, onToggleMember, onToggleBranch }: Tree
           type="button"
           className="eb-tree-label"
           aria-pressed={isBranch ? mark === "on" : selected.includes(node.key)}
-          title={isBranch ? `Ganzen Zweig ${mark === "on" ? "aus der Auswahl nehmen" : "auswählen"}: ${node.label}` : undefined}
+          title={isBranch ? `${mark === "on" ? "Deselect" : "Select"} whole branch: ${node.label}` : undefined}
           onClick={() => (isBranch ? onToggleBranch(node) : onToggleMember(node.key))}
         >
           <i className={`eb-tree-mark${mark ? ` ${mark}` : ""}`} aria-hidden="true">
@@ -89,6 +92,80 @@ function TreeRow({ node, depth, selected, onToggleMember, onToggleBranch }: Tree
         <div className="eb-tree-children">
           {children.map((c) => (
             <TreeRow key={c.key} node={c} depth={depth + 1} selected={selected} onToggleMember={onToggleMember} onToggleBranch={onToggleBranch} />
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+/**
+ * One level of the time dimension ("Zeit") in the consolidated levels tree:
+ * the caret opens the level's own tree (years → months → weeks → days, or the
+ * flat member list), clicking the label selects or deselects the level's whole
+ * member range at once, and "→ Zeilen" puts the level on the rows (only while
+ * the level is not in a zone yet).
+ */
+export function TimeLevelRow({
+  dim,
+  nodes,
+  selected,
+  inZone,
+  open,
+  onToggleOpen,
+  onToggleAll,
+  onToggleMember,
+  onToggleBranch,
+  onAddToRows,
+}: {
+  dim: CubeDimension;
+  /** The tree of this level; undefined while the members are being loaded. */
+  nodes: HierNode[] | undefined;
+  /** The member selection of the level. */
+  selected: string[];
+  /** The level already sits in rows, columns or page filters. */
+  inZone: boolean;
+  open: boolean;
+  onToggleOpen: () => void;
+  onToggleAll: () => void;
+  onToggleMember: (key: string) => void;
+  onToggleBranch: (node: HierNode) => void;
+  onAddToRows: () => void;
+}) {
+  const total = nodes ? nodes.reduce((n, c) => n + countSelected(c, selected).total, 0) : 0;
+  const on = nodes ? nodes.reduce((n, c) => n + countSelected(c, selected).on, 0) : 0;
+  const allOn = total > 0 && on === total;
+  return (
+    <div className="eb-levelrow">
+      <div className="eb-levelrow-head">
+        <div className={`eb-tree-row${allOn ? " sel" : ""}`}>
+          <button type="button" className="eb-tree-caret" aria-expanded={open} title={open ? "Collapse level" : "Expand level"} onClick={onToggleOpen}>
+            <Icon name={open ? "caret" : "chevron"} />
+          </button>
+          <button
+            type="button"
+            className="eb-tree-label"
+            aria-pressed={allOn}
+            title={allOn ? `Deselect all members of “${dim.label}”` : `Select all members of “${dim.label}”`}
+            onClick={onToggleAll}
+          >
+            <i className={`eb-tree-mark${allOn ? " on" : on > 0 ? " some" : ""}`} aria-hidden="true">
+              {allOn && <Icon name="check" />}
+            </i>
+            {dim.label}
+          </button>
+          {total > 0 && <span className="eb-tree-count">{on}/{total}</span>}
+        </div>
+        {!inZone && (
+          <button type="button" className="eb-level-add" title={`${dim.label} to rows`} onClick={onAddToRows}>
+            → Rows
+          </button>
+        )}
+      </div>
+      {open && nodes && (
+        <div className="eb-tree eb-leveltree">
+          {nodes.map((n) => (
+            <TreeRow key={n.key} node={n} depth={0} selected={selected} onToggleMember={onToggleMember} onToggleBranch={onToggleBranch} />
           ))}
         </div>
       )}

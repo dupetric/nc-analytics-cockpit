@@ -18,7 +18,6 @@ import { Nav } from "./Nav";
 import { Queues } from "./Queues";
 import { TeamStats } from "./TeamStats";
 import { TeamTable } from "./TeamTable";
-import { ThemeToggle } from "./ThemeToggle";
 import { WeeklyFlow } from "./WeeklyFlow";
 
 /** Live "Aktuelle Lage" from the TiDi API: ok, or failed (TiDi unreachable). */
@@ -133,7 +132,6 @@ export function Cockpit({ snapshot, live, scope, scopes, scopeLabel, canSeePerPe
                 ))}
               </select>
             )}
-            <ThemeToggle />
           </div>
         </header>
 

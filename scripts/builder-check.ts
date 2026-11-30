@@ -384,7 +384,7 @@ function rejectedEverywhere(cube: CubeDef, query: CubeQuery): string {
   }
   try {
     if (analysisFromMdx(tagOf(cube.id, query)) !== null) return "analysisFromMdx liest die Abfrage";
-    if (typeof analysisError({ cube: cube.id, query, chart: "table", showTable: false }) !== "string") return "analysisError meldet nichts";
+    if (typeof analysisError({ cube: cube.id, query, chart: "table" }) !== "string") return "analysisError meldet nichts";
   } catch {
     return "Baukasten-Format wirft";
   }
@@ -478,12 +478,11 @@ for (const cube of CUBES) {
   const measures = cube.measures.filter((m) => !m.hidden).map((m) => m.key);
   const dims = cube.dimensions.map((d) => d.key);
   for (const chart of CHART_KINDS) {
-    samples.push({ cube: cube.id, chart, showTable: chart === "bar", query: q({ measures: measures.slice(0, 2), rows: dims.slice(0, 1) }) });
+    samples.push({ cube: cube.id, chart, query: q({ measures: measures.slice(0, 2), rows: dims.slice(0, 1) }) });
   }
   samples.push({
     cube: cube.id,
     chart: "table",
-    showTable: false,
     title: "Titel mit 'Apostroph' & <Zeichen>",
     description: "Beschreibung",
     query: q({
@@ -529,7 +528,31 @@ const reread = [oldSpec, escapedSpec, `{"measures":["offene"]}`].map((text) => {
 check("alte Abfrage: lesen → schreiben ändert nichts und fügt keinen Schlüssel hinzu", reread.every(Boolean));
 check(
   "alter Baustein: das Tag bleibt Byte für Byte gleich",
-  analysisToMdx({ cube: "tickets", chart: "bar", showTable: true, title: "Bestand", query: oldQuery }) === `<QueryCube cube="tickets" spec='${oldSpec}' chart="bar" table="on" title="Bestand" />`,
+  analysisToMdx({ cube: "tickets", chart: "bar", title: "Bestand", query: oldQuery }) === `<QueryCube cube="tickets" spec='${oldSpec}' chart="bar" title="Bestand" />`,
+);
+
+// eazyBI-style chart options: data labels and the axes options are flat attributes
+const withOpts: Analysis = { cube: "eingang", chart: "bar", labels: true, axis: { title: "Eingang (Stk)", min: 0, max: 100, step: 10 }, query: q({ measures: ["eingang"], rows: ["Queue"] }) };
+const optsMdx = analysisToMdx(withOpts);
+check(
+  "Data Labels und Achsenoptionen: das Tag trägt labels= und axis*-Attribute",
+  optsMdx.includes('labels="on"') && optsMdx.includes('axisTitle="Eingang (Stk)"') && optsMdx.includes('axisMin="0"') && optsMdx.includes('axisMax="100"') && optsMdx.includes('axisStep="10"'),
+  optsMdx,
+);
+const backOpts = analysisFromMdx(optsMdx);
+check(
+  "Data Labels und Achsenoptionen: speichern → lesen",
+  backOpts !== null && backOpts.labels === true && backOpts.axis?.title === "Eingang (Stk)" && backOpts.axis?.min === 0 && backOpts.axis?.max === 100 && backOpts.axis?.step === 10,
+);
+check("Data Labels und Achsenoptionen: zweites Speichern ist Byte für Byte gleich", backOpts !== null && analysisToMdx(backOpts) === optsMdx);
+check(
+  "ohne Optionen: das Tag bleibt unverändert (alte Reports)",
+  analysisToMdx({ cube: "eingang", chart: "bar", query: q({ measures: ["eingang"] }) }) === `<QueryCube cube="eingang" spec='{"measures":["eingang"]}' chart="bar" />`,
+);
+const badAxis = analysisFromMdx(`<QueryCube cube="eingang" spec='{"measures":["eingang"]}' chart="bar" labels="on" axisTitle="   " axisMin="abc" axisStep="5" />`);
+check(
+  "ungültige Achsenwerte werden beim Lesen verworfen",
+  badAxis !== null && badAxis.labels === true && badAxis.axis?.min === undefined && badAxis.axis?.title === undefined && badAxis.axis?.step === 5,
 );
 
 // Every new key on its own, then all together: write → read gives the same query, the guard accepts it, the engine runs it.
@@ -553,14 +576,14 @@ newKeys["alle zusammen"] = Object.assign({}, ...Object.values(newKeys), {
 for (const [name, extra] of Object.entries(newKeys)) {
   let why = "";
   try {
-    const a: Analysis = { cube: "eingang", chart: "line", showTable: true, title: "Titel", description: "Text", query: q({ ...crossBase, ...extra }) };
+    const a: Analysis = { cube: "eingang", chart: "line", title: "Titel", description: "Text", query: q({ ...crossBase, ...extra }) };
     const mdx = analysisToMdx(a);
     const back = analysisFromMdx(mdx);
     const written = Object.keys(extra).filter((k) => !(k in crossBase) && k !== "filters");
     if (!written.every((k) => mdx.includes(`"${k}":`))) why = "Schlüssel fehlt im spec";
     else if (back === null) why = "wird nicht gelesen";
     else if (!same(back.query, a.query)) why = "andere Abfrage nach dem Lesen";
-    else if (back.chart !== "line" || !back.showTable || back.title !== "Titel" || back.description !== "Text") why = "Darstellung nach dem Lesen anders";
+    else if (back.chart !== "line" || back.title !== "Titel" || back.description !== "Text") why = "Darstellung nach dem Lesen anders";
     else if (analysisToMdx(back) !== mdx) why = "zweites Speichern ergibt anderen Text";
     else if (analysisError(a) !== null) why = analysisError(a) ?? "";
     else if (queryCubeErrors(mdx) !== null) why = queryCubeErrors(mdx) ?? "";

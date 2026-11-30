@@ -119,7 +119,7 @@ export function HeaderMenu({
           open={open === "ago"}
           onToggle={() => setOpen(open === "ago" ? "calc" : "ago")}
           disabled={!timeAgo}
-          title={timeAgo ? undefined : "Nur möglich, wenn die letzte Zeilen-Dimension eine Zeit-Dimension ist (z. B. Kalenderwoche)."}
+          title={timeAgo ? undefined : "Only possible when the last row dimension is a time dimension (e.g. calendar week)."}
         >
           {TIME_AGO.map((t) => (
             <MenuItem key={t.fn} checked={hasCalc(query, key, t.fn)} onSelect={() => act({ type: "toggleCalc", of: key, fn: t.fn })}>
@@ -193,15 +193,15 @@ function RowFilterForm({
   return (
     <div className="eb-filterform">
       <div className="eb-filterform-row">
-        <select className="eb-input" value={op} aria-label="Vergleich" onChange={(e) => setOp(e.target.value as RowFilterOp)}>
+        <select className="eb-input" value={op} aria-label="Comparison" onChange={(e) => setOp(e.target.value as RowFilterOp)}>
           {ROW_FILTER_CHOICES.map((o) => (
             <option key={o.op} value={o.op}>
               {o.label}
             </option>
           ))}
         </select>
-        <input className="eb-input" inputMode="decimal" value={a} placeholder={op === "between" ? "von" : "Wert"} aria-label={op === "between" ? "Untergrenze" : "Wert"} onChange={(e) => setA(e.target.value)} onKeyDown={onEnter} />
-        {op === "between" && <input className="eb-input" inputMode="decimal" value={b} placeholder="bis" aria-label="Obergrenze" onChange={(e) => setB(e.target.value)} onKeyDown={onEnter} />}
+        <input className="eb-input" inputMode="decimal" value={a} placeholder={op === "between" ? "from" : "Value"} aria-label={op === "between" ? "Lower bound" : "Value"} onChange={(e) => setA(e.target.value)} onKeyDown={onEnter} />
+        {op === "between" && <input className="eb-input" inputMode="decimal" value={b} placeholder="to" aria-label="Upper bound" onChange={(e) => setB(e.target.value)} onKeyDown={onEnter} />}
         {unit && <span className="eb-muted">{unit}</span>}
       </div>
       <div className="eb-filterform-row">

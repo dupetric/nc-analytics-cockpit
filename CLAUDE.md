@@ -72,7 +72,8 @@ DB-gestützte Rate-Limits/Sessions (#4) und die OIDC-User-Spiegelung.
 - Language:
   - Identifiers, comments, log lines and API error codes: English.
   - UI text, API error messages shown to users, and LLM prompts: German. There is no
-    i18n. UI strings live directly in the components.
+    i18n. UI strings live directly in the components. Exception: the report editor
+    is English (see "Cube engine and report builder").
   - Numbers and dates are formatted with `de-DE` and time zone `Europe/Berlin`
     (`src/components/format.ts`).
 - Server-only code (anything importing `config`, `session`, `llm`, `tidi`) must never be
@@ -564,7 +565,10 @@ Read `docs/datenmodell.md` first. In short:
   shared result views `.cube-`.
 - After changes to the engine, cubes or the storage format run
   `npm run builder:check`, `npm run cube:check` and `npm run guard:check`.
-- The builder texts are German literals and not yet in `messages/*.json` (i18n open).
+- **The whole report editor is English** (decided 2026-11-30, like eazyBI): builder,
+  source editor, their dialogs, hints and error texts shown in the editor. This
+  overrides the general "UI text German" rule for the editor only; the other pages
+  stay German. The texts are literals and not yet in `messages/*.json` (i18n open).
 
 ## Navigation (since 2026-11-23)
 

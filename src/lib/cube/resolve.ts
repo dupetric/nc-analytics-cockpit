@@ -87,8 +87,9 @@ export async function runMdxForViewer(user: Viewer, cubeId: string, query: strin
 
 /**
  * Members of all dimensions of a cube for the viewer (filter pickers of the
- * builder), plus the hierarchies of the time dimensions (years → months →
- * weeks) for the dimension browser of the report editor.
+ * builder), plus the hierarchies of the time levels (Jahr: flat years,
+ * Monat: years → months, Zeit: years → months → weeks, Tag: years → months →
+ * weeks → days) for the dimension browser of the report editor.
  */
 export async function cubeMembersForViewer(user: Viewer, cubeId: string) {
   await ensureCubes();

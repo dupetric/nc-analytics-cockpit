@@ -11,7 +11,7 @@ import { runCubeQuery, type CubeRun } from "@/lib/cube/run";
  * `pageLine` is the page-filter selection of the query as text, built on the
  * server from the cube's labels (see `CubeAnswer` in `cube/resolve.ts`).
  */
-export type ServerCubeRun = CubeRun & { source?: "sample" | "csv"; sourceLabel?: string; asOf?: string; pageLine?: string };
+export type ServerCubeRun = CubeRun & { source?: "sample" | "csv" | "api"; sourceLabel?: string; asOf?: string; pageLine?: string };
 
 export type ReportData = {
   team: Team;

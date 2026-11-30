@@ -430,12 +430,21 @@
         "key": "Key",
         "name": "Name",
         "kind": "Typ",
-        "status": "Aktiv"
+        "status": "Aktiv",
+        "dataArea": "Cube"
       },
       "create": "Anlegen",
       "rename": "Umbenennen",
       "saved": "Datenquelle gespeichert.",
       "confirmDelete": "Datenquelle {name} wirklich löschen?",
+      "dataArea": "Cube",
+      "dataAreaNone": "kein Cube",
+      "linkedArea": "Verknüpfter Cube",
+      "openMapping": "Mapping öffnen",
+      "openArea": "Cube öffnen",
+      "refresh": "Aktualisieren",
+      "refreshing": "Wird aktualisiert…",
+      "refreshed": "Cube „{label}“ aktualisiert: {rows} Zeilen · Stand {asOf}.",
       "hint": "TiDi ist nur eine mögliche Quelle – hier lassen sich weitere ergänzen. Klick auf das Symbol öffnet die Einstellungen.",
       "types": {
         "tidi": "TiDi",
@@ -453,7 +462,10 @@
         "close": "Schließen",
         "step1": "1 · Verbindungseinstellungen",
         "step2": "2 · Zusätzliches JavaScript",
-        "step3": "3 · Data Mapping"
+        "step3": "3 · Data Mapping",
+        "createArea": "Cube anlegen",
+        "areaCreating": "Cube wird angelegt…",
+        "areaCreated": "Cube „{label}“ angelegt."
       },
       "conn": {
         "baseUrl": "URL / Server",
@@ -593,7 +605,19 @@
         "reviewPagination": "Pagination",
         "scheduleTitle": "Import-Zeitplan",
         "scheduleHint": "Wie oft sollen die Daten dieser Quelle importiert werden? (v1: Der Zeitplan wird gespeichert, ein automatischer Import ist noch nicht implementiert.)",
-        "reviewSchedule": "Import"
+        "reviewSchedule": "Import",
+        "reviewDataArea": "Cube",
+        "apiChoiceTitle": "Wie sollen die Daten dieser API verwendet werden?",
+        "apiChoiceA": "Neuen Cube anlegen",
+        "apiChoiceAHint": "Es wird ein neuer Cube aus den Daten dieser Quelle angelegt. Die eigentliche Spaltenzuordnung (Rollen, Kennzahlen) erledigst du danach im Cube – eazyBI-ähnlich.",
+        "apiChoiceB": "Vorhandenen Cube beliefern",
+        "apiChoiceBHint": "Die Fakten dieser Quelle werden einem der mitgelieferten Cubes zugeordnet (Ziel-Cube und Feld-Zeilen wie bisher).",
+        "apiAreaName": "Name des Cubes",
+        "apiAreaNameHint": "1–80 Zeichen. Die eigentliche Spaltenzuordnung erfolgt danach im Cube.",
+        "creatingArea": "Quelle + Cube wird angelegt…",
+        "apiSavedRetryHint": "Die Quelle wurde gespeichert, der Cube konnte aber nicht angelegt werden. Du kannst es hier erneut versuchen oder später über den Quelleneintrag (Einstellungen, Option „Neuen Cube anlegen“).",
+        "retryArea": "Erneut versuchen",
+        "toSources": "Zur Quellenliste"
       },
       "created": "Datenquelle „{name}“ angelegt.",
       "schedule": {

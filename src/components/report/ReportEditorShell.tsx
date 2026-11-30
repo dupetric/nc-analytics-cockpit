@@ -1,9 +1,11 @@
 "use client";
 
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { ReportBuilder } from "@/components/report/builder/ReportBuilder";
 import { ReportEditor } from "@/components/report/ReportEditor";
+import { ReportChat } from "@/components/report/ReportChat";
 import type { EditorReportDef as Def, ReportStatus } from "@/lib/report/editor/store";
+import { analysisToMdx } from "@/lib/report/editor/builder/spec";
 import type { CubeDef } from "@/lib/cube/schema";
 import type { Team } from "@/lib/teams";
 
@@ -14,6 +16,9 @@ export type EditorMeta = {
   team: Team;
   status: ReportStatus;
 };
+
+/** The last persisted state; `dirty` compares the fields below against it. */
+type Saved = { title: string; description: string; team: Team; mdx: string; status: ReportStatus };
 
 type EditorTab = "builder" | "source";
 
@@ -27,18 +32,26 @@ type EditorTab = "builder" | "source";
  * Title, description, team, status and the MDX body live here and are passed to
  * both views, so they can never disagree. Both stay mounted; the hidden one is
  * `display: none`, so switching loses nothing.
+ *
+ * The shell also owns the single save mechanism: one `saved` baseline, one
+ * autosave timer (drafts only) and one header with the title/description inputs
+ * and the publish/withdraw/delete actions above the tabs. The builder and the
+ * source editor only edit `meta`/`mdx` and never save themselves.
  */
 export function ReportEditorShell({
   def,
   editableTeams,
   mode,
   cubes,
+  initialCube,
 }: {
   def: Def;
   editableTeams: Team[];
   mode: "restored" | "fresh" | "hand";
-  /** All data areas (built-in and from "Datenmodell"), loaded on the server. */
+  /** All cubes (built-in and from "Datenmodell"), loaded on the server. */
   cubes: CubeDef[];
+  /** A fresh report opened from a cube's "New report" starts with this cube selected. */
+  initialCube?: string;
 }) {
   const [meta, setMeta] = useState<EditorMeta>({
     title: def.title,
@@ -46,36 +59,147 @@ export function ReportEditorShell({
     team: def.team,
     status: def.status,
   });
-  const [mdx, setMdx] = useState<string>(def.mdx);
-  const [live, setLive] = useState(true);
+  // Builder and source show the SAME body. A fresh report is empty in both; an
+  // old draft that still holds the former starter text is emptied here too
+  // (autosave then stores the empty body), so source never shows text the
+  // builder hides. The saved baseline keeps `def.mdx` in that case, so the
+  // emptied old draft is saved once.
+  const [mdx, setMdx] = useState<string>(mode === "fresh" ? "" : def.mdx);
   const [previewKey, setPreviewKey] = useState(0);
   // Hand-written reports open in the source view
   const [tab, setTab] = useState<EditorTab>(mode === "hand" ? "source" : "builder");
 
-  const isDraft = meta.status === "draft";
   const onMetaChange = useCallback((patch: Partial<EditorMeta>) => setMeta((m) => ({ ...m, ...patch })), []);
   const onMdxChange = useCallback((next: string) => setMdx(next), []);
   const refresh = useCallback(() => setPreviewKey((k) => k + 1), []);
 
+  // ── The single save mechanism ─────────────────────────────────────────────
+  const [saved, setSaved] = useState<Saved>({
+    title: def.title,
+    description: def.description ?? "",
+    team: def.team,
+    mdx: def.mdx,
+    status: def.status,
+  });
+  const [saving, setSaving] = useState(false);
+  const [saveError, setSaveError] = useState<string | null>(null);
+
+  const dirty = meta.title !== saved.title || meta.description !== saved.description || meta.team !== saved.team || mdx !== saved.mdx;
+  const isDraft = meta.status === "draft";
+
+  async function save(status?: ReportStatus): Promise<boolean> {
+    if (!meta.title.trim()) {
+      setSaveError("The report needs a title.");
+      return false;
+    }
+    setSaving(true);
+    setSaveError(null);
+    const body = { title: meta.title, description: meta.description, team: meta.team, mdx };
+    try {
+      const res = await fetch(`/api/reports/${def.slug}`, {
+        method: "PUT",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ ...body, status }),
+      });
+      const data = (await res.json().catch(() => null)) as { report?: { status?: ReportStatus }; error?: string } | null;
+      if (!res.ok) {
+        setSaveError(data?.error ?? "Saving failed.");
+        return false;
+      }
+      const nextStatus = data?.report?.status ?? meta.status;
+      setSaved({ ...body, status: nextStatus });
+      onMetaChange({ status: nextStatus });
+      refresh();
+      return true;
+    } catch {
+      setSaveError("Network error while saving.");
+      return false;
+    } finally {
+      setSaving(false);
+    }
+  }
+  const saveRef = useRef(save);
+  saveRef.current = save;
+
+  // Drafts save themselves; a published report only changes when you say so
+  useEffect(() => {
+    if (!isDraft || !dirty || !meta.title.trim()) return;
+    const timer = window.setTimeout(() => void saveRef.current(), 1200);
+    return () => window.clearTimeout(timer);
+  }, [isDraft, dirty, meta.title, meta.description, meta.team, mdx]);
+
+  async function remove() {
+    if (!window.confirm(`Delete report “${meta.title}” permanently?`)) return;
+    const res = await fetch(`/api/reports/${def.slug}`, { method: "DELETE" });
+    if (res.ok) window.location.href = "/reports";
+    else setSaveError("Deleting failed.");
+  }
+
   return (
     <div className="report-shell">
+      {/* The one report header: title/description and the status/actions, above the tabs */}
+      <div className="rb-bar">
+        <div className="rb-titles">
+          <input
+            className="rb-title"
+            value={meta.title}
+            maxLength={160}
+            aria-label="Report title"
+            placeholder="Report title"
+            onChange={(e) => onMetaChange({ title: e.target.value })}
+          />
+          <input
+            className="rb-desc"
+            value={meta.description}
+            maxLength={400}
+            aria-label="Description"
+            placeholder="Add description (optional)"
+            onChange={(e) => onMetaChange({ description: e.target.value })}
+          />
+        </div>
+        <div className="rb-actions">
+          <span className={`rb-state${saveError ? " err" : ""}`} role="status">
+            {saveError ?? (saving ? "Saving…" : dirty ? (isDraft ? "Unsaved changes" : "Changes not published yet") : "Saved")}
+          </span>
+          {!isDraft && <span className="badge published">Published</span>}
+          {!isDraft && dirty && (
+            <button type="button" className="btn small" disabled={saving} onClick={() => void save()}>
+              Publish changes
+            </button>
+          )}
+          {!isDraft && (
+            <a className="btn small ghost" href={`/reports/${def.slug}`}>
+              View
+            </a>
+          )}
+          <button
+            type="button"
+            className={`btn small${isDraft ? "" : " ghost"}`}
+            disabled={saving || (isDraft && !mdx.trim())}
+            title={isDraft && !mdx.trim() ? "Build a report first" : undefined}
+            onClick={() => void save(isDraft ? "published" : "draft")}
+          >
+            {isDraft ? "Publish" : "Withdraw"}
+          </button>
+          <button type="button" className="btn small ghost danger" disabled={saving} onClick={() => void remove()}>
+            Delete
+          </button>
+        </div>
+      </div>
+
       <div className="report-shell-head">
-        <div className="report-tabs" role="tablist" aria-label="Editoransicht">
+        <div className="report-tabs" role="tablist" aria-label="Editor view">
           <button type="button" role="tab" aria-selected={tab === "builder"} className={tab === "builder" ? "active" : undefined} onClick={() => setTab("builder")}>
-            Baukasten
+            Builder
           </button>
           <button type="button" role="tab" aria-selected={tab === "source"} className={tab === "source" ? "active" : undefined} onClick={() => setTab("source")}>
-            Quelltext
+            Source
           </button>
         </div>
         {tab === "source" && (
           <div className="report-shell-toolbar">
-            <label className="live-toggle">
-              <input type="checkbox" checked={live} disabled={!isDraft} onChange={(e) => setLive(e.target.checked)} />
-              Automatisch speichern{!isDraft ? " (nur Entwürfe)" : ""}
-            </label>
             <button className="btn small" type="button" onClick={refresh}>
-              Vorschau aktualisieren
+              Refresh preview
             </button>
           </div>
         )}
@@ -89,8 +213,8 @@ export function ReportEditorShell({
           onMetaChange={onMetaChange}
           mdx={mdx}
           onMdxChange={onMdxChange}
-          onSaved={refresh}
           onOpenSource={() => setTab("source")}
+          initialCube={initialCube}
         />
       </div>
 
@@ -102,16 +226,23 @@ export function ReportEditorShell({
           onMetaChange={onMetaChange}
           mdx={mdx}
           onMdxChange={onMdxChange}
-          live={live}
-          previewKey={previewKey}
-          onSaved={refresh}
-          onRefresh={refresh}
         />
         <div className="editor-preview report-shell-preview">
-          <div className="editor-pane-label">Vorschau (letzter gespeicherter Stand)</div>
-          <iframe key={previewKey} src={`/preview/${def.slug}?v=${previewKey}`} title="Vorschau des Reports" className="editor-preview-frame" />
+          <div className="editor-pane-label">Preview (last saved state)</div>
+          <iframe key={previewKey} src={`/preview/${def.slug}?v=${previewKey}`} title="Preview of the report" className="editor-preview-frame" />
         </div>
       </div>
+
+      {editableTeams.includes(def.team) && (
+        <ReportChat
+          mode="edit"
+          slug={def.slug}
+          onApply={(a, patch) => {
+            onMdxChange(analysisToMdx(a));
+            if (patch) onMetaChange(patch);
+          }}
+        />
+      )}
     </div>
   );
 }

@@ -30,7 +30,7 @@ export async function GET(_req: NextRequest, ctx: { params: Promise<{ slug: stri
     slug,
     title,
     description: draft?.description ?? view?.meta.description ?? "",
-    ...(analysis ? { cube: analysis.cube, chart: analysis.chart, showTable: analysis.showTable, query: analysis.query } : {}),
+    ...(analysis ? { cube: analysis.cube, chart: analysis.chart, query: analysis.query } : {}),
     mdx,
     exportedAt: new Date().toISOString(),
   };

@@ -1,0 +1,111 @@
+/* ReportChat – the floating chat bubble of the Reports area (overview + editor).
+   Self-contained: imported by ReportChat.tsx, design tokens from globals.css only.
+   Keyboard focus of buttons/links stays the app's global :focus-visible treatment –
+   no colored click-focus styles here. */
+
+/* The bubble, bottom right */
+.rc-bubble {
+  position: fixed; right: 22px; bottom: 22px; z-index: 40;
+  width: 48px; height: 48px; padding: 0; border: 0; border-radius: 50%;
+  display: grid; place-items: center;
+  background: var(--link); color: var(--on-link); cursor: pointer;
+  box-shadow: var(--shadow);
+  transition: transform var(--fast) var(--ease), filter var(--fast) var(--ease);
+}
+.rc-bubble:hover { transform: translateY(-2px); filter: brightness(1.08); }
+.rc-bubble:active { transform: scale(0.94); }
+.rc-bubble svg {
+  width: 22px; height: 22px; display: block;
+  fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round;
+}
+
+/* The panel above the bubble */
+.rc-panel {
+  position: fixed; right: 22px; bottom: 82px; z-index: 40;
+  width: 380px; max-width: calc(100vw - 44px);
+  max-height: min(560px, calc(100dvh - 114px));
+  display: flex; flex-direction: column;
+  background: var(--panel);
+  border: 1px solid var(--border-strong);
+  border-radius: 14px;
+  box-shadow: var(--shadow);
+  animation: rc-rise 0.4s var(--ease) both;
+}
+@keyframes rc-rise { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+
+/* Header: German title + close */
+.rc-head {
+  display: flex; align-items: center; justify-content: space-between; gap: 10px;
+  padding: 10px 12px 10px 16px;
+  border-bottom: 1px solid var(--line);
+}
+.rc-head b { font-size: 14.5px; color: var(--heading); }
+.rc-close {
+  display: grid; place-items: center;
+  width: 28px; height: 28px; border: 0; border-radius: 8px;
+  background: none; color: var(--ink-2); font-size: 15px; cursor: pointer;
+  transition: background var(--fast) var(--ease), color var(--fast) var(--ease);
+}
+.rc-close:hover { background: var(--surface-2); color: var(--ink); }
+
+/* Messages */
+.rc-log {
+  flex: 1; min-height: 0; overflow-y: auto;
+  display: flex; flex-direction: column; gap: 10px;
+  padding: 14px 16px;
+}
+.rc-empty { margin: 0; color: var(--ink-3); font-size: 13px; }
+.rc-msg { display: flex; flex-direction: column; gap: 6px; max-width: 85%; }
+.rc-msg.user { align-self: flex-end; align-items: flex-end; }
+.rc-msg.assistant { align-self: flex-start; align-items: flex-start; }
+.rc-msg-text {
+  padding: 8px 12px; border-radius: 12px;
+  font-size: 13.5px; line-height: 1.45;
+  white-space: pre-wrap; overflow-wrap: break-word;
+}
+.rc-msg.user .rc-msg-text {
+  background: var(--link); color: var(--on-link);
+  border-bottom-right-radius: 4px;
+}
+.rc-msg.assistant .rc-msg-text {
+  background: var(--surface-2); border: 1px solid var(--line); color: var(--ink);
+  border-bottom-left-radius: 4px;
+}
+/* Busy: the LLM call takes a while – the app's three-dot indicator (.thinking, globals.css) */
+.rc-msg-busy {
+  display: inline-flex; align-items: center; gap: 8px;
+  padding: 9px 12px; border-radius: 12px; border-bottom-left-radius: 4px;
+  background: var(--surface-2); border: 1px solid var(--line);
+  color: var(--ink-2); font-size: 13px;
+}
+/* create mode: "Im Editor öffnen" under the answer that generated the report */
+.rc-link { font-size: 12.5px; font-weight: 600; color: var(--link); text-decoration: none; }
+.rc-link:hover { text-decoration: underline; }
+
+/* Error: the endpoint's German error, shown verbatim (4xx/5xx/network) */
+.rc-err {
+  margin: 0; padding: 9px 16px;
+  font-size: 12.5px; color: var(--bad);
+  background: var(--bad-soft);
+  border-top: 1px solid var(--line);
+}
+
+/* Input row: textarea + send (the app's .btn small from globals.css) */
+.rc-input {
+  display: flex; align-items: flex-end; gap: 8px;
+  padding: 10px 12px 12px 16px;
+  border-top: 1px solid var(--line);
+}
+.rc-textarea {
+  flex: 1; min-width: 0; resize: none;
+  border: 1px solid var(--border-strong);
+  background: var(--surface-2); color: var(--ink);
+  font: inherit; font-size: 13.5px; line-height: 1.4;
+  border-radius: 8px; padding: 7px 9px;
+  outline: none;
+  transition: border-color var(--fast) var(--ease);
+}
+/* the app's input treatment: no colored outline, a neutral border shift only */
+.rc-textarea:focus { border-color: var(--border-hover); }
+.rc-textarea::placeholder { color: var(--ink-3); }
+.rc-send { flex: none; }
