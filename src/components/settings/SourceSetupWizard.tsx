@@ -271,7 +271,7 @@ export function SourceSetupWizard({
                   </select>
                 </td>
                 <td className="row-actions">
-                  <button type="button" className="btn small ghost danger" onClick={() => setState((s) => ({ ...s, config: { ...s.config, mapping: (s.config.mapping ?? []).filter((_, j) => j !== i) } }))}>
+                  <button type="button" className="btn small danger" onClick={() => setState((s) => ({ ...s, config: { ...s.config, mapping: (s.config.mapping ?? []).filter((_, j) => j !== i) } }))}>
                     {tc("remove")}
                   </button>
                 </td>
@@ -282,7 +282,7 @@ export function SourceSetupWizard({
       </div>
       {(state.config.mapping ?? []).length === 0 && <p className="empty-text">{t("mapping.empty")}</p>}
       <div style={{ marginTop: 8 }}>
-        <button type="button" className="btn small ghost" onClick={() => setState((s) => ({ ...s, config: { ...s.config, mapping: [...(s.config.mapping ?? []), emptyMappingRow()] } }))}>
+        <button type="button" className="btn small" onClick={() => setState((s) => ({ ...s, config: { ...s.config, mapping: [...(s.config.mapping ?? []), emptyMappingRow()] } }))}>
           {t("mapping.add")}
         </button>
       </div>
@@ -361,7 +361,7 @@ export function SourceSetupWizard({
                   <div className="key-suggest">
                     <span className="hint-text">{wiz("keySuggest")}</span>
                     <code>{k}</code>
-                    <button type="button" className="btn small ghost" onClick={() => set("key", k)}>
+                    <button type="button" className="btn small" onClick={() => set("key", k)}>
                       {wiz("keyAdopt")}
                     </button>
                   </div>

@@ -22,7 +22,6 @@ Stand 2026-11-30. Branch `ui-netcup-branding`. Gilt zusätzlich zu den Design-Re
 |---|---|---|
 | Seite `--bg` | `#0A142D` Nachtblau | `#F3F6F9` |
 | Fläche `--panel` | `#141E41` | `#FFFFFF` |
-| Erhabene Fläche `--raised` | `#1E2855` | `#F7F9FB` |
 | Marke/Logo `--nc` | `#056473` Petrol | `#056473` |
 | Aktion `--link` | `#00C8BE` Türkis | `#00807A` |
 | Überschrift `--title` | `#32AAA0` Seegrün | `#056473` |
@@ -43,7 +42,6 @@ Stand 2026-11-30. Branch `ui-netcup-branding`. Gilt zusätzlich zu den Design-Re
 | `.btn.primary` | gefüllt `--link`, Text `--on-link` | **eine** Hauptaktion pro Ansicht (Anlegen, Speichern) |
 | `.btn.danger` | neutral, Text/Border `--bad` | Löschen-Auslöser |
 | `.btn.primary.danger` | gefüllt `--bad` | Bestätigung im Dialog („Ja, löschen“) |
-| `.btn.ghost` | wie `.btn` (Altname, bleibt kompatibel) | – |
 | `.btn.quiet` | ohne Rahmen | Tertiär, z. B. „Abbrechen“ in Dialogen |
 | `.btn.small` | kompakter | Tabellenzeilen, Toolbars |
 

@@ -35,12 +35,12 @@ function KvRows({
         <div className="kv-row" key={i}>
           <input className="field-input mono" placeholder={namePh} value={r.name} onChange={(e) => update(i, { name: e.target.value })} />
           <input className="field-input mono" placeholder={valuePh} value={r.value} onChange={(e) => update(i, { value: e.target.value })} />
-          <button type="button" className="btn small ghost danger" onClick={() => onChange(rows.filter((_, j) => j !== i))}>
+          <button type="button" className="btn small danger" onClick={() => onChange(rows.filter((_, j) => j !== i))}>
             {removeLabel}
           </button>
         </div>
       ))}
-      <button type="button" className="btn small ghost" onClick={() => onChange([...rows, { name: "", value: "" }])}>
+      <button type="button" className="btn small" onClick={() => onChange([...rows, { name: "", value: "" }])}>
         {addLabel}
       </button>
     </div>

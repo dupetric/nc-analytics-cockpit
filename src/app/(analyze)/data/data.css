@@ -2,24 +2,6 @@
  * `/data`: overview of cubes and sources; `/data/[id]`: column mapping.
  * Prefixed `.dm-`. Role colors match the report builder: dimension teal,
  * measure lime, date amber. */
-
-.dm-flow { display: flex; align-items: stretch; gap: 10px; flex-wrap: wrap; margin-bottom: 8px; }
-.dm-flow > div { flex: 1 1 170px; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; display: flex; flex-direction: column; gap: 2px; }
-.dm-flow b { font-size: 13px; color: var(--link); }
-.dm-flow span { font-size: 12.5px; color: var(--ink-2); line-height: 1.4; }
-.dm-flow > i { align-self: center; color: var(--ink-3); font-style: normal; }
-
-.dm-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(340px, 1fr)); gap: 14px; }
-.dm-card { display: flex; flex-direction: column; text-decoration: none; color: inherit; transition: border-color var(--fast) var(--ease), transform var(--fast) var(--ease); }
-.dm-card:hover { border-color: var(--link); transform: translateY(-2px); }
-.dm-card-head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
-.dm-card-head h3 { margin: 0; flex: 1; }
-.dm-card-head .badge { margin: 0; }
-.dm-facts { margin: 0; display: grid; gap: 8px; }
-.dm-facts div { display: grid; grid-template-columns: 124px minmax(0, 1fr); gap: 8px; font-size: 13px; }
-.dm-facts dt { color: var(--ink-3); }
-.dm-facts dd { margin: 0; color: var(--ink-2); }
-.dm-more { margin-top: auto; padding-top: 12px; color: var(--link); font-size: 13px; font-weight: 600; }
 .dm-muted { color: var(--ink-3); font-size: 12.5px; }
 .dm-muted code, .dm-map code, .card .sub code { font-size: 12.5px; background: var(--surface-2); border: 1px solid var(--line); border-radius: 5px; padding: 0 4px; color: var(--ink-2); }
 
@@ -82,13 +64,8 @@
 .sd-actions .btn { margin-left: 6px; }
 .sd-link { color: var(--link); text-decoration: none; font-weight: 600; }
 .sd-link:hover { text-decoration: underline; }
-.dm-banner + .settings-section, .sd-intro + .dm-banner { margin-top: 0; }
+.dm-banner + .settings-section { margin-top: 0; }
 .dm-banner { margin-bottom: 14px; }
-
-/* long names and descriptions stay inside their card */
-.dm-card { min-width: 0; }
-.dm-card h3, .dm-card .sub { overflow-wrap: anywhere; min-width: 0; }
-.dm-card .sub { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
 
 /* API sources in the data model: CSV/API badge in the files list, endpoint
    URL, and the "Neu laden" bar of the mapping editor. */

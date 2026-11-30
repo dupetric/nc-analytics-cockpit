@@ -358,7 +358,7 @@ export function ReportBuilder({
             </button>
             <button
               type="button"
-              className="btn small ghost"
+              className="btn small"
               onClick={() => {
                 if (window.confirm("Replace the current content with a new report?")) {
                   hist.reset(EMPTY);
@@ -757,7 +757,7 @@ export function ReportBuilder({
                     </button>
                     <button
                       type="button"
-                      className="btn small ghost eb-csv"
+                      className="btn small eb-csv"
                       title="Download the result as CSV (for Excel)"
                       disabled={!result}
                       onClick={() => result && downloadCsv(meta.title, result.result)}

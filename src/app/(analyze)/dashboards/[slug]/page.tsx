@@ -1,5 +1,4 @@
 import { notFound, redirect } from "next/navigation";
-import { PageHead } from "@/components/PageHead";
 import { DashboardBoard, type AvailableReport, type BoardTile } from "@/components/dashboard/DashboardBoard";
 import { getUser } from "@/lib/auth";
 import { ensureCubes } from "@/lib/cube/definition-store";
@@ -43,13 +42,7 @@ export default async function DashboardPage({ params }: { params: Promise<{ slug
     : [];
 
   return (
-    <>
-      <PageHead
-        back={{ href: "/dashboards", label: "Alle Dashboards" }}
-        title={dashboard.title}
-        lede={dashboard.description || undefined}
-      />
-      <DashboardBoard slug={dashboard.slug} title={dashboard.title} description={dashboard.description} tiles={tiles} available={available} canEdit={canEdit} />
-    </>
+    // the board renders the page head itself: its actions depend on the edit mode
+    <DashboardBoard slug={dashboard.slug} title={dashboard.title} description={dashboard.description} tiles={tiles} available={available} canEdit={canEdit} />
   );
 }

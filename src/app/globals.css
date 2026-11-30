@@ -27,8 +27,6 @@
   --heading: #ffffff;
   /* page titles: netcup colors its headlines sea green */
   --title: #32aaa0;
-  /* a surface one step above --panel (selected rows, popovers) */
-  --raised: #1e2855;
   --subhead: rgba(255, 255, 255, 0.8);
   /* radii: controls like netcup buttons, cards, pills */
   --r-ctl: 8px;
@@ -75,7 +73,6 @@
   --lift-shadow: 0 20px 42px rgba(10, 20, 45, 0.16), 0 0 0 1px rgba(0, 128, 122, 0.16);
   --heading: #0a142d;
   --title: #056473;
-  --raised: #f7f9fb;
   --subhead: #45536b;
   --on-link: #ffffff;
   --border-strong: rgba(10, 20, 45, 0.14);
@@ -132,8 +129,6 @@ nav.side {
 /* Gruppen ohne Label: die Trennung übernimmt die feine vertikale Linie. */
 .side .nav-group { display: flex; flex-direction: row; flex-wrap: wrap; align-items: center; gap: 4px; padding-left: 18px; border-left: 1px solid var(--line); position: relative; z-index: 1; }
 .side .nav-item { text-decoration: none; width: auto; padding: 7px 12px; font-size: 13.5px; }
-/* Extra page entry below the section anchors (e.g. the Reports page). */
-.side .nav-item.navto { margin-top: 10px; }
 /* The highlight of the selected entry is one bubble (.nav-glow) that glides to
    the next entry instead of appearing there (same recipe as .pill). Until the
    bubble is in place (before hydration / without JS) the static .active
@@ -249,7 +244,7 @@ button.chip:active { transform: scale(0.97); }
 /* Zones */
 .zone { margin-top: 26px; }
 .zone-h { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; margin-bottom: 10px; flex-wrap: wrap; }
-.zone-h h2 { font-size: 13px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--ink-2); margin: 0; }
+.zone-h h2 { font-size: 17px; font-weight: 700; color: var(--heading); margin: 0; }
 .zone-h span { font-size: 12.5px; color: var(--ink-3); }
 
 /* KPIs */
@@ -377,7 +372,6 @@ td.name button:hover { color: var(--link); }
  * .btn.danger    outlined in --bad – triggers a delete
  * .btn.primary.danger  filled --bad – the confirmation in a dialog
  * .btn.quiet     no frame – tertiary ("Abbrechen")
- * .btn.ghost     legacy name, same as .btn
  * .btn.small     compact (table rows, toolbars)
  */
 .btn {
@@ -398,7 +392,13 @@ td.name button:hover { color: var(--link); }
 .btn.quiet { border-color: transparent; color: var(--ink-2); }
 .btn.quiet:hover { background: var(--hover); color: var(--ink); }
 .btn.small { padding: 5px 11px; font-size: 12.5px; }
-.btn:disabled, .btn[aria-disabled="true"] { opacity: 0.5; cursor: not-allowed; pointer-events: none; }
+/* disabled buttons keep pointer events so their title (the reason) still shows */
+.btn:disabled { opacity: 0.5; cursor: not-allowed; }
+.btn:disabled:hover { background: transparent; border-color: var(--border-strong); color: var(--ink); }
+.btn.primary:disabled:hover { background: var(--link); border-color: var(--link); color: var(--on-link); }
+.btn.danger:disabled:hover { background: transparent; border-color: color-mix(in srgb, var(--bad) 45%, transparent); color: var(--bad); }
+.btn.quiet:disabled:hover { border-color: transparent; color: var(--ink-2); }
+.btn[aria-disabled="true"] { opacity: 0.5; cursor: not-allowed; pointer-events: none; }
 .btn svg { width: 16px; height: 16px; flex: none; }
 .btn.small svg { width: 14px; height: 14px; }
 
@@ -447,10 +447,11 @@ td.name button:hover { color: var(--link); }
 .login-form { width: 100%; max-width: 360px; display: flex; flex-direction: column; gap: 16px; }
 .login-form h1 { font-size: 1.75rem; font-weight: 700; text-align: center; margin: 0 0 8px; color: var(--heading); }
 .login-form label { display: flex; flex-direction: column; gap: 4px; font-size: 0.875rem; font-weight: 500; color: var(--ink-2); }
-.login-form input { padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface-2); color: var(--ink); font-size: 1rem; outline: none; transition: border-color var(--fast) var(--ease); }
+.login-form input { padding: 10px 12px; border: 1px solid var(--border-strong); border-radius: var(--r-ctl); background: var(--surface-2); color: var(--ink); font-size: 1rem; outline: none; transition: border-color var(--fast) var(--ease), box-shadow var(--fast) var(--ease); }
+.login-form input:focus { border-color: var(--link); box-shadow: var(--ring); }
 .login-form .primary { margin-top: 8px; padding: 12px 24px; background: var(--link); color: var(--on-link); border: none; border-radius: 10px; font-size: 1rem; font-weight: 600; cursor: pointer; transition: opacity var(--fast) var(--ease); }
 .login-form .primary:hover { opacity: 0.9; }
-.login-form .error { color: var(--accent); font-size: 0.875rem; text-align: center; margin: 0; }
+.login-form .error { color: var(--bad); font-size: 0.875rem; text-align: center; margin: 0; }
 
 /* ── Einstellungen / Admin (Issue #7) – Layout angelehnt an Shiryo ───────── */
 .settings-shell { padding: 26px 32px 48px; width: 100%; }
@@ -464,11 +465,8 @@ td.name button:hover { color: var(--link); }
 .back-link svg { width: 16px; height: 16px; flex: none; }
 .back-link:hover { color: var(--accent); }
 .settings-title-row { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
-.settings-title { margin: 0; font-size: 22px; font-weight: 700; color: var(--heading); }
+.settings-title { margin: 0; font-size: 24px; font-weight: 700; color: var(--title); }
 .settings-page { display: flex; align-items: flex-start; gap: 20px; }
-.settings-block { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
-.settings-block-title { margin: 0; font-size: 16px; font-weight: 700; color: var(--heading); }
-.settings-chooser { max-width: 520px; }
 .settings-nav {
   flex: 0 0 240px; position: sticky; top: 20px;
   background: var(--panel); border: 1px solid var(--line); border-radius: 14px;
@@ -476,8 +474,7 @@ td.name button:hover { color: var(--link); }
 }
 .nav-group { display: flex; flex-direction: column; gap: 3px; }
 .nav-group-label {
-  font-size: 11.5px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.05em;
-  color: var(--ink-3); padding: 0 8px 5px;
+  font-size: 12.5px; font-weight: 600; color: var(--ink-3); padding: 0 8px 5px;
 }
 .nav-item {
   appearance: none; display: flex; align-items: center; justify-content: space-between;
@@ -504,12 +501,11 @@ td.name button:hover { color: var(--link); }
   padding: 16px 20px; box-shadow: var(--shadow); min-width: 0;
 }
 .card-title { font-weight: 600; font-size: 14px; color: var(--heading); }
-.card-title-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .field-row { display: flex; flex-direction: column; gap: 5px; }
 .field-label { font-size: 12.5px; font-weight: 600; color: var(--ink-2); }
 .field-input {
   width: 100%; max-width: 30rem; padding: 8px 11px;
-  border: 1px solid var(--line); border-radius: 10px; background: var(--surface-2);
+  border: 1px solid var(--border-strong); border-radius: var(--r-ctl); background: var(--surface-2);
   color: var(--ink); font: inherit; font-size: 13.5px;
 }
 /* Switch für Booleans in Settings (Design-Guidelines: nie einfache Checkbox) */
@@ -532,7 +528,6 @@ td.name button:hover { color: var(--link); }
 .empty-text { color: var(--ink-3); font-size: 13px; margin: 0; }
 .error-text { color: var(--bad); font-size: 13px; margin: 0; font-weight: 600; }
 .success-text { color: var(--good); font-size: 13px; margin: 0; font-weight: 600; }
-.team-tree .tree-child { margin: 2px 0 2px 22px; padding-left: 10px; border-left: 1px solid var(--line); }
 .teams-add { display: flex; flex-wrap: wrap; gap: 8px; align-items: flex-end; }
 .teams-add .field-row { flex: 1 1 140px; }
 
@@ -577,9 +572,6 @@ td.name button:hover { color: var(--link); }
   transition: border-color var(--fast) var(--ease), color var(--fast) var(--ease);
 }
 .source-icon-btn:hover { border-color: var(--link); color: var(--link); }
-.source-type-picker { display: flex; flex-wrap: wrap; gap: 8px; }
-.source-type { display: inline-flex; align-items: center; gap: 6px; }
-.source-type .source-icon { width: 16px; height: 16px; }
 
 .modal-backdrop {
   position: fixed; inset: 0; z-index: 50; background: rgba(3, 6, 20, 0.55);
@@ -751,7 +743,7 @@ td.name button:hover { color: var(--link); }
   padding: 16px 18px; box-shadow: var(--shadow);
 }
 .stat-value { font-size: 26px; font-weight: 700; color: var(--heading); }
-.stat-label { font-size: 11.5px; color: var(--ink-3); text-transform: uppercase; letter-spacing: 0.04em; }
+.stat-label { font-size: 12.5px; color: var(--ink-3); }
 .panel-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 14px; }
 .meter-row { display: flex; align-items: center; gap: 10px; font-size: 13px; }
 .meter { flex: 1; min-width: 0; height: 8px; border-radius: 999px; background: var(--surface-2); border: 1px solid var(--line); overflow: hidden; }

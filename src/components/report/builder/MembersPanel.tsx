@@ -79,7 +79,7 @@ export function MembersPanel({
             </button>
           ))}
           {!inPages && (
-            <button type="button" className="btn small ghost" title="Also show as a page filter above the result" onClick={onAddPage}>
+            <button type="button" className="btn small" title="Also show as a page filter above the result" onClick={onAddPage}>
               Page filters
             </button>
           )}

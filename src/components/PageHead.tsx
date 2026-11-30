@@ -10,15 +10,18 @@ export function PageHead({
   lede,
   back,
   actions,
+  className,
 }: {
   title: React.ReactNode;
-  /** One sentence in plain words: what the reader does on this page. */
+  /** One sentence in plain words: what the reader does on this page. May be rendered Markdown. */
   lede?: React.ReactNode;
   back?: { href: string; label: string };
   actions?: React.ReactNode;
+  /** Extra classes on the header, e.g. `print-hide`. */
+  className?: string;
 }) {
   return (
-    <header className="page-head">
+    <header className={className ? `page-head ${className}` : "page-head"}>
       <div className="page-head-text">
         {back && (
           <Link className="back-link" href={back.href}>
@@ -29,7 +32,8 @@ export function PageHead({
           </Link>
         )}
         <h1>{title}</h1>
-        {lede && <p className="page-lede">{lede}</p>}
+        {/* a div, not a p: the lede may be rendered Markdown with block elements */}
+        {lede && <div className="page-lede">{lede}</div>}
       </div>
       {actions && <div className="page-actions">{actions}</div>}
     </header>

@@ -4,6 +4,7 @@
  * grid cells are drawn behind the tiles. Below 760px the tiles are stacked. */
 
 .db { display: flex; flex-direction: column; gap: 14px; }
+.db > .page-head { margin-bottom: 8px; }
 .db-bar { display: flex; flex-direction: column; gap: 4px; }
 .db-bar .rb-title, .db-bar .rb-desc { margin-left: 0; border-color: var(--line); background: var(--panel); padding: 6px 10px; }
 .db-add { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-top: 6px; }
@@ -49,7 +50,6 @@
 }
 
 /* long titles and descriptions wrap inside the page head and the tiles */
-.reports-head h1, .reports-head h1 small { overflow-wrap: anywhere; min-width: 0; }
 .db-tile .sub { overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 
 /* --- Dashboard list (`/dashboards`): cards with a miniature of the tile layout --- */

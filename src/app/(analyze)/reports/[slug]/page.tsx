@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { compileMDX } from "next-mdx-remote/rsc";
+import { PageHead } from "@/components/PageHead";
 import { PrintButton } from "@/components/report/PrintButton";
 import { getUser } from "@/lib/auth";
 import { loadBrand } from "@/lib/brand";
@@ -55,25 +56,25 @@ export default async function ReportPage({ params }: { params: Promise<{ slug: s
 
   return (
     <>
-      <header className="top reports-head print-hide">
-        <div className="reports-head-text">
-          <h1>{report.meta.title}</h1>
-          {/* eazyBI style: the description is Markdown, rendered safe */}
-          {report.meta.description && <div className="report-desc">{renderMarkdown(report.meta.description)}</div>}
-        </div>
-        <div className="filters">
-          {report.meta.editable && (
-            <Link className="btn small" href={`/reports/editor/${report.meta.slug}`}>
-              ✎ Bearbeiten
-            </Link>
-          )}
-          <PrintButton />
-        </div>
-      </header>
+      <PageHead
+        className="print-hide"
+        back={{ href: "/reports", label: "Alle Reports" }}
+        title={report.meta.title}
+        // eazyBI style: the description is Markdown, rendered safe
+        lede={report.meta.description ? <div className="report-desc">{renderMarkdown(report.meta.description)}</div> : undefined}
+        actions={
+          <>
+            {report.meta.editable && (
+              <Link className="btn" href={`/reports/editor/${report.meta.slug}`}>
+                Bearbeiten
+              </Link>
+            )}
+            <PrintButton />
+          </>
+        }
+      />
 
-      <p className="crumbs print-hide">
-        <Link href="/reports">Alle Reports</Link> · {sourceLine}
-      </p>
+      <p className="crumbs print-hide">{sourceLine}</p>
 
       {validationError ? (
         <div className="card preview-error print-hide">

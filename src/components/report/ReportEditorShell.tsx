@@ -168,7 +168,7 @@ export function ReportEditorShell({
             </button>
           )}
           {!isDraft && (
-            <a className="btn small ghost" href={`/reports/${def.slug}`}>
+            <a className="btn small" href={`/reports/${def.slug}`}>
               View
             </a>
           )}
@@ -181,7 +181,7 @@ export function ReportEditorShell({
           >
             {isDraft ? "Publish" : "Withdraw"}
           </button>
-          <button type="button" className="btn small ghost danger" disabled={saving} onClick={() => void remove()}>
+          <button type="button" className="btn small danger" disabled={saving} onClick={() => void remove()}>
             Delete
           </button>
         </div>

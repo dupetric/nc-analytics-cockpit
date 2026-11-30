@@ -211,7 +211,7 @@ function RowFilterForm({
         {/* with a filter on this column: removes it; otherwise empties the fields */}
         <button
           type="button"
-          className="btn small ghost"
+          className="btn small"
           onClick={() => {
             if (current) return onClear();
             setA("");

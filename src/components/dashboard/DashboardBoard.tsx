@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
+import { PageHead } from "@/components/PageHead";
 import { ChartIcon } from "@/components/report/ChartIcon";
 import { CubeView } from "@/components/report/CubeView";
 import type { CubeResult } from "@/lib/cube/engine";
@@ -211,11 +212,43 @@ export function DashboardBoard({
 
   const ordered = narrow ? [...layout].sort((a, b) => a.y - b.y || a.x - b.x) : layout;
 
+  const head = editing ? (
+    <PageHead
+      back={{ href: "/dashboards", label: "Alle Dashboards" }}
+      title="Dashboard bearbeiten"
+      lede="Änderungen werden sofort gespeichert."
+      actions={
+        <>
+          <button type="button" className="btn danger" disabled={busy} onClick={() => void remove()}>
+            Dashboard löschen
+          </button>
+          <button type="button" className="btn primary" onClick={() => setEditing(false)}>
+            Fertig
+          </button>
+        </>
+      }
+    />
+  ) : (
+    <PageHead
+      back={{ href: "/dashboards", label: "Alle Dashboards" }}
+      title={title}
+      lede={description || undefined}
+      actions={
+        canEdit ? (
+          <button type="button" className="btn" onClick={() => setEditing(true)}>
+            Bearbeiten
+          </button>
+        ) : undefined
+      }
+    />
+  );
+
   return (
     <div className="db" data-busy={busy || undefined}>
-      {canEdit && (
+      {head}
+      {canEdit && (editing || error) && (
         <div className="db-bar">
-          {editing ? (
+          {editing && (
             <>
               <input className="rb-title" value={name} maxLength={160} aria-label="Titel des Dashboards" onChange={(e) => setName(e.target.value)} onBlur={() => name.trim() && name !== title && void put({ title: name }, true)} />
               <input
@@ -237,15 +270,8 @@ export function DashboardBoard({
                     </option>
                   ))}
                 </select>
-                <button type="button" className="btn small" disabled={!pick || busy} onClick={add}>
+                <button type="button" className="btn" disabled={!pick || busy} onClick={add}>
                   + Report hinzufügen
-                </button>
-                <span className="db-spacer" />
-                <button type="button" className="btn small danger" disabled={busy} onClick={() => void remove()}>
-                  Dashboard löschen
-                </button>
-                <button type="button" className="btn small primary" onClick={() => setEditing(false)}>
-                  Fertig
                 </button>
               </div>
               {available.length === 0 && (
@@ -256,13 +282,6 @@ export function DashboardBoard({
               )}
               {layout.length > 0 && !narrow && <p className="dm-muted">Kachel an der Titelzeile ziehen, um sie zu verschieben. An der Ecke unten rechts ziehen, um die Größe zu ändern.</p>}
             </>
-          ) : (
-            <div className="db-add">
-              <span className="db-spacer" />
-              <button type="button" className="btn small" onClick={() => setEditing(true)}>
-                Bearbeiten
-              </button>
-            </div>
           )}
           {error && (
             <p className="rb-state err" role="alert">
