@@ -1,5 +1,5 @@
-import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
+import { PageHead } from "@/components/PageHead";
 import { DashboardBoard, type AvailableReport, type BoardTile } from "@/components/dashboard/DashboardBoard";
 import { getUser } from "@/lib/auth";
 import { ensureCubes } from "@/lib/cube/definition-store";
@@ -44,17 +44,11 @@ export default async function DashboardPage({ params }: { params: Promise<{ slug
 
   return (
     <>
-      <header className="top reports-head">
-        <h1>
-          {dashboard.title}
-          {dashboard.description && <small>{dashboard.description}</small>}
-        </h1>
-        <div className="filters">
-          <Link className="btn small" href="/dashboards">
-            ← Alle Dashboards
-          </Link>
-        </div>
-      </header>
+      <PageHead
+        back={{ href: "/dashboards", label: "Alle Dashboards" }}
+        title={dashboard.title}
+        lede={dashboard.description || undefined}
+      />
       <DashboardBoard slug={dashboard.slug} title={dashboard.title} description={dashboard.description} tiles={tiles} available={available} canEdit={canEdit} />
     </>
   );

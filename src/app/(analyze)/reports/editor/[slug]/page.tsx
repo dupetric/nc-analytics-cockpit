@@ -64,7 +64,7 @@ export default async function EditorPage({
           Edit report
         </h1>
         <div className="filters">
-          <Link className="btn small" href="/reports">
+          <Link className="btn small quiet" href="/reports">
             ← All reports
           </Link>
         </div>

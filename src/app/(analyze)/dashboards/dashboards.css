@@ -7,7 +7,7 @@
 .db-bar { display: flex; flex-direction: column; gap: 4px; }
 .db-bar .rb-title, .db-bar .rb-desc { margin-left: 0; border-color: var(--line); background: var(--panel); padding: 6px 10px; }
 .db-add { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-top: 6px; }
-.db-add .select { border-radius: 10px; min-width: 260px; }
+.db-add .select { border-radius: var(--r-ctl); min-width: 260px; }
 .db-spacer { flex: 1; }
 
 .db-grid { position: relative; }
@@ -51,3 +51,27 @@
 /* long titles and descriptions wrap inside the page head and the tiles */
 .reports-head h1, .reports-head h1 small { overflow-wrap: anywhere; min-width: 0; }
 .db-tile .sub { overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+
+/* --- Dashboard list (`/dashboards`): cards with a miniature of the tile layout --- */
+
+.db-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 16px; }
+
+.db-card { display: flex; flex-direction: column; background: var(--panel); border: 1px solid var(--line); border-radius: var(--r-card); box-shadow: var(--shadow); overflow: hidden; color: inherit; text-decoration: none; transition: border-color var(--fast) var(--ease); }
+.db-card:hover { border-color: var(--border-hover); }
+.db-card:focus-visible { outline: 2px solid var(--link); outline-offset: 2px; }
+
+.db-thumb { display: grid; grid-template-columns: repeat(12, 1fr); gap: 4px; aspect-ratio: 16 / 9; padding: 12px; background: var(--bg); border-bottom: 1px solid var(--line); }
+.db-thumb > span { border-radius: 4px; background: color-mix(in srgb, var(--link) 16%, transparent); border: 1px solid color-mix(in srgb, var(--link) 38%, transparent); transition: background var(--fast) var(--ease); }
+.db-card:hover .db-thumb > span { background: color-mix(in srgb, var(--link) 26%, transparent); }
+
+.db-thumb.empty { grid-template-columns: 1fr; place-items: center; outline: 1px dashed var(--border-strong); outline-offset: -12px; }
+.db-thumb.empty > span { background: none; border: 0; color: var(--ink-3); font-size: 13px; }
+
+.db-card-body { padding: 14px 16px 16px; display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.db-card-body h3 { margin: 0; font-size: 16px; font-weight: 700; color: var(--heading); overflow-wrap: anywhere; }
+.db-card:hover h3 { color: var(--link); }
+.db-card-desc { margin: 0; color: var(--ink-2); font-size: 13px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.db-card-meta { margin: 6px 0 0; display: flex; justify-content: space-between; gap: 8px; font-size: 12.5px; color: var(--ink-3); }
+
+/* empty list: no dashboards at all */
+.db-empty { max-width: 640px; }

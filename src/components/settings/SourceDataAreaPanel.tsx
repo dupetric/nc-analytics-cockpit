@@ -88,7 +88,7 @@ export function LinkedDataArea({
   );
   if (compact) {
     return (
-      <span style={{ display: "inline-flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
+      <span className="sd-linked">
         <span>{cubeLabel}</span>
         {actions}
       </span>

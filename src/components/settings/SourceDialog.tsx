@@ -309,7 +309,7 @@ export function SourceDialog({
                   onAreaName={setApiAreaName}
                   action={
                     apiMode === "A" ? (
-                      <button type="button" className="btn primary" disabled={areaBusy || !areaNameValid()} onClick={createArea}>
+                      <button type="button" className="btn" disabled={areaBusy || !areaNameValid()} onClick={createArea}>
                         {areaBusy ? t("dialog.areaCreating") : t("dialog.createArea")}
                       </button>
                     ) : undefined
@@ -329,7 +329,7 @@ export function SourceDialog({
 
         <div className="modal-foot">
           {step > 1 && (
-            <button type="button" className="btn" onClick={() => setStep((s) => (s - 1) as 1 | 2 | 3)}>
+            <button type="button" className="btn quiet" onClick={() => setStep((s) => (s - 1) as 1 | 2 | 3)}>
               {t("dialog.back")}
             </button>
           )}

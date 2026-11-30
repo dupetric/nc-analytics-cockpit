@@ -28,7 +28,7 @@
 .dm-head-fields { display: flex; gap: 12px; flex-wrap: wrap; margin-bottom: 8px; }
 .dm-head-fields label, .dm-new label { display: flex; flex-direction: column; gap: 4px; font-size: 12.5px; color: var(--ink-2); flex: 1 1 220px; }
 .dm-head-fields label.wide { flex: 3 1 360px; }
-.dm-input { border: 1px solid var(--border-strong); background: var(--surface-2); color: var(--ink); font: inherit; font-size: 13.5px; border-radius: 8px; padding: 6px 9px; min-width: 0; max-width: 100%; box-sizing: border-box; outline: none; }
+.dm-input { border: 1px solid var(--border-strong); background: var(--surface-2); color: var(--ink); font: inherit; font-size: 13.5px; border-radius: var(--r-ctl); padding: 6px 9px; min-width: 0; max-width: 100%; box-sizing: border-box; }
 .dm-input:disabled { opacity: 0.75; cursor: default; }
 .dm-input.small { width: 150px; }
 .dm-input.tiny { width: 78px; }
@@ -74,13 +74,10 @@
 
 
 /* Source Data page: tabs for source applications and source files */
-.sd-tabs { display: inline-flex; gap: 2px; margin: 0 0 14px; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 3px; }
-.sd-tabs a { text-decoration: none; color: var(--ink-2); font-size: 13px; font-weight: 600; padding: 7px 14px; border-radius: 8px; transition: color var(--fast) var(--ease), background-color var(--fast) var(--ease); }
-.sd-tabs a:hover { color: var(--ink); background: var(--hover); }
-.sd-tabs a.active { background: var(--link); color: var(--on-link); }
-.sd-intro { margin: 0 0 14px; max-width: 760px; color: var(--ink-2); font-size: 13.5px; }
-.sd-cardhead { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 8px; }
-.sd-cardhead h3 { margin: 0; }
+.sd-table-card { padding: 6px 16px; }
+.sd-name { display: block; color: var(--heading); font-weight: 600; white-space: nowrap; }
+.sd-key { display: block; font-size: 12px; color: var(--ink-3); white-space: nowrap; }
+.sd-linked { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 .sd-actions { text-align: right; white-space: nowrap; }
 .sd-actions .btn { margin-left: 6px; }
 .sd-link { color: var(--link); text-decoration: none; font-weight: 600; }
@@ -96,9 +93,6 @@
 /* API sources in the data model: CSV/API badge in the files list, endpoint
    URL, and the "Neu laden" bar of the mapping editor. */
 .sd-src-name { display: inline-flex; align-items: center; gap: 7px; min-width: 0; }
-.sd-src-badge { flex: none; font-size: 10.5px; font-weight: 700; letter-spacing: 0.5px; text-transform: uppercase; border-radius: 5px; padding: 1px 6px; }
-.sd-src-badge-csv { background: color-mix(in srgb, var(--accent) 16%, transparent); color: var(--accent-2); }
-.sd-src-badge-api { background: color-mix(in srgb, var(--accent-2) 18%, transparent); color: var(--accent-2); }
 .sd-src-url { margin-top: 3px; font-size: 12px; overflow-wrap: anywhere; }
 .sd-src-url a { color: var(--link); text-decoration: none; }
 .sd-src-url a:hover { text-decoration: underline; }

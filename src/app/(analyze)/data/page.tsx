@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
+import { PageHead } from "@/components/PageHead";
 import { SourceFiles, type SourceFileRow } from "@/components/data/SourceFiles";
 import { fmt } from "@/components/format";
 import { SourcesSection } from "@/components/settings/SourcesSection";
@@ -51,17 +52,13 @@ export default async function SourceDataPage({ searchParams }: { searchParams: P
 
   return (
     <>
-      <header className="top reports-head">
-        <h1>
-          Source Data
-        </h1>
-      </header>
+      <PageHead title="Source Data" lede="Woher die Zahlen der Reports kommen: angebundene Systeme und hochgeladene Dateien." />
 
-      <div className="sd-tabs" role="tablist" aria-label="Source Data">
-        <Link role="tab" aria-selected={tab === "applications"} className={tab === "applications" ? "active" : undefined} href="/data">
+      <div className="tabs" role="tablist" aria-label="Source Data">
+        <Link role="tab" aria-selected={tab === "applications"} href="/data">
           Source applications
         </Link>
-        <Link role="tab" aria-selected={tab === "files"} className={tab === "files" ? "active" : undefined} href="/data?tab=files">
+        <Link role="tab" aria-selected={tab === "files"} href="/data?tab=files">
           Source files
         </Link>
       </div>
@@ -80,7 +77,9 @@ export default async function SourceDataPage({ searchParams }: { searchParams: P
 
           {sample && (
             <section className="report-section">
-              <h2>Mitgelieferte Beispieldaten</h2>
+              <div className="section-head">
+                <h2>Mitgelieferte Beispieldaten</h2>
+              </div>
               <div className="card">
                 <div className="tablewrap">
                   <table>
@@ -95,7 +94,7 @@ export default async function SourceDataPage({ searchParams }: { searchParams: P
                     <tbody>
                       <tr>
                         <td>
-                          <b>{sample.label}</b>
+                          <b className="sd-name">{sample.label}</b>
                           <div className="dm-muted">{sample.description}</div>
                         </td>
                         <td>

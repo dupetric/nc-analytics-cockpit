@@ -200,10 +200,10 @@ function FolderDialog({
           </p>
         )}
         <div className="rp-dialog-actions">
-          <button type="button" className="btn small ghost" onClick={onClose}>
+          <button type="button" className="btn small quiet" onClick={onClose}>
             Cancel
           </button>
-          <button type="submit" className="btn small" disabled={busy || !name.trim()}>
+          <button type="submit" className="btn small primary" disabled={busy || !name.trim()}>
             Save
           </button>
         </div>
@@ -422,8 +422,8 @@ export function ReportBrowser({
     return (
       <>
         <a href={r.status === "draft" ? `/reports/editor/${r.slug}` : `/reports/${r.slug}`}>{r.title}</a>
-        {r.status === "draft" && <span className="rp-flag">Entwurf</span>}
-        {r.private && <span className="rp-flag private">Private</span>}
+        {r.status === "draft" && <span className="pill-tag warn">Entwurf</span>}
+        {r.private && <span className="pill-tag">Private</span>}
       </>
     );
   }
@@ -610,15 +610,18 @@ export function ReportBrowser({
         const empty = all.length === 0 && own.length === 0;
         return (
           <section key={section.id || "other"} className="rp-cube">
-            <header {...(section.id ? drop(section.id, null) : {})}>
+            <header className="section-head" {...(section.id ? drop(section.id, null) : {})}>
               <h2>
                 {section.id && <CubeIcon />}
                 {section.label}
+                <span className="count" title={all.length === 1 ? "1 Report" : `${all.length} Reports`}>
+                  {all.length}
+                </span>
               </h2>
-              <div className="rp-cube-actions">
+              <div className="section-actions">
                 {canEdit && section.id && defaultTeam && <NewReportButton defaultTeam={defaultTeam} cube={section.id} small />}
                 {canEdit && section.id && (
-                  <button type="button" className="btn ghost small" onClick={() => setDialog({ cube: section.id, folder: null })}>
+                  <button type="button" className="btn small" onClick={() => setDialog({ cube: section.id, folder: null })}>
                     New folder
                   </button>
                 )}

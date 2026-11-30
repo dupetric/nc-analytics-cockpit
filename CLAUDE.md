@@ -427,6 +427,18 @@ cockpit CSS variables (dark/light via `globals.css`, every new color in both blo
 - Zustände: empty muted; loading „…“; error `--bad`; success `--good`; disabled senkt
   Opacity und blockiert Klicks.
 
+**netcup-CD (since 2026-11-30, details in `docs/ui-redesign.md`)**
+- Font only Titillium Web. Page titles (h1) use `--title` (sea green #32AAA0 dark /
+  petrol #056473 light), like netcup's headlines. No ALL-CAPS labels or tracked text.
+- Buttons: `.btn` is neutral (outlined); `.btn.primary` (filled) only for the ONE main
+  action of a view; `.btn.danger` outlined red for delete triggers, `.btn.primary.danger`
+  only for the final confirm in a dialog; `.btn.quiet` for cancel/back. Radius
+  `--r-ctl` (8px) like netcup buttons; pills only for chips/badges/segmented controls.
+- Analyze pages start with `PageHead` (`src/components/PageHead.tsx`: back link, h1,
+  one-sentence lede, actions). Sections use `.section-head`; page tabs use `.tabs`;
+  status flags use `.pill-tag`. No card inside a card.
+- Logo: `public/logo.svg` (netcup "n" on the petrol tile, lime bar in the counter).
+
 **Harte Bedien-Regeln (Hard control rules, wie shiryo)**
 - Booleans in **Settings**-Oberflächen sind immer ein **Switch** (an/aus), nie eine
   einfache Checkbox-Zeile. (Checkboxen bleiben für Filter/Tabellen ok.)

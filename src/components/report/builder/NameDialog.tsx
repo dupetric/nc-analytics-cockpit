@@ -30,10 +30,10 @@ export function NameDialog({
         <input className="eb-input" value={name} maxLength={160} data-autofocus onChange={(e) => setName(e.target.value)} onFocus={(e) => e.currentTarget.select()} />
       </label>
       <div className="eb-dialog-actions">
-        <button type="submit" className="btn small" disabled={!valid}>
+        <button type="submit" className="btn small primary" disabled={!valid}>
           {confirm}
         </button>
-        <button type="button" className="btn small ghost" onClick={onClose}>
+        <button type="button" className="btn small quiet" onClick={onClose}>
           Cancel
         </button>
       </div>

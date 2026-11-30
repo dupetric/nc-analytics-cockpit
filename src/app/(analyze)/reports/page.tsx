@@ -1,4 +1,6 @@
 import { redirect } from "next/navigation";
+import { PageHead } from "@/components/PageHead";
+import { NewReportButton } from "@/components/report/NewReportButton";
 import { ReportBrowser } from "@/components/report/ReportBrowser";
 import { ReportChat } from "@/components/report/ReportChat";
 import { getUser } from "@/lib/auth";
@@ -21,11 +23,11 @@ export default async function ReportsPage() {
 
   return (
     <>
-      <header className="top reports-head">
-        <h1>
-          Reports
-        </h1>
-      </header>
+      <PageHead
+        title="Reports"
+        lede="Auswertungen auf den Cubes aus Source Data, nach Cube gruppiert. Ziehe einen Report auf einen Ordner, um ihn einzusortieren."
+        actions={defaultTeam ? <NewReportButton defaultTeam={defaultTeam} /> : undefined}
+      />
 
       <ReportBrowser
         reports={reports}

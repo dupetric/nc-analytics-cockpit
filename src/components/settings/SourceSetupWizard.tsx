@@ -505,7 +505,7 @@ export function SourceSetupWizard({
 
         <footer className="wizard-foot">
           {stepIdx > 0 && (
-            <button type="button" className="btn ghost" onClick={() => setStepIdx((i) => i - 1)}>
+            <button type="button" className="btn quiet" onClick={() => setStepIdx((i) => i - 1)}>
               {t("dialog.back")}
             </button>
           )}
@@ -518,7 +518,7 @@ export function SourceSetupWizard({
             state.kind === "api" && apiMode === "A" && savedSource ? (
               <>
                 {apiAreaError && (
-                  <button type="button" className="btn ghost" onClick={onCancel}>
+                  <button type="button" className="btn quiet" onClick={onCancel}>
                     {wiz("toSources")}
                   </button>
                 )}

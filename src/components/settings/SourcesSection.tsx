@@ -167,13 +167,15 @@ export function SourcesSection() {
         />
       )}
 
-      <div className="admin-card">
-        <div className="card-title card-title-row">
-          <span>{t("allTitle")}</span>
+      <div className="section-head">
+        <h2>{t("allTitle")}</h2>
+        <div className="section-actions">
           <button type="button" className="btn primary" onClick={() => setWizardOpen(true)}>
             + {t("wizard.addButton")}
           </button>
         </div>
+      </div>
+      <div className="card sd-table-card">
         {sources.length === 0 ? (
           <p className="empty-text">{t("none")}</p>
         ) : (
@@ -182,12 +184,11 @@ export function SourcesSection() {
               <thead>
                 <tr>
                   <th />
-                  <th>{t("col.key")}</th>
                   <th>{t("col.name")}</th>
                   <th>{t("col.kind")}</th>
                   <th>{t("col.dataArea")}</th>
                   <th>{t("col.status")}</th>
-                  <th className="row-actions" />
+                  <th />
                 </tr>
               </thead>
               <tbody>
@@ -200,8 +201,10 @@ export function SourcesSection() {
                           <SourceIcon kind={s.kind} className="source-icon" />
                         </button>
                       </td>
-                      <td className="mono">{s.key}</td>
-                      <td>{s.name}</td>
+                      <td>
+                        <b className="sd-name">{s.name}</b>
+                        <span className="sd-key mono">{s.key}</span>
+                      </td>
                       <td>{t(`types.${s.kind}`) ?? (s.kind as SourceKind)}</td>
                       <td>
                         {link ? (

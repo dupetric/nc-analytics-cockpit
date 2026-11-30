@@ -184,7 +184,7 @@ export function FormulaDialog({
           {deleteError ?? (pristine ? "" : error)}
         </p>
         <span className="eb-dialog-buttons">
-          <button type="submit" className="btn small" disabled={error !== null}>
+          <button type="submit" className="btn small primary" disabled={error !== null}>
             {editing ? "Update" : "Create"}
           </button>
           {editing && (

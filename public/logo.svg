@@ -1,6 +1,6 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="Analytics Cockpit Logo">
-  <!-- Flat brand mark: solid teal tile, navy rising trend line, lime endpoint node. No gradients, filters, masks or opacity. -->
-  <rect width="64" height="64" rx="14" fill="#00807a"/>
-  <path d="M14 46 26 32 36 38 50 20" fill="none" stroke="#0a142d" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>
-  <circle cx="50" cy="20" r="4" fill="#beff82" stroke="#0a142d" stroke-width="3"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="netcup Analytics Cockpit">
+  <!-- netcup "n" on the petrol tile; the lime bar in the counter marks the analytics product. Flat, no gradients. -->
+  <rect width="64" height="64" rx="14" fill="#056473"/>
+  <path d="M13 14H47.5V45H52V50H37.5V23H23V50H13Z" fill="#ffffff"/>
+  <rect x="27" y="36" width="6.5" height="14" rx="1" fill="#beff82"/>
 </svg>

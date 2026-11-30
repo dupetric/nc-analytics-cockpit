@@ -205,7 +205,7 @@ function RowFilterForm({
         {unit && <span className="eb-muted">{unit}</span>}
       </div>
       <div className="eb-filterform-row">
-        <button type="button" className="btn small" disabled={!valid} onClick={apply}>
+        <button type="button" className="btn small primary" disabled={!valid} onClick={apply}>
           Apply
         </button>
         {/* with a filter on this column: removes it; otherwise empties the fields */}

@@ -241,10 +241,10 @@ export function DashboardBoard({
                   + Report hinzufügen
                 </button>
                 <span className="db-spacer" />
-                <button type="button" className="btn small ghost danger" disabled={busy} onClick={() => void remove()}>
+                <button type="button" className="btn small danger" disabled={busy} onClick={() => void remove()}>
                   Dashboard löschen
                 </button>
-                <button type="button" className="btn small" onClick={() => setEditing(false)}>
+                <button type="button" className="btn small primary" onClick={() => setEditing(false)}>
                   Fertig
                 </button>
               </div>
@@ -259,7 +259,7 @@ export function DashboardBoard({
           ) : (
             <div className="db-add">
               <span className="db-spacer" />
-              <button type="button" className="btn small ghost" onClick={() => setEditing(true)}>
+              <button type="button" className="btn small" onClick={() => setEditing(true)}>
                 Bearbeiten
               </button>
             </div>
@@ -273,7 +273,7 @@ export function DashboardBoard({
       )}
 
       {layout.length === 0 && !editing ? (
-        <div className="card rl-empty">
+        <div className="card db-empty">
           <h3>Dieses Dashboard ist noch leer</h3>
           <p className="empty">{canEdit ? "Über „Bearbeiten“ fügst du veröffentlichte Reports hinzu und ordnest sie an." : "Hier erscheinen Reports, sobald sie hinzugefügt wurden."}</p>
         </div>

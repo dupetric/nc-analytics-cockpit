@@ -129,7 +129,7 @@ export function AiSettingsSection() {
           <div className="field-actions">
             <button
               type="button"
-              className="btn primary"
+              className="btn"
               disabled={!newP.name.trim()}
               onClick={() => {
                 if (!newP.name.trim()) return;

@@ -163,7 +163,7 @@ export function ReportEditorShell({
           </span>
           {!isDraft && <span className="badge published">Published</span>}
           {!isDraft && dirty && (
-            <button type="button" className="btn small" disabled={saving} onClick={() => void save()}>
+            <button type="button" className="btn small primary" disabled={saving} onClick={() => void save()}>
               Publish changes
             </button>
           )}
@@ -174,7 +174,7 @@ export function ReportEditorShell({
           )}
           <button
             type="button"
-            className={`btn small${isDraft ? "" : " ghost"}`}
+            className={`btn small${isDraft ? " primary" : ""}`}
             disabled={saving || (isDraft && !mdx.trim())}
             title={isDraft && !mdx.trim() ? "Build a report first" : undefined}
             onClick={() => void save(isDraft ? "published" : "draft")}

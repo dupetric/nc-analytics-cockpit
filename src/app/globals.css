@@ -25,7 +25,16 @@
   /* extra shadow while a section pops towards the viewer */
   --lift-shadow: 0 26px 50px rgba(3, 6, 20, 0.55), 0 0 0 1px rgba(0, 200, 190, 0.18);
   --heading: #ffffff;
+  /* page titles: netcup colors its headlines sea green */
+  --title: #32aaa0;
+  /* a surface one step above --panel (selected rows, popovers) */
+  --raised: #1e2855;
   --subhead: rgba(255, 255, 255, 0.8);
+  /* radii: controls like netcup buttons, cards, pills */
+  --r-ctl: 8px;
+  --r-card: 14px;
+  /* focus ring around inputs */
+  --ring: 0 0 0 3px color-mix(in srgb, var(--link) 22%, transparent);
   /* text on a --link / --accent background */
   --on-link: #1e2855;
   --border-strong: rgba(255, 255, 255, 0.16);
@@ -65,6 +74,8 @@
   --nav-shadow: 6px 0 24px rgba(10, 20, 45, 0.06);
   --lift-shadow: 0 20px 42px rgba(10, 20, 45, 0.16), 0 0 0 1px rgba(0, 128, 122, 0.16);
   --heading: #0a142d;
+  --title: #056473;
+  --raised: #f7f9fb;
   --subhead: #45536b;
   --on-link: #ffffff;
   --border-strong: rgba(10, 20, 45, 0.14);
@@ -98,6 +109,8 @@ body {
   overflow-x: hidden;
 }
 button { font: inherit; }
+/* Links without their own class: brand color, never the browser's visited purple. */
+a { color: var(--link); }
 /* Tastatur-Fokus (Tab) für Links und Buttons. Eingabefelder und Selects sind
    ausgelassen: :focus-visible matcht bei ihnen auch beim Mausklick, und der
    farbige Highlight soll beim Klick nicht erscheinen. */
@@ -113,7 +126,7 @@ nav.side {
 }
 .brand { color: var(--heading); display: flex; align-items: center; gap: 10px; padding: 2px 4px; position: relative; z-index: 1; }
 .brand img { width: 30px; height: 30px; border-radius: 8px; display: block; }
-.brand b { display: block; font-weight: 700; font-size: 15.5px; letter-spacing: 0.04em; line-height: 1.1; }
+.brand b { display: block; font-weight: 700; font-size: 16px; line-height: 1.1; white-space: nowrap; }
 .brand small { display: block; font-size: 11.5px; opacity: 0.85; }
 /* Die Dashboard-Nav nutzt dasselbe nav-item-Design wie die Einstellungen (Shiryo). */
 /* Gruppen ohne Label: die Trennung übernimmt die feine vertikale Linie. */
@@ -156,6 +169,14 @@ nav.side {
 .navfoot-item svg { width: 16px; height: 16px; flex: none; }
 .navfoot-item:hover { background: var(--surface-2); color: var(--ink); }
 .navfoot-form { margin: 0; display: contents; }
+/* Keep the bar on one line on laptop widths: settings and logout become icon
+   buttons (their names stay in title and in the accessible name). */
+@media (max-width: 1440px) {
+  .navfoot-item { padding: 8px; }
+  .navfoot-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  nav.side { gap: 6px 14px; }
+  .side .nav-group { padding-left: 14px; }
+}
 /* Hell/Dunkel-Switch in der Top-Bar: etwas kompakter als in den Seitenköpfen */
 .side .theme-toggle button { padding: 4px 10px; }
 .linkbtn { border: 0; background: none; color: var(--link); padding: 0; cursor: pointer; font-size: 12.5px; text-decoration: none; transition: opacity var(--fast) var(--ease); }
@@ -167,10 +188,16 @@ nav.side {
   transition: transform var(--slow) var(--ease), width var(--slow) var(--ease), height var(--slow) var(--ease); }
 /* Rule: the content always uses 100% of the available width – never cap <main> with max-width. */
 main { padding: 26px 32px 48px; width: 100%; min-width: 0; }
+/* phones: 16px side gutter (design rule) */
+@media (max-width: 760px) {
+  main { padding: 20px 16px 40px; }
+  nav.side { padding: 10px 16px; }
+  h1 { font-size: 24px; }
+}
 
 /* Header + filters */
 header.top { display: flex; justify-content: space-between; align-items: center; gap: 16px; flex-wrap: wrap; margin-bottom: 18px; }
-h1 { font-size: 26px; font-weight: 700; margin: 0; line-height: 1.15; color: var(--heading); }
+h1 { font-size: 28px; font-weight: 700; margin: 0; line-height: 1.15; color: var(--title); }
 h1 small { display: block; font-size: 13px; font-weight: 400; color: var(--subhead); margin-top: 2px; }
 .filters { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
 .seg { position: relative; display: inline-flex; border: 1px solid var(--line); border-radius: 999px; background: var(--panel); padding: 3px; }
@@ -194,10 +221,15 @@ h1 small { display: block; font-size: 13px; font-weight: 400; color: var(--subhe
 .ask button:disabled { opacity: 0.5; cursor: progress; transform: none; }
 .ask button svg { width: 18px; height: 18px; display: block; }
 .chips { display: flex; gap: 8px; flex-wrap: wrap; margin: 10px 0 0; }
-.chip { border: 1px solid var(--border-strong); background: var(--panel); color: var(--ink-2); border-radius: 999px; padding: 5px 12px; font-size: 12.5px; cursor: pointer; text-align: left;
+/* Chips (the one definition): pill, 1px border. Clickable chips (suggestions
+   under the question field) fill with the brand color on hover; .chip.on marks
+   a selected toggle chip in settings. */
+.chip { display: inline-flex; align-items: center; gap: 6px; border: 1px solid var(--border-strong); background: var(--panel); color: var(--ink-2); border-radius: 999px; padding: 5px 12px; font-size: 12.5px; text-align: left;
   transition: background-color var(--fast) var(--ease), border-color var(--fast) var(--ease), color var(--fast) var(--ease), transform var(--fast) var(--ease); }
-.chip:hover { border-color: var(--link); background: var(--link); color: var(--on-link); transform: translateY(-1px); }
-.chip:active { transform: scale(0.97); }
+button.chip { cursor: pointer; }
+button.chip:hover { border-color: var(--link); background: var(--link); color: var(--on-link); transform: translateY(-1px); }
+button.chip:active { transform: scale(0.97); }
+.chip.on { border-color: var(--link); color: var(--link); font-weight: 600; }
 .answer { margin-top: 14px; background: var(--panel); border: 1px solid var(--line); box-shadow: var(--shadow); border-left: 4px solid var(--link); border-radius: 14px; padding: 16px 18px; }
 .answer.error { border-left-color: var(--bad); }
 .answer .q { color: var(--ink-3); font-size: 12.5px; margin-bottom: 6px; }
@@ -338,7 +370,77 @@ td.name button:hover { color: var(--link); }
 .center { min-height: 100vh; display: grid; place-items: center; padding: 16px; }
 .center .card { max-width: 460px; text-align: center; padding: 32px; }
 .center .card p { color: var(--ink-2); }
-.btn { display: inline-block; border: 0; background: var(--link); color: var(--on-link); font-weight: 600; padding: 9px 18px; border-radius: 999px; text-decoration: none; cursor: pointer; }
+/*
+ * Buttons (single source, see docs/ui-redesign.md). Like netcup: 8px radius.
+ * .btn           neutral, outlined – every ordinary action
+ * .btn.primary   filled brand color – the ONE main action of a view
+ * .btn.danger    outlined in --bad – triggers a delete
+ * .btn.primary.danger  filled --bad – the confirmation in a dialog
+ * .btn.quiet     no frame – tertiary ("Abbrechen")
+ * .btn.ghost     legacy name, same as .btn
+ * .btn.small     compact (table rows, toolbars)
+ */
+.btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+  border: 1px solid var(--border-strong); background: transparent; color: var(--ink);
+  font: inherit; font-size: 13.5px; font-weight: 600; line-height: 1.2;
+  padding: 8px 16px; border-radius: var(--r-ctl); text-decoration: none; cursor: pointer; white-space: nowrap;
+  transition: background-color var(--fast) var(--ease), border-color var(--fast) var(--ease), color var(--fast) var(--ease);
+}
+.btn:hover { background: var(--hover); border-color: var(--border-hover); color: var(--ink); }
+.btn:active { background: var(--track); }
+.btn.primary { background: var(--link); border-color: var(--link); color: var(--on-link); }
+.btn.primary:hover { background: color-mix(in srgb, var(--link) 86%, var(--heading)); border-color: transparent; color: var(--on-link); }
+.btn.danger { color: var(--bad); border-color: color-mix(in srgb, var(--bad) 45%, transparent); }
+.btn.danger:hover { background: color-mix(in srgb, var(--bad) 12%, transparent); border-color: var(--bad); color: var(--bad); }
+.btn.primary.danger { background: var(--bad); border-color: var(--bad); color: var(--bg); }
+.btn.primary.danger:hover { background: color-mix(in srgb, var(--bad) 86%, var(--heading)); color: var(--bg); }
+.btn.quiet { border-color: transparent; color: var(--ink-2); }
+.btn.quiet:hover { background: var(--hover); color: var(--ink); }
+.btn.small { padding: 5px 11px; font-size: 12.5px; }
+.btn:disabled, .btn[aria-disabled="true"] { opacity: 0.5; cursor: not-allowed; pointer-events: none; }
+.btn svg { width: 16px; height: 16px; flex: none; }
+.btn.small svg { width: 14px; height: 14px; }
+
+/* Text inputs, selects and search fields: one focus state everywhere */
+.field-input, .dm-input, .rb-search, .rl-search, .select { transition: border-color var(--fast) var(--ease), box-shadow var(--fast) var(--ease); }
+.field-input:focus, .dm-input:focus, .rb-search:focus, .rl-search:focus, .select:focus-visible { outline: none; border-color: var(--link); box-shadow: var(--ring); }
+.field-input:disabled, .dm-input:disabled { opacity: 0.6; }
+
+/*
+ * Page head of the Analyze pages (PageHead.tsx): optional back link, the title,
+ * one sentence on what this page is for, the main action on the right.
+ */
+.page-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px 24px; flex-wrap: wrap; margin: 0 0 22px; }
+.page-head-text { min-width: 0; flex: 1 1 360px; }
+.page-head .back-link { margin-bottom: 6px; }
+.page-head h1 { overflow-wrap: anywhere; }
+.page-lede { margin: 6px 0 0; max-width: 72ch; color: var(--ink-2); font-size: 14.5px; }
+.page-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+
+/* Page-level tabs (Source Data): underlined, unlike the segmented filters */
+.tabs { display: flex; gap: 4px; box-shadow: inset 0 -1px 0 var(--line); margin: 0 0 24px; overflow-x: auto; overflow-y: hidden; scrollbar-width: none; }
+.tabs a, .tabs button {
+  border: 0; background: none; padding: 10px 14px;
+  color: var(--ink-2); font: inherit; font-size: 14px; font-weight: 600; text-decoration: none; white-space: nowrap; cursor: pointer;
+  transition: color var(--fast) var(--ease), box-shadow var(--fast) var(--ease);
+}
+.tabs a:hover, .tabs button:hover { color: var(--ink); }
+.tabs [aria-selected="true"] { color: var(--link); box-shadow: inset 0 -2px 0 var(--link); }
+
+/* Section heading inside a page: title left, meta and actions right */
+.section-head { display: flex; align-items: center; justify-content: space-between; gap: 10px 16px; flex-wrap: wrap; margin: 0 0 12px; }
+.section-head h2 { display: flex; align-items: center; gap: 10px; margin: 0; font-size: 18px; font-weight: 700; color: var(--heading); min-width: 0; }
+.section-head h2 svg { width: 20px; height: 20px; color: var(--title); flex: none; }
+.section-head .count { font-size: 13px; font-weight: 600; color: var(--ink-3); }
+.section-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+
+/* Status pills in tables and lists: sentence case, never all caps */
+.pill-tag { display: inline-flex; align-items: center; font-size: 12px; font-weight: 600; line-height: 1.5; padding: 0 8px; border-radius: 999px; white-space: nowrap; flex: none;
+  background: var(--track); color: var(--ink-2); }
+.pill-tag.warn { background: var(--warn-soft); color: var(--warn); }
+.pill-tag.good { background: color-mix(in srgb, var(--good) 16%, transparent); color: var(--good); }
+.pill-tag.brand { background: color-mix(in srgb, var(--link) 14%, transparent); color: var(--link); }
 
 /* Local login (AUTH_MODE=local, Issue #2) – Design angelehnt an Shiryo */
 .login-page { min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 1.5rem; }
@@ -404,7 +506,7 @@ td.name button:hover { color: var(--link); }
 .card-title { font-weight: 600; font-size: 14px; color: var(--heading); }
 .card-title-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .field-row { display: flex; flex-direction: column; gap: 5px; }
-.field-label { font-size: 11.5px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.03em; color: var(--ink-3); }
+.field-label { font-size: 12.5px; font-weight: 600; color: var(--ink-2); }
 .field-input {
   width: 100%; max-width: 30rem; padding: 8px 11px;
   border: 1px solid var(--line); border-radius: 10px; background: var(--surface-2);
@@ -418,24 +520,18 @@ td.name button:hover { color: var(--link); }
 .switch input:checked + .track { background: var(--link); }
 .switch input:checked + .track::after { left: 21px; }
 .field-actions { display: flex; gap: 8px; margin-top: 2px; align-items: center; }
-.btn.primary { background: var(--link); color: var(--on-link); }
-.btn.danger { background: var(--bad); color: #2b1120; }
-.btn.small { padding: 6px 12px; font-size: 12.5px; }
-.btn:disabled { opacity: 0.5; cursor: not-allowed; }
 .admin-table { border-collapse: collapse; width: 100%; }
 .admin-table th, .admin-table td { border-bottom: 1px solid var(--line); padding: 9px 10px; text-align: left; font-size: 13px; vertical-align: middle; }
-.admin-table th { border-bottom: 2px solid var(--line); color: var(--ink-2); font-weight: 600; font-size: 12px; }
+.admin-table th { color: var(--ink-3); font-weight: 600; font-size: 12.5px; white-space: nowrap; }
 .admin-table tbody tr:hover { background: var(--surface-2); }
-.admin-table .row-actions { display: flex; gap: 6px; justify-content: flex-end; }
+.admin-table tbody tr:last-child td { border-bottom: 0; }
+/* never make the cell itself flex – that takes it out of the table layout */
+.admin-table .row-actions { text-align: right; white-space: nowrap; }
+.admin-table .row-actions > * + * { margin-left: 6px; }
 .hint-text { color: var(--ink-3); font-size: 12.5px; margin: 0; }
 .empty-text { color: var(--ink-3); font-size: 13px; margin: 0; }
 .error-text { color: var(--bad); font-size: 13px; margin: 0; font-weight: 600; }
 .success-text { color: var(--good); font-size: 13px; margin: 0; font-weight: 600; }
-.chip {
-  display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px; border-radius: 999px;
-  border: 1px solid var(--line); background: var(--surface-2); font-size: 12px; color: var(--ink-2);
-}
-.chip.on { border-color: var(--link); color: var(--link); }
 .team-tree .tree-child { margin: 2px 0 2px 22px; padding-left: 10px; border-left: 1px solid var(--line); }
 .teams-add { display: flex; flex-wrap: wrap; gap: 8px; align-items: flex-end; }
 .teams-add .field-row { flex: 1 1 140px; }
@@ -611,8 +707,9 @@ td.name button:hover { color: var(--link); }
 .test-chip.err { background: color-mix(in srgb, var(--bad) 18%, transparent); color: var(--bad); }
 .test-meta { font-size: 13px; color: var(--ink-2); }
 .test-fields { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
-.test-label { font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.03em; color: var(--ink-3); }
-.chip { font-size: 12px; font-weight: 600; border-radius: 6px; padding: 2px 8px; background: var(--track); color: var(--ink); }
+.test-label { font-size: 12.5px; font-weight: 600; color: var(--ink-3); }
+/* field names of a test result: small code tags, not pills */
+.test-fields .chip { font-size: 12px; font-weight: 600; border: 0; border-radius: 6px; padding: 2px 8px; background: var(--track); color: var(--ink); }
 .test-table { max-height: 220px; overflow: auto; }
 
 /* Mapping-Vorschlag aus einem erfolgreichen Test */
@@ -644,7 +741,7 @@ td.name button:hover { color: var(--link); }
 .schedule-title { margin: 0; font-size: 14px; color: var(--heading); }
 
 .wizard-review { display: grid; grid-template-columns: auto 1fr; gap: 8px 24px; margin: 0; }
-.wizard-review dt { font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.03em; color: var(--ink-3); }
+.wizard-review dt { font-size: 13px; font-weight: 600; color: var(--ink-3); }
 .wizard-review dd { margin: 0; font-size: 14px; color: var(--ink); }
 
 /* ── Übersicht (Issue #7) – nach Shiryo OverviewSection ─────────────────── */.stat-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; }

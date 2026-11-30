@@ -1,8 +1,9 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
+import { PageHead } from "@/components/PageHead";
 import { NewDashboardButton } from "@/components/dashboard/NewDashboardButton";
 import { getUser } from "@/lib/auth";
-import { listDashboards } from "@/lib/dashboard/store";
+import { listDashboards, placeTiles } from "@/lib/dashboard/store";
 import { canEditReportsInAny } from "@/lib/roles";
 
 export const dynamic = "force-dynamic";
@@ -19,36 +20,50 @@ export default async function DashboardsPage() {
 
   return (
     <>
-      <header className="top reports-head">
-        <h1>
-          Dashboards
-        </h1>
-        <div className="filters">
-          {canEdit && <NewDashboardButton />}
-        </div>
-      </header>
+      <PageHead
+        title="Dashboards"
+        lede="Mehrere veröffentlichte Reports auf einer Seite – zum Draufschauen statt Zusammensuchen."
+        actions={canEdit ? <NewDashboardButton /> : undefined}
+      />
 
       {dashboards.length === 0 ? (
-        <div className="card rl-empty">
+        <div className="card db-empty">
           <h3>Noch keine Dashboards</h3>
           <p className="empty">
             Ein Dashboard stellt veröffentlichte Reports nebeneinander.{" "}
-            {canEdit ? "Lege über „+ Neues Dashboard“ eines an und füge Reports hinzu." : "Sobald jemand eines anlegt, erscheint es hier."}
+            {canEdit ? "Lege eines an und füge Reports hinzu." : "Sobald jemand eines anlegt, erscheint es hier."}
           </p>
+          {canEdit && <NewDashboardButton />}
         </div>
       ) : (
-        <div className="rl-grid">
-          {dashboards.map((d) => (
-            <Link key={d.slug} href={`/dashboards/${d.slug}`} className="card dm-card">
-              <div className="dm-card-head">
-                <h3>{d.title}</h3>
-              </div>
-              <p className="sub">{d.description || "Ohne Beschreibung."}</p>
-              <span className="dm-muted">
-                Geändert {DAY.format(new Date(d.updatedAt))} · {d.ownerName}
-              </span>
-            </Link>
-          ))}
+        <div className="db-list">
+          {dashboards.map((d) => {
+            const placed = placeTiles(d.tiles);
+            const rows = Math.max(4, ...placed.map((t) => t.y + t.h));
+            return (
+              <Link key={d.slug} href={`/dashboards/${d.slug}`} className="db-card">
+                {placed.length === 0 ? (
+                  <div className="db-thumb empty" aria-hidden="true">
+                    <span>Noch leer</span>
+                  </div>
+                ) : (
+                  <div className="db-thumb" aria-hidden="true" style={{ gridTemplateRows: `repeat(${rows}, 1fr)` }}>
+                    {placed.map((t) => (
+                      <span key={t.id} style={{ gridColumn: `${t.x + 1} / span ${t.w}`, gridRow: `${t.y + 1} / span ${t.h}` }} />
+                    ))}
+                  </div>
+                )}
+                <div className="db-card-body">
+                  <h3>{d.title}</h3>
+                  {d.description && <p className="db-card-desc">{d.description}</p>}
+                  <p className="db-card-meta">
+                    <span>{placed.length === 1 ? "1 Report" : `${placed.length} Reports`}</span>
+                    <span title={`von ${d.ownerName}`}>Geändert am {DAY.format(new Date(d.updatedAt))}</span>
+                  </p>
+                </div>
+              </Link>
+            );
+          })}
         </div>
       )}
     </>

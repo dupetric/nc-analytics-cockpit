@@ -47,76 +47,80 @@ export function SourceFiles({ files, admin }: { files: SourceFileRow[]; admin: b
   }
 
   return (
-    <div className="card">
-      <div className="sd-cardhead">
-        <h3>Source files</h3>
+    <>
+      <div className="section-head">
+        <h2>Source files</h2>
         {admin && (
-          <Link className="btn small" href="/data/new">
-            + Add file
-          </Link>
+          <div className="section-actions">
+            <Link className="btn primary" href="/data/new">
+              + Add file
+            </Link>
+          </div>
         )}
       </div>
-      {error && (
-        <p className="rb-state err" role="alert">
-          {error}
-        </p>
-      )}
-      {files.length === 0 ? (
-        <p className="empty">Noch keine Datei hochgeladen.{admin ? " Über „+ Add file“ lädst du eine CSV-Datei hoch und ordnest ihre Spalten zu." : ""}</p>
-      ) : (
-        <div className="tablewrap">
-          <table>
-            <thead>
-              <tr>
-                <th>File</th>
-                <th>Cube</th>
-                <th className="n">Rows</th>
-                <th className="n">Columns</th>
-                <th>Last import</th>
-                <th />
-              </tr>
-            </thead>
-            <tbody>
-              {files.map((f) => (
-                <tr key={f.id}>
-                  <td>
-                    <span className="sd-src-name">
-                      <b>{f.name}</b>
-                      <span className={f.kind === "api" ? "sd-src-badge sd-src-badge-api" : "sd-src-badge sd-src-badge-csv"}>{f.kind === "api" ? "API" : "CSV"}</span>
-                    </span>
-                    {f.kind === "api" && f.url && (
-                      <div className="sd-src-url">
-                        <a href={f.url} target="_blank" rel="noreferrer">
-                          {f.url}
-                        </a>
-                      </div>
-                    )}
-                  </td>
-                  <td>{f.cubeLabel ?? "–"}</td>
-                  <td className="n">{fmt(f.rows)}</td>
-                  <td className="n">{f.columns}</td>
-                  <td>
-                    {f.importedAt}
-                    {f.importedBy ? ` · ${f.importedBy}` : ""}
-                  </td>
-                  <td className="sd-actions">
-                    {f.cubeId && (
-                      <Link className="btn small ghost" href={`/data/${f.cubeId}`}>
-                        {admin ? "Edit mapping" : "View mapping"}
-                      </Link>
-                    )}
-                    {admin && f.cubeId && (
-                      <button type="button" className="btn small ghost danger" disabled={busy === f.id} onClick={() => void remove(f)}>
-                        Delete
-                      </button>
-                    )}
-                  </td>
+      <div className="card sd-table-card">
+        {error && (
+          <p className="rb-state err" role="alert">
+            {error}
+          </p>
+        )}
+        {files.length === 0 ? (
+          <p className="empty">Noch keine Datei hochgeladen.{admin ? " Über „+ Add file“ lädst du eine CSV-Datei hoch und ordnest ihre Spalten zu." : ""}</p>
+        ) : (
+          <div className="tablewrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>File</th>
+                  <th>Cube</th>
+                  <th className="n">Rows</th>
+                  <th className="n">Columns</th>
+                  <th>Last import</th>
+                  <th />
                 </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      )}
-    </div>
+              </thead>
+              <tbody>
+                {files.map((f) => (
+                  <tr key={f.id}>
+                    <td>
+                      <span className="sd-src-name">
+                        <b>{f.name}</b>
+                        <span className={f.kind === "api" ? "pill-tag brand" : "pill-tag"}>{f.kind === "api" ? "API" : "CSV"}</span>
+                      </span>
+                      {f.kind === "api" && f.url && (
+                        <div className="sd-src-url">
+                          <a href={f.url} target="_blank" rel="noreferrer">
+                            {f.url}
+                          </a>
+                        </div>
+                      )}
+                    </td>
+                    <td>{f.cubeLabel ?? "–"}</td>
+                    <td className="n">{fmt(f.rows)}</td>
+                    <td className="n">{f.columns}</td>
+                    <td>
+                      {f.importedAt}
+                      {f.importedBy ? ` · ${f.importedBy}` : ""}
+                    </td>
+                    <td className="sd-actions">
+                      {f.cubeId && (
+                        <Link className="btn small" href={`/data/${f.cubeId}`}>
+                          {admin ? "Edit mapping" : "View mapping"}
+                        </Link>
+                      )}
+                      {admin && f.cubeId && (
+                        <button type="button" className="btn small danger" disabled={busy === f.id} onClick={() => void remove(f)}>
+                          Delete
+                        </button>
+                      )}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </div>
+    </>
   );
 }
