@@ -2,13 +2,13 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { ActionMenu, type ActionMenuItem } from "@/components/ActionMenu";
 import { fmt } from "@/components/format";
+import type { SourceCubeLink as CubeLink } from "@/lib/cube/source-links";
 import { type DataSource } from "@/lib/source-types";
 import { SourceIcon } from "./SourceIcon";
-import { SourceDialog } from "./SourceDialog";
-import { SourceSetupWizard } from "./SourceSetupWizard";
 
 async function fetchJson<T>(url: string, init?: RequestInit): Promise<T> {
   const res = await fetch(url, { headers: { "Content-Type": "application/json" }, ...init });
@@ -24,19 +24,6 @@ async function fetchJson<T>(url: string, init?: RequestInit): Promise<T> {
   }
   return res.status === 204 ? (undefined as T) : ((await res.json()) as T);
 }
-
-/** The cube fed by a saved source and the state of its last import (GET /api/data/cubes/links). */
-type CubeLink = {
-  cubeId: string;
-  cubeLabel: string;
-  sourceId: string;
-  sourceKey: string;
-  sourceName?: string;
-  kind: "api";
-  asOf: string;
-  rowCount: number;
-  importedBy?: string;
-};
 
 /** Answer of POST /api/data/cubes/{id}/refresh (only the fields the UI needs). */
 type RefreshResult = {
@@ -77,19 +64,19 @@ function selectionOf(s: DataSource): { text: string; title?: string } {
  * open mapping, delete).
  *
  * "Import" reloads the cube fed by the source (POST /api/data/cubes/{id}/refresh).
- * A source without a cube yet opens its settings at the Data Mapping step,
+ * A source without a cube yet opens its settings at the Data Mapping tab,
  * where the cube is created – the same place eazyBI asks for it before the
- * first import. Admin only; the routes check it again.
+ * first import. New sources and "Edit" use the same settings page
+ * (/data/sources/new, /data/sources/{id}). Admin only; the routes check it again.
  */
-export function SourcesSection() {
+export function SourcesSection({ notice }: { notice?: { kind: "created" | "saved"; key: string } }) {
   const t = useTranslations("settings.sources");
+  const router = useRouter();
   const [sources, setSources] = useState<DataSource[]>([]);
   const [links, setLinks] = useState<CubeLink[]>([]);
   const [loaded, setLoaded] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [flash, setFlash] = useState<{ text: string; cubeId?: string } | null>(null);
-  const [editing, setEditing] = useState<{ source: DataSource; step: 1 | 2 | 3 } | null>(null);
-  const [wizardOpen, setWizardOpen] = useState(false);
   const [importing, setImporting] = useState<string | null>(null);
   // the last failed import per source key, shown in its status cell
   const [failed, setFailed] = useState<Record<string, string>>({});
@@ -143,7 +130,7 @@ export function SourcesSection() {
   async function runImport(s: DataSource) {
     const link = linkFor(s);
     // no cube yet: the cube is created in the Data Mapping step of the settings
-    if (!link) return setEditing({ source: s, step: 3 });
+    if (!link) return router.push(`/data/sources/${s.id}?tab=mapping`);
     setError(null);
     setFlash(null);
     setImporting(s.key);
@@ -168,7 +155,7 @@ export function SourcesSection() {
     return [
       { label: "Rename", onSelect: () => rename(s) },
       { label: s.enabled ? "Disable" : "Enable", onSelect: () => void patch(s, { enabled: !s.enabled }) },
-      ...(link ? [{ label: "Open mapping", onSelect: () => (window.location.href = `/data/${link.cubeId}`) }] : []),
+      ...(link ? [{ label: "Open mapping", onSelect: () => router.push(`/data/${link.cubeId}`) }] : []),
       { label: "Delete", danger: true, onSelect: () => void remove(s) },
     ];
   }
@@ -208,29 +195,19 @@ export function SourcesSection() {
     );
   }
 
-  if (wizardOpen) {
-    return (
-      <section className="settings-section">
-        <SourceSetupWizard
-          onDone={(created, cubeId) => {
-            setWizardOpen(false);
-            setFlash(cubeId ? { text: t("created", { name: created.name }), cubeId } : { text: t("created", { name: created.name }) });
-            load().catch(report);
-          }}
-          onCancel={() => setWizardOpen(false)}
-        />
-      </section>
-    );
-  }
+  // the settings page sends people back with ?created=<key> or ?saved=<key>
+  const noticeSource = notice && sources.find((s) => s.key === notice.key);
+  const shown =
+    flash ?? (noticeSource ? { text: notice.kind === "created" ? t("created", { name: noticeSource.name }) : `Datenquelle „${noticeSource.name}“ gespeichert.` } : null);
 
   return (
     <section className="settings-section">
       <div className="section-head">
         <h2>{t("allTitle")}</h2>
         <div className="section-actions">
-          <button type="button" className="btn primary" onClick={() => setWizardOpen(true)}>
+          <Link className="btn primary" href="/data/sources/new">
             + {t("wizard.addButton")}
-          </button>
+          </Link>
         </div>
       </div>
 
@@ -239,30 +216,16 @@ export function SourcesSection() {
           {error}
         </p>
       )}
-      {flash && (
+      {shown && (
         <p className="success-text" role="status">
-          {flash.text}
-          {flash.cubeId && (
+          {shown.text}
+          {shown.cubeId && (
             <>
               {" "}
-              <Link href={`/data/${flash.cubeId}`}>{t("openArea")}</Link>
+              <Link href={`/data/${shown.cubeId}`}>{t("openArea")}</Link>
             </>
           )}
         </p>
-      )}
-
-      {editing && (
-        <SourceDialog
-          source={editing.source}
-          initialStep={editing.step}
-          linked={linkFor(editing.source) ?? null}
-          // closing reloads the list: an import or a new cube from inside the dialog changes the status
-          onClose={() => {
-            setEditing(null);
-            load().catch(report);
-          }}
-          onAreaCreated={() => load().catch(report)}
-        />
       )}
 
       <div className="card sd-table-card">
@@ -329,9 +292,9 @@ export function SourcesSection() {
                             </svg>
                             {busy ? "Importiert …" : "Import"}
                           </button>
-                          <button type="button" className="btn small" onClick={() => setEditing({ source: s, step: 1 })}>
+                          <Link className="btn small" href={`/data/sources/${s.id}`}>
                             Edit
-                          </button>
+                          </Link>
                           <ActionMenu items={menu(s)} label={`Weitere Aktionen für ${s.name}`} />
                         </span>
                       </td>

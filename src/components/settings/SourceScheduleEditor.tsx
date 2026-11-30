@@ -9,8 +9,8 @@ import {
 
 /**
  * Editor für den Import-Zeitplan einer Datenquelle (Einmal pro Stunde / Einmal
- * am Tag mit Uhrzeit / Nur manuell / Cron). Wiederverwendet im Setup-Assistenten
- * und im Bearbeiten-Dialog.
+ * am Tag mit Uhrzeit / Nur manuell / Cron) im Tab „Zeitplan“ der
+ * Einstellungsseite einer Quelle (SourceSettings).
  */
 export function SourceScheduleEditor({
   value,

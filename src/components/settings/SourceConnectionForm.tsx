@@ -48,8 +48,8 @@ function KvRows({
 }
 
 /**
- * Typspezifische Verbindungs-Formular (Schritt „Verbindung“ des Assistenten
- * und Step 1 des Einstellungsdialogs). Die Struktur folgt dem eazyBI
+ * Typspezifische Verbindungs-Formular (Tab „Verbindung“ der Einstellungsseite
+ * einer Quelle, SourceSettings). Die Struktur folgt dem eazyBI
  * REST-Quellen-Wizard: Endpunkt + Methode, Auth-Method mit konditionalen
  * Feldern, eigene Header, Query-Parameter, Body, Format/Datenpfad und
  * Pagination – für Datei-/System-Typen (CSV, Excel, Jira, MCP, TiDi)

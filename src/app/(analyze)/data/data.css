@@ -105,7 +105,27 @@
   .sd-selection { white-space: normal; overflow-wrap: anywhere; }
 }
 
-/* the linked cube inside the source settings dialog */
+/* Source settings page (/data/sources/new, /data/sources/{id}), like the eazyBI
+   source application settings: tabs for the sections, one card with the
+   section, and the sticky save bar of the mapping editor (.dm-savebar). */
+.src-type-grid { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); }
+.src-settings { display: flex; flex-direction: column; }
+.src-settings > .tabs { margin-bottom: 16px; }
+.src-card { display: flex; flex-direction: column; gap: 22px; }
+.src-block { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+.src-block + .src-block { border-top: 1px solid var(--line); padding-top: 20px; }
+.src-block h2 { margin: 0; font-size: 16px; color: var(--heading); }
+.src-block .field-input { max-width: none; }
+.src-kind { display: flex; align-items: center; gap: 10px; }
+.src-kind-text { display: flex; flex-direction: column; }
+.src-kind-text b { color: var(--heading); }
+.src-kind-change { margin-left: 8px; font-size: 13px; }
+.src-script { min-height: 180px; resize: vertical; }
+.src-mapping td { vertical-align: top; }
+.src-add { align-self: flex-start; }
+.src-savebar { margin-top: 16px; flex-wrap: wrap; }
+
+/* the linked cube on the Data Mapping tab of the source settings */
 .linked-cube { display: flex; flex-direction: column; gap: 8px; border: 1px solid var(--line); border-radius: var(--r-ctl); padding: 10px 12px; }
 .linked-cube-row { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
 .linked-cube-name { font-weight: 600; }

@@ -624,8 +624,16 @@ Read `docs/datenmodell.md` first. In short:
   `.sd-sources`): columns Application, Source Selection, Created, Cube, Status,
   Actions (headers and action labels English on purpose). Actions per row:
   **Import** (POST `/api/data/cubes/{id}/refresh`; without a cube it opens the
-  settings at the Data Mapping step, where the cube is created), **Edit** (the
-  settings dialog) and **⋯** (`ActionMenu`: Rename, Enable/Disable, Open
+  settings at the Data Mapping tab, where the cube is created), **Edit** (the
+  settings page) and **⋯** (`ActionMenu`: Rename, Enable/Disable, Open
   mapping, Delete). Status comes from `/api/data/cubes/links` (last import time,
-  rows). The sample data table uses the same columns. Below 760px the rows
-  stack as labelled cards.
+  rows; shared logic in `src/lib/cube/source-links.ts`). The sample data table
+  uses the same columns. Below 760px the rows stack as labelled cards.
+- New and existing sources use **one** settings page, like eazyBI
+  (`SourceSettings.tsx`, CSS `.src-`): `/data/sources/new` picks the type, then
+  `/data/sources/new?kind=…` and `/data/sources/{id}` show the same tabs
+  Verbindung (name, key, connection, test), JavaScript, Data Mapping, Zeitplan
+  (`?tab=` opens one) and one save bar. The key is fixed after creation; an
+  empty key takes the suggestion from the URL. For API sources "Neuen Cube
+  anlegen" creates the cube on save and opens its mapping. Don't add a second
+  form or dialog for sources.

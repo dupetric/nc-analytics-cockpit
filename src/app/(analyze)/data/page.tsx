@@ -24,11 +24,14 @@ const WHEN = new Intl.DateTimeFormat("de-DE", { day: "2-digit", month: "2-digit"
  *
  * Cubes are a result of the import and are chosen on the Reports page.
  */
-export default async function SourceDataPage({ searchParams }: { searchParams: Promise<{ tab?: string }> }) {
+export default async function SourceDataPage({ searchParams }: { searchParams: Promise<{ tab?: string; created?: string; saved?: string }> }) {
   const user = await getUser();
   if (!user) redirect("/api/auth/login");
 
-  const tab = (await searchParams).tab === "files" ? "files" : "applications";
+  const query = await searchParams;
+  const tab = query.tab === "files" ? "files" : "applications";
+  // set by the source settings page after saving (a source key, looked up in the list)
+  const notice = query.created ? { kind: "created" as const, key: query.created } : query.saved ? { kind: "saved" as const, key: query.saved } : undefined;
   const admin = isAdmin(user.role);
   const [defs, tables] = await Promise.all([listDefinitions(), listSourceTables()]);
 
@@ -71,9 +74,7 @@ export default async function SourceDataPage({ searchParams }: { searchParams: P
               <p className="empty">Source applications richten Admins ein.</p>
             </div>
           ) : (
-            <>
-              <SourcesSection />
-            </>
+            <SourcesSection notice={notice} />
           )}
 
           {sample && (

@@ -426,7 +426,7 @@ td.name button:hover { color: var(--link); }
   transition: color var(--fast) var(--ease), box-shadow var(--fast) var(--ease);
 }
 .tabs a:hover, .tabs button:hover { color: var(--ink); }
-.tabs [aria-selected="true"] { color: var(--link); box-shadow: inset 0 -2px 0 var(--link); }
+.tabs [aria-selected="true"], .tabs [aria-selected="true"]:hover { color: var(--link); box-shadow: inset 0 -2px 0 var(--link); }
 
 /* Section heading inside a page: title left, meta and actions right */
 .section-head { display: flex; align-items: center; justify-content: space-between; gap: 10px 16px; flex-wrap: wrap; margin: 0 0 12px; }
@@ -579,110 +579,30 @@ td.name button:hover { color: var(--link); }
 .license-name { color: var(--ink-3); }
 .about-link { word-break: break-all; }
 
-/* ── Datenquellen (Issue #5): Icons, Typ-Picker, Einstellungs-Dialog ─────── */
+/* ── Datenquellen (Issue #5): icons and the choice cards of the source settings
+   (type of a new source, "Neuen Cube anlegen" / "Vorhandenen Cube beliefern").
+   The settings page itself is styled in data.css (.src-*). */
 .source-icon { width: 18px; height: 18px; flex: none; }
-.source-icon-btn {
-  display: inline-flex; align-items: center; justify-content: center;
-  width: 32px; height: 32px; border-radius: 8px; border: 1px solid var(--line);
-  background: var(--surface-2); color: var(--ink-2); cursor: pointer;
-  transition: border-color var(--fast) var(--ease), color var(--fast) var(--ease);
-}
-.source-icon-btn:hover { border-color: var(--link); color: var(--link); }
-
-.modal-backdrop {
-  position: fixed; inset: 0; z-index: 50; background: rgba(3, 6, 20, 0.55);
-  display: grid; place-items: center; padding: 20px;
-}
-.modal {
-  width: 100%; max-width: 620px; max-height: calc(100dvh - 48px); overflow: auto;
-  background: var(--panel); border: 1px solid var(--border-strong, var(--line));
-  border-radius: 14px; box-shadow: var(--shadow); padding: 16px 20px;
-  display: flex; flex-direction: column; gap: 14px;
-}
-.modal-head { display: flex; align-items: center; gap: 12px; }
-.modal-head h3 { margin: 0; font-size: 16px; color: var(--heading); flex: 1; }
-.icon-close {
-  border: 0; background: none; color: var(--ink-2); cursor: pointer;
-  font-size: 15px; width: 28px; height: 28px; border-radius: 8px;
-}
-.icon-close:hover { background: var(--surface-2); color: var(--ink); }
-/* the sections of a settings dialog: underlined tabs like the page tabs (.tabs) */
-.modal-steps { flex: none; display: flex; gap: 4px; box-shadow: inset 0 -1px 0 var(--line); overflow-x: auto; scrollbar-width: none; }
-.modal-steps .step {
-  border: 0; background: none; color: var(--ink-2); padding: 8px 12px; font: inherit; font-size: 13.5px; font-weight: 600; white-space: nowrap; cursor: pointer;
-  transition: color var(--fast) var(--ease), box-shadow var(--fast) var(--ease);
-}
-.modal-steps .step:hover { color: var(--ink); }
-.modal-steps .step.active { color: var(--link); box-shadow: inset 0 -2px 0 var(--link); }
-.modal-body { display: flex; flex-direction: column; gap: 10px; }
-/* back on the left, next and save on the right */
-.modal-foot { display: flex; align-items: center; gap: 8px; border-top: 1px solid var(--line); padding-top: 14px; }
-.modal-foot-spacer { flex: 1; }
-
-/* ── New data source (assistant) ────────────────────────────────────────────
-   A section of the Source Data page rendered as one single card: the title
-   bar, the numbered steps, the step content and the action bar are parts of
-   the same card, separated by thin dividers. */
-.wizard-backdrop { display: block; }
-.wizard {
-  display: flex; flex-direction: column; gap: 16px;
-  background: var(--panel); border: 1px solid var(--line); border-radius: 14px;
-  padding: 18px 20px; box-shadow: var(--shadow);
-}
-.wizard-head {
-  display: flex; align-items: center; gap: 12px;
-  padding-bottom: 16px; border-bottom: 1px solid var(--line);
-}
-.wizard-head h3 { margin: 0; font-size: 20px; font-weight: 700; color: var(--heading); }
-.wizard-sub { margin: 2px 0 0; font-size: 13px; color: var(--ink-2); }
-.wizard-icon {
-  flex: none; display: grid; place-items: center; width: 38px; height: 38px; border-radius: 10px;
-  background: color-mix(in srgb, var(--link) 14%, transparent); color: var(--link);
-}
-.wizard-icon .source-icon { width: 20px; height: 20px; }
-.wizard-title { flex: 1; min-width: 0; }
-.wizard-steps { display: flex; flex-wrap: wrap; gap: 4px; align-self: flex-start; max-width: 100%; }
-.wizard-step {
-  display: inline-flex; align-items: center; gap: 8px; border: 0; background: transparent; color: var(--ink-3);
-  border-radius: 9px; padding: 6px 12px 6px 8px; font: inherit; font-size: 12.5px; font-weight: 600; cursor: default;
-  transition: color var(--fast) var(--ease), background-color var(--fast) var(--ease);
-}
-.wizard-step.active { background: var(--link); color: var(--on-link); }
-.wizard-step.done { color: var(--ink); cursor: pointer; }
-.wizard-step.done:hover { background: var(--hover); }
-.wizard-step-num {
-  display: inline-grid; place-items: center; width: 20px; height: 20px; border-radius: 50%;
-  background: var(--track); color: inherit; font-size: 11.5px; font-weight: 700;
-}
-.wizard-step.active .wizard-step-num { background: color-mix(in srgb, var(--on-link) 18%, transparent); }
-.wizard-step.done .wizard-step-num { background: color-mix(in srgb, var(--good) 22%, transparent); color: var(--good); }
-.wizard-body { display: flex; flex-direction: column; gap: 14px; }
-.wizard-card { display: flex; flex-direction: column; gap: 12px; max-width: 760px; }
-.wizard-card h4 { margin: 0; font-size: 16px; font-weight: 700; color: var(--heading); }
-.wizard-card .hint-text { color: var(--ink-2); font-size: 13px; }
-.wizard-card .field-input { max-width: none; }
 .source-type-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 10px; }
 .source-type-card {
   display: flex; flex-direction: column; align-items: center; gap: 8px;
   border: 1px solid var(--line); background: var(--surface-2); color: var(--ink);
-  border-radius: 12px; padding: 18px 10px; cursor: pointer; font: inherit;
+  border-radius: 12px; padding: 18px 10px; cursor: pointer; font: inherit; text-decoration: none;
   transition: border-color var(--fast) var(--ease), transform var(--fast) var(--ease);
 }
 .source-type-card:hover { border-color: var(--link); transform: translateY(-2px); }
 .source-type-card.on { border-color: var(--link); background: var(--hover); box-shadow: inset 0 0 0 1px var(--link); }
 .source-type-card .source-icon { width: 26px; height: 26px; color: var(--link); }
 .source-type-card span { font-size: 13.5px; font-weight: 600; }
-.wizard-foot {
-  position: sticky; bottom: 14px; z-index: 1; display: flex; align-items: center; gap: 8px;
-  background: var(--panel); border-top: 1px solid var(--line); padding-top: 16px;
-}
-.wizard-foot-spacer { flex: 1; }
 
 /* Verbindung (typspezifisch, eazyBI-artig): Grids, Auth-Optionen, KV-Zeilen */
 .conn-form { display: flex; flex-direction: column; gap: 14px; max-width: none; }
 .conn-form .field-input { max-width: none; }
 .conn-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
 .conn-grid-3 { display: grid; grid-template-columns: 1fr 1fr 0.7fr; gap: 12px; }
+@media (max-width: 640px) {
+  .conn-grid, .conn-grid-3 { grid-template-columns: 1fr; }
+}
 .auth-fields { display: flex; flex-direction: column; gap: 12px; }
 .conn-auth { display: flex; flex-wrap: wrap; gap: 8px; }
 .auth-option {
@@ -704,8 +624,6 @@ td.name button:hover { color: var(--link); }
 .field-stack { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; }
 .field-stack > .field-row, .field-stack > .hint-text { align-self: stretch; }
 .notice-text { margin: 0; font-size: 13px; color: var(--ink-2); background: var(--surface-2); border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; }
-.key-suggest { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
-.key-suggest code { font-family: ui-monospace, monospace; font-size: 12.5px; background: var(--track); border-radius: 6px; padding: 2px 8px; color: var(--ink); }
 
 /* Verbindungstest: Button + Ergebnis-Panel (Status, Felder, Vorschau) */
 .test-block { display: flex; flex-direction: column; gap: 10px; }
@@ -734,13 +652,7 @@ td.name button:hover { color: var(--link); }
   background: color-mix(in srgb, var(--link) 6%, transparent); font-size: 13px; color: var(--ink-2);
 }
 
-/* The mapping and schedule steps use the full width. */
-.wizard-card--mapping-wide { max-width: none; }
-.wizard-card--mapping-wide .field-row .field-input { max-width: 420px; }
-.wizard-card--mapping-wide .admin-table .field-input { max-width: none; }
-
 /* Import-Zeitplan (Häufigkeit) */
-.wizard-card .schedule-editor { max-width: none; width: 100%; }
 .schedule-editor { display: flex; flex-direction: column; gap: 12px; }
 .schedule-modes { display: flex; flex-wrap: wrap; gap: 8px; }
 .schedule-mode {
@@ -752,12 +664,6 @@ td.name button:hover { color: var(--link); }
 .schedule-mode input { accent-color: var(--link); }
 .schedule-mode:hover { border-color: var(--ink-3); }
 .schedule-mode.on { border-color: var(--link); color: var(--link); background: color-mix(in srgb, var(--link) 8%, transparent); }
-.schedule-sep { border-top: 1px solid var(--line); padding-top: 12px; margin-top: 8px; display: flex; flex-direction: column; gap: 12px; }
-.schedule-title { margin: 0; font-size: 14px; color: var(--heading); }
-
-.wizard-review { display: grid; grid-template-columns: auto 1fr; gap: 8px 24px; margin: 0; }
-.wizard-review dt { font-size: 13px; font-weight: 600; color: var(--ink-3); }
-.wizard-review dd { margin: 0; font-size: 14px; color: var(--ink); }
 
 /* ── Übersicht (Issue #7) – nach Shiryo OverviewSection ─────────────────── */.stat-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; }
 .stat-card {
