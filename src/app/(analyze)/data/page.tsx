@@ -35,15 +35,13 @@ export default async function SourceDataPage({ searchParams }: { searchParams: P
   const admin = isAdmin(user.role);
   const [defs, tables] = await Promise.all([listDefinitions(), listSourceTables()]);
 
-  // every non-builtin table feeds one cube: uploaded CSV files and API sources
+  // uploaded files only; tables loaded from an API belong to their source application
   const files: SourceFileRow[] = tables.flatMap((t) => {
-    if (t.kind !== "csv" && t.kind !== "api") return [];
+    if (t.kind !== "csv") return [];
     const cube = defs.find((d) => d.source === t.id);
     return {
       id: t.id,
       name: t.label,
-      kind: t.kind,
-      url: t.url,
       cubeId: cube?.id,
       cubeLabel: cube?.label,
       rows: t.rowCount,

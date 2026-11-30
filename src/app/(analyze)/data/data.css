@@ -132,9 +132,6 @@
 /* API sources in the data model: CSV/API badge in the files list, endpoint
    URL, and the "Neu laden" bar of the mapping editor. */
 .sd-src-name { display: inline-flex; align-items: center; gap: 7px; min-width: 0; }
-.sd-src-url { margin-top: 3px; font-size: 12px; overflow-wrap: anywhere; }
-.sd-src-url a { color: var(--link); text-decoration: none; }
-.sd-src-url a:hover { text-decoration: underline; }
 
 .dm-api-url { color: var(--link); text-decoration: none; overflow-wrap: anywhere; }
 .dm-api-url:hover { text-decoration: underline; }

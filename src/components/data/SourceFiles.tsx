@@ -6,15 +6,15 @@ import { useState } from "react";
 import { fmt } from "@/components/format";
 
 /**
- * "Source files" of the Source Data page: the uploaded files, each with the cube
- * it feeds, the size of the last import and its actions (column mapping, delete).
+ * "Source files" of the Source Data page: the uploaded files (CSV), each with the
+ * cube it feeds, the size of the last import and its actions (column mapping,
+ * delete). Data loaded from an API is not a file: it is listed with its source
+ * application on the other tab.
  */
 
 export type SourceFileRow = {
   id: string;
   name: string;
-  kind: "csv" | "api";
-  url?: string;
   cubeId?: string;
   cubeLabel?: string;
   rows: number;
@@ -87,15 +87,8 @@ export function SourceFiles({ files, admin }: { files: SourceFileRow[]; admin: b
                     <td>
                       <span className="sd-src-name">
                         <b>{f.name}</b>
-                        <span className={f.kind === "api" ? "pill-tag brand" : "pill-tag"}>{f.kind === "api" ? "API" : "CSV"}</span>
+                        <span className="pill-tag">CSV</span>
                       </span>
-                      {f.kind === "api" && f.url && (
-                        <div className="sd-src-url">
-                          <a href={f.url} target="_blank" rel="noreferrer">
-                            {f.url}
-                          </a>
-                        </div>
-                      )}
                     </td>
                     <td>{f.cubeLabel ?? "–"}</td>
                     <td className="n">{fmt(f.rows)}</td>

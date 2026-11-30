@@ -99,7 +99,9 @@ export function SourcesSection({ notice }: { notice?: { kind: "created" | "saved
   }, []);
 
   const report = (e: unknown) => setError(e instanceof Error ? e.message : String(e));
-  const linkFor = (s: DataSource) => links.find((l) => l.sourceKey === s.key);
+  // one source can feed several cubes; import, status and menu use all of them
+  const cubesOf = (s: DataSource) => links.filter((l) => l.sourceKey === s.key);
+  const linkFor = (s: DataSource) => cubesOf(s)[0];
 
   async function patch(s: DataSource, body: Partial<Pick<DataSource, "name" | "enabled">>) {
     setError(null);
@@ -140,8 +142,12 @@ export function SourcesSection({ notice }: { notice?: { kind: "created" | "saved
       return next;
     });
     try {
-      const res = await fetchJson<RefreshResult>(`/api/data/cubes/${link.cubeId}/refresh`, { method: "POST" });
-      setFlash({ text: t("refreshed", { label: link.cubeLabel, rows: fmt(res.rowCount), asOf: WHEN.format(new Date(res.asOf)) }), cubeId: link.cubeId });
+      let res: RefreshResult | null = null;
+      for (const cube of cubesOf(s)) res = await fetchJson<RefreshResult>(`/api/data/cubes/${cube.cubeId}/refresh`, { method: "POST" });
+      if (res) {
+        const label = cubesOf(s).map((c) => c.cubeLabel).join(", ");
+        setFlash({ text: t("refreshed", { label, rows: fmt(res.rowCount), asOf: WHEN.format(new Date(res.asOf)) }), cubeId: link.cubeId });
+      }
       await load();
     } catch (e) {
       setFailed((f) => ({ ...f, [s.key]: e instanceof Error ? e.message : String(e) }));
@@ -151,11 +157,10 @@ export function SourcesSection({ notice }: { notice?: { kind: "created" | "saved
   }
 
   function menu(s: DataSource): ActionMenuItem[] {
-    const link = linkFor(s);
     return [
       { label: "Rename", onSelect: () => rename(s) },
       { label: s.enabled ? "Disable" : "Enable", onSelect: () => void patch(s, { enabled: !s.enabled }) },
-      ...(link ? [{ label: "Open mapping", onSelect: () => router.push(`/data/${link.cubeId}`) }] : []),
+      ...cubesOf(s).map((c) => ({ label: cubesOf(s).length > 1 ? `Open mapping: ${c.cubeLabel}` : "Open mapping", onSelect: () => router.push(`/data/${c.cubeId}`) })),
       { label: "Delete", danger: true, onSelect: () => void remove(s) },
     ];
   }
@@ -276,7 +281,19 @@ export function SourcesSection({ notice }: { notice?: { kind: "created" | "saved
                         </span>
                       </td>
                       <td data-label="Created" title={WHEN.format(new Date(s.createdAt))}>{DAY.format(new Date(s.createdAt))}</td>
-                      <td data-label="Cube">{link ? <Link href={`/data/${link.cubeId}`}>{link.cubeLabel}</Link> : <span className="empty-text">{t("dataAreaNone")}</span>}</td>
+                      <td data-label="Cube">
+                        {link ? (
+                          <span className="sd-cube-list">
+                            {cubesOf(s).map((c) => (
+                              <Link key={c.cubeId} href={`/data/${c.cubeId}`}>
+                                {c.cubeLabel}
+                              </Link>
+                            ))}
+                          </span>
+                        ) : (
+                          <span className="empty-text">{t("dataAreaNone")}</span>
+                        )}
+                      </td>
                       <td data-label="Status">
                         <span className="sd-status">{status(s)}</span>
                       </td>
