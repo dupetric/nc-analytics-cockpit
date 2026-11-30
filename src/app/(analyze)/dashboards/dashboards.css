@@ -29,8 +29,7 @@
 .db-grid.editing .db-tile header { cursor: grab; touch-action: none; user-select: none; }
 .db-grid.editing .db-tile header:hover { background: var(--hover); }
 .db-grid.editing .db-content { pointer-events: none; }
-.db-remove { flex: none; border: 0; background: none; color: var(--ink-2); font-size: 18px; line-height: 1; padding: 2px 6px; border-radius: 6px; cursor: pointer; }
-.db-remove:hover { color: var(--bad); background: var(--surface-2); }
+.db-remove { flex: none; }
 .db-resize { position: absolute; right: 2px; bottom: 2px; width: 18px; height: 18px; cursor: nwse-resize; touch-action: none; border-right: 3px solid var(--ink-3); border-bottom: 3px solid var(--ink-3); border-radius: 0 0 10px 0; opacity: 0.7; }
 .db-resize:hover { border-color: var(--link); opacity: 1; }
 
@@ -113,6 +112,10 @@
 .hb-side-head h3 { margin: 0; font-size: 15px; color: var(--heading); }
 .hb-side-head .field-input { max-width: none; }
 .hb-side-empty { padding: 16px; }
+.hb-side-group { flex: none; padding: 14px 8px 6px; border-bottom: 1px solid var(--line); }
+.hb-side-group h3 { margin: 0 8px; font-size: 15px; color: var(--heading); }
+.hb-side-group .hb-list { padding: 8px 0; }
+.hb-list li.static { cursor: default; }
 .hb-list { list-style: none; margin: 0; padding: 8px; overflow-y: auto; display: flex; flex-direction: column; gap: 4px; }
 .hb-list li { display: flex; align-items: center; gap: 10px; padding: 8px 8px 8px 10px; border: 1px solid var(--line); border-radius: var(--r-ctl); background: var(--panel); cursor: grab; transition: border-color var(--fast) var(--ease), background-color var(--fast) var(--ease); }
 .hb-list li:hover { border-color: color-mix(in srgb, var(--link) 45%, var(--line)); background: var(--hover); }
@@ -125,7 +128,12 @@
 .hb-add { flex: none; width: 28px; height: 28px; border: 1px solid var(--border-strong); border-radius: var(--r-ctl); background: var(--panel); color: var(--ink-2); font: inherit; font-size: 16px; line-height: 1; cursor: pointer; transition: border-color var(--fast) var(--ease), color var(--fast) var(--ease); }
 .hb-add:hover:not(:disabled) { border-color: var(--link); color: var(--link); }
 .hb-add:disabled { opacity: 0.5; cursor: default; }
+/* a fixed section in the edit mode (HomeSection in HomeEdit.tsx): framed like tiles in the edit mode */
+.hs.editing { margin-top: 26px; padding: 10px 14px 14px; border: 1px dashed var(--accent); border-radius: var(--r-card); }
+.hs.editing > .zone { margin-top: 0; }
+.hs-bar { display: flex; justify-content: flex-end; margin-bottom: 8px; }
 html.home-editing main { padding-right: calc(320px + 32px); }
+html.home-editing-min main { padding-right: calc(36px + 16px); }
 @media (max-width: 760px) {
   .hb-side.open { width: 100%; }
   html.home-editing main { padding-right: 16px; }

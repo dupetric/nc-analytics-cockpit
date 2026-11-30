@@ -263,14 +263,13 @@ export function TileGrid({
               {editing && (
                 <button
                   type="button"
-                  className="db-remove"
-                  title="Entfernen"
+                  className="btn small db-remove"
                   aria-label={`${title ?? "Kachel"} entfernen`}
                   disabled={busy}
                   onPointerDown={(e) => e.stopPropagation()}
                   onClick={() => onLayout(layout.filter((t) => t.id !== place.id), true)}
                 >
-                  ×
+                  Entfernen
                 </button>
               )}
             </header>

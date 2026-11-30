@@ -56,7 +56,8 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ t
   const [snapshot, live] = await Promise.all([loadSnapshot(scopeTeams(scope)[0] ?? user.teams[0]), loadLive(scope)]);
   const [brand, tDash, now] = await Promise.all([loadBrand(), getTranslations("dashboard"), Promise.resolve(new Date())]);
   // the person's own start page: their arranged reports (with their rights) and what they may add
-  const [homeTiles, available] = await Promise.all([loadHome(user.sub).then((t) => boardTilesFor(user, t)), availableReportsFor(user)]);
+  const [home, available] = await Promise.all([loadHome(user.sub), availableReportsFor(user)]);
+  const homeTiles = await boardTilesFor(user, home.tiles);
 
   return (
     <Cockpit
@@ -70,6 +71,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ t
       brandLogo={brand.logo}
       title={`${tDash(`greeting.${greetingOf(now)}`)}, ${firstName(user)}!`}
       home={<HomeBoard key="home" tiles={homeTiles} available={available} />}
+      hidden={home.hidden}
       subtitle={`${tDash(`scope.${scope}`)} · ${new Intl.DateTimeFormat("de-DE", { weekday: "long", day: "numeric", month: "long", year: "numeric", timeZone: "Europe/Berlin" }).format(now)}`}
     />
   );

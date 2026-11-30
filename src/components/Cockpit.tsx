@@ -3,6 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, useTransition } from "react";
 import { useTranslations } from "next-intl";
+import type { HomeSectionKey } from "@/lib/dashboard/home-sections";
 import type { Range } from "@/lib/ranges";
 import { RANGES } from "@/lib/ranges";
 import type { Snapshot } from "@/lib/report/schema";
@@ -11,6 +12,7 @@ import type { Situation } from "@/lib/tidi/situation";
 import { Actions } from "./Actions";
 import { AiAnswers } from "./AiAnswers";
 import { Ask } from "./Ask";
+import { HomeEditProvider, HomeSection } from "./dashboard/HomeEdit";
 import { FlowChart } from "./FlowChart";
 import { Kpis } from "./Kpis";
 import { pillStyle, useSlidingPill } from "./motion";
@@ -40,6 +42,8 @@ type Props = {
   subtitle: string;
   /** The person's own reports (HomeBoard), below the question field. */
   home?: React.ReactNode;
+  /** fixed sections the person removed from their start page */
+  hidden?: HomeSectionKey[];
 };
 
 const ALL = "";
@@ -52,17 +56,17 @@ function date(iso: string, opts: Intl.DateTimeFormatOptions): string {
   return new Intl.DateTimeFormat("de-DE", { ...opts, timeZone: "Europe/Berlin" }).format(new Date(iso));
 }
 
-function Unavailable({ title, id }: { title: string; id?: string }) {
+function Unavailable({ title }: { title: string }) {
   const t = useTranslations("dashboard.cockpit");
   return (
-    <div className="card" id={id}>
+    <div className="card">
       <h3>{title}</h3>
       <p className="empty">{t("unavailable")}</p>
     </div>
   );
 }
 
-export function Cockpit({ snapshot, live, scope, scopes, scopeLabel, canSeePerPerson = true, brandName, brandLogo, title, subtitle, home }: Props) {
+export function Cockpit({ snapshot, live, scope, scopes, scopeLabel, canSeePerPerson = true, brandName, brandLogo, title, subtitle, home, hidden = [] }: Props) {
   const router = useRouter();
   const t = useTranslations("dashboard.cockpit");
   const tRange = useTranslations("dashboard.range");
@@ -95,6 +99,7 @@ export function Cockpit({ snapshot, live, scope, scopes, scopeLabel, canSeePerPe
     <div className="app">
       <Nav brandName={brandName} brandLogo={brandLogo} />
       <main className={entering ? "entering" : undefined}>
+        <HomeEditProvider hidden={hidden}>
         <header className="top">
           <h1>
             {title}
@@ -150,7 +155,7 @@ export function Cockpit({ snapshot, live, scope, scopes, scopeLabel, canSeePerPe
           </section>
         ) : (
           <>
-            <section className="zone" id="lage" data-pending={pending || undefined}>
+            <HomeSection name="lage" pending={pending}>
               <div className="zone-h">
                 <h2>{t("situation")}</h2>
                 <span>
@@ -184,49 +189,50 @@ export function Cockpit({ snapshot, live, scope, scopes, scopeLabel, canSeePerPe
               ) : (
                 <Kpis kpis={snapshot.kpis[range]} />
               )}
-            </section>
+            </HomeSection>
 
             {live && !live.ok ? (
               // TiDi is configured but failed: say so instead of showing sample numbers
               <>
-                <section className="zone" id="handlung">
+                <HomeSection name="handlung">
                   <Unavailable title={td("actions.title")} />
-                </section>
-                <section className="zone">
-                  <Unavailable title={td("weekly.title")} id="fluss" />
-                </section>
-                <section className="zone">
-                  <Unavailable title={td("teamStats.title")} id="team" />
-                </section>
+                </HomeSection>
+                <HomeSection name="fluss">
+                  <Unavailable title={td("weekly.title")} />
+                </HomeSection>
+                <HomeSection name="team">
+                  <Unavailable title={td("teamStats.title")} />
+                </HomeSection>
               </>
             ) : live?.ok ? (
               <>
-                <section className="zone" id="handlung" data-pending={pending || undefined}>
+                <HomeSection name="handlung" pending={pending}>
                   <Actions actions={live.situation.actions} />
-                </section>
-                <section className="zone" data-pending={pending || undefined}>
+                </HomeSection>
+                <HomeSection name="fluss" pending={pending}>
                   <WeeklyFlow weekly={live.situation.weekly} scopeLabel={scopeLabel} />
-                </section>
-                <section className="zone" data-pending={pending || undefined}>
+                </HomeSection>
+                <HomeSection name="team" pending={pending}>
                   <TeamStats stats={live.situation.teamStats} range={range} scopeLabel={scopeLabel} canSeePerPerson={canSeePerPerson} />
-                </section>
+                </HomeSection>
               </>
             ) : (
               <>
-                <section className="zone grid" id="handlung">
+                <HomeSection name="handlung" className="grid">
                   <Actions actions={snapshot.actions} />
                   <Queues queues={snapshot.openByQueue} filter={queue} channels={snapshot.channels} />
-                </section>
-                <section className="zone">
+                </HomeSection>
+                <HomeSection name="fluss">
                   <FlowChart flow={snapshot.flow} />
-                </section>
-                <section className="zone">
+                </HomeSection>
+                <HomeSection name="team">
                   <TeamTable members={snapshot.members} median={snapshot.medianWorklogs} />
-                </section>
+                </HomeSection>
               </>
             )}
           </>
         )}
+        </HomeEditProvider>
       </main>
     </div>
   );

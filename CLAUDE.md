@@ -480,7 +480,11 @@ cockpit CSS variables (dark/light via `globals.css`, every new color in both blo
   person (`availableReportsFor`); reports are dragged onto the grid or added with "+".
   Same grid as the dashboards (`TileGrid.tsx`). Stored per person (only report slugs
   and positions) in `DASHBOARDS_DIR/home/<sha256(sub)>.json` via `PUT /api/home`, which
-  only writes the caller's own layout (UI only, not API v1/MCP). Widgets are a later step.
+  only writes the caller's own layout (UI only, not API v1/MCP). In the same edit mode the
+  fixed sections (Aktuelle Lage, Handlungsbedarf, Ticketfluss, Teamstatistik) can be removed
+  per person (`HomeSection` in `HomeEdit.tsx`, keys in `src/lib/dashboard/home-sections.ts`,
+  stored as `hidden` in the same file); the sidebar lists removed ones to put back in
+  their place. Widgets are a later step.
 - Follow-up questions from cards and the team table go through `askCockpit()`
   (`src/components/askBus.ts`), not through props.
 - Motion:
