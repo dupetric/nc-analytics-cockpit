@@ -584,7 +584,8 @@ Read `docs/datenmodell.md` first. In short:
   its own section (`memberTree` in `ReportBuilder.tsx`, the same block in every
   section); the measures open inside "Columns". No separate panel elsewhere.
 - A report's title and description are edited once, in the editor header. The builder
-  writes no `title`/`description` on its `QueryCube` tag, and the widget does not
+  no longer sets a `title`/`description` on its `QueryCube` tag (older tags keep theirs
+  until removed in the Source tab), and the widget does not
   repeat a tag title or description that equals the report's own (`report` in
   `ReportDataProvider`); a different one (Source tab, older reports) still shows.
 - Column mappings look the same everywhere: the transposed eazyBI table `.dm-map`
