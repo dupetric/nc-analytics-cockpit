@@ -126,7 +126,10 @@ nav.side {
   padding: 10px 24px;
   background: var(--panel); border-bottom: 1px solid var(--line);
 }
-.brand { color: var(--heading); display: flex; align-items: center; gap: 10px; padding: 2px 4px; position: relative; z-index: 1; }
+.brand { color: var(--heading); display: flex; align-items: center; gap: 10px; padding: 2px 4px; position: relative; z-index: 1; text-decoration: none; border-radius: var(--r-ctl); }
+.brand:hover b { color: var(--link); }
+/* the default brand mark: the cube of the Reports page in the title color */
+.brand-mark { width: 30px; height: 30px; flex: none; color: var(--title); }
 .brand img { width: 30px; height: 30px; border-radius: 8px; display: block; }
 .brand b { display: block; font-weight: 700; font-size: 16px; line-height: 1.1; white-space: nowrap; }
 .brand small { display: block; font-size: 11.5px; opacity: 0.85; }
@@ -725,26 +728,6 @@ main.entering > :nth-child(5) { animation-delay: 240ms; }
 main.entering > :nth-child(n + 6) { animation-delay: 300ms; }
 .answer { animation: rise 0.4s var(--ease) both; }
 
-/*
- * Menu jump: the whole section pops towards the viewer (class "flash" set by Nav).
- * A short lift with a springy settle (slight overshoot), while its cards get a deeper,
- * softer shadow – the eye reads that as "coming closer". Only transform and shadow are
- * animated; the shadow strength comes from --lift-shadow, set per theme.
- */
-.zone.flash { position: relative; z-index: 2; animation: section-pop 0.8s cubic-bezier(0.33, 1, 0.68, 1) both; transform-origin: 50% 40%; }
-.zone.flash .card,
-.zone.flash .kpi { animation: card-lift 0.8s cubic-bezier(0.33, 1, 0.68, 1) both; }
-@keyframes section-pop {
-  0% { transform: none; }
-  32% { transform: translateY(-6px) scale(1.016); }
-  58% { transform: translateY(1px) scale(0.998); }
-  78% { transform: translateY(-1px) scale(1.002); }
-  100% { transform: none; }
-}
-@keyframes card-lift {
-  0%, 100% { box-shadow: var(--shadow); }
-  32% { box-shadow: var(--shadow), var(--lift-shadow); }
-}
 .kpi .t.swap { animation: fade var(--slow) var(--ease) both; }
 
 @media (prefers-reduced-motion: reduce) {

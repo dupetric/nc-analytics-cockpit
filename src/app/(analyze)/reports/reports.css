@@ -311,7 +311,7 @@
 .rb-card-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 22px; border-radius: calc(var(--r-card) - 1px) calc(var(--r-card) - 1px) 0 0; border-bottom: 1px solid var(--line); }
 .rb-dims-body { padding: 12px 16px 16px; }
 .rb-dims .rb-fieldlist { max-height: 320px; }
-.rb-card > .rb-dimtree, .rb-card > .eb-panel { margin: 0 16px 16px; }
+.rb-card > .eb-panel { margin: 0 16px 16px; }
 .rb-card > .eb-panel { background: var(--surface-2); box-shadow: none; border-radius: 10px; }
 .rb-dimtree-foot { display: flex; align-items: center; gap: 6px 14px; flex-wrap: wrap; border-top: 1px solid var(--line); margin-top: 6px; padding-top: 8px; }
 /* Left: page filters and rows, each its own panel. Sticky, so they stay in view
@@ -452,7 +452,7 @@
    the wrapper carries the card look, main and x stay transparent inside. */
 .eb-tile.in-zone { background: color-mix(in srgb, var(--accent) 14%, var(--panel)); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 40%, var(--line)); padding: 0; gap: 0; font-weight: inherit; cursor: default; }
 .eb-tile.in-zone.open { background: color-mix(in srgb, var(--accent) 24%, var(--panel)); }
-.eb-tile.in-zone .eb-tile-main { background: none; box-shadow: none; }
+.eb-tile.in-zone .eb-tile-main { min-width: 0; background: none; box-shadow: none; border-radius: 0; padding: 5px 4px 5px 3px; }
 .eb-tile-main { display: inline-flex; align-items: center; gap: 5px; max-width: 100%; border: 0; background: color-mix(in srgb, var(--accent) 14%, var(--panel)); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 40%, var(--line)); color: var(--ink); font: inherit; font-size: 13px; font-weight: 600; padding: 5px 6px 5px 9px; border-radius: 8px 0 0 8px; cursor: grab; touch-action: none; transition: background-color var(--fast) var(--ease); }
 .eb-tile-main b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .eb-tile-x { display: inline-flex; align-items: center; border: 0; background: none; color: var(--ink-2); padding: 4px 7px 4px 3px; border-radius: 0 8px 8px 0; cursor: pointer; transition: color var(--fast) var(--ease), background-color var(--fast) var(--ease); }
@@ -473,7 +473,10 @@
 .eb-tile.available .eb-tile-main:hover { background: none; }
 
 /* The element tree of an open dimension: a panel below the chip row */
-.rb-dimtree { margin-top: 8px; background: var(--surface-2); border: 1px solid var(--line); border-radius: 10px; padding: 8px 10px; }
+/* The members of an opened dimension tile – the same compact popover below the
+   tile under "Dimensions" and in every zone, never the full width of a section. */
+.eb-dimpop { width: 340px; padding: 10px 12px; }
+.rb-dimtree { min-width: 0; }
 .rb-dimtree-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 4px; font-size: 13px; }
 .eb-tree { display: flex; flex-direction: column; gap: 1px; margin: 1px 0 2px 13px; border-left: 1px solid var(--line); padding-left: 7px; min-width: 0; }
 .eb-tree-children { display: flex; flex-direction: column; gap: 1px; margin-left: 9px; border-left: 1px solid var(--line); padding-left: 6px; }

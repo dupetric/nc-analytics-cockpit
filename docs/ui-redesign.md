@@ -64,8 +64,9 @@ was man hier tut, rechts die Hauptaktion. Ersetzt die leeren `<header className=
 
 ## Logo
 
-`public/logo.svg`: das netcup-„n“ auf Petrol-Kachel, im Innenraum ein Limetten-Balken als
-Zeichen für Analyse. Navigation zeigt Logo + Produktname.
+Ein Würfel (seit 2026-11-30), derselbe wie bei den Cube-Abschnitten auf /reports. Im Menü
+inline in der Titelfarbe des Themes (`CubeMark` in `SideNav.tsx`), `public/logo.svg` ist
+derselbe Würfel als Datei (Favicon, Über-Seite). Logo und Name verlinken auf „Home“.
 
 ## Nicht Teil dieser Runde
 

@@ -440,7 +440,9 @@ cockpit CSS variables (dark/light via `globals.css`, every new color in both blo
 - Analyze pages start with `PageHead` (`src/components/PageHead.tsx`: back link, h1,
   one-sentence lede, actions). Sections use `.section-head`; page tabs use `.tabs`;
   status flags use `.pill-tag`. No card inside a card.
-- Logo: `public/logo.svg` (netcup "n" on the petrol tile, lime bar in the counter).
+- Logo: a cube, the same as the cube sections of the Reports page. The menu draws it
+  inline in `--title` (`CubeMark` in `SideNav.tsx`); `public/logo.svg` is the same cube
+  (favicon, About). A custom logo from the branding settings is shown as an image.
 
 **Harte Bedien-Regeln (Hard control rules, wie shiryo)**
 - Booleans in **Settings**-Oberflächen sind immer ein **Switch** (an/aus), nie eine
@@ -466,10 +468,9 @@ cockpit CSS variables (dark/light via `globals.css`, every new color in both blo
   a desktop. Below 760px the side nav becomes a wrapping top bar.
 - Page order: greeting with filters, question field with suggestion chips, then the
   sections Überblick (`#lage`), Handlungsbedarf (`#handlung`), Ticketfluss (`#fluss`),
-  Teamstatistik (`#team`). The menu lists only these four, in this order.
-- Menu highlight: the active entry is the last section whose top passed the reading line.
-  After a menu click the clicked entry stays locked until the scroll ends. On phones
-  the nav height is written to `--nav-h` so anchor jumps clear the sticky nav.
+  Teamstatistik (`#team`). The menu has one entry for the start page, "Home" (since
+  2026-11-30), not one per section; the brand links home too. `Nav.tsx` writes the
+  nav height to `--nav-h` so anchor jumps clear the sticky nav.
 - Follow-up questions from cards and the team table go through `askCockpit()`
   (`src/components/askBus.ts`), not through props.
 - Motion:
@@ -580,9 +581,11 @@ Read `docs/datenmodell.md` first. In short:
   shared result views `.cube-`.
 - The builder sections Dimensions, Page filters, Rows and Columns are cards with a
   title bar like the tables of the Reports page (`.rb-card`/`.rb-card-head` share their
-  rules with `.rp-table`/`.rp-head`). An opened dimension shows its member tree inside
-  its own section (`memberTree` in `ReportBuilder.tsx`, the same block in every
-  section); the measures open inside "Columns". No separate panel elsewhere.
+  rules with `.rp-table`/`.rp-head`). Every dimension tile (unused, time group, page
+  filter, row, column) has the same build (chevron, name, remove in zones) and opens
+  its members in the same compact popover below the tile (`.eb-dimpop`, `memberTree`
+  in `ReportBuilder.tsx`), never across the full width; one is open at a time. The
+  measures open inside "Columns".
 - A report's title and description are edited once, in the editor header. The builder
   no longer sets a `title`/`description` on its `QueryCube` tag (older tags keep theirs
   until removed in the Source tab), and the widget does not
@@ -601,7 +604,7 @@ Read `docs/datenmodell.md` first. In short:
 ## Navigation (since 2026-11-23)
 
 - One side menu on every page (`src/components/SideNav.tsx`), two groups:
-  "Cockpit" (the sections of the start page) and "Analyze" with Source Data
+  "Home" (the start page) and "Analyze" with Source Data
   (`/data`), Reports (`/reports`) and Dashboards (`/dashboards`) – the eazyBI
   flow: sources and cubes → reports on a cube → dashboards of saved reports.
 - The Analyze pages use `AppShell` (`src/components/AppShell.tsx`) as their layout.

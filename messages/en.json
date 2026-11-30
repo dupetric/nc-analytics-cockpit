@@ -24,6 +24,7 @@
     "unknown": "Unknown"
   },
   "nav": {
+    "home": "Home",
     "sections": {
       "lage": "Overview",
       "handlung": "Needs attention",
