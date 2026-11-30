@@ -2,7 +2,6 @@
 
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { ChartIcon } from "@/components/report/ChartIcon";
 import { NewReportButton } from "@/components/report/NewReportButton";
 import type { ReportCard as Report } from "@/lib/report/reader";
 import { ROLE_LABEL, ROLES, type Role } from "@/lib/roles";
@@ -49,6 +48,15 @@ function CubeIcon() {
   return (
     <svg viewBox="0 0 24 24" aria-hidden="true" className="rb-icon">
       <path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16zM3.27 6.96 12 12.01l8.73-5.05M12 22.08V12" />
+    </svg>
+  );
+}
+
+/** The one symbol for all reports: a document with a small bar chart. */
+function ReportIcon() {
+  return (
+    <svg viewBox="0 0 24 24" aria-hidden="true" className="rb-icon">
+      <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8zM14 2v6h6M8 17v-3M12 17v-7M16 17v-5" />
     </svg>
   );
 }
@@ -461,7 +469,7 @@ export function ReportBrowser({
     <div key={r.slug} className="rp-row" role="row" {...drag(r)}>
       <span className="rp-name" role="cell">
         <span className="rp-symbol">
-          <ChartIcon kind="table" />
+          <ReportIcon />
         </span>
         {name(r)}
       </span>
@@ -477,7 +485,7 @@ export function ReportBrowser({
 
   const tile = (r: Report) => (
     <div key={r.slug} className="rp-tile" {...drag(r)}>
-      <Menu items={reportMenu(r)} label={`Aktionen für ${r.title}`} icon={<ChartIcon kind="table" />} />
+      <Menu items={reportMenu(r)} label={`Aktionen für ${r.title}`} icon={<ReportIcon />} />
       <span className="rp-name">{name(r)}</span>
     </div>
   );

@@ -6,7 +6,7 @@ import { isAdmin } from "@/lib/roles";
 
 export const dynamic = "force-dynamic";
 
-/** New data area from a CSV file (admin only). */
+/** New cube from a CSV file (admin only). */
 export default async function NewDataAreaPage() {
   const user = await getUser();
   if (!user) redirect("/api/auth/login");

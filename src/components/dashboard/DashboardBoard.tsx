@@ -6,7 +6,8 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { ChartIcon } from "@/components/report/ChartIcon";
 import { CubeView } from "@/components/report/CubeView";
 import type { CubeResult } from "@/lib/cube/engine";
-import type { ChartKind } from "@/lib/report/editor/builder/spec";
+import type { AxisOptions, ChartKind } from "@/lib/report/editor/builder/spec";
+import { renderMarkdown } from "@/lib/report/markdown";
 
 /**
  * A dashboard: saved reports placed on a grid of 12 columns.
@@ -29,8 +30,12 @@ export type BoardTile = {
   h: number;
   /** null = the report no longer exists or is not visible to this viewer. */
   title: string | null;
+  /** Markdown description of the report */
   description?: string;
   chart?: ChartKind;
+  /** the chart options of the report (eazyBI: data labels, axes) */
+  labels?: boolean;
+  axis?: AxisOptions;
   result?: CubeResult;
   error?: string;
   /** Reports written as text cannot be shown as a tile; they are linked instead. */
@@ -317,7 +322,7 @@ export function DashboardBoard({
                     </button>
                   )}
                 </header>
-                {tile.description && <div className="sub">{tile.description}</div>}
+                {tile.description && <div className="sub">{renderMarkdown(tile.description)}</div>}
                 <div className="db-content">
                   {tile.title === null ? (
                     <p className="empty">Der Report wurde gelöscht, zurückgezogen oder ist für dich nicht sichtbar.</p>
@@ -330,7 +335,7 @@ export function DashboardBoard({
                     <p className="empty">{tile.error}</p>
                   ) : tile.result && tile.chart ? (
                     <>
-                      <CubeView result={tile.result} chart={tile.chart} height={inner} />
+                      <CubeView result={tile.result} chart={tile.chart} height={inner} labels={tile.labels} axis={tile.axis} />
                     </>
                   ) : null}
                 </div>

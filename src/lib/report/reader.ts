@@ -47,7 +47,7 @@ export type ReportCard = {
   folder?: string;
   /** Cube of a builder report (the group it is listed under). */
   cubeId?: string;
-  /** Builder reports: how the analysis is shown and which data area it uses. */
+  /** Builder reports: how the analysis is shown and which cube it uses. */
   chart?: ChartKind;
   cubeLabel?: string;
 };
@@ -116,7 +116,7 @@ function vcsCard(user: User, meta: ReportMeta): ReportCard {
 
 /** All reports the user may see, VCS + editor, sorted by title (German collation). */
 export async function listReportsFor(user: User): Promise<ReportCard[]> {
-  // data areas from "Datenmodell" must be known to read the builder reports
+  // cubes from "Datenmodell" must be known to read the builder reports
   const [vcs, defs, folders] = await Promise.all([listReports(), listReportDefinitions(), listFolders(), ensureCubes()]);
   const cards: ReportCard[] = [];
   for (const meta of vcs) if (canViewTeam(user, meta.team)) cards.push(vcsCard(user, meta));

@@ -54,7 +54,7 @@ export function MembersPanel({
       <div className="eb-panel-head">
         <h4>Select individual members</h4>
         {all.length >= SEARCH_FROM && (
-          <input className="eb-input eb-panel-search" type="search" value={text} placeholder="Search" aria-label={`${dim.label} durchsuchen`} onChange={(e) => setText(e.target.value)} />
+          <input className="eb-input eb-panel-search" type="search" value={text} placeholder="Search" aria-label={`Search ${dim.label}`} onChange={(e) => setText(e.target.value)} />
         )}
       </div>
       <div className="eb-chips">
@@ -66,20 +66,20 @@ export function MembersPanel({
             {m.label}
           </button>
         ))}
-        {members === undefined && <span className="eb-muted">Werte werden geladen …</span>}
-        {members !== undefined && all.length === 0 && <span className="eb-muted">Für diese Dimension gibt es keine Werte.</span>}
-        {all.length > 0 && shown.length === 0 && <span className="eb-muted">Kein Wert passt zu „{text}“.</span>}
+        {members === undefined && <span className="eb-muted">Loading members…</span>}
+        {members !== undefined && all.length === 0 && <span className="eb-muted">This dimension has no values.</span>}
+        {all.length > 0 && shown.length === 0 && <span className="eb-muted">No member matches “{text}”.</span>}
       </div>
       <div className="eb-panel-foot">
-        <span className="eb-muted">{selected.length === 0 ? "Alle Werte werden gezeigt." : `${selected.length} selected`}</span>
+        <span className="eb-muted">{selected.length === 0 ? "All members are shown." : `${selected.length} selected`}</span>
         <span className="eb-panel-actions">
           {canMoveTo.map((to) => (
-            <button key={to} type="button" className="linkbtn" title={`${dim.label} von „${zoneName[zone]}“ nach „${zoneName[to]}“ verschieben`} onClick={() => onMove(to)}>
+            <button key={to} type="button" className="linkbtn" title={`Move ${dim.label} from “${zoneName[zone]}” to “${zoneName[to]}”`} onClick={() => onMove(to)}>
               Move to {zoneName[to]}
             </button>
           ))}
           {!inPages && (
-            <button type="button" className="btn small ghost" title="Zusätzlich als Seitenfilter über dem Ergebnis anzeigen" onClick={onAddPage}>
+            <button type="button" className="btn small ghost" title="Also show as a page filter above the result" onClick={onAddPage}>
               Page filters
             </button>
           )}

@@ -1,5 +1,5 @@
 /* --- Data model ("Datenmodell") -------------------------------------------
- * `/data`: overview of data areas and sources; `/data/[id]`: column mapping.
+ * `/data`: overview of cubes and sources; `/data/[id]`: column mapping.
  * Prefixed `.dm-`. Role colors match the report builder: dimension teal,
  * measure lime, date amber. */
 
@@ -48,9 +48,18 @@
 .dm-dot.team { background: var(--accent-2); }
 .dm-dot.ignore { background: transparent; box-shadow: inset 0 0 0 1px var(--ink-3); }
 .dm-role { display: inline-flex; align-items: center; }
-.dm-map td { vertical-align: top; }
-.dm-map tr.ignored td:first-child code { opacity: 0.6; }
-.dm-map td:first-child { min-width: 180px; }
+/* eazyBI mapping table (transposed): one label column that stays put (sticky)
+   while the per-column cells scroll horizontally inside .tablewrap */
+.dm-map { border-collapse: separate; border-spacing: 0; }
+.dm-map th[scope="row"] { position: sticky; left: 0; z-index: 1; min-width: 170px; background: var(--panel); }
+.dm-map td { vertical-align: top; min-width: 200px; }
+.dm-map th[scope="row"], .dm-map td { border-right: 1px solid var(--line); }
+.dm-map td.ignored { opacity: 0.6; }
+/* the advanced options stack vertically in the expandable column cell */
+.dm-map .dm-adv { flex-direction: column; align-items: flex-start; gap: 6px; margin-top: 8px; }
+.dm-type { font-size: 12.5px; color: var(--ink-2); }
+.dm-adv-btn { width: 28px; height: 28px; padding: 0; border: 1px solid var(--border-strong); background: var(--surface-2); color: var(--ink-2); border-radius: 7px; font-size: 16px; line-height: 1; cursor: pointer; transition: border-color var(--fast) var(--ease), color var(--fast) var(--ease); }
+.dm-adv-btn:hover { border-color: var(--link); color: var(--link); }
 
 .dm-result { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 8px 28px; }
 .dm-field { display: flex; align-items: baseline; gap: 2px 6px; flex-wrap: wrap; padding: 4px 0; font-size: 13.5px; }
@@ -83,3 +92,21 @@
 .dm-card { min-width: 0; }
 .dm-card h3, .dm-card .sub { overflow-wrap: anywhere; min-width: 0; }
 .dm-card .sub { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+
+/* API sources in the data model: CSV/API badge in the files list, endpoint
+   URL, and the "Neu laden" bar of the mapping editor. */
+.sd-src-name { display: inline-flex; align-items: center; gap: 7px; min-width: 0; }
+.sd-src-badge { flex: none; font-size: 10.5px; font-weight: 700; letter-spacing: 0.5px; text-transform: uppercase; border-radius: 5px; padding: 1px 6px; }
+.sd-src-badge-csv { background: color-mix(in srgb, var(--accent) 16%, transparent); color: var(--accent-2); }
+.sd-src-badge-api { background: color-mix(in srgb, var(--accent-2) 18%, transparent); color: var(--accent-2); }
+.sd-src-url { margin-top: 3px; font-size: 12px; overflow-wrap: anywhere; }
+.sd-src-url a { color: var(--link); text-decoration: none; }
+.sd-src-url a:hover { text-decoration: underline; }
+
+.dm-api-url { color: var(--link); text-decoration: none; overflow-wrap: anywhere; }
+.dm-api-url:hover { text-decoration: underline; }
+.dm-api-bar { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-top: 10px; }
+.dm-refresh-msg { font-size: 13px; }
+.dm-refresh-msg.ok { color: var(--good); }
+.dm-refresh-msg.err { color: var(--bad); }
+.dm-removed code { font-size: 12.5px; background: var(--surface-2); border: 1px solid var(--line); border-radius: 5px; padding: 0 4px; }

@@ -1,5 +1,5 @@
 /**
- * Cube definitions: a data area described as a mapping of source columns.
+ * Cube definitions: a cube described as a mapping of source columns.
  *
  * A source is a flat table (rows with named columns): the sample ticket table or
  * an uploaded CSV file. A definition says what every column is – a dimension, a

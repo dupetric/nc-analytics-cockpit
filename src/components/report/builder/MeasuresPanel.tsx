@@ -62,7 +62,7 @@ export function MeasuresPanel({
       {query.measures.length > 0 && (
         <>
           <h4>
-            Selected <small>in der Reihenfolge der Spalten – zum Umsortieren ziehen</small>
+            Selected <small>in column order – drag to reorder</small>
           </h4>
           <div className="eb-chips">
             {query.measures.map((key, i) => (
@@ -87,7 +87,7 @@ export function MeasuresPanel({
         {predefined.map((m) => (
           <MeasureChip key={m.key} measure={m} selected={selected(m.key)} onToggle={() => onToggle(m.key)} />
         ))}
-        {predefined.length === 0 && <span className="eb-muted">Keine Kennzahl passt zu „{text}“.</span>}
+        {predefined.length === 0 && <span className="eb-muted">No measure matches “{text}”.</span>}
       </div>
 
       <h4>Report specific</h4>
@@ -95,7 +95,7 @@ export function MeasuresPanel({
         {specific.map((m) => (
           <span key={m.key} className="eb-chip-pair">
             <MeasureChip measure={{ key: m.key, label: m.label, calculated: m.expr }} selected={selected(m.key)} onToggle={() => onToggle(m.key)} />
-            <button type="button" className="linkbtn" aria-label={`${m.label} bearbeiten`} onClick={() => onEdit(m.key)}>
+            <button type="button" className="linkbtn" aria-label={`Edit ${m.label}`} onClick={() => onEdit(m.key)}>
               edit
             </button>
           </span>
@@ -114,7 +114,7 @@ function MeasureChip({ measure, selected, onToggle }: { measure: Pick<CubeMeasur
     <button type="button" className="eb-chip" aria-pressed={selected} title={measure.description} onClick={onToggle}>
       {measure.label}
       {measure.calculated && (
-        <span className="eb-chip-calc" title={`= ${measure.calculated}`} aria-label={`berechnet: ${measure.calculated}`}>
+        <span className="eb-chip-calc" title={`= ${measure.calculated}`} aria-label={`calculated: ${measure.calculated}`}>
           =
         </span>
       )}
@@ -153,7 +153,7 @@ function SelectedMeasure({
       <button
         type="button"
         className="eb-chip-grip"
-        title="Ziehen oder Pfeiltasten ← →: Reihenfolge der Spalten ändern"
+        title="Drag or use ← → arrow keys to change the column order"
         {...drag.listeners}
         {...drag.attributes}
         onKeyDown={(e) => {
@@ -164,7 +164,7 @@ function SelectedMeasure({
       >
         {label}
       </button>
-      <button type="button" className="eb-chip-x" aria-label={`${label} abwählen`} title="Abwählen" onClick={onRemove}>
+      <button type="button" className="eb-chip-x" aria-label={`Deselect ${label}`} title="Deselect" onClick={onRemove}>
         <Icon name="close" />
       </button>
     </span>

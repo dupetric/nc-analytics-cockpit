@@ -10,7 +10,7 @@ export const dynamic = "force-dynamic";
 const PREVIEW_ROWS = 8;
 
 /**
- * The column mapping of one data area. Everyone who is logged in may read the
+ * The column mapping of one cube. Everyone who is logged in may read the
  * mapping; only admins change it. Raw rows of the source are shown to admins
  * only – and to people with the per-person right when the source holds names.
  */
@@ -46,7 +46,15 @@ export default async function DataAreaPage({ params }: { params: Promise<{ id: s
       </header>
       <MappingEditor
         initial={definition}
-        source={{ label: table.info.label, kind: table.info.kind, rowCount: table.info.rowCount, asOf: table.info.asOf, columns: table.info.columns }}
+        source={{
+          label: table.info.label,
+          kind: table.info.kind,
+          rowCount: table.info.rowCount,
+          asOf: table.info.asOf,
+          columns: table.info.columns,
+          url: table.info.url,
+          fetchedBy: table.info.uploadedBy,
+        }}
         preview={mayPreview ? table.rows.slice(0, PREVIEW_ROWS) : []}
         readOnly={builtin || !admin}
         builtin={builtin}

@@ -25,7 +25,7 @@ function slug(label: string): string {
 }
 
 /**
- * POST /api/data/cubes – creates a data area from an uploaded CSV file (admin only).
+ * POST /api/data/cubes – creates a cube from an uploaded CSV file (admin only).
  *
  * The file is stored as a source table and a first column mapping is suggested
  * from the column names and values. The admin then checks and adjusts the mapping
@@ -45,8 +45,10 @@ export async function POST(req: NextRequest) {
   let id = slug(parsed.data.label);
   for (let i = 2; await definitionIdTaken(id); i++) id = `${slug(parsed.data.label)}-${i}`;
 
+  // Erste vorgeschlagene Zuordnung. Der Zeilenzähler (rowCount) wird hier NICHT
+  // automatisch angelegt – der Admin legt ihn bewusst auf /data/{id} an
+  // („Zeilen zählen als Kennzahl“), falls der Cube eine Kennzahl braucht.
   const columns = suggestMapping(table.columns, table.rows);
-  const hasDate = columns.some((c) => c.role === "date");
   const def = cubeDefinitionSchema.parse({
     id,
     label: parsed.data.label,
@@ -54,7 +56,6 @@ export async function POST(req: NextRequest) {
     source: id,
     columns,
     calculated: [],
-    ...(hasDate ? {} : { rowCount: { key: "anzahl", label: "Anzahl" } }),
   });
 
   await saveCsvSource({ id, label: parsed.data.label, columns: table.columns, rows: table.rows, uploadedBy: user.name });

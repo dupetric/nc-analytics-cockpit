@@ -61,7 +61,7 @@ async function saveCreated(a: Analysis): Promise<{ slug?: string; error?: string
     });
     const data = (await res.json().catch(() => null)) as { slug?: string; error?: string } | null;
     if (!res.ok || !data?.slug) {
-      return { error: data?.error ?? "Der Report konnte nicht angelegt werden." };
+      return { error: data?.error ?? "The report could not be created." };
     }
 
     const update: { mdx: string; title?: string; description?: string } = { mdx: analysisToMdx(a) };
@@ -74,11 +74,11 @@ async function saveCreated(a: Analysis): Promise<{ slug?: string; error?: string
     });
     if (!res2.ok) {
       const d2 = (await res2.json().catch(() => null)) as { error?: string } | null;
-      return { error: d2?.error ?? "Die Analyse konnte nicht gespeichert werden." };
+      return { error: d2?.error ?? "The analysis could not be saved." };
     }
     return { slug: data.slug };
   } catch {
-    return { error: "Netzwerkfehler – bitte erneut versuchen." };
+    return { error: "Network error – please try again." };
   }
 }
 
@@ -96,11 +96,11 @@ export function ReportChat(props: ReportChatProps) {
   const isEdit = props.mode === "edit";
   const slug = isEdit ? props.slug : createdSlug;
 
-  const head = isEdit ? "Report per Chat anpassen" : "Neuer Report per Chat";
+  const head = isEdit ? "Adjust report via chat" : "New report via chat";
   const empty = isEdit
-    ? "Stell eine Frage zu diesem Report oder beschreibe, wie du ihn ändern möchtest."
-    : "Beschreibe, was dein Report zeigen soll – der Assistent legt ihn dir an.";
-  const placeholder = isEdit ? "z. B. „Ziehe einen Zeitfilter für dieses Jahr hinzu“ …" : "z. B. „Umsatz der letzten 12 Monate, gruppiert nach Monat“ …";
+    ? "Ask a question about this report or describe how you want to change it."
+    : "Describe what your report should show – the assistant will create it for you.";
+  const placeholder = isEdit ? "e.g. “Add a time filter for this year”…" : "e.g. “Revenue of the last 12 months, grouped by month”…";
 
   // the log follows new messages and the busy indicator
   useEffect(() => {
@@ -136,7 +136,7 @@ export function ReportChat(props: ReportChatProps) {
       const data = (await res.json().catch(() => null)) as ChatResponse | null;
       if (!res.ok) {
         // 401/403/404/400/429/502: the endpoint's German error, verbatim
-        setErr(data?.error ?? "Die Anfrage ist fehlgeschlagen.");
+        setErr(data?.error ?? "The request failed.");
         return;
       }
       if (data?.error) setErr(data.error);
@@ -154,7 +154,7 @@ export function ReportChat(props: ReportChatProps) {
                 }
               : undefined;
           props.onApply(a, metaPatch);
-          assistant = { role: "assistant", content: data.reply || "Die Analyse wurde übernommen." };
+          assistant = { role: "assistant", content: data.reply || "The analysis has been applied." };
         } else {
           // POST /api/reports → 201 { slug } → PUT /api/reports/<slug> → refresh
           const saved = await saveCreated(data.analysis);
@@ -164,7 +164,7 @@ export function ReportChat(props: ReportChatProps) {
           } else if (saved.slug) {
             setCreatedSlug(saved.slug);
             router.refresh();
-            assistant = { role: "assistant", content: data.reply || "Der Report wurde angelegt.", editorSlug: saved.slug };
+            assistant = { role: "assistant", content: data.reply || "The report has been created.", editorSlug: saved.slug };
           }
         }
       } else if (data?.reply) {
@@ -172,7 +172,7 @@ export function ReportChat(props: ReportChatProps) {
       }
       if (assistant) setMessages((m) => [...m, assistant]);
     } catch {
-      setErr("Netzwerkfehler – bitte erneut versuchen.");
+      setErr("Network error – please try again.");
     } finally {
       setBusy(false);
     }
@@ -184,7 +184,7 @@ export function ReportChat(props: ReportChatProps) {
         <section className="rc-panel" aria-label={head}>
           <header className="rc-head">
             <b>{head}</b>
-            <button type="button" className="rc-close" aria-label="Chat schließen" onClick={() => setOpen(false)}>
+            <button type="button" className="rc-close" aria-label="Close chat" onClick={() => setOpen(false)}>
               ×
             </button>
           </header>
@@ -197,7 +197,7 @@ export function ReportChat(props: ReportChatProps) {
                 <span className="rc-msg-text">{m.content}</span>
                 {m.editorSlug && (
                   <a className="rc-link" href={`/reports/editor/${m.editorSlug}`}>
-                    Im Editor öffnen
+                    Open in editor
                   </a>
                 )}
               </div>
@@ -210,7 +210,7 @@ export function ReportChat(props: ReportChatProps) {
                     <i />
                     <i />
                   </span>
-                  Es wird nachgedacht …
+                  Thinking…
                 </span>
               </div>
             )}
@@ -233,7 +233,7 @@ export function ReportChat(props: ReportChatProps) {
               maxLength={4000}
               value={draft}
               placeholder={placeholder}
-              aria-label="Nachricht an den Report-Assistenten"
+              aria-label="Message to the report assistant"
               onChange={(e) => setDraft(e.target.value)}
               onKeyDown={(e) => {
                 if (e.key === "Enter" && !e.shiftKey) {
@@ -243,7 +243,7 @@ export function ReportChat(props: ReportChatProps) {
               }}
             />
             <button type="submit" className="btn small rc-send" disabled={busy || !draft.trim()}>
-              Senden
+              Send
             </button>
           </form>
         </section>
@@ -252,7 +252,7 @@ export function ReportChat(props: ReportChatProps) {
         type="button"
         className="rc-bubble"
         aria-expanded={open}
-        aria-label={open ? "Report-Chat schließen" : "Report-Chat öffnen"}
+        aria-label={open ? "Close report chat" : "Open report chat"}
         onClick={() => setOpen((o) => !o)}
       >
         <svg viewBox="0 0 24 24" aria-hidden="true">

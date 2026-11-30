@@ -1,10 +1,15 @@
-import { getPool, query } from "./db/pool";
+import { getPool, isDatabaseConfigured, query } from "./db/pool";
+import { fileCreateSource, fileListSources, fileDeleteSource, fileUpdateSource, type DataSourcePatch } from "./sources-file";
 import { SOURCE_KINDS, type DataSource, type SourceConfig, type SourceKind } from "./source-types";
 
 /*
  * Datenquellen-CRUD (Issue #5): generische Quellen-Verwaltung. TiDi ist nur
  * eine mögliche Quelle (kind "tidi"); weitere (api/mcp/jira/import/custom)
  * kommen über diese Oberfläche hinzu. Tabelle: data_sources (Migration 0001).
+ *
+ * Ohne konfigurierte Datenbank (isDatabaseConfigured() = false) greift der
+ * Datei-Store (data/data-sources/{key}.json, sources-file.ts) – dieselben
+ * deutschen Fehlermeldungen, kein Dual-Write.
  */
 
 const SOURCE_KEY_RE = /^[a-z0-9][a-z0-9_-]{0,63}$/;
@@ -31,6 +36,7 @@ function toSource(row: Record<string, unknown>): DataSource {
 }
 
 export async function listSources(): Promise<DataSource[]> {
+  if (!isDatabaseConfigured()) return fileListSources();
   const rows = await query<Record<string, unknown>>(
     "SELECT id, key, name, kind, config, enabled, created_at, updated_at FROM data_sources ORDER BY key",
   );
@@ -38,6 +44,7 @@ export async function listSources(): Promise<DataSource[]> {
 }
 
 export async function createSource(input: DataSourceInput): Promise<DataSource> {
+  if (!isDatabaseConfigured()) return fileCreateSource(input);
   const key = input.key.trim();
   const name = input.name.trim();
   if (!SOURCE_KEY_RE.test(key)) {
@@ -58,6 +65,7 @@ export async function createSource(input: DataSourceInput): Promise<DataSource> 
 }
 
 export async function updateSource(id: number, patch: Partial<Pick<DataSourceInput, "name" | "kind" | "config" | "enabled">>): Promise<DataSource> {
+  if (!isDatabaseConfigured()) return fileUpdateSource(id, patch as DataSourcePatch);
   const pool = getPool();
   const fields: string[] = [];
   const values: unknown[] = [];
@@ -87,6 +95,7 @@ export async function updateSource(id: number, patch: Partial<Pick<DataSourceInp
 }
 
 export async function deleteSource(id: number): Promise<void> {
+  if (!isDatabaseConfigured()) return fileDeleteSource(id);
   const pool = getPool();
   const res = await pool.query(`DELETE FROM data_sources WHERE id = $1`, [id]);
   if (res.rowCount === 0) throw new Error("Quelle nicht gefunden.");

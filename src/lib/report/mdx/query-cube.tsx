@@ -1,8 +1,10 @@
 "use client";
 
+import { useMemo } from "react";
 import { CubeView } from "@/components/report/CubeView";
 import { resultKey } from "@/lib/cube/query";
-import { chartKindOf } from "@/lib/report/editor/builder/spec";
+import { axisOptionsFrom, chartKindOf } from "@/lib/report/editor/builder/spec";
+import { renderMarkdown } from "@/lib/report/markdown";
 import { useReportData } from "./context";
 
 /**
@@ -14,7 +16,9 @@ import { useReportData } from "./context";
  * `query="SELECT …"` instead; both run through the same engine. The query was
  * already run on the server with the viewer's rights (`resolveReportCubes`), this
  * component only shows the result. A broken or forbidden query is shown as a
- * message instead of crashing the report.
+ * message instead of crashing the report. The chart options of the builder are
+ * flat attributes: `labels="on"` (eazyBI "Data labels") and
+ * `axisTitle`/`axisMin`/`axisMax`/`axisStep` (eazyBI "Axes options").
  */
 export function QueryCube({
   cube,
@@ -23,16 +27,29 @@ export function QueryCube({
   chart,
   title,
   description,
+  labels,
+  axisTitle,
+  axisMin,
+  axisMax,
+  axisStep,
 }: {
   cube: string;
   spec?: string;
   query?: string;
   chart?: string;
   title?: string;
+  /** Markdown description of the analysis, under the title */
   description?: string;
+  labels?: string;
+  axisTitle?: string;
+  axisMin?: string;
+  axisMax?: string;
+  axisStep?: string;
 }) {
   const data = useReportData();
   const run = data?.cubeResults[resultKey(cube, spec, query)] ?? (data && !spec && query ? data.runCube(cube, query) : null);
+  // the string attributes of the tag, once – the widget re-renders on context changes
+  const axis = useMemo(() => axisOptionsFrom(axisTitle, axisMin, axisMax, axisStep), [axisTitle, axisMin, axisMax, axisStep]);
 
   if (!run || !run.ok) {
     return (
@@ -54,10 +71,10 @@ export function QueryCube({
     <div className="card cube-card">
       {/* a builder report is one analysis: without an own heading the page title says what it is */}
       {(title || legacy) && <h3>{title ?? result.cubeLabel}</h3>}
-      {description && <div className="sub">{description}</div>}
+      {description && <div className="sub">{renderMarkdown(description)}</div>}
       {/* the page filters of the editor, read-only: a finished report is computed once per spec */}
       {origin.pageLine && <p className="cube-pages">{origin.pageLine}</p>}
-      <CubeView result={result} chart={kind} />
+      <CubeView result={result} chart={kind} labels={labels === "on" ? true : undefined} axis={axis} />
       {origin.sourceLabel && (
         <div className="src-note">
           Cube {result.cubeLabel} · Quelle: {origin.sourceLabel}

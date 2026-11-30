@@ -22,7 +22,9 @@ export const dynamic = "force-dynamic";
  * 1. restored – the stored body is a single buildable `<QueryCube … />`
  *    artifact (`visualConfigFromMdx` non-null).
  * 2. fresh – not restored AND the body is empty or still the untouched
- *    starter body (`starterMdx()`).
+ *    starter body (`starterMdx()`, which only drafts created before
+ *    2026-11-30 contain; new drafts start empty). The shell opens a fresh
+ *    report with an empty body in both tabs.
  * 3. hand – anything else (hand-authored MDX; defaults to the "Quelltext"
  *    tab so hand-written reports are not silently re-projected).
  *
@@ -44,7 +46,7 @@ export default async function EditorPage({
   if (!def) notFound();
 
   const editableTeams = user.teams.filter((t) => canEditReportsIn(user, t));
-  // stored data areas must be known before the report body is read
+  // stored cubes must be known before the report body is read
   await ensureCubes();
   const cubes = [...CUBES];
   // "New report" under a cube name passes ?cube=…; it only ever applies to a fresh draft
@@ -59,11 +61,11 @@ export default async function EditorPage({
     <>
       <header className="top reports-head">
         <h1>
-          Report bearbeiten
+          Edit report
         </h1>
         <div className="filters">
           <Link className="btn small" href="/reports">
-            ← Alle Reports
+            ← All reports
           </Link>
         </div>
       </header>

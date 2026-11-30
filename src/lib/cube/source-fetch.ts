@@ -21,6 +21,8 @@ import type { SourceConnection, FetchedRow, SourceFetchResult } from "@/lib/sour
 
 const DEFAULT_TIMEOUT_MS = 10_000;
 const MAX_PAGES = 20;
+/** Summe der Response-Texte über alle Seiten, in Bytes. */
+const MAX_RESPONSE_BYTES = 8_000_000;
 
 /* ── Auth ──────────────────────────────────────────────────────────────────── */
 
@@ -96,6 +98,12 @@ async function applyAuth(
 
 /* ── Parsing ───────────────────────────────────────────────────────────────── */
 
+/** Byte-Größe einer Zeichenkette in UTF-8 (für das 8-MB-Antwortlimit). */
+async function utf8Bytes(text: string): Promise<number> {
+  const { Buffer } = await import("node:buffer");
+  return Buffer.byteLength(text, "utf8");
+}
+
 /**
  * Minimales CSV-Parsing (Delimiter, doppelte Quote-Chars, Zeilenumbrüche).
  * Liefert Zeilen als Zell-Matrizen.
@@ -147,13 +155,19 @@ function csvToRows(cells: string[][], hasHeader: boolean): FetchedRow[] {
   return dataRows.map((r) => Object.fromEntries(headers.map((h, i) => [h, r[i] ?? ""])));
 }
 
-/** JSON-Payload (Array oder { rows: [...] }) zu Objekt-Zeilen. */
+/**
+ * JSON-Payload zu Objekt-Zeilen. Ein Array oder { rows: [...] } ergibt eine
+ * Zeile pro Element; ein einzelnes JSON-Objekt (kein Array, kein .rows-Array)
+ * ist genau eine Zeile (z. B. GET /booking/{id}).
+ */
 function jsonToRows(data: unknown): FetchedRow[] {
   const arr: unknown[] = Array.isArray(data)
     ? data
     : data && typeof data === "object" && Array.isArray((data as { rows?: unknown }).rows)
       ? ((data as { rows: unknown[] }).rows)
-      : [];
+      : data && typeof data === "object"
+        ? [data]
+        : [];
   return arr
     .filter((r): r is Record<string, unknown> => !!r && typeof r === "object")
     .map((r) => Object.fromEntries(Object.entries(r).map(([k, v]) => [k, v === null ? "" : String(v)])));
@@ -257,6 +271,9 @@ export async function fetchSourceData(conn: SourceConnection | undefined | null)
     }
     try {
       const text = await readFile(fileTarget, "utf8");
+      if ((await utf8Bytes(text)) > MAX_RESPONSE_BYTES) {
+        return { ok: false, error: "Die Antwort ist zu groß (max. 8 MB).", status: 200, ms: Date.now() - t0, pages: 1 };
+      }
       const rows =
         format === "csv"
           ? csvToRows(parseCsv(text, { delimiter: conn.csv?.delimiter, quote: conn.csv?.quote }), conn.csv?.header !== false)
@@ -282,11 +299,12 @@ export async function fetchSourceData(conn: SourceConnection | undefined | null)
     if (body) headers["content-type"] = headers["content-type"] ?? "application/json";
   }
 
-  // Seiten laden (max. MAX_PAGES).
+  // Seiten laden (max. MAX_PAGES, max. MAX_RESPONSE_BYTES Antwort gesamt).
   const allRows: FetchedRow[] = [];
   let lastStatus: number | undefined;
   let lastMs: number | undefined;
   let pages = 0;
+  let responseBytes = 0;
 
   for (let i = 0; i < MAX_PAGES; i++) {
     let res: Response;
@@ -314,6 +332,11 @@ export async function fetchSourceData(conn: SourceConnection | undefined | null)
     }
 
     const text = await res.text();
+    // 8-MB-Limit: Summe der Response-Texte über alle Seiten.
+    responseBytes += await utf8Bytes(text);
+    if (responseBytes > MAX_RESPONSE_BYTES) {
+      return { ok: false, error: "Die Antwort ist zu groß (max. 8 MB).", status: res.status, ms: lastMs, pages: i + 1 };
+    }
     let rows: FetchedRow[];
     let json: unknown = undefined;
     try {

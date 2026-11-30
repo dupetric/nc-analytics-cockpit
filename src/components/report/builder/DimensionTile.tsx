@@ -50,7 +50,7 @@ export function AvailableTile({
         type="button"
         className="eb-tile-caret"
         aria-expanded={expanded}
-        title={expanded ? "Elemente schließen" : "Elemente der Dimension anzeigen"}
+        title={expanded ? "Collapse members" : "Show members of the dimension"}
         onClick={onToggle}
       >
         <Icon name={expanded ? "caret" : "chevron"} />
@@ -58,7 +58,7 @@ export function AvailableTile({
       <button
         type="button"
         className="eb-tile-main"
-        title={dim.description ? `${dim.description} Klicken: in die Zeilen.` : "Klicken: in die Zeilen."}
+        title={dim.description ? `${dim.description} Click: add to rows.` : "Click: add to rows."}
         {...listeners}
         {...attributes}
         onClick={onAdd}
@@ -88,8 +88,8 @@ export function TimeGroupTile({
 }: {
   /** The group label of the time levels ("Zeit"). */
   label: string;
-  /** The levels, in hierarchy order, as small subtext on the tile. */
-  sub: string;
+  /** The levels, in hierarchy order, as small subtext on the tile (only shown when set). */
+  sub?: string;
   /** The level a click or drag puts on the rows. */
   defaultKey: string;
   /** The member selection of the levels in short, if there is one. */
@@ -109,7 +109,7 @@ export function TimeGroupTile({
         type="button"
         className="eb-tile-caret"
         aria-expanded={expanded}
-        title={expanded ? "Ebenen schließen" : "Ebenen der Zeit-Dimension anzeigen"}
+        title={expanded ? "Collapse levels" : "Show levels of the time dimension"}
         onClick={onToggle}
       >
         <Icon name={expanded ? "caret" : "chevron"} />
@@ -117,13 +117,13 @@ export function TimeGroupTile({
       <button
         type="button"
         className="eb-tile-main"
-        title={`Zeit-Dimension mit den Ebenen ${sub}. Klicken: eine Ebene in die Zeilen.`}
+        title={sub ? `Time dimension with levels ${sub}. Click: a level to rows.` : "Time dimension. Click: a level to rows."}
         {...listeners}
         {...attributes}
         onClick={onAdd}
       >
         <b>{label}</b>
-        <span className="eb-tile-levels">{sub}</span>
+        {sub && <span className="eb-tile-levels">{sub}</span>}
         {summary && <span className="eb-tile-sum">{summary}</span>}
       </button>
     </span>
@@ -171,7 +171,7 @@ export function ZoneTile({
         <b>{dim.label}</b>
         {summary && <span className="eb-tile-sum">{summary}</span>}
       </button>
-      <button type="button" className="eb-tile-x" aria-label={`${dim.label} entfernen`} title="Entfernen" onClick={onRemove}>
+      <button type="button" className="eb-tile-x" aria-label={`Remove ${dim.label}`} title="Remove" onClick={onRemove}>
         <Icon name="close" />
       </button>
     </span>

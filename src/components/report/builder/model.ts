@@ -49,8 +49,8 @@ export const EMPTY: Analysis = { cube: "", chart: "table", query: EMPTY_QUERY };
 /** Ready-made starting points, shown while the report is still empty. */
 export const TEMPLATES: { title: string; text: string; analysis: Analysis }[] = [
   {
-    title: "Eingang und Abschlüsse pro Woche",
-    text: "Kommt mehr herein, als geschlossen wird?",
+    title: "Incoming and closed per week",
+    text: "Is more coming in than gets closed?",
     analysis: {
       cube: "eingang",
       chart: "line",
@@ -58,8 +58,8 @@ export const TEMPLATES: { title: string; text: string; analysis: Analysis }[] = 
     },
   },
   {
-    title: "Ticketbestand nach Queue und Alter",
-    text: "Wo liegen die alten Tickets?",
+    title: "Ticket backlog by queue and age",
+    text: "Where are the old tickets?",
     analysis: {
       cube: "tickets",
       chart: "stacked",
@@ -67,8 +67,8 @@ export const TEMPLATES: { title: string; text: string; analysis: Analysis }[] = 
     },
   },
   {
-    title: "Reopen-Quote je Queue",
-    text: "Welche Queue hat die meisten Wiedereröffnungen?",
+    title: "Reopen rate by queue",
+    text: "Which queue reopens the most?",
     analysis: {
       cube: "eingang",
       chart: "hbar",
@@ -92,7 +92,7 @@ export function isEmptyAnalysis(a: Analysis): boolean {
 /** Two states of the editor are the same when they would be stored as the same text. */
 export function sameAnalysis(a: Analysis | null, b: Analysis | null): boolean {
   if (a === null || b === null) return a === b;
-  const text = (x: Analysis) => JSON.stringify([x.cube, x.chart, x.title ?? "", x.description ?? "", querySpec(x.query)]);
+  const text = (x: Analysis) => JSON.stringify([x.cube, x.chart, x.title ?? "", x.description ?? "", x.labels ? 1 : 0, x.axis ?? null, querySpec(x.query)]);
   return a === b || text(a) === text(b);
 }
 
@@ -205,13 +205,13 @@ export function moveDimension(q0: CubeQuery, key: string, from: Place, to: Place
   const pages = q.pages ?? [];
 
   if (to === "pages") {
-    if (!pages.includes(key) && pages.length >= MAX_PAGES) return { refused: `Mehr als ${MAX_PAGES} Seitenfilter sind nicht möglich.` };
+    if (!pages.includes(key) && pages.length >= MAX_PAGES) return { refused: `A maximum of ${MAX_PAGES} page filters is allowed.` };
     if (from === "rows") q = { ...q, rows: q.rows.filter((d) => d !== key) };
     if (from === "columns") q = { ...q, columns: q.columns.filter((d) => d !== key) };
     q = { ...q, pages: insert(pages, key, target) };
   } else {
     if (to === "rows") {
-      if (!q.rows.includes(key) && q.rows.length >= MAX_ROW_DIMS) return { refused: `Mehr als ${MAX_ROW_DIMS} Zeilen-Dimensionen sind nicht möglich.` };
+      if (!q.rows.includes(key) && q.rows.length >= MAX_ROW_DIMS) return { refused: `A maximum of ${MAX_ROW_DIMS} row dimensions is allowed.` };
       q = { ...q, rows: insert(q.rows, key, target), columns: q.columns.filter((d) => d !== key) };
     } else {
       const replaced = q.columns.find((d) => d !== key);
@@ -226,7 +226,7 @@ export function moveDimension(q0: CubeQuery, key: string, from: Place, to: Place
 
 /** Sets the member selection of a dimension; an empty list means "all". */
 export function setMembers(q0: CubeQuery, dim: string, members: string[]): CubeQuery | Refusal {
-  if (members.length > MAX_MEMBERS) return { refused: `Mehr als ${MAX_MEMBERS} Werte können nicht einzeln gewählt werden.` };
+  if (members.length > MAX_MEMBERS) return { refused: `A maximum of ${MAX_MEMBERS} members can be selected individually.` };
   // an implied page filter would vanish with its last member: make it a real one first
   let q = withPages(q0);
   const others = q.filters.filter((f) => f.dim !== dim);
@@ -245,7 +245,7 @@ export function setMembers(q0: CubeQuery, dim: string, members: string[]): CubeQ
       }),
     };
   } else {
-    if (others.length >= MAX_FILTERS) return { refused: `Mehr als ${MAX_FILTERS} Dimensionen können nicht gleichzeitig eingegrenzt werden.` };
+    if (others.length >= MAX_FILTERS) return { refused: `A maximum of ${MAX_FILTERS} dimensions can be limited at the same time.` };
     q = { ...q, filters: [...others, { dim, members }] };
   }
   // columns that are no longer selected cannot be sorted or filtered by
@@ -265,7 +265,7 @@ export function selectMember(q: CubeQuery, dim: string, member: string): CubeQue
 export function removeMember(q: CubeQuery, dim: string, member: string, known: Member[]): CubeQuery | Refusal {
   const current = selection(q, dim);
   const next = (current.length ? current : known.map((m) => m.key)).filter((k) => k !== member);
-  if (next.length === 0) return { refused: "Der letzte Wert kann nicht entfernt werden. Wähle stattdessen andere Werte aus." };
+  if (next.length === 0) return { refused: "The last member cannot be removed. Select other members instead." };
   return setMembers(q, dim, next);
 }
 

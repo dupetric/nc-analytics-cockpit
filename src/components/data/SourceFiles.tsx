@@ -13,6 +13,8 @@ import { fmt } from "@/components/format";
 export type SourceFileRow = {
   id: string;
   name: string;
+  kind: "csv" | "api";
+  url?: string;
   cubeId?: string;
   cubeLabel?: string;
   rows: number;
@@ -78,7 +80,17 @@ export function SourceFiles({ files, admin }: { files: SourceFileRow[]; admin: b
               {files.map((f) => (
                 <tr key={f.id}>
                   <td>
-                    <b>{f.name}</b>
+                    <span className="sd-src-name">
+                      <b>{f.name}</b>
+                      <span className={f.kind === "api" ? "sd-src-badge sd-src-badge-api" : "sd-src-badge sd-src-badge-csv"}>{f.kind === "api" ? "API" : "CSV"}</span>
+                    </span>
+                    {f.kind === "api" && f.url && (
+                      <div className="sd-src-url">
+                        <a href={f.url} target="_blank" rel="noreferrer">
+                          {f.url}
+                        </a>
+                      </div>
+                    )}
                   </td>
                   <td>{f.cubeLabel ?? "–"}</td>
                   <td className="n">{fmt(f.rows)}</td>

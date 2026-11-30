@@ -531,6 +531,30 @@ check(
   analysisToMdx({ cube: "tickets", chart: "bar", title: "Bestand", query: oldQuery }) === `<QueryCube cube="tickets" spec='${oldSpec}' chart="bar" title="Bestand" />`,
 );
 
+// eazyBI-style chart options: data labels and the axes options are flat attributes
+const withOpts: Analysis = { cube: "eingang", chart: "bar", labels: true, axis: { title: "Eingang (Stk)", min: 0, max: 100, step: 10 }, query: q({ measures: ["eingang"], rows: ["Queue"] }) };
+const optsMdx = analysisToMdx(withOpts);
+check(
+  "Data Labels und Achsenoptionen: das Tag trägt labels= und axis*-Attribute",
+  optsMdx.includes('labels="on"') && optsMdx.includes('axisTitle="Eingang (Stk)"') && optsMdx.includes('axisMin="0"') && optsMdx.includes('axisMax="100"') && optsMdx.includes('axisStep="10"'),
+  optsMdx,
+);
+const backOpts = analysisFromMdx(optsMdx);
+check(
+  "Data Labels und Achsenoptionen: speichern → lesen",
+  backOpts !== null && backOpts.labels === true && backOpts.axis?.title === "Eingang (Stk)" && backOpts.axis?.min === 0 && backOpts.axis?.max === 100 && backOpts.axis?.step === 10,
+);
+check("Data Labels und Achsenoptionen: zweites Speichern ist Byte für Byte gleich", backOpts !== null && analysisToMdx(backOpts) === optsMdx);
+check(
+  "ohne Optionen: das Tag bleibt unverändert (alte Reports)",
+  analysisToMdx({ cube: "eingang", chart: "bar", query: q({ measures: ["eingang"] }) }) === `<QueryCube cube="eingang" spec='{"measures":["eingang"]}' chart="bar" />`,
+);
+const badAxis = analysisFromMdx(`<QueryCube cube="eingang" spec='{"measures":["eingang"]}' chart="bar" labels="on" axisTitle="   " axisMin="abc" axisStep="5" />`);
+check(
+  "ungültige Achsenwerte werden beim Lesen verworfen",
+  badAxis !== null && badAxis.labels === true && badAxis.axis?.min === undefined && badAxis.axis?.title === undefined && badAxis.axis?.step === 5,
+);
+
 // Every new key on its own, then all together: write → read gives the same query, the guard accepts it, the engine runs it.
 const crossBase = { measures: ["eingang", "geschlossen"], rows: ["Zeit"], columns: ["Prioritaet"] };
 const ownMeasure = { key: "calc_offen", label: `Offen 'neu' <b> & "mehr" chart=`, expr: "eingang - geschlossen", unit: "Stk", decimals: 0 };

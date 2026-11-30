@@ -15,8 +15,8 @@ export type CubeFacts = {
   facts: CubeFact[];
   /** The distinct days of the date columns – the basis of the time hierarchies. */
   days: string[];
-  /** "sample" = generated sample data, "csv" = uploaded file. */
-  source: "sample" | "csv";
+  /** "sample" = generated sample data, "csv" = uploaded file, "api" = API source. */
+  source: "sample" | "csv" | "api";
   sourceLabel: string;
   asOf: string;
 };

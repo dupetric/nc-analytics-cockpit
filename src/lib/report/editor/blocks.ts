@@ -135,6 +135,11 @@ export const REPORT_BLOCKS: ReportBlock[] = [
 export const BLOCK_BY_KEY: ReadonlyMap<string, ReportBlock> = new Map(REPORT_BLOCKS.map((b) => [b.key, b]));
 
 /** A helpful first body for a brand-new report so the preview is not empty. */
+/**
+ * LEGACY: the body drafts got before 2026-11-30. New drafts start empty; this
+ * only remains so the editor can recognize (and empty) an untouched old draft.
+ * Never change the text, or those drafts would open as hand-written reports.
+ */
 export function starterMdx(): string {
   return [
     '<KpiBand horizon="day" />',

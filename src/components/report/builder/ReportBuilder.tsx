@@ -23,6 +23,7 @@ import {
   analysisToMdx,
   CHART_KINDS,
   CHART_LABEL,
+  hasAxisOptions,
   type Analysis,
   type ChartKind,
 } from "@/lib/report/editor/builder/spec";
@@ -67,6 +68,7 @@ import {
 import { MeasuresPanel } from "./MeasuresPanel";
 import { MembersPanel } from "./MembersPanel";
 import { PageFilterButton } from "./PageFilterButton";
+import { Popover, useDropdown } from "./Popover";
 import { useHistory } from "./useHistory";
 
 /**
@@ -93,9 +95,10 @@ import { useHistory } from "./useHistory";
  */
 
 type Meta = { title: string; description: string; team: Team; status: ReportStatus };
-type Saved = { title: string; description: string; team: Team; mdx: string };
 /** The panel below the zones: the measures of the report or the members of a zone tile. */
 type Panel = { kind: "measures" } | { kind: "dim"; zone: Zone; key: string };
+/** The chart kinds shown as buttons in the toolbar; the rest open behind "Weitere". */
+const MAIN_CHART_KINDS: ChartKind[] = ["table", "bar", "line", "pie"];
 
 export function ReportBuilder({
   def,
@@ -104,7 +107,6 @@ export function ReportBuilder({
   onMetaChange,
   mdx,
   onMdxChange,
-  onSaved,
   onOpenSource,
   initialCube,
 }: {
@@ -116,7 +118,6 @@ export function ReportBuilder({
   /** Shared report body (owned by the editor shell, also edited in "Quelltext"). */
   mdx: string;
   onMdxChange: (next: string) => void;
-  onSaved: () => void;
   onOpenSource: () => void;
   /** A fresh report opened from a cube's "New report" starts with this cube selected. */
   initialCube?: string;
@@ -161,10 +162,12 @@ export function ReportBuilder({
   const [panel, setPanel] = useState<Panel | null>(null);
   const [menu, setMenu] = useState<MenuTarget | null>(null);
   const [formula, setFormula] = useState<{ editing?: CalculatedMeasure } | null>(null);
-
-  const [saved, setSaved] = useState<Saved>({ title: def.title, description: def.description ?? "", team: def.team, mdx: def.mdx });
-  const [saving, setSaving] = useState(false);
-  const [saveError, setSaveError] = useState<string | null>(null);
+  /** The "Diagramm-Optionen" menu: data labels and the axes of the chart. */
+  const chartOpts = useDropdown();
+  /** The "Weitere" dropdown: the chart kinds that are not shown as buttons. */
+  const moreKinds = useDropdown();
+  /** Focus mode: the result is maximized (icon button, Escape leaves it). Not saved. */
+  const [maximized, setMaximized] = useState(false);
 
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 6 } }));
   const cube = analysis?.cube ? getCube(analysis.cube) : undefined;
@@ -241,10 +244,10 @@ export function ReportBuilder({
             setQueryError(null);
           } else {
             setResult(null);
-            setQueryError(data?.error ?? "Die Auswertung konnte nicht berechnet werden.");
+            setQueryError(data?.error ?? "The report could not be computed.");
           }
         })
-        .catch(() => !stale && setQueryError("Netzwerkfehler – die Auswertung konnte nicht geladen werden."))
+        .catch(() => !stale && setQueryError("Network error – the report could not be loaded."))
         .finally(() => !stale && setLoading(false));
     }, 200);
     return () => {
@@ -267,56 +270,15 @@ export function ReportBuilder({
     }
   }, [panel, analysis]);
 
-  // ── Saving ────────────────────────────────────────────────────────────────
-  const dirty = meta.title !== saved.title || meta.description !== saved.description || meta.team !== saved.team || mdx !== saved.mdx;
-  const isDraft = meta.status === "draft";
-
-  async function save(status?: ReportStatus): Promise<boolean> {
-    if (!meta.title.trim()) {
-      setSaveError("Der Report braucht einen Titel.");
-      return false;
-    }
-    setSaving(true);
-    setSaveError(null);
-    const body = { title: meta.title, description: meta.description, team: meta.team, mdx };
-    try {
-      const res = await fetch(`/api/reports/${def.slug}`, {
-        method: "PUT",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({ ...body, status }),
-      });
-      const data = (await res.json().catch(() => null)) as { report?: { status?: ReportStatus }; error?: string } | null;
-      if (!res.ok) {
-        setSaveError(data?.error ?? "Speichern fehlgeschlagen.");
-        return false;
-      }
-      setSaved(body);
-      onMetaChange({ status: data?.report?.status ?? meta.status });
-      onSaved();
-      return true;
-    } catch {
-      setSaveError("Netzwerkfehler beim Speichern.");
-      return false;
-    } finally {
-      setSaving(false);
-    }
-  }
-  const saveRef = useRef(save);
-  saveRef.current = save;
-
-  // Drafts save themselves; a published report only changes when you say so
+  // Escape leaves the maximized result view
   useEffect(() => {
-    if (!isDraft || !dirty || !meta.title.trim()) return;
-    const timer = window.setTimeout(() => void saveRef.current(), 1200);
-    return () => window.clearTimeout(timer);
-  }, [isDraft, dirty, meta.title, meta.description, meta.team, mdx]);
-
-  async function remove() {
-    if (!window.confirm(`Report „${meta.title}“ endgültig löschen?`)) return;
-    const res = await fetch(`/api/reports/${def.slug}`, { method: "DELETE" });
-    if (res.ok) window.location.href = "/reports";
-    else setSaveError("Löschen fehlgeschlagen.");
-  }
+    if (!maximized) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setMaximized(false);
+    };
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, [maximized]);
 
   // ── Changing the analysis ─────────────────────────────────────────────────
   function flash(text: string) {
@@ -337,17 +299,21 @@ export function ReportBuilder({
     hist.set({ ...a, query: next, chart: chartChosenRef.current ? a.chart : autoChart(next, c) });
   }
 
-  /** A change of the analysis that is not the query (chart, title). */
-  function setPart(patch: Partial<Pick<Analysis, "chart" | "title">>) {
+  /** A change of the analysis that is not the query (chart, title, description, chart options). */
+  function setPart(patch: Partial<Pick<Analysis, "chart" | "title" | "description" | "labels" | "axis">>) {
     const a = hist.latest();
     if (!a) return;
-    hist.set({ ...a, ...patch });
+    const next = { ...a, ...patch };
+    // an axis with nothing set is the same as no axis at all
+    if (next.axis !== undefined && !hasAxisOptions(next.axis)) delete next.axis;
+    hist.set(next);
   }
 
   function applyTemplate(t: (typeof TEMPLATES)[number]) {
     hist.set({ ...t.analysis, title: t.title });
     setChartChosen(true);
-    if (!meta.title.trim() || meta.title === "Neuer Report") onMetaChange({ title: t.title });
+    // "Neuer Report" is the default title of drafts created before 2026-11-30
+    if (!meta.title.trim() || meta.title === "New report" || meta.title === "Neuer Report") onMetaChange({ title: t.title });
   }
 
   /** A sensible chart for the fields, as long as the author has not picked one. */
@@ -377,82 +343,30 @@ export function ReportBuilder({
   }
 
   // ── Rendering ─────────────────────────────────────────────────────────────
-  const header = (
-    <div className="rb-bar">
-      <div className="rb-titles">
-        <input
-          className="rb-title"
-          value={meta.title}
-          maxLength={160}
-          aria-label="Titel des Reports"
-          placeholder="Titel des Reports"
-          onChange={(e) => onMetaChange({ title: e.target.value })}
-        />
-        <input
-          className="rb-desc"
-          value={meta.description}
-          maxLength={400}
-          aria-label="Beschreibung"
-          placeholder="Beschreibung hinzufügen (optional)"
-          onChange={(e) => onMetaChange({ description: e.target.value })}
-        />
-      </div>
-      <div className="rb-actions">
-        <span className={`rb-state${saveError ? " err" : ""}`} role="status">
-          {saveError ?? (saving ? "Speichert …" : dirty ? (isDraft ? "Ungespeicherte Änderungen" : "Änderungen noch nicht veröffentlicht") : "Gespeichert")}
-        </span>
-        {!isDraft && <span className="badge published">Veröffentlicht</span>}
-        {!isDraft && dirty && (
-          <button type="button" className="btn small" disabled={saving || !valid} onClick={() => void save()}>
-            Änderungen veröffentlichen
-          </button>
-        )}
-        {!isDraft && (
-          <a className="btn small ghost" href={`/reports/${def.slug}`}>
-            Ansehen
-          </a>
-        )}
-        <button
-          type="button"
-          className={`btn small${isDraft ? "" : " ghost"}`}
-          disabled={saving || (isDraft && !valid)}
-          title={isDraft && !valid ? "Erst eine Auswertung zusammenstellen" : undefined}
-          onClick={() => void save(isDraft ? "published" : "draft")}
-        >
-          {isDraft ? "Veröffentlichen" : "Zurückziehen"}
-        </button>
-        <button type="button" className="btn small ghost danger" disabled={saving} onClick={() => void remove()}>
-          Löschen
-        </button>
-      </div>
-    </div>
-  );
-
   if (!analysis) {
     return (
       <div className="rb">
-        {header}
         <div className="card rb-notice">
-          <h3>Dieser Report ist im Quelltext geschrieben</h3>
+          <h3>This report is written in the source</h3>
           <p className="empty">
-            Er enthält mehrere Bausteine oder eigenen Text und lässt sich deshalb nicht im Baukasten bearbeiten. Du kannst ihn im Quelltext
-            weiter pflegen oder hier mit einer neuen Auswertung beginnen (der bisherige Inhalt wird dann ersetzt).
+            It contains several blocks or its own text and therefore cannot be edited in the builder. You can continue editing it in the source
+            or start a new report here (the current content will then be replaced).
           </p>
           <div className="rb-notice-actions">
             <button type="button" className="btn small" onClick={onOpenSource}>
-              Im Quelltext bearbeiten
+              Edit in the source
             </button>
             <button
               type="button"
               className="btn small ghost"
               onClick={() => {
-                if (window.confirm("Den bisherigen Inhalt durch eine neue Auswertung ersetzen?")) {
+                if (window.confirm("Replace the current content with a new report?")) {
                   hist.reset(EMPTY);
                   setChartChosen(false);
                 }
               }}
             >
-              Neu im Baukasten beginnen
+              Start fresh in the builder
             </button>
           </div>
         </div>
@@ -553,125 +467,137 @@ export function ReportBuilder({
     marks: columnMarks(q),
   };
 
+  // The chart picker: the four main kinds as buttons, the rest behind "Weitere". A
+  // kind outside the main set is shown as the fifth, active button right away and
+  // stays selectable in the popover, where the active one is marked.
+  const shownKinds: ChartKind[] = MAIN_CHART_KINDS.includes(analysis.chart) ? MAIN_CHART_KINDS : [...MAIN_CHART_KINDS, analysis.chart];
+  const restKinds = CHART_KINDS.filter((k) => !MAIN_CHART_KINDS.includes(k));
+
+  /**
+   * The unused dimensions: the full-width bar above page filters, rows and
+   * the result.
+   */
+  const dims = (
+    <div className="rb-dims" aria-label="Dimensions">
+      <div className="rb-label">Dimensions</div>
+      {cube && (
+        <p className="rb-origin">
+          Source: <b>{cube.source?.label ?? "–"}</b> ·{" "}
+          <a className="linkbtn" href={`/data/${cube.id}`} target="_blank" rel="noreferrer">
+            View mapping
+          </a>
+        </p>
+      )}
+      <input
+        className="eb-input eb-dimsearch"
+        type="search"
+        value={search}
+        placeholder="Search dimensions…"
+        aria-label="Search dimensions"
+        onChange={(e) => setSearch(e.target.value)}
+      />
+      <div className="rb-fieldlist">
+        <ListDrop accepts={dragDim}>
+          {timeTileShown && timeHead && levelDefault && (
+            <TimeGroupTile
+              key="zeit-gruppe"
+              label={timeHead.group ?? "Zeit"}
+              summary={groupSummary}
+              defaultKey={levelDefault.key}
+              expanded={timeTreeOpen}
+              onAdd={() => apply(moveDimension(q, levelDefault.key, "list", "rows"))}
+              onToggle={() => setTimeTree((v) => !v)}
+            />
+          )}
+          {available.map((d) => (
+            <AvailableTile
+              key={d.key}
+              dim={d}
+              summary={summaryOf(d.key)}
+              expanded={openKey === d.key}
+              onAdd={() => apply(moveDimension(q, d.key, "list", "rows"))}
+              onToggle={() => setOpenDim(openKey === d.key ? null : d.key)}
+            />
+          ))}
+          {available.length === 0 && !timeTileShown && (
+            <span className="eb-muted">{cube ? "All dimensions are already in a zone." : "No cube is selected for this report yet."}</span>
+          )}
+        </ListDrop>
+        {timeTreeOpen && timeHead && (
+          <div className="rb-dimtree">
+            <div className="rb-dimtree-head">
+              <b>{timeHead.group ?? "Zeit"}</b>
+              <span className="eb-muted">Levels of the time dimension</span>
+              <button type="button" className="linkbtn" onClick={() => setTimeTree(false)}>
+                Close
+              </button>
+            </div>
+            {timeLevels.map((l) => (
+              <TimeLevelRow
+                key={l.key}
+                dim={l}
+                nodes={treeOf(l)}
+                selected={selection(q, l.key)}
+                inZone={usedDims.has(l.key)}
+                open={openLevel === l.key}
+                onToggleOpen={() => setOpenLevel(openLevel === l.key ? null : l.key)}
+                onToggleAll={() => apply(toggleBranch(q, l.key, { key: l.key, label: l.label, children: treeOf(l) ?? [] }))}
+                onToggleMember={(k) => apply(toggleMember(q, l.key, k))}
+                onToggleBranch={(n) => apply(toggleBranch(q, l.key, n))}
+                onAddToRows={() => apply(moveDimension(q, l.key, "list", "rows"))}
+              />
+            ))}
+          </div>
+        )}
+        {openKey && openDef && (
+          <div className="rb-dimtree">
+            <div className="rb-dimtree-head">
+              <b>{openDef.label}</b>
+              <button type="button" className="linkbtn" onClick={() => setOpenDim(null)}>
+                Close
+              </button>
+            </div>
+            {openTree === undefined ? (
+              <span className="eb-tree-hint eb-muted">Loading members…</span>
+            ) : openTree.length === 0 ? (
+              <span className="eb-tree-hint eb-muted">This dimension has no values.</span>
+            ) : (
+              <DimensionTree
+                nodes={openTree}
+                selected={selection(q, openKey)}
+                onToggleMember={(k) => apply(toggleMember(q, openKey, k))}
+                onToggleBranch={(n) => apply(toggleBranch(q, openKey, n))}
+              />
+            )}
+          </div>
+        )}
+      </div>
+    </div>
+  );
+
   return (
     <DndContext sensors={sensors} onDragStart={onDragStart} onDragEnd={onDragEnd} onDragCancel={() => setDragging(null)}>
-      <div className="rb">
-        {header}
+      <div className={`rb${maximized ? " maximized" : ""}`}>
         <div className={`rb-body${cube ? "" : " solo"}`}>
           {/* ── Top: the unused dimensions, full width ────────────────────── */}
-          <div className="rb-dims" aria-label="Dimensions">
-            <div className="rb-label">Dimensions</div>
-            {cube && (
-              <p className="rb-origin">
-                Quelle: <b>{cube.source?.label ?? "–"}</b> ·{" "}
-                <a className="linkbtn" href={`/data/${cube.id}`} target="_blank" rel="noreferrer">
-                  Zuordnung ansehen
-                </a>
-              </p>
-            )}
-            <input
-              className="eb-input eb-dimsearch"
-              type="search"
-              value={search}
-              placeholder="Dimensions durchsuchen …"
-              aria-label="Dimensions durchsuchen"
-              onChange={(e) => setSearch(e.target.value)}
-            />
-            <div className="rb-fieldlist">
-              <ListDrop accepts={dragDim}>
-                {timeTileShown && timeHead && levelDefault && (
-                  <TimeGroupTile
-                    key="zeit-gruppe"
-                    label={timeHead.group ?? "Zeit"}
-                    sub={timeLevels.map((d) => d.label).join(" · ")}
-                    summary={groupSummary}
-                    defaultKey={levelDefault.key}
-                    expanded={timeTreeOpen}
-                    onAdd={() => apply(moveDimension(q, levelDefault.key, "list", "rows"))}
-                    onToggle={() => setTimeTree((v) => !v)}
-                  />
-                )}
-                {available.map((d) => (
-                  <AvailableTile
-                    key={d.key}
-                    dim={d}
-                    summary={summaryOf(d.key)}
-                    expanded={openKey === d.key}
-                    onAdd={() => apply(moveDimension(q, d.key, "list", "rows"))}
-                    onToggle={() => setOpenDim(openKey === d.key ? null : d.key)}
-                  />
-                ))}
-                {available.length === 0 && !timeTileShown && (
-                  <span className="eb-muted">{cube ? "Alle Dimensionen sind in einem Bereich." : "Für diesen Report ist noch kein Cube ausgewählt."}</span>
-                )}
-              </ListDrop>
-              {timeTreeOpen && timeHead && (
-                <div className="rb-dimtree">
-                  <div className="rb-dimtree-head">
-                    <b>{timeHead.group ?? "Zeit"}</b>
-                    <span className="eb-muted">Ebenen der Zeit-Dimension</span>
-                    <button type="button" className="linkbtn" onClick={() => setTimeTree(false)}>
-                      Schließen
-                    </button>
-                  </div>
-                  {timeLevels.map((l) => (
-                    <TimeLevelRow
-                      key={l.key}
-                      dim={l}
-                      nodes={treeOf(l)}
-                      selected={selection(q, l.key)}
-                      inZone={usedDims.has(l.key)}
-                      open={openLevel === l.key}
-                      onToggleOpen={() => setOpenLevel(openLevel === l.key ? null : l.key)}
-                      onToggleAll={() => apply(toggleBranch(q, l.key, { key: l.key, label: l.label, children: treeOf(l) ?? [] }))}
-                      onToggleMember={(k) => apply(toggleMember(q, l.key, k))}
-                      onToggleBranch={(n) => apply(toggleBranch(q, l.key, n))}
-                      onAddToRows={() => apply(moveDimension(q, l.key, "list", "rows"))}
-                    />
-                  ))}
-                </div>
-              )}
-              {openKey && openDef && (
-                <div className="rb-dimtree">
-                  <div className="rb-dimtree-head">
-                    <b>{openDef.label}</b>
-                    <button type="button" className="linkbtn" onClick={() => setOpenDim(null)}>
-                      Schließen
-                    </button>
-                  </div>
-                  {openTree === undefined ? (
-                    <span className="eb-tree-hint eb-muted">Elemente werden geladen …</span>
-                  ) : openTree.length === 0 ? (
-                    <span className="eb-tree-hint eb-muted">Für diese Dimension gibt es keine Werte.</span>
-                  ) : (
-                    <DimensionTree
-                      nodes={openTree}
-                      selected={selection(q, openKey)}
-                      onToggleMember={(k) => apply(toggleMember(q, openKey, k))}
-                      onToggleBranch={(n) => apply(toggleBranch(q, openKey, n))}
-                    />
-                  )}
-                </div>
-              )}
-            </div>
-          </div>
+          {dims}
 
-          {/* ── Left: page filters and rows – where the cube picker used to be */}
+          {/* ── Left: page filters and rows ──────────────────────────────── */}
           {cube && (
-            <aside className="rb-side" aria-label="Page filters und Zeilen">
+            <aside className="rb-side" aria-label="Page filters and rows">
               <DropZone zone="pages" label="Page filters" accepts={dragDim}>
                 {(q.pages ?? []).map((k) => zoneTile("pages", k))}
               </DropZone>
               <DropZone
                 zone="rows"
                 label="Rows"
-                hint={q.rows.length === 0 ? "Dimension hierher ziehen (max. 2)" : undefined}
+                hint={q.rows.length === 0 ? "Drop a dimension here (max. 2)" : undefined}
                 accepts={dragDim}
                 extra={
                   q.rows.length > 0 ? (
                     <Switch
                       label="Nonempty"
-                      title="Zeilen ohne Daten ausblenden"
+                      title="Hide rows without data"
                       checked={!q.showEmpty}
                       onChange={(v) => apply({ ...q, showEmpty: v ? undefined : true })}
                     />
@@ -687,8 +613,8 @@ export function ReportBuilder({
           <section className="rb-main">
             {!cube ? (
               <div className="rb-start">
-                <h3>Womit möchtest du beginnen?</h3>
-                <p className="empty">Starte mit einer Vorlage und passe sie an – der Cube wird auf der Reports-Seite über „New report“ unter dem jeweiligen Cube festgelegt.</p>
+                <h3>Where would you like to start?</h3>
+                <p className="empty">Start with a template and adapt it – the cube is fixed on the Reports page via “New report” under the respective cube.</p>
                 <div className="rb-templates">
                   {TEMPLATES.map((t) => (
                     <button key={t.title} type="button" className="rb-template" onClick={() => applyTemplate(t)}>
@@ -709,7 +635,7 @@ export function ReportBuilder({
                     q.columns.length > 0 ? (
                       <Switch
                         label="Total"
-                        title="Summenspalte für die Kreuztabelle"
+                        title="Total column for the cross table"
                         checked={!!q.totalColumn}
                         onChange={(v) => apply({ ...q, totalColumn: v ? true : undefined })}
                       />
@@ -763,15 +689,15 @@ export function ReportBuilder({
 
                 <div className="eb-toolbar">
                   <span className="eb-undo">
-                    <button type="button" className="eb-iconbtn" title="Rückgängig" aria-label="Rückgängig" disabled={!hist.canUndo} onClick={hist.undo}>
+                    <button type="button" className="eb-iconbtn" title="Undo" aria-label="Undo" disabled={!hist.canUndo} onClick={hist.undo}>
                       <Icon name="undo" />
                     </button>
-                    <button type="button" className="eb-iconbtn" title="Wiederholen" aria-label="Wiederholen" disabled={!hist.canRedo} onClick={hist.redo}>
+                    <button type="button" className="eb-iconbtn" title="Redo" aria-label="Redo" disabled={!hist.canRedo} onClick={hist.redo}>
                       <Icon name="redo" />
                     </button>
                   </span>
-                  <div className="rb-kinds" role="radiogroup" aria-label="Darstellung">
-                    {CHART_KINDS.map((k) => (
+                  <div className="rb-kinds" role="radiogroup" aria-label="Chart type">
+                    {shownKinds.map((k) => (
                       <button
                         key={k}
                         type="button"
@@ -787,12 +713,52 @@ export function ReportBuilder({
                         <span>{CHART_LABEL[k]}</span>
                       </button>
                     ))}
+                    <button type="button" className="rb-kinds-more" title="More chart types" {...moreKinds.trigger}>
+                      More
+                      <Icon name="caret" />
+                    </button>
                   </div>
+                  {moreKinds.anchor && (
+                    <Popover anchor={moreKinds.anchor} onClose={moreKinds.close} label="More chart types">
+                      {restKinds.map((k) => (
+                        <button
+                          key={k}
+                          type="button"
+                          role="radio"
+                          aria-checked={analysis.chart === k}
+                          className="eb-item"
+                          title={CHART_LABEL[k]}
+                          onClick={() => {
+                            moreKinds.close();
+                            setChartChosen(true);
+                            setPart({ chart: k });
+                          }}
+                        >
+                          <span className="eb-item-tick">{analysis.chart === k && <Icon name="check" />}</span>
+                          <ChartIcon kind={k} />
+                          <span className="eb-item-text">{CHART_LABEL[k]}</span>
+                        </button>
+                      ))}
+                    </Popover>
+                  )}
                   <span className="eb-toolbar-actions">
                     <button
                       type="button"
+                      className="eb-iconbtn"
+                      aria-pressed={maximized}
+                      title={maximized ? "Minimize result" : "Maximize result"}
+                      aria-label={maximized ? "Minimize result" : "Maximize result"}
+                      onClick={() => setMaximized((v) => !v)}
+                    >
+                      <Icon name={maximized ? "restore" : "maximize"} />
+                    </button>
+                    <button type="button" className="eb-iconbtn" title="Chart options: data labels and axes" aria-label="Chart options" disabled={!analysis} {...chartOpts.trigger}>
+                      <Icon name="sliders" />
+                    </button>
+                    <button
+                      type="button"
                       className="btn small ghost eb-csv"
-                      title="Das Ergebnis als CSV (für Excel) herunterladen"
+                      title="Download the result as CSV (for Excel)"
                       disabled={!result}
                       onClick={() => result && downloadCsv(meta.title, result.result)}
                     >
@@ -801,14 +767,48 @@ export function ReportBuilder({
                   </span>
                 </div>
 
+                {chartOpts.anchor && analysis && (
+                  <Popover anchor={chartOpts.anchor} onClose={chartOpts.close} label="Chart options" role="dialog" className="eb-chartopts" align="right">
+                    <Switch label="Data labels" title="Show the values on the chart" checked={!!analysis.labels} onChange={(v) => setPart({ labels: v || undefined })} />
+                    <div className="eb-divider" />
+                    <div className="eb-opt-head">Axes options</div>
+                    <div className="eb-opt-sub">applies to the first value axis</div>
+                    <label className="eb-opt-row">
+                      <span>Axis title</span>
+                      <input
+                        className="eb-input"
+                        value={analysis.axis?.title ?? ""}
+                        maxLength={40}
+                        placeholder="e.g. Tickets"
+                        aria-label="Axis title"
+                        onChange={(e) => setPart({ axis: { ...analysis.axis, title: e.target.value || undefined } })}
+                      />
+                    </label>
+                    <div className="eb-opt-grid">
+                      <AxisNum label="Min" value={analysis.axis?.min} onCommit={(v) => setPart({ axis: { ...analysis.axis, min: v } })} />
+                      <AxisNum label="Max" value={analysis.axis?.max} onCommit={(v) => setPart({ axis: { ...analysis.axis, max: v } })} />
+                      <AxisNum label="Step" value={analysis.axis?.step} onCommit={(v) => setPart({ axis: { ...analysis.axis, step: v } })} />
+                    </div>
+                  </Popover>
+                )}
+
                 <div className="card rb-result" data-loading={loading || undefined}>
                   <input
                     className="rb-result-title"
                     value={analysis.title ?? ""}
                     maxLength={120}
                     placeholder={cube.label}
-                    aria-label="Überschrift der Auswertung"
+                    aria-label="Report title"
                     onChange={(e) => setPart({ title: e.target.value })}
+                  />
+                  <textarea
+                    className="rb-result-desc"
+                    value={analysis.description ?? ""}
+                    maxLength={200}
+                    rows={1}
+                    placeholder="Description (Markdown, optional)"
+                    aria-label="Description"
+                    onChange={(e) => setPart({ description: e.target.value || undefined })}
                   />
                   {/* the page filters of the query, above the result */}
                   {valid &&
@@ -832,7 +832,7 @@ export function ReportBuilder({
                     <div className="rb-placeholder">
                       <b>{error}</b>
                       <span>
-                        Öffne die „Measures“-Kachel in „Columns“ und wähle eine Kennzahl, oder ziehe eine Dimension in „Rows“ – die Auswahl wird unten live berechnet.
+                        Open the “Measures” tile in “Columns” and choose a measure, or drop a dimension into “Rows” – the selection is computed below live.
                       </span>
                     </div>
                   ) : queryError ? (
@@ -841,16 +841,16 @@ export function ReportBuilder({
                     </div>
                   ) : result ? (
                     <>
-                      <CubeView result={result.result} chart={analysis.chart} height={340} {...table} />
+                      <CubeView result={result.result} chart={analysis.chart} height={340} labels={analysis.labels} axis={analysis.axis} {...table} />
                       <div className="src-note">
-                        {fmt(result.result.rows.length)} {result.result.rows.length === 1 ? "Zeile" : "Zeilen"}
-                        {result.sourceLabel ? ` · Quelle: ${result.sourceLabel}` : ""}
-                        {result.source === "sample" ? " (Beispieldaten)" : ""}
+                        {fmt(result.result.rows.length)} {result.result.rows.length === 1 ? "row" : "rows"}
+                        {result.sourceLabel ? ` · Source: ${result.sourceLabel}` : ""}
+                        {result.source === "sample" ? " (sample data)" : ""}
                       </div>
                     </>
                   ) : (
                     <div className="rb-placeholder">
-                      <span>Wird berechnet …</span>
+                      <span>Computing…</span>
                     </div>
                   )}
                 </div>
@@ -897,5 +897,42 @@ export function ReportBuilder({
           />
         )}
     </DndContext>
+  );
+}
+
+/**
+ * One number of the axes options. It commits as soon as the text is a complete
+ * number, so "0.5" can be typed digit by digit and nothing depends on blur
+ * (which also fires when the user only switches the tab). An unparseable
+ * intermediate state ("-", "1.") waits for the next digit; an empty field
+ * removes the value again.
+ */
+function AxisNum({ label, value, onCommit }: { label: string; value?: number; onCommit: (v: number | undefined) => void }) {
+  const [text, setText] = useState(value === undefined ? "" : String(value));
+  useEffect(() => {
+    setText(value === undefined ? "" : String(value));
+  }, [value]);
+  function onChange(e: React.ChangeEvent<HTMLInputElement>) {
+    const raw = e.target.value;
+    setText(raw);
+    if (raw.trim() === "") {
+      if (value !== undefined) onCommit(undefined);
+      return;
+    }
+    const n = Number(raw);
+    if (Number.isFinite(n)) onCommit(n);
+  }
+  return (
+    <label className="eb-opt-num">
+      <span>{label}</span>
+      <input
+        className="eb-input"
+        type="text"
+        inputMode="decimal"
+        value={text}
+        onChange={onChange}
+        aria-label={`Axis: ${label}`}
+      />
+    </label>
   );
 }

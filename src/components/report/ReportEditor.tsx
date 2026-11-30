@@ -1,34 +1,23 @@
 "use client";
 
-import Link from "next/link";
 import { useRef, useState } from "react";
 import type { EditorMeta } from "@/components/report/ReportEditorShell";
 import type { EditorReportDef as Def } from "@/lib/report/editor/store";
 import { BLOCK_GROUPS, BLOCK_BY_KEY, REPORT_BLOCKS } from "@/lib/report/editor/blocks";
 import type { Team } from "@/lib/teams";
 
-type SaveState = {
-  title: string;
-  description: string;
-  mdx: string;
-  team: Team;
-  status: "draft" | "published";
-};
-
 type StatusMsg = { kind: "ok" | "err"; text: string } | null;
 
 const EMPTY_REVISION = "__current__";
 
 /**
- * MDX source editor – the "Quelltext" tab of the unified shell (WG1-A).
+ * MDX source editor – the "Source" tab of the unified shell.
  *
- * The shell (ReportEditorShell) owns the report-level state – meta, mdx, the
- * live-preview flag, the preview iframes and the live/refresh controls – and
- * passes it in as props (the frozen shared editor contract), so the "Visuell"
- * and "Quelltext" tabs can never diverge. This component keeps everything
- * else: the block palette, version restore, Tab-key handling, the debounced
- * silent draft save and the publish/withdraw/delete actions against
- * PUT/DELETE /api/reports/[slug] (German 422 surfacing unchanged).
+ * The shell (ReportEditorShell) owns the report-level state (meta, mdx), the
+ * single save mechanism (autosave for drafts, publish/withdraw/delete) and the
+ * preview. This component only edits the shared body through `onMdxChange`:
+ * the block palette, version restore (with a short "Version loaded." hint),
+ * the Tab-key handling and the MDX textarea.
  */
 export function ReportEditor(props: {
   def: Def;
@@ -36,115 +25,27 @@ export function ReportEditor(props: {
   /** Shared report-level metadata (shell-owned). */
   meta: EditorMeta;
   onMetaChange: (patch: Partial<EditorMeta>) => void;
-  /** Shared MDX body (shell-owned). */
+  /** Shared MDX body (shell-owned, saved by the shell). */
   mdx: string;
   onMdxChange: (next: string) => void;
-  /** Shell-owned live-preview flag; gates the debounced silent draft save. */
-  live: boolean;
-  /** Shell-owned preview identity – reserved by the frozen shared contract. */
-  previewKey: number;
-  /** Called after a successful save; the shell bumps the preview key. */
-  onSaved: () => void;
-  /** Shell-owned preview refresh – reserved by the frozen shared contract. */
-  onRefresh: () => void;
 }) {
-  const { def: initial, meta, onMetaChange, mdx, onMdxChange, live, onSaved } = props;
-  // Baseline of the last persisted state – only used for the dirty dot.
-  const [saved, setSaved] = useState<SaveState>({
-    title: initial.title,
-    description: initial.description ?? "",
-    mdx: initial.mdx,
-    team: initial.team,
-    status: initial.status,
-  });
-  const [busy, setBusy] = useState(false);
+  const { def: initial, onMdxChange } = props;
   const [msg, setMsg] = useState<StatusMsg>(null);
   const [revisionChoice, setRevisionChoice] = useState(EMPTY_REVISION);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
-  const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-
-  const dirty =
-    meta.title !== saved.title ||
-    meta.description !== saved.description ||
-    mdx !== saved.mdx ||
-    meta.team !== saved.team ||
-    meta.status !== saved.status;
-  const isDraft = meta.status === "draft";
-
-  // Live-Vorschau (Entwürfe): speichert nach kurzer Pause automatisch als Entwurf.
-  function scheduleLiveSave(next: SaveState) {
-    if (!live || next.status !== "draft") return;
-    if (debounceRef.current) clearTimeout(debounceRef.current);
-    debounceRef.current = setTimeout(() => {
-      void save({ title: next.title, description: next.description, mdx: next.mdx, team: next.team }, "draft", { silent: true });
-    }, 700);
-  }
-
-  function setMdx(next: string) {
-    onMdxChange(next);
-    scheduleLiveSave({ ...meta, mdx: next });
-  }
-
-  async function save(
-    patchBody: Pick<SaveState, "title" | "description" | "mdx" | "team"> & Partial<Pick<SaveState, "status">>,
-    statusLabel: string,
-    opts: { silent?: boolean } = {},
-  ): Promise<boolean> {
-    setBusy(true);
-    if (!opts.silent) setMsg(null);
-    try {
-      const res = await fetch(`/api/reports/${initial.slug}`, {
-        method: "PUT",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({
-          title: patchBody.title,
-          description: patchBody.description,
-          mdx: patchBody.mdx,
-          status: patchBody.status,
-          team: patchBody.team,
-        }),
-      });
-      const data = (await res.json().catch(() => null)) as { report?: { status?: "draft" | "published" }; error?: string } | null;
-      if (!res.ok) {
-        if (!opts.silent) setMsg({ kind: "err", text: data?.error ?? "Speichern fehlgeschlagen." });
-        return false;
-      }
-      const nextSaved: SaveState = {
-        title: patchBody.title,
-        description: patchBody.description,
-        mdx: patchBody.mdx,
-        team: patchBody.team,
-        status: data?.report?.status ?? "draft",
-      };
-      setSaved(nextSaved);
-      // Sync the server-confirmed status back into the shared meta.
-      onMetaChange({ status: nextSaved.status });
-      onSaved();
-      if (!opts.silent) {
-        setMsg({ kind: "ok", text: `${statusLabel} · ${new Date().toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" })}` });
-      }
-      return true;
-    } catch {
-      if (!opts.silent) setMsg({ kind: "err", text: "Netzwerkfehler beim Speichern." });
-      return false;
-    } finally {
-      setBusy(false);
-    }
-  }
 
   function insertBlock(key: string) {
-    if (debounceRef.current) clearTimeout(debounceRef.current);
     const block = BLOCK_BY_KEY.get(key);
     const ta = textareaRef.current;
     if (!block || !ta) return;
-    const start = ta.selectionStart ?? mdx.length;
-    const end = ta.selectionEnd ?? mdx.length;
-    const before = mdx.slice(0, start);
-    const after = mdx.slice(end);
+    const start = ta.selectionStart ?? props.mdx.length;
+    const end = ta.selectionEnd ?? props.mdx.length;
+    const before = props.mdx.slice(0, start);
+    const after = props.mdx.slice(end);
     const sepBefore = before.length > 0 && !before.endsWith("\n\n") ? "\n\n" : "";
     const sepAfter = after.length > 0 && !after.startsWith("\n\n") ? "\n\n" : "";
     const nextMdx = before + sepBefore + block.insert.replace(/\s+$/, "") + sepAfter + after;
-    setMdx(nextMdx);
+    onMdxChange(nextMdx);
     // Cursor hinter das eingefügte Snippet setzen.
     const pos = start + sepBefore.length + block.insert.replace(/\s+$/, "").length;
     requestAnimationFrame(() => {
@@ -155,95 +56,28 @@ export function ReportEditor(props: {
 
   function restoreRevision(value: string) {
     if (value === EMPTY_REVISION) return;
-    if (debounceRef.current) clearTimeout(debounceRef.current);
-    setMdx(value);
+    onMdxChange(value);
     setRevisionChoice(EMPTY_REVISION);
-    setMsg({ kind: "ok", text: "Version geladen – jetzt speichern, um sie zu übernehmen." });
-  }
-
-  async function publish() {
-    await save({ title: meta.title, description: meta.description, mdx, team: meta.team, status: "published" }, isDraft ? "Veröffentlicht" : "Zurückgezogen");
-  }
-
-  async function deleteReport() {
-    if (!window.confirm(`Report „${meta.title}“ wirklich endgültig löschen?`)) return;
-    setBusy(true);
-    try {
-      const res = await fetch(`/api/reports/${initial.slug}`, { method: "DELETE" });
-      if (!res.ok) {
-        const data = (await res.json().catch(() => null)) as { error?: string } | null;
-        setMsg({ kind: "err", text: data?.error ?? "Löschen fehlgeschlagen." });
-        return;
-      }
-      window.location.href = "/reports";
-    } finally {
-      setBusy(false);
-    }
+    setMsg({ kind: "ok", text: "Version loaded." });
   }
 
   const blocksByGroup = (group: (typeof BLOCK_GROUPS)[number]) => REPORT_BLOCKS.filter((b) => b.group === group);
 
   return (
     <div className="editor">
-      {/* ── Kopfzeile: Metadaten + Aktionen ─────────────────────────────── */}
-      <div className="editor-head">
-        <div className="editor-fields">
-          <input
-            className="editor-title"
-            value={meta.title}
-            onChange={(e) => {
-              onMetaChange({ title: e.target.value });
-              scheduleLiveSave({ ...meta, title: e.target.value, mdx });
-            }}
-            maxLength={160}
-            aria-label="Titel"
-            placeholder="Titel des Reports"
-          />
-          <input
-            className="editor-desc"
-            value={meta.description}
-            onChange={(e) => {
-              onMetaChange({ description: e.target.value });
-              scheduleLiveSave({ ...meta, description: e.target.value, mdx });
-            }}
-            maxLength={400}
-            aria-label="Beschreibung"
-            placeholder="Kurzbeschreibung (optional)"
-          />
-        </div>
-        <div className="editor-status">
-          {!isDraft && <span className="badge published">Veröffentlicht</span>}
-          {dirty && <span className="dirty-dot" title="Ungespeicherte Änderungen" />}
-        </div>
-        <div className="editor-actions">
-          <button className="btn small" type="button" disabled={busy} onClick={() => save({ title: meta.title, description: meta.description, mdx, team: meta.team }, isDraft ? "Entwurf gespeichert" : "Gespeichert")}>
-            Speichern
-          </button>
-          <button className="btn small primary" type="button" disabled={busy} onClick={() => void publish()}>
-            {isDraft ? "Veröffentlichen" : "Zurückziehen"}
-          </button>
-          <button className="btn small danger" type="button" disabled={busy} onClick={() => void deleteReport()}>
-            Löschen
-          </button>
-          <Link className="btn small" href={`/reports/${initial.slug}`}>
-            Ansicht
-          </Link>
-        </div>
-      </div>
-
       {msg && <p className={`save-note ${msg.kind}`}>{msg.text}</p>}
 
-      {/* ── Toolbar: Bausteine + Versionen (Live/Refresh ist shell-eigen) ── */}
+      {/* ── Toolbar: Bausteine + Versionen (die Shell speichert) ────────── */}
       <div className="editor-toolbar">
         <select
-          aria-label="Baustein einfügen"
+          aria-label="Insert block"
           value=""
           onChange={(e) => {
             if (e.target.value) insertBlock(e.target.value);
             e.target.value = "";
           }}
         >
-          <option value="">＋ Baustein einfügen …</option>
+          <option value="">＋ Insert block…</option>
           {BLOCK_GROUPS.map((group) => (
             <optgroup key={group} label={group}>
               {blocksByGroup(group).map((b) => (
@@ -255,26 +89,26 @@ export function ReportEditor(props: {
           ))}
         </select>
 
-        <select aria-label="Version wiederherstellen" value={revisionChoice} onChange={(e) => restoreRevision(e.target.value)}>
-          <option value={EMPTY_REVISION}>Version wiederherstellen …</option>
-          <option value={mdx}>Aktueller Stand</option>
+        <select aria-label="Restore version" value={revisionChoice} onChange={(e) => restoreRevision(e.target.value)}>
+          <option value={EMPTY_REVISION}>Restore version…</option>
+          <option value={props.mdx}>Current state</option>
           {initial.revisions.map((r, i) => (
             <option key={i} value={r.mdx}>
-              {new Date(r.at).toLocaleString("de-DE", { dateStyle: "short", timeStyle: "short" })} · gespeichert von {r.by}
+              {new Date(r.at).toLocaleString("de-DE", { dateStyle: "short", timeStyle: "short" })} · saved by {r.by}
             </option>
           ))}
         </select>
       </div>
 
-      {/* ── Quelltext links (die Vorschau ist shell-eigen, rechts daneben) ── */}
+      {/* ── Quelltext (die Vorschau ist shell-eigen, rechts daneben) ────── */}
       <div className="editor-split">
         <div className="editor-source">
-          <div className="editor-pane-label">MDX-Quelltext</div>
+          <div className="editor-pane-label">MDX source</div>
           <textarea
             ref={textareaRef}
             className="mdx-textarea"
-            value={mdx}
-            onChange={(e) => setMdx(e.target.value)}
+            value={props.mdx}
+            onChange={(e) => onMdxChange(e.target.value)}
             spellCheck={false}
             onKeyDown={(e) => {
               // Tab fügt zwei Leerzeichen ein statt den Fokus zu verlassen.
@@ -282,11 +116,11 @@ export function ReportEditor(props: {
                 e.preventDefault();
                 const ta = e.currentTarget;
                 const start = ta.selectionStart;
-                setMdx(mdx.slice(0, start) + "  " + mdx.slice(ta.selectionEnd));
+                onMdxChange(props.mdx.slice(0, start) + "  " + props.mdx.slice(ta.selectionEnd));
                 requestAnimationFrame(() => ta.setSelectionRange(start + 2, start + 2));
               }
             }}
-            aria-label="MDX-Quelltext des Reports"
+            aria-label="MDX source of the report"
           />
         </div>
       </div>

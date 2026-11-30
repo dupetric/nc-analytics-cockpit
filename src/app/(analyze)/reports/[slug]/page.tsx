@@ -7,6 +7,7 @@ import { getUser } from "@/lib/auth";
 import { loadBrand } from "@/lib/brand";
 import { mdReportComponents } from "@/lib/report/mdx/allowlist";
 import { ReportDataProvider } from "@/lib/report/mdx/context";
+import { renderMarkdown } from "@/lib/report/markdown";
 import { loadViewReport } from "@/lib/report/reader";
 import { loadSnapshot } from "@/lib/report/store";
 import { renderReportError } from "@/lib/report/editor/validate";
@@ -55,10 +56,11 @@ export default async function ReportPage({ params }: { params: Promise<{ slug: s
   return (
     <>
       <header className="top reports-head print-hide">
-        <h1>
-          {report.meta.title}
-          {report.meta.description && <small>{report.meta.description}</small>}
-        </h1>
+        <div className="reports-head-text">
+          <h1>{report.meta.title}</h1>
+          {/* eazyBI style: the description is Markdown, rendered safe */}
+          {report.meta.description && <div className="report-desc">{renderMarkdown(report.meta.description)}</div>}
+        </div>
         <div className="filters">
           {report.meta.editable && (
             <Link className="btn small" href={`/reports/editor/${report.meta.slug}`}>

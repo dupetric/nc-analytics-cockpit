@@ -68,7 +68,7 @@ export function TreeRow({ node, depth, selected, onToggleMember, onToggleBranch 
     <div>
       <div className={`eb-tree-row${mark === "on" ? " sel" : ""}`}>
         {isBranch ? (
-          <button type="button" className="eb-tree-caret" aria-expanded={open} title={open ? "Zweig schließen" : "Zweig öffnen"} onClick={() => setOpen(!open)}>
+          <button type="button" className="eb-tree-caret" aria-expanded={open} title={open ? "Collapse branch" : "Expand branch"} onClick={() => setOpen(!open)}>
             <Icon name={open ? "caret" : "chevron"} />
           </button>
         ) : (
@@ -78,7 +78,7 @@ export function TreeRow({ node, depth, selected, onToggleMember, onToggleBranch 
           type="button"
           className="eb-tree-label"
           aria-pressed={isBranch ? mark === "on" : selected.includes(node.key)}
-          title={isBranch ? `Ganzen Zweig ${mark === "on" ? "aus der Auswahl nehmen" : "auswählen"}: ${node.label}` : undefined}
+          title={isBranch ? `${mark === "on" ? "Deselect" : "Select"} whole branch: ${node.label}` : undefined}
           onClick={() => (isBranch ? onToggleBranch(node) : onToggleMember(node.key))}
         >
           <i className={`eb-tree-mark${mark ? ` ${mark}` : ""}`} aria-hidden="true">
@@ -139,14 +139,14 @@ export function TimeLevelRow({
     <div className="eb-levelrow">
       <div className="eb-levelrow-head">
         <div className={`eb-tree-row${allOn ? " sel" : ""}`}>
-          <button type="button" className="eb-tree-caret" aria-expanded={open} title={open ? "Ebene einklappen" : "Ebene aufklappen"} onClick={onToggleOpen}>
+          <button type="button" className="eb-tree-caret" aria-expanded={open} title={open ? "Collapse level" : "Expand level"} onClick={onToggleOpen}>
             <Icon name={open ? "caret" : "chevron"} />
           </button>
           <button
             type="button"
             className="eb-tree-label"
             aria-pressed={allOn}
-            title={allOn ? `Alle Werte von „${dim.label}“ aus der Auswahl nehmen` : `Alle Werte von „${dim.label}“ auswählen`}
+            title={allOn ? `Deselect all members of “${dim.label}”` : `Select all members of “${dim.label}”`}
             onClick={onToggleAll}
           >
             <i className={`eb-tree-mark${allOn ? " on" : on > 0 ? " some" : ""}`} aria-hidden="true">
@@ -157,8 +157,8 @@ export function TimeLevelRow({
           {total > 0 && <span className="eb-tree-count">{on}/{total}</span>}
         </div>
         {!inZone && (
-          <button type="button" className="eb-level-add" title={`${dim.label} in die Zeilen`} onClick={onAddToRows}>
-            → Zeilen
+          <button type="button" className="eb-level-add" title={`${dim.label} to rows`} onClick={onAddToRows}>
+            → Rows
           </button>
         )}
       </div>

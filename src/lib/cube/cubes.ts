@@ -1,5 +1,5 @@
 /**
- * Cube registry – which data areas exist.
+ * Cube registry – which cubes exist.
  *
  * Cubes are not written by hand: each one is derived from a cube definition, a
  * mapping of source columns (`definition.ts`). The built-in ones (`builtin.ts`)
