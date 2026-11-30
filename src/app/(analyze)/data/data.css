@@ -56,7 +56,6 @@
 
 
 /* Source Data page: tabs for source applications and source files */
-.sd-table-card { padding: 6px 16px; }
 .sd-name { display: block; color: var(--heading); font-weight: 600; white-space: nowrap; }
 .sd-key { display: block; font-size: 12px; color: var(--ink-3); white-space: nowrap; }
 
@@ -92,13 +91,12 @@
 /* phones: every source becomes a stacked card with labelled fields, so Import,
    Edit and ⋯ are reachable without scrolling the table sideways */
 @media (max-width: 760px) {
-  .sd-table-card { padding: 4px 14px; }
   .sd-sources { min-width: 0; table-layout: auto; }
   .sd-sources thead { display: none; }
   .sd-sources, .sd-sources tbody, .sd-sources tr, .sd-sources td { display: block; width: 100%; }
-  .sd-sources tr { padding: 12px 0; border-bottom: 1px solid var(--line); }
+  .sd-sources tr { padding: 12px 16px; border-bottom: 1px solid var(--line); }
   .sd-sources tbody tr:last-child { border-bottom: 0; }
-  .sd-sources td { border: 0; padding: 4px 0; text-align: left; }
+  .sd-sources td { border: 0; padding: 4px 0; text-align: left; background: none; }
   .sd-sources td[data-label]:not([data-label="Application"])::before { content: attr(data-label); display: block; font-size: 12px; font-weight: 600; color: var(--ink-3); margin-bottom: 1px; }
   .sd-sources td.row-actions { padding-top: 10px; text-align: left; }
   .sd-sources td.sd-empty-cell { display: none; }
@@ -128,8 +126,6 @@
 .linked-cube { display: flex; flex-direction: column; gap: 8px; border: 1px solid var(--line); border-radius: var(--r-ctl); padding: 10px 12px; }
 .linked-cube-row { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
 .linked-cube-name { font-weight: 600; }
-.sd-actions { text-align: right; white-space: nowrap; }
-.sd-actions .btn { margin-left: 6px; }
 .dm-banner + .settings-section { margin-top: 0; }
 .dm-banner { margin-bottom: 14px; }
 

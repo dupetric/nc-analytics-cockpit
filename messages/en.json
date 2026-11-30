@@ -89,7 +89,7 @@
       "month": "30 days"
     },
     "queues": {
-      "title": "Open tickets by queue",
+      "title": "Open tickets by queue and age",
       "subtitle": "Backlog size and age – where the pile-up actually is",
       "empty": "No open tickets in this queue.",
       "channel": "Incoming by channel (last workday): {channels}",
@@ -98,7 +98,8 @@
         "24to48": "24–48 h",
         "over48": "> 48 h"
       },
-      "aria": "{under} under 24 h, {middle} 24–48 h, {over} over 48 h"
+      "aria": "{under} under 24 h, {middle} 24–48 h, {over} over 48 h",
+      "rowSummary": "{open} open · {over} older than 48 h"
     },
     "teamStats": {
       "title": "Team stats",

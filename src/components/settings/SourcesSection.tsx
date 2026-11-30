@@ -203,7 +203,9 @@ export function SourcesSection({ notice }: { notice?: { kind: "created" | "saved
   return (
     <section className="settings-section">
       <div className="section-head">
-        <h2>{t("allTitle")}</h2>
+        <h2>
+          {t("allTitle")} {loaded && <span className="count">{sources.length}</span>}
+        </h2>
         <div className="section-actions">
           <Link className="btn primary" href="/data/sources/new">
             + {t("wizard.addButton")}
@@ -228,7 +230,7 @@ export function SourcesSection({ notice }: { notice?: { kind: "created" | "saved
         </p>
       )}
 
-      <div className="card sd-table-card">
+      <div className="table-card">
         {!loaded ? (
           <p className="empty-text">Wird geladen …</p>
         ) : sources.length === 0 ? (

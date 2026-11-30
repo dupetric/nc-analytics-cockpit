@@ -26,24 +26,22 @@ export function Queues({ queues, filter, channels }: Props) {
               <b className="b" style={{ width: pct(q.from24to48h) }} />
               <b className="c" style={{ width: pct(q.over48h) }} />
             </div>
-            <span className="c2">
-              <b>{q.open}</b> · {q.over48h} {t("legend.over48")}
-            </span>
+            <span className="c2">{t("rowSummary", { open: q.open, over: q.over48h })}</span>
           </div>
         ))}
         {shown.length === 0 && <p className="empty">{t("empty")}</p>}
       </div>
       <div className="qlegend">
         <span>
-          <i style={{ background: "var(--nc-light)" }} />
+          <i className="a" />
           {t("legend.under24")}
         </span>
         <span>
-          <i style={{ background: "var(--nc)" }} />
+          <i className="b" />
           {t("legend.24to48")}
         </span>
         <span>
-          <i style={{ background: "var(--bad)" }} />
+          <i className="c" />
           {t("legend.over48")}
         </span>
       </div>

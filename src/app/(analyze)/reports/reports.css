@@ -665,13 +665,12 @@
 
 /* list */
 /* .rb-card / .rb-card-head: the sections of the report editor share this look */
-.rp-table, .rb-card { background: var(--panel); border: 1px solid var(--line); border-radius: var(--r-card); box-shadow: var(--shadow); }
+/* .rp-table and .rb-card share the table card of globals.css (.table-card) */
 .rp-table { overflow-x: auto; }
 .rp-row { display: grid; grid-template-columns: minmax(260px, 2.4fr) 140px minmax(110px, 1fr) 140px minmax(110px, 1fr) 70px; gap: 12px; align-items: center; padding: 8px 16px; border-top: 1px solid var(--line); font-size: 13px; color: var(--ink-2); min-width: 900px; }
 .rp-row:hover { background: var(--hover); }
 .rp-row[draggable="true"], .rp-tile[draggable="true"] { cursor: grab; }
 .rp-head { border-top: 0; }
-.rp-head, .rb-card-head { padding: 11px 16px 9px; font-size: 12.5px; font-weight: 600; color: var(--ink-3); background: var(--surface-2); }
 .rp-head:hover { background: var(--surface-2); }
 .rp-actions { text-align: center; }
 .rp-table .rp-folder { grid-template-columns: minmax(0, 1fr); background: var(--surface-2); }

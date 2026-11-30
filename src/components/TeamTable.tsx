@@ -13,6 +13,12 @@ const ASSESSMENT: Record<Member["assessment"], { text: string; tag?: "good" | "w
   talk: { text: "Gespräch empfohlen", tag: "bad" },
 };
 
+/** Difference to the median with its sign: "+2,5" / "−3,2" / "±0". */
+function diff(d: number): string {
+  const r = Math.round(d * 10) / 10;
+  return r === 0 ? "±0" : `${r > 0 ? "+" : "−"}${fmt(Math.abs(r))}`;
+}
+
 export function TeamTable({ members, median }: { members: Member[]; median: number }) {
   const scale = Math.max(median * 1.35, ...members.map((m) => m.worklogsPerDay));
   const maxOpen = Math.max(1, ...members.flatMap((m) => m.openAssigned));
@@ -22,17 +28,18 @@ export function TeamTable({ members, median }: { members: Member[]; median: numb
     <div className="card" id="team">
       <h3>Teamstatistik – letzte 30 Werktage (Beispieldaten)</h3>
       <div className="sub">
-        Aktuell zugewiesene offene Tickets (letzte 5 Tage), Quantität als Worklogs pro Anwesenheitstag (Markierung = Team-Median{" "}
-        {fmt(median)}), Qualität als Wiedereröffnungsquote. Klick auf einen Namen fragt das Cockpit nach der Entwicklung.
+        Pro Person: offene Tickets, die ihr heute zugewiesen sind (daneben der Verlauf der letzten 5 Tage), Worklogs pro
+        Anwesenheitstag im Vergleich zum Team-Median von {fmt(median)} (senkrechter Strich) und die Wiedereröffnungsquote. Klick auf
+        einen Namen fragt das Cockpit nach der Entwicklung.
       </div>
       <div className="tablewrap">
         <table>
           <thead>
             <tr>
               <th>Mitarbeiter</th>
-              <th>Zugewiesen offen</th>
+              <th>Offen zugewiesen</th>
               <th className="n">Worklogs/Tag</th>
-              <th>vs. Median</th>
+              <th>Abweichung vom Median</th>
               <th className="n">Reopen</th>
               <th>Einschätzung</th>
             </tr>
@@ -48,17 +55,24 @@ export function TeamTable({ members, median }: { members: Member[]; median: numb
                     </button>
                   </td>
                   <td>
-                    <div className={m.overloaded ? "load high" : "load"} title={m.openAssigned.join(" · ")}>
-                      {m.openAssigned.map((v, i) => (
-                        <b key={i} style={{ height: `${Math.max(8, (v / maxOpen) * 100)}%` }} />
-                      ))}
+                    {/* today as a number, the last 5 days as a small trend next to it */}
+                    <div className="opencell" title={`Letzte 5 Tage: ${m.openAssigned.join(" · ")}`}>
+                      <b className={m.overloaded ? "high" : undefined}>{m.openAssigned[m.openAssigned.length - 1] ?? "–"}</b>
+                      <div className={m.overloaded ? "load high" : "load"} aria-hidden="true">
+                        {m.openAssigned.map((v, i) => (
+                          <b key={i} style={{ height: `${Math.max(8, (v / maxOpen) * 100)}%` }} />
+                        ))}
+                      </div>
                     </div>
                   </td>
                   <td className="n">{fmt(m.worklogsPerDay)}</td>
                   <td>
-                    <div className={m.worklogsPerDay < median * 0.85 ? "bar low" : "bar"}>
-                      <b style={{ width: pct(m.worklogsPerDay) }} />
-                      <span className="median" style={{ left: pct(median) }} />
+                    <div className="loadcell">
+                      <div className={m.worklogsPerDay < median * 0.85 ? "bar low" : "bar"}>
+                        <b style={{ width: pct(m.worklogsPerDay) }} />
+                        <span className="median" style={{ left: pct(median) }} />
+                      </div>
+                      <span className="delta">{diff(m.worklogsPerDay - median)}</span>
                     </div>
                   </td>
                   <td className="n">{fmt(m.reopenRate)} %</td>

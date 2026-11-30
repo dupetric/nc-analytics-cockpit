@@ -80,10 +80,12 @@ export default async function SourceDataPage({ searchParams }: { searchParams: P
           {sample && (
             <section className="report-section">
               <div className="section-head">
-                <h2>Mitgelieferte Beispieldaten</h2>
+                <h2>
+                  Mitgelieferte Beispieldaten <span className="count">1</span>
+                </h2>
               </div>
               {/* same columns as the source applications; sample data has no import and no actions */}
-              <div className="card sd-table-card">
+              <div className="table-card">
                 <div className="tablewrap">
                   <table className="admin-table sd-sources">
                     <thead>

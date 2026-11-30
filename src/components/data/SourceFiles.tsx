@@ -49,7 +49,9 @@ export function SourceFiles({ files, admin }: { files: SourceFileRow[]; admin: b
   return (
     <>
       <div className="section-head">
-        <h2>Source files</h2>
+        <h2>
+          Source files <span className="count">{files.length}</span>
+        </h2>
         {admin && (
           <div className="section-actions">
             <Link className="btn primary" href="/data/new">
@@ -58,7 +60,7 @@ export function SourceFiles({ files, admin }: { files: SourceFileRow[]; admin: b
           </div>
         )}
       </div>
-      <div className="card sd-table-card">
+      <div className="table-card">
         {error && (
           <p className="rb-state err" role="alert">
             {error}
@@ -68,7 +70,7 @@ export function SourceFiles({ files, admin }: { files: SourceFileRow[]; admin: b
           <p className="empty">Noch keine Datei hochgeladen.{admin ? " Über „+ Add file“ lädst du eine CSV-Datei hoch und ordnest ihre Spalten zu." : ""}</p>
         ) : (
           <div className="tablewrap">
-            <table>
+            <table className="admin-table">
               <thead>
                 <tr>
                   <th>File</th>
@@ -76,7 +78,7 @@ export function SourceFiles({ files, admin }: { files: SourceFileRow[]; admin: b
                   <th className="n">Rows</th>
                   <th className="n">Columns</th>
                   <th>Last import</th>
-                  <th />
+                  <th className="row-actions" aria-label="Actions" />
                 </tr>
               </thead>
               <tbody>
@@ -102,7 +104,7 @@ export function SourceFiles({ files, admin }: { files: SourceFileRow[]; admin: b
                       {f.importedAt}
                       {f.importedBy ? ` · ${f.importedBy}` : ""}
                     </td>
-                    <td className="sd-actions">
+                    <td className="row-actions">
                       {f.cubeId && (
                         <Link className="btn small" href={`/data/${f.cubeId}`}>
                           {admin ? "Edit mapping" : "View mapping"}

@@ -312,13 +312,17 @@ button.chip:active { transform: scale(0.97); }
 
 /* Queues */
 .queues { display: flex; flex-direction: column; gap: 12px; }
-.qrow { display: grid; grid-template-columns: 110px minmax(0, 1fr) 84px; gap: 12px; align-items: center; font-size: 13.5px; }
+.qrow { display: grid; grid-template-columns: 110px minmax(0, 1fr) minmax(150px, auto); gap: 12px; align-items: center; font-size: 13.5px; }
 .qrow .n { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .qbar { height: 14px; background: var(--track); border-radius: 7px; overflow: hidden; display: flex; }
 .qbar b { display: block; height: 100%; transition: width var(--slow) var(--ease); }
-.qbar .a { background: var(--nc-light); } .qbar .b { background: var(--nc); } .qbar .c { background: var(--bad); }
+/* ticket age like a traffic light: fresh, getting old, too old */
+.qbar .a, .qlegend .a { background: var(--accent); } .qbar .b, .qlegend .b { background: var(--warn); } .qbar .c, .qlegend .c { background: var(--bad); }
 .qrow .c2 { text-align: right; color: var(--ink-2); font-size: 12.5px; }
-.qrow .c2 b { color: var(--ink); font-weight: 700; font-size: 14px; }
+@media (max-width: 760px) {
+  .qrow { grid-template-columns: 90px minmax(0, 1fr); }
+  .qrow .c2 { grid-column: 1 / -1; text-align: left; margin-top: -6px; }
+}
 .qlegend { display: flex; gap: 14px; font-size: 12px; color: var(--ink-2); margin-top: 14px; flex-wrap: wrap; }
 .qlegend i { display: inline-block; width: 10px; height: 10px; border-radius: 3px; vertical-align: -1px; margin-right: 6px; }
 
@@ -356,6 +360,11 @@ td.name button:hover { color: var(--link); }
 .loadcell em { font-style: normal; color: var(--ink-3); }
 .load b { width: 6px; background: var(--link); border-radius: 2px; display: block; }
 .load.high b { background: var(--warn); }
+/* Teamstatistik: today's open tickets as a number with the 5-day trend next to it */
+.opencell { display: flex; align-items: center; gap: 10px; }
+.opencell > b { min-width: 22px; text-align: right; font-size: 14px; font-weight: 700; color: var(--ink); font-variant-numeric: tabular-nums; }
+.opencell > b.high { color: var(--warn); }
+.loadcell .delta { min-width: 38px; text-align: right; color: var(--ink-2); font-variant-numeric: tabular-nums; }
 
 /*
  * Light/dark switch: a segmented control like the team and time-range switches (.seg),
@@ -540,10 +549,25 @@ td.name button:hover { color: var(--link); }
 .switch input:checked + .track { background: var(--link); }
 .switch input:checked + .track::after { left: 21px; }
 .field-actions { display: flex; gap: 8px; margin-top: 2px; align-items: center; }
-.admin-table { border-collapse: collapse; width: 100%; }
-.admin-table th, .admin-table td { border-bottom: 1px solid var(--line); padding: 9px 10px; text-align: left; font-size: 13px; vertical-align: middle; }
-.admin-table th { color: var(--ink-3); font-weight: 600; font-size: 12.5px; white-space: nowrap; }
-.admin-table tbody tr:hover { background: var(--surface-2); }
+/* One table look across the cockpit, the one of the Reports list: a card that holds
+   only the table (.table-card, also .rp-table and the editor sections .rb-card), a
+   title bar on --surface-2 with small muted labels (.admin-table th, .rp-head,
+   .rb-card-head), rows with 16px side padding that light up on hover. */
+.table-card, .rp-table, .rb-card { background: var(--panel); border: 1px solid var(--line); border-radius: var(--r-card); box-shadow: var(--shadow); min-width: 0; }
+.table-card { overflow-x: auto; }
+.table-card > .empty, .table-card > .empty-text, .table-card > .error-text, .table-card > .rb-state { margin: 0; padding: 16px; }
+.admin-table th, .rp-head, .rb-card-head { padding: 11px 16px 9px; font-size: 12.5px; font-weight: 600; color: var(--ink-3); background: var(--surface-2); }
+.admin-table { border-collapse: collapse; width: 100%; margin: 0; }
+.admin-table th.n, .admin-table td.n { text-align: right; }
+.admin-table th, .admin-table td { border-bottom: 1px solid var(--line); text-align: left; vertical-align: middle; }
+.admin-table td { padding: 8px 16px; font-size: 13px; color: var(--ink-2); }
+.admin-table td b, .admin-table td strong { color: var(--heading); }
+.admin-table th { white-space: nowrap; }
+.admin-table tbody tr:hover { background: var(--hover); }
+/* a table in a settings card runs to the card edges, like in a table card */
+.admin-card > .tablewrap { margin: 0 -20px; }
+.admin-card > .tablewrap .admin-table th:first-child, .admin-card > .tablewrap .admin-table td:first-child { padding-left: 20px; }
+.admin-card > .tablewrap .admin-table th:last-child, .admin-card > .tablewrap .admin-table td:last-child { padding-right: 20px; }
 .admin-table tbody tr:last-child td { border-bottom: 0; }
 /* never make the cell itself flex – that takes it out of the table layout */
 .admin-table .row-actions { text-align: right; white-space: nowrap; }
