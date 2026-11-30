@@ -61,8 +61,27 @@
 .db-card:focus-visible { outline: 2px solid var(--link); outline-offset: 2px; }
 
 .db-thumb { display: grid; grid-template-columns: repeat(12, 1fr); gap: 4px; aspect-ratio: 16 / 9; padding: 12px; background: var(--bg); border-bottom: 1px solid var(--line); }
-.db-thumb > span { border-radius: 4px; background: color-mix(in srgb, var(--link) 16%, transparent); border: 1px solid color-mix(in srgb, var(--link) 38%, transparent); transition: background var(--fast) var(--ease); }
-.db-card:hover .db-thumb > span { background: color-mix(in srgb, var(--link) 26%, transparent); }
+.db-thumb > span { display: grid; place-items: center; min-width: 0; min-height: 0; overflow: hidden; padding: 3px; border-radius: 4px; background: var(--panel); border: 1px solid var(--line); transition: border-color var(--fast) var(--ease); }
+.db-card:hover .db-thumb > span { border-color: color-mix(in srgb, var(--link) 38%, var(--line)); }
+
+/* Mini charts of the reports in a thumbnail (MiniChart.tsx): plain SVG, the series
+   colors in the order of the real charts (palette in CubeView.tsx). */
+.db-thumb svg { width: 100%; height: 100%; display: block; overflow: visible; }
+.mc-s0 { color: var(--accent); }
+.mc-s1 { color: var(--lime); }
+.mc-s2 { color: var(--warn); }
+.mc-line { fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linejoin: round; stroke-linecap: round; vector-effect: non-scaling-stroke; }
+.mc-area { fill: currentColor; opacity: 0.18; }
+.mc-bar { fill: currentColor; }
+.mc-cell { fill: var(--track); }
+.mc-p0 { stroke: var(--accent); }
+.mc-p1 { stroke: var(--lime); }
+.mc-p2 { stroke: var(--warn); }
+.mc-p3 { stroke: var(--bad); }
+.mc-p4 { stroke: var(--accent-2); }
+.mc-p5 { stroke: var(--good); }
+.mc-kpi { font-size: 17px; font-weight: 700; color: var(--heading); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.mc-kpi small { font-size: 11px; font-weight: 600; color: var(--ink-3); }
 
 .db-thumb.empty { grid-template-columns: 1fr; place-items: center; outline: 1px dashed var(--border-strong); outline-offset: -12px; }
 .db-thumb.empty > span { background: none; border: 0; color: var(--ink-3); font-size: 13px; }

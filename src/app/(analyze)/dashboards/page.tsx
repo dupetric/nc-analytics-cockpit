@@ -1,14 +1,43 @@
+import { Suspense } from "react";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { PageHead } from "@/components/PageHead";
+import { MiniChart } from "@/components/dashboard/MiniChart";
 import { NewDashboardButton } from "@/components/dashboard/NewDashboardButton";
 import { getUser } from "@/lib/auth";
-import { listDashboards, placeTiles } from "@/lib/dashboard/store";
+import { tilePreview } from "@/lib/dashboard/previews";
+import { listDashboards, placeTiles, type PlacedTile } from "@/lib/dashboard/store";
 import { canEditReportsInAny } from "@/lib/roles";
+import type { User } from "@/lib/session";
 
 export const dynamic = "force-dynamic";
 
 const DAY = new Intl.DateTimeFormat("de-DE", { day: "2-digit", month: "2-digit", year: "numeric", timeZone: "Europe/Berlin" });
+
+/** The layout of a dashboard in small: one box per tile, at its place on the 12-column grid. */
+function Thumb({ placed, children }: { placed: PlacedTile[]; children?: (t: PlacedTile) => React.ReactNode }) {
+  const rows = Math.max(4, ...placed.map((t) => t.y + t.h));
+  return (
+    <div className="db-thumb" aria-hidden="true" style={{ gridTemplateRows: `repeat(${rows}, 1fr)` }}>
+      {placed.map((t) => (
+        <span key={t.id} style={{ gridColumn: `${t.x + 1} / span ${t.w}`, gridRow: `${t.y + 1} / span ${t.h}` }}>
+          {children?.(t)}
+        </span>
+      ))}
+    </div>
+  );
+}
+
+/**
+ * The thumbnail with a small chart of each report in it. It is streamed in after
+ * the list (Suspense): the list shows at once with the empty boxes, and the
+ * previews follow as soon as their numbers are computed.
+ */
+async function PreviewThumb({ user, placed }: { user: User; placed: PlacedTile[] }) {
+  const previews = await Promise.all(placed.map((t) => tilePreview(user, t.report)));
+  const byId = new Map(placed.map((t, i) => [t.id, previews[i]]));
+  return <Thumb placed={placed}>{(t) => <MiniChart preview={byId.get(t.id) ?? { kind: "empty" }} />}</Thumb>;
+}
 
 /** All dashboards. A dashboard shows several saved reports on one page. */
 export default async function DashboardsPage() {
@@ -39,7 +68,6 @@ export default async function DashboardsPage() {
         <div className="db-list">
           {dashboards.map((d) => {
             const placed = placeTiles(d.tiles);
-            const rows = Math.max(4, ...placed.map((t) => t.y + t.h));
             return (
               <Link key={d.slug} href={`/dashboards/${d.slug}`} className="db-card">
                 {placed.length === 0 ? (
@@ -47,11 +75,9 @@ export default async function DashboardsPage() {
                     <span>Noch leer</span>
                   </div>
                 ) : (
-                  <div className="db-thumb" aria-hidden="true" style={{ gridTemplateRows: `repeat(${rows}, 1fr)` }}>
-                    {placed.map((t) => (
-                      <span key={t.id} style={{ gridColumn: `${t.x + 1} / span ${t.w}`, gridRow: `${t.y + 1} / span ${t.h}` }} />
-                    ))}
-                  </div>
+                  <Suspense fallback={<Thumb placed={placed} />}>
+                    <PreviewThumb user={user} placed={placed} />
+                  </Suspense>
                 )}
                 <div className="db-card-body">
                   <h3>{d.title}</h3>

@@ -613,6 +613,11 @@ Read `docs/datenmodell.md` first. In short:
   `.db-`) store which reports they show and how wide, never numbers. Tiles run the
   report query on the server with the viewer rights (`runCubeForViewer`). Stored as
   files in `DASHBOARDS_DIR`. Whoever may edit reports in any team may edit dashboards.
+- The dashboard list (`/dashboards`) shows each dashboard as a thumbnail with a mini
+  chart of every report (`MiniChart.tsx`: plain SVG drawn on the server, no chart
+  library on that page; numbers only, no labels). `tilePreview` in
+  `src/lib/dashboard/previews.ts` runs the report with the viewer rights like the
+  dashboard page, once per request (`cache`); the thumbnails stream in via Suspense.
 
 ## Reports page (since 2026-11-23)
 
