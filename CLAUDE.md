@@ -620,3 +620,12 @@ Read `docs/datenmodell.md` first. In short:
 - The column mapping of a cube is opened from its source (`/data/[id]`). The
   built-in sample data is listed below the source applications with links to the
   mappings of its cubes.
+- Source applications are one table like eazyBI (`SourcesSection.tsx`, CSS
+  `.sd-sources`): columns Application, Source Selection, Created, Cube, Status,
+  Actions (headers and action labels English on purpose). Actions per row:
+  **Import** (POST `/api/data/cubes/{id}/refresh`; without a cube it opens the
+  settings at the Data Mapping step, where the cube is created), **Edit** (the
+  settings dialog) and **⋯** (`ActionMenu`: Rename, Enable/Disable, Open
+  mapping, Delete). Status comes from `/api/data/cubes/links` (last import time,
+  rows). The sample data table uses the same columns. Below 760px the rows
+  stack as labelled cards.

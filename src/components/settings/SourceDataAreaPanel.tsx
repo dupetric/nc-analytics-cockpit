@@ -48,7 +48,7 @@ export function ApiAreaChoice({
         </div>
       </div>
       {mode === "A" && (
-        <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
+        <div className="field-stack">
           <div className="field-row">
             <label className="field-label">{w("apiAreaName")}</label>
             <input className="field-input" value={areaName} maxLength={80} onChange={(e) => onAreaName(e.target.value)} />
@@ -66,40 +66,23 @@ export function LinkedDataArea({
   cubeLabel,
   refreshing,
   onRefresh,
-  compact,
 }: {
   cubeId: string;
   cubeLabel: string;
   refreshing: boolean;
   onRefresh: () => void;
-  /** compact: Zellen-Variante für die Admin-Tabelle (ohne Titel-Block). */
-  compact?: boolean;
 }) {
   const t = useTranslations("settings.sources");
-  const actions = (
-    <>
-      <Link href={`/data/${cubeId}`} title={t("openMapping")}>
-        {t("openMapping")}
-      </Link>
-      <button type="button" className="btn small" disabled={refreshing} onClick={onRefresh}>
-        {refreshing ? t("refreshing") : t("refresh")}
-      </button>
-    </>
-  );
-  if (compact) {
-    return (
-      <span className="sd-linked">
-        <span>{cubeLabel}</span>
-        {actions}
-      </span>
-    );
-  }
   return (
-    <div style={{ border: "1px solid var(--line)", borderRadius: 10, padding: "10px 12px", display: "flex", flexDirection: "column", gap: 8 }}>
+    <div className="linked-cube">
       <span className="field-label">{t("linkedArea")}</span>
-      <div style={{ display: "flex", alignItems: "center", gap: 12, flexWrap: "wrap" }}>
-        <span style={{ fontWeight: 600 }}>{cubeLabel}</span>
-        {actions}
+      <div className="linked-cube-row">
+        <Link className="linked-cube-name" href={`/data/${cubeId}`} title={t("openMapping")}>
+          {cubeLabel}
+        </Link>
+        <button type="button" className="btn small" disabled={refreshing} onClick={onRefresh}>
+          {refreshing ? "Importiert …" : "Import"}
+        </button>
       </div>
     </div>
   );

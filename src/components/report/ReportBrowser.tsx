@@ -2,6 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
+import { ActionMenu, type ActionMenuItem } from "@/components/ActionMenu";
 import { NewReportButton } from "@/components/report/NewReportButton";
 import type { ReportCard as Report } from "@/lib/report/reader";
 import { ROLE_LABEL, ROLES, type Role } from "@/lib/roles";
@@ -25,11 +26,9 @@ export type BrowserCube = { id: string; label: string };
 export type BrowserFolder = { id: string; cube: string; name: string; roles: Role[] };
 
 type View = "list" | "grid";
-type MenuItem = { label: string; onSelect: () => void; danger?: boolean };
 
 const VIEW_KEY = "cockpit-reports-view";
 const OTHER = "";
-const MENU_WIDTH = 190;
 const WHEN = new Intl.DateTimeFormat("de-DE", { day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit", timeZone: "Europe/Berlin" });
 
 function when(iso?: string): string {
@@ -58,71 +57,6 @@ function ReportIcon() {
     <svg viewBox="0 0 24 24" aria-hidden="true" className="rb-icon">
       <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8zM14 2v6h6M8 17v-3M12 17v-7M16 17v-5" />
     </svg>
-  );
-}
-
-/** A ⋯ menu. With `icon`, the icon is shown and turns into ⋯ on hover or focus. */
-function Menu({ items, label, icon }: { items: MenuItem[]; label: string; icon?: React.ReactNode }) {
-  // where the open menu sits, in viewport coordinates; null = closed
-  const [at, setAt] = useState<React.CSSProperties | null>(null);
-  const open = at !== null;
-  const ref = useRef<HTMLSpanElement>(null);
-
-  function toggle() {
-    if (open) return setAt(null);
-    const r = ref.current!.getBoundingClientRect();
-    const height = items.length * 34 + 10;
-    // below the button, or above it when there is no room; aligned so it stays on screen
-    const top = r.bottom + height + 8 > window.innerHeight ? Math.max(8, r.top - height - 4) : r.bottom + 4;
-    setAt(r.left + MENU_WIDTH + 8 > window.innerWidth ? { top, right: Math.max(8, window.innerWidth - r.right) } : { top, left: r.left });
-  }
-
-  useEffect(() => {
-    if (!open) return;
-    const close = (e: Event) => {
-      if (e instanceof KeyboardEvent ? e.key === "Escape" : e.type !== "mousedown" || !ref.current?.contains(e.target as Node)) setAt(null);
-    };
-    document.addEventListener("mousedown", close);
-    document.addEventListener("keydown", close);
-    // the menu is fixed to the viewport: it must not stay behind when the page moves
-    window.addEventListener("scroll", close, true);
-    window.addEventListener("resize", close);
-    return () => {
-      document.removeEventListener("mousedown", close);
-      document.removeEventListener("keydown", close);
-      window.removeEventListener("scroll", close, true);
-      window.removeEventListener("resize", close);
-    };
-  }, [open]);
-
-  if (items.length === 0) return icon ? <span className="rp-symbol">{icon}</span> : null;
-  return (
-    <span className={`rp-menu${icon ? " swap" : ""}${open ? " open" : ""}`} ref={ref}>
-      <button type="button" className="rp-menu-btn" aria-haspopup="menu" aria-expanded={open} aria-label={label} title={label} onClick={toggle}>
-        {icon && <span className="rp-menu-icon">{icon}</span>}
-        <span className="rp-menu-dots" aria-hidden="true">
-          ⋯
-        </span>
-      </button>
-      {open && (
-        <span className="rp-menu-list" role="menu" style={at}>
-          {items.map((item) => (
-            <button
-              key={item.label}
-              type="button"
-              role="menuitem"
-              className={item.danger ? "danger" : undefined}
-              onClick={() => {
-                setAt(null);
-                item.onSelect();
-              }}
-            >
-              {item.label}
-            </button>
-          ))}
-        </span>
-      )}
-    </span>
   );
 }
 
@@ -367,8 +301,8 @@ export function ReportBrowser({
   // what the per-cube "Export" downloads: everything the user may see, search not applied
   const countIn = (id: string) => reports.filter((r) => (id === OTHER ? !r.cubeId || !cubes.some((c) => c.id === r.cubeId) : r.cubeId === id)).length;
 
-  function reportMenu(r: Report): MenuItem[] {
-    const items: MenuItem[] = [];
+  function reportMenu(r: Report): ActionMenuItem[] {
+    const items: ActionMenuItem[] = [];
     if (r.source === "editor" && r.editable) {
       items.push({ label: "Rename", onSelect: () => setRenaming({ slug: r.slug, title: r.title }) });
       items.push({ label: r.private ? "Make Public" : "Make Private", onSelect: () => void act(`/api/reports/${r.slug}`, "PUT", { private: !r.private }) });
@@ -384,7 +318,7 @@ export function ReportBrowser({
     return items;
   }
 
-  function folderMenu(f: BrowserFolder): MenuItem[] {
+  function folderMenu(f: BrowserFolder): ActionMenuItem[] {
     if (!canEdit) return [];
     return [
       { label: "Edit", onSelect: () => setDialog({ cube: f.cube, folder: f }) },
@@ -478,14 +412,14 @@ export function ReportBrowser({
       <span role="cell">{when(r.updatedAt)}</span>
       <span role="cell">{r.updatedByName ?? "–"}</span>
       <span role="cell" className="rp-actions">
-        <Menu items={reportMenu(r)} label={`Aktionen für ${r.title}`} />
+        <ActionMenu items={reportMenu(r)} label={`Aktionen für ${r.title}`} />
       </span>
     </div>
   );
 
   const tile = (r: Report) => (
     <div key={r.slug} className="rp-tile" {...drag(r)}>
-      <Menu items={reportMenu(r)} label={`Aktionen für ${r.title}`} icon={<ReportIcon />} />
+      <ActionMenu items={reportMenu(r)} label={`Aktionen für ${r.title}`} icon={<ReportIcon />} />
       <span className="rp-name">{name(r)}</span>
     </div>
   );
@@ -529,7 +463,7 @@ export function ReportBrowser({
   const folderHead = (f: BrowserFolder) => (
     <div key={f.id} className={`rp-folder ${view === "list" ? "rp-row" : "rp-tile"}`} role={view === "list" ? "row" : undefined} {...drop(f.cube, f.id)}>
       <span className="rp-name">
-        <Menu items={folderMenu(f)} label={`Aktionen für Ordner ${f.name}`} icon={<FolderIcon />} />
+        <ActionMenu items={folderMenu(f)} label={`Aktionen für Ordner ${f.name}`} icon={<FolderIcon />} />
         <button type="button" className="rp-folder-name" title="Ordner öffnen" onClick={() => setInside(f.id)}>
           {f.name}
         </button>
@@ -554,7 +488,7 @@ export function ReportBrowser({
           </button>
           <span aria-hidden="true">/</span>
           <b className="rp-name">
-            <Menu items={folderMenu(current)} label={`Aktionen für Ordner ${current.name}`} icon={<FolderIcon />} />
+            <ActionMenu items={folderMenu(current)} label={`Aktionen für Ordner ${current.name}`} icon={<FolderIcon />} />
             {current.name}
           </b>
           <span className="db-spacer" />

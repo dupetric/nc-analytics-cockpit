@@ -80,6 +80,7 @@ export function SourceDialog({
   onSaved,
   linked,
   onAreaCreated,
+  initialStep = 1,
 }: {
   source: DataSource;
   onClose: () => void;
@@ -88,11 +89,13 @@ export function SourceDialog({
   linked?: { cubeId: string; cubeLabel: string } | null;
   /** Wird aufgerufen, wenn aus dieser Quelle ein Cube angelegt wurde (Liste aktualisieren). */
   onAreaCreated?: (cubeId: string, cubeLabel: string) => void;
+  /** Schritt beim Öffnen: 3 (Data Mapping), wenn "Import" eine Quelle ohne Cube trifft. */
+  initialStep?: 1 | 2 | 3;
 }) {
   const t = useTranslations("settings.sources");
   const tc = useTranslations("common");
   const router = useRouter();
-  const [step, setStep] = useState<1 | 2 | 3>(1);
+  const [step, setStep] = useState<1 | 2 | 3>(initialStep);
   const [draft, setDraft] = useState<SourceConfig>(norm(source.config));
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -302,21 +305,28 @@ export function SourceDialog({
                   />
                 )}
                 {refreshFlash && <p className="success-text">{refreshFlash}</p>}
-                <ApiAreaChoice
-                  mode={apiMode}
-                  onMode={setApiMode}
-                  areaName={apiAreaName}
-                  onAreaName={setApiAreaName}
-                  action={
-                    apiMode === "A" ? (
-                      <button type="button" className="btn" disabled={areaBusy || !areaNameValid()} onClick={createArea}>
-                        {areaBusy ? t("dialog.areaCreating") : t("dialog.createArea")}
-                      </button>
-                    ) : undefined
-                  }
-                />
-                {areaFlash && <p className="success-text">{areaFlash}</p>}
-                {apiMode === "B" && legacyMapping}
+                {linked ? (
+                  // the source already feeds a cube: its columns are mapped in the cube, not here
+                  <p className="hint-text">Die Spalten dieser Quelle ordnest du im Cube zu – ein Klick auf den Namen öffnet das Mapping.</p>
+                ) : (
+                  <>
+                    <ApiAreaChoice
+                      mode={apiMode}
+                      onMode={setApiMode}
+                      areaName={apiAreaName}
+                      onAreaName={setApiAreaName}
+                      action={
+                        apiMode === "A" ? (
+                          <button type="button" className="btn" disabled={areaBusy || !areaNameValid()} onClick={createArea}>
+                            {areaBusy ? t("dialog.areaCreating") : t("dialog.createArea")}
+                          </button>
+                        ) : undefined
+                      }
+                    />
+                    {areaFlash && <p className="success-text">{areaFlash}</p>}
+                    {apiMode === "B" && legacyMapping}
+                  </>
+                )}
                 {scheduleBlock}
               </div>
             ) : (
@@ -333,15 +343,16 @@ export function SourceDialog({
               {t("dialog.back")}
             </button>
           )}
-          {step < 3 ? (
-            <button type="button" className="btn primary" onClick={() => setStep((s) => (s + 1) as 2 | 3)}>
+          <span className="modal-foot-spacer" />
+          {/* like eazyBI: the settings can be saved from every section */}
+          {step < 3 && (
+            <button type="button" className="btn" onClick={() => setStep((s) => (s + 1) as 2 | 3)}>
               {t("dialog.next")}
             </button>
-          ) : (
-            <button type="button" className="btn primary" disabled={busy} onClick={save}>
-              {t("dialog.save")}
-            </button>
           )}
+          <button type="button" className="btn primary" disabled={busy} onClick={save}>
+            {t("dialog.save")}
+          </button>
         </div>
       </div>
     </div>

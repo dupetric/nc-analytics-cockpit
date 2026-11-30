@@ -3,11 +3,12 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
-import { type DataSource, type SourceKind } from "@/lib/source-types";
+import { ActionMenu, type ActionMenuItem } from "@/components/ActionMenu";
+import { fmt } from "@/components/format";
+import { type DataSource } from "@/lib/source-types";
 import { SourceIcon } from "./SourceIcon";
 import { SourceDialog } from "./SourceDialog";
 import { SourceSetupWizard } from "./SourceSetupWizard";
-import { LinkedDataArea } from "./SourceDataAreaPanel";
 
 async function fetchJson<T>(url: string, init?: RequestInit): Promise<T> {
   const res = await fetch(url, { headers: { "Content-Type": "application/json" }, ...init });
@@ -24,7 +25,7 @@ async function fetchJson<T>(url: string, init?: RequestInit): Promise<T> {
   return res.status === 204 ? (undefined as T) : ((await res.json()) as T);
 }
 
-/** A3: verknüpfte Cubes pro gespeicherter Quelle. */
+/** The cube fed by a saved source and the state of its last import (GET /api/data/cubes/links). */
 type CubeLink = {
   cubeId: string;
   cubeLabel: string;
@@ -32,9 +33,12 @@ type CubeLink = {
   sourceKey: string;
   sourceName?: string;
   kind: "api";
+  asOf: string;
+  rowCount: number;
+  importedBy?: string;
 };
 
-/** A2-Antwort (nur die Felder, die die UI braucht). */
+/** Answer of POST /api/data/cubes/{id}/refresh (only the fields the UI needs). */
 type RefreshResult = {
   ok: boolean;
   rowCount: number;
@@ -49,55 +53,80 @@ const WHEN = new Intl.DateTimeFormat("de-DE", {
   minute: "2-digit",
   timeZone: "Europe/Berlin",
 });
+const DAY = new Intl.DateTimeFormat("de-DE", { day: "2-digit", month: "2-digit", year: "numeric", timeZone: "Europe/Berlin" });
 
+/** "Source Selection": what the source reads – the endpoint as host + path, or a local file path. */
+function selectionOf(s: DataSource): { text: string; title?: string } {
+  const conn = s.config.connection ?? {};
+  const raw = (conn.url || conn.baseUrl || "").trim();
+  if (!raw) return { text: "–" };
+  if (raw.startsWith("/")) return { text: raw, title: raw };
+  try {
+    const u = new URL(raw);
+    const path = u.pathname.replace(/\/$/, "");
+    return { text: `${u.host}${path}`, title: `${conn.method ?? "GET"} ${raw}` };
+  } catch {
+    return { text: raw, title: raw };
+  }
+}
+
+/**
+ * "Source applications" of the Source Data page, laid out like the eazyBI tab:
+ * one row per connected source with Application, Source Selection, Created,
+ * Cube, Status and the actions Import, Edit and ⋯ (rename, enable/disable,
+ * open mapping, delete).
+ *
+ * "Import" reloads the cube fed by the source (POST /api/data/cubes/{id}/refresh).
+ * A source without a cube yet opens its settings at the Data Mapping step,
+ * where the cube is created – the same place eazyBI asks for it before the
+ * first import. Admin only; the routes check it again.
+ */
 export function SourcesSection() {
   const t = useTranslations("settings.sources");
-  const tc = useTranslations("common");
   const [sources, setSources] = useState<DataSource[]>([]);
   const [links, setLinks] = useState<CubeLink[]>([]);
+  const [loaded, setLoaded] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [flash, setFlash] = useState<{ text: string; cubeId?: string } | null>(null);
-  const [openSource, setOpenSource] = useState<DataSource | null>(null);
+  const [editing, setEditing] = useState<{ source: DataSource; step: 1 | 2 | 3 } | null>(null);
   const [wizardOpen, setWizardOpen] = useState(false);
-  const [refreshingKey, setRefreshingKey] = useState<string | null>(null);
+  const [importing, setImporting] = useState<string | null>(null);
+  // the last failed import per source key, shown in its status cell
+  const [failed, setFailed] = useState<Record<string, string>>({});
 
   async function load() {
     setSources(await fetchJson<DataSource[]>("/api/admin/sources"));
     try {
       setLinks(await fetchJson<CubeLink[]>("/api/data/cubes/links"));
     } catch {
-      /* A3-Ausfall blockiert die Quellenliste nicht – die Spalte zeigt dann „kein Cube“. */
+      /* without the links the table still lists the sources; the cube column shows "kein Cube" */
     }
+    setLoaded(true);
   }
 
   useEffect(() => {
-    load().catch((e) => setError(e instanceof Error ? e.message : String(e)));
+    load().catch((e) => {
+      setError(e instanceof Error ? e.message : String(e));
+      setLoaded(true);
+    });
   }, []);
 
-  function linkFor(s: DataSource): CubeLink | undefined {
-    return links.find((l) => l.sourceKey === s.key);
-  }
+  const report = (e: unknown) => setError(e instanceof Error ? e.message : String(e));
+  const linkFor = (s: DataSource) => links.find((l) => l.sourceKey === s.key);
 
-  async function toggleEnabled(s: DataSource) {
+  async function patch(s: DataSource, body: Partial<Pick<DataSource, "name" | "enabled">>) {
     setError(null);
     try {
-      await fetchJson(`/api/admin/sources/${s.id}`, { method: "PATCH", body: JSON.stringify({ enabled: !s.enabled }) });
+      await fetchJson(`/api/admin/sources/${s.id}`, { method: "PATCH", body: JSON.stringify(body) });
       await load();
     } catch (e) {
-      setError(e instanceof Error ? e.message : String(e));
+      report(e);
     }
   }
 
-  async function rename(s: DataSource) {
-    const name = window.prompt(t("renameFor", { name: s.name }), s.name);
-    if (!name || name === s.name) return;
-    setError(null);
-    try {
-      await fetchJson(`/api/admin/sources/${s.id}`, { method: "PATCH", body: JSON.stringify({ name }) });
-      await load();
-    } catch (e) {
-      setError(e instanceof Error ? e.message : String(e));
-    }
+  function rename(s: DataSource) {
+    const name = window.prompt(t("renameFor", { name: s.name }), s.name)?.trim();
+    if (name && name !== s.name) void patch(s, { name });
   }
 
   async function remove(s: DataSource) {
@@ -107,23 +136,76 @@ export function SourcesSection() {
       await fetchJson(`/api/admin/sources/${s.id}`, { method: "DELETE" });
       await load();
     } catch (e) {
-      setError(e instanceof Error ? e.message : String(e));
+      report(e);
     }
   }
 
-  /** A2: verknüpften Cube neu laden (deutscher Erfolg-/Fehler-Flash). */
-  async function refreshArea(s: DataSource, link: CubeLink) {
+  async function runImport(s: DataSource) {
+    const link = linkFor(s);
+    // no cube yet: the cube is created in the Data Mapping step of the settings
+    if (!link) return setEditing({ source: s, step: 3 });
     setError(null);
     setFlash(null);
-    setRefreshingKey(s.key);
+    setImporting(s.key);
+    setFailed((f) => {
+      const next = { ...f };
+      delete next[s.key];
+      return next;
+    });
     try {
       const res = await fetchJson<RefreshResult>(`/api/data/cubes/${link.cubeId}/refresh`, { method: "POST" });
-      setFlash({ text: t("refreshed", { label: link.cubeLabel, rows: res.rowCount, asOf: WHEN.format(new Date(res.asOf)) }) });
+      setFlash({ text: t("refreshed", { label: link.cubeLabel, rows: fmt(res.rowCount), asOf: WHEN.format(new Date(res.asOf)) }), cubeId: link.cubeId });
+      await load();
     } catch (e) {
-      setError(e instanceof Error ? e.message : String(e));
+      setFailed((f) => ({ ...f, [s.key]: e instanceof Error ? e.message : String(e) }));
     } finally {
-      setRefreshingKey(null);
+      setImporting(null);
     }
+  }
+
+  function menu(s: DataSource): ActionMenuItem[] {
+    const link = linkFor(s);
+    return [
+      { label: "Rename", onSelect: () => rename(s) },
+      { label: s.enabled ? "Disable" : "Enable", onSelect: () => void patch(s, { enabled: !s.enabled }) },
+      ...(link ? [{ label: "Open mapping", onSelect: () => (window.location.href = `/data/${link.cubeId}`) }] : []),
+      { label: "Delete", danger: true, onSelect: () => void remove(s) },
+    ];
+  }
+
+  function status(s: DataSource) {
+    const link = linkFor(s);
+    if (importing === s.key) return <span className="pill-tag brand">Import läuft …</span>;
+    const err = failed[s.key];
+    if (err) {
+      return (
+        <>
+          <span className="pill-tag bad">Import fehlgeschlagen</span>
+          <span className="sd-status-meta err" title={err}>
+            {err}
+          </span>
+        </>
+      );
+    }
+    const last = link && (
+      <span className="sd-status-meta" title={link.importedBy ? `Importiert von ${link.importedBy}` : undefined}>
+        {fmt(link.rowCount)} Zeilen, {WHEN.format(new Date(link.asOf))}
+      </span>
+    );
+    if (!s.enabled)
+      return (
+        <>
+          <span className="pill-tag">Deaktiviert</span>
+          {last}
+        </>
+      );
+    if (!link) return <span className="pill-tag">Nicht importiert</span>;
+    return (
+      <>
+        <span className="pill-tag good">Importiert</span>
+        {last}
+      </>
+    );
   }
 
   if (wizardOpen) {
@@ -133,7 +215,7 @@ export function SourcesSection() {
           onDone={(created, cubeId) => {
             setWizardOpen(false);
             setFlash(cubeId ? { text: t("created", { name: created.name }), cubeId } : { text: t("created", { name: created.name }) });
-            load().catch((e) => setError(e instanceof Error ? e.message : String(e)));
+            load().catch(report);
           }}
           onCancel={() => setWizardOpen(false)}
         />
@@ -143,30 +225,6 @@ export function SourcesSection() {
 
   return (
     <section className="settings-section">
-      {error && <p className="error-text">{error}</p>}
-      {flash && (
-        <p className="success-text">
-          {flash.text}
-          {flash.cubeId && (
-            <>
-              {" · "}
-              <Link href={`/data/${flash.cubeId}`}>{t("openArea")}</Link>
-            </>
-          )}
-        </p>
-      )}
-
-      {openSource && (
-        <SourceDialog
-          source={openSource}
-          linked={linkFor(openSource) ?? null}
-          onClose={() => setOpenSource(null)}
-          onAreaCreated={() => {
-            load().catch((e) => setError(e instanceof Error ? e.message : String(e)));
-          }}
-        />
-      )}
-
       <div className="section-head">
         <h2>{t("allTitle")}</h2>
         <div className="section-actions">
@@ -175,63 +233,107 @@ export function SourcesSection() {
           </button>
         </div>
       </div>
+
+      {error && (
+        <p className="error-text" role="alert">
+          {error}
+        </p>
+      )}
+      {flash && (
+        <p className="success-text" role="status">
+          {flash.text}
+          {flash.cubeId && (
+            <>
+              {" "}
+              <Link href={`/data/${flash.cubeId}`}>{t("openArea")}</Link>
+            </>
+          )}
+        </p>
+      )}
+
+      {editing && (
+        <SourceDialog
+          source={editing.source}
+          initialStep={editing.step}
+          linked={linkFor(editing.source) ?? null}
+          // closing reloads the list: an import or a new cube from inside the dialog changes the status
+          onClose={() => {
+            setEditing(null);
+            load().catch(report);
+          }}
+          onAreaCreated={() => load().catch(report)}
+        />
+      )}
+
       <div className="card sd-table-card">
-        {sources.length === 0 ? (
-          <p className="empty-text">{t("none")}</p>
+        {!loaded ? (
+          <p className="empty-text">Wird geladen …</p>
+        ) : sources.length === 0 ? (
+          <p className="empty-text">
+            {t("none")} Über „+ {t("wizard.addButton")}“ verbindest du die erste Quelle.
+          </p>
         ) : (
           <div className="tablewrap">
-            <table className="admin-table">
+            <table className="admin-table sd-sources">
               <thead>
                 <tr>
-                  <th />
-                  <th>{t("col.name")}</th>
-                  <th>{t("col.kind")}</th>
-                  <th>{t("col.dataArea")}</th>
-                  <th>{t("col.status")}</th>
-                  <th />
+                  <th>Application</th>
+                  <th>Source Selection</th>
+                  <th>Created</th>
+                  <th>Cube</th>
+                  <th>Status</th>
+                  <th className="row-actions">Actions</th>
                 </tr>
               </thead>
               <tbody>
                 {sources.map((s) => {
                   const link = linkFor(s);
+                  const sel = selectionOf(s);
+                  const busy = importing === s.key;
                   return (
-                    <tr key={s.id}>
-                      <td>
-                        <button type="button" className="source-icon-btn" onClick={() => setOpenSource(s)} title={`${t("settingsCol")}: ${s.name}`}>
-                          <SourceIcon kind={s.kind} className="source-icon" />
-                        </button>
+                    <tr key={s.id} className={s.enabled ? undefined : "off"}>
+                      <td data-label="Application">
+                        <span className="sd-app">
+                          <span className="sd-app-icon">
+                            <SourceIcon kind={s.kind} />
+                          </span>
+                          <span className="sd-app-text">
+                            <b className="sd-name">{s.name}</b>
+                            <span className="sd-key">
+                              {t(`types.${s.kind}`)} · <span className="mono">{s.key}</span>
+                            </span>
+                          </span>
+                        </span>
                       </td>
-                      <td>
-                        <b className="sd-name">{s.name}</b>
-                        <span className="sd-key mono">{s.key}</span>
+                      <td data-label="Source Selection">
+                        <span className="sd-selection" title={sel.title}>
+                          {sel.text}
+                        </span>
                       </td>
-                      <td>{t(`types.${s.kind}`) ?? (s.kind as SourceKind)}</td>
-                      <td>
-                        {link ? (
-                          <LinkedDataArea
-                            compact
-                            cubeId={link.cubeId}
-                            cubeLabel={link.cubeLabel}
-                            refreshing={refreshingKey === s.key}
-                            onRefresh={() => refreshArea(s, link)}
-                          />
-                        ) : (
-                          <span className="empty-text">{t("dataAreaNone")}</span>
-                        )}
+                      <td data-label="Created" title={WHEN.format(new Date(s.createdAt))}>{DAY.format(new Date(s.createdAt))}</td>
+                      <td data-label="Cube">{link ? <Link href={`/data/${link.cubeId}`}>{link.cubeLabel}</Link> : <span className="empty-text">{t("dataAreaNone")}</span>}</td>
+                      <td data-label="Status">
+                        <span className="sd-status">{status(s)}</span>
                       </td>
-                      <td>
-                        <label className="switch" title={s.enabled ? tc("enabled") : tc("disabled")}>
-                          <input type="checkbox" checked={s.enabled} onChange={() => toggleEnabled(s)} />
-                          <span className="track" />
-                        </label>
-                      </td>
-                      <td className="row-actions">
-                        <button type="button" className="btn small" onClick={() => rename(s)}>
-                          {t("rename")}
-                        </button>
-                        <button type="button" className="btn danger small" onClick={() => remove(s)}>
-                          {tc("delete")}
-                        </button>
+                      <td className="row-actions" data-label="Actions">
+                        <span className="sd-row-actions">
+                          <button
+                            type="button"
+                            className="btn small"
+                            disabled={importing !== null || !s.enabled}
+                            title={!s.enabled ? "Die Quelle ist deaktiviert." : link ? `Daten neu in „${link.cubeLabel}“ laden` : "Noch kein Cube: öffnet das Data Mapping, um einen anzulegen"}
+                            onClick={() => void runImport(s)}
+                          >
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                              <path d="M12 3v12M7 10l5 5 5-5M5 21h14" />
+                            </svg>
+                            {busy ? "Importiert …" : "Import"}
+                          </button>
+                          <button type="button" className="btn small" onClick={() => setEditing({ source: s, step: 1 })}>
+                            Edit
+                          </button>
+                          <ActionMenu items={menu(s)} label={`Weitere Aktionen für ${s.name}`} />
+                        </span>
                       </td>
                     </tr>
                   );

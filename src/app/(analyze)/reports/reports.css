@@ -715,20 +715,10 @@
 .rp-tile:hover { border-color: var(--border-strong); }
 
 /* ⋯ menu */
-.rp-menu { position: relative; display: inline-flex; flex: none; }
-.rp-menu-btn { display: inline-grid; place-items: center; width: 26px; height: 26px; border: 0; border-radius: 7px; background: transparent; color: var(--ink-2); font-size: 18px; line-height: 1; cursor: pointer; padding: 0; }
-.rp-menu-btn:hover, .rp-menu.open .rp-menu-btn { background: var(--hover); color: var(--ink); }
-.rp-menu-icon { color: var(--link); display: inline-grid; }
-.rp-menu-icon .rb-icon { width: 22px; height: 22px; }
-.rp-menu.swap .rp-menu-dots { display: none; }
-.rp-row:hover .rp-menu.swap .rp-menu-icon, .rp-tile:hover .rp-menu.swap .rp-menu-icon, .rp-folder:hover .rp-menu.swap .rp-menu-icon,
-.rp-menu.swap.open .rp-menu-icon, .rp-menu.swap .rp-menu-btn:focus-visible .rp-menu-icon { display: none; }
-.rp-row:hover .rp-menu.swap .rp-menu-dots, .rp-tile:hover .rp-menu.swap .rp-menu-dots, .rp-folder:hover .rp-menu.swap .rp-menu-dots,
-.rp-menu.swap.open .rp-menu-dots, .rp-menu.swap .rp-menu-btn:focus-visible .rp-menu-dots { display: inline; }
-.rp-menu-list { position: fixed; z-index: 70; width: 190px; display: flex; flex-direction: column; background: var(--panel); border: 1px solid var(--border-strong); border-radius: 10px; box-shadow: var(--shadow); padding: 4px; }
-.rp-menu-list button { text-align: left; border: 0; background: none; color: var(--ink); font: inherit; font-size: 13.5px; padding: 7px 10px; border-radius: 7px; cursor: pointer; white-space: nowrap; }
-.rp-menu-list button:hover { background: var(--hover); }
-.rp-menu-list button.danger { color: var(--bad); }
+.rp-row:hover .row-menu.swap .row-menu-icon, .rp-tile:hover .row-menu.swap .row-menu-icon, .rp-folder:hover .row-menu.swap .row-menu-icon,
+.row-menu.swap.open .row-menu-icon, .row-menu.swap .row-menu-btn:focus-visible .row-menu-icon { display: none; }
+.rp-row:hover .row-menu.swap .row-menu-dots, .rp-tile:hover .row-menu.swap .row-menu-dots, .rp-folder:hover .row-menu.swap .row-menu-dots,
+.row-menu.swap.open .row-menu-dots, .row-menu.swap .row-menu-btn:focus-visible .row-menu-dots { display: inline; }
 
 /* folder dialog */
 .rp-overlay { position: fixed; inset: 0; z-index: 60; background: rgba(3, 6, 20, 0.55); display: grid; place-items: center; padding: 16px; }

@@ -59,11 +59,58 @@
 .sd-table-card { padding: 6px 16px; }
 .sd-name { display: block; color: var(--heading); font-weight: 600; white-space: nowrap; }
 .sd-key { display: block; font-size: 12px; color: var(--ink-3); white-space: nowrap; }
-.sd-linked { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+
+/* Source applications (eazyBI layout): Application | Source Selection | Created |
+   Cube | Status | Actions. Status is a pill plus one muted line; the actions
+   (Import, Edit, ⋯) never wrap. */
+.sd-sources { table-layout: fixed; min-width: 980px; }
+.sd-sources td { vertical-align: middle; color: var(--ink-2); overflow-wrap: anywhere; }
+/* the same column widths in both tables, so they line up on the page */
+.sd-sources th:nth-child(1) { width: 22%; }
+.sd-sources th:nth-child(2) { width: 22%; }
+.sd-sources th:nth-child(3) { width: 9%; }
+.sd-sources th:nth-child(4) { width: 14%; }
+.sd-sources th:nth-child(5) { width: 17%; }
+.sd-sources th:nth-child(6) { width: 16%; }
+.sd-sources a { font-weight: 600; text-decoration: none; }
+.sd-sources a:hover { text-decoration: underline; }
+.sd-sources tr.off .sd-name, .sd-sources tr.off .sd-app-icon { opacity: 0.55; }
+.sd-app { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.sd-app-icon { flex: none; display: grid; place-items: center; width: 34px; height: 34px; border-radius: var(--r-ctl); background: color-mix(in srgb, var(--link) 12%, transparent); color: var(--link); }
+.sd-app-icon svg { width: 18px; height: 18px; }
+.sd-app-text { display: flex; flex-direction: column; min-width: 0; }
+.sd-app-text .sd-name, .sd-app-text .sd-key { overflow: hidden; text-overflow: ellipsis; }
+.sd-selection { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sd-status { display: flex; flex-direction: column; align-items: flex-start; gap: 3px; }
+.sd-status-meta { font-size: 12px; color: var(--ink-3); white-space: nowrap; }
+.sd-status-meta.err { color: var(--bad); white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.sd-row-actions { display: inline-flex; align-items: center; gap: 6px; }
+.sd-sample-desc { overflow-wrap: normal; }
+.sd-cube-list { display: flex; flex-direction: column; gap: 2px; white-space: nowrap; }
+.sd-sources .row-actions > * + * { margin-left: 0; }
+
+/* phones: every source becomes a stacked card with labelled fields, so Import,
+   Edit and ⋯ are reachable without scrolling the table sideways */
+@media (max-width: 760px) {
+  .sd-table-card { padding: 4px 14px; }
+  .sd-sources { min-width: 0; table-layout: auto; }
+  .sd-sources thead { display: none; }
+  .sd-sources, .sd-sources tbody, .sd-sources tr, .sd-sources td { display: block; width: 100%; }
+  .sd-sources tr { padding: 12px 0; border-bottom: 1px solid var(--line); }
+  .sd-sources tbody tr:last-child { border-bottom: 0; }
+  .sd-sources td { border: 0; padding: 4px 0; text-align: left; }
+  .sd-sources td[data-label]:not([data-label="Application"])::before { content: attr(data-label); display: block; font-size: 12px; font-weight: 600; color: var(--ink-3); margin-bottom: 1px; }
+  .sd-sources td.row-actions { padding-top: 10px; text-align: left; }
+  .sd-sources td.sd-empty-cell { display: none; }
+  .sd-selection { white-space: normal; overflow-wrap: anywhere; }
+}
+
+/* the linked cube inside the source settings dialog */
+.linked-cube { display: flex; flex-direction: column; gap: 8px; border: 1px solid var(--line); border-radius: var(--r-ctl); padding: 10px 12px; }
+.linked-cube-row { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.linked-cube-name { font-weight: 600; }
 .sd-actions { text-align: right; white-space: nowrap; }
 .sd-actions .btn { margin-left: 6px; }
-.sd-link { color: var(--link); text-decoration: none; font-weight: 600; }
-.sd-link:hover { text-decoration: underline; }
 .dm-banner + .settings-section { margin-top: 0; }
 .dm-banner { margin-bottom: 14px; }
 

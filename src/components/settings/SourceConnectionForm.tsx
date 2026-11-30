@@ -391,7 +391,7 @@ export function SourceConnectionForm({
         )}
       </div>
 
-      <label className="field-row timeout-row">
+      <label className="field-row">
         <span className="field-label">{t("conn.timeout")}</span>
         <input className="field-input mono timeout-input" type="number" min={1000} step={500} value={value.timeoutMs ?? 10000} onChange={(e) => set({ timeoutMs: Number(e.target.value) })} />
         <span className="hint-text">{t("conn.timeoutHint")}</span>

@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import { PageHead } from "@/components/PageHead";
 import { SourceFiles, type SourceFileRow } from "@/components/data/SourceFiles";
 import { fmt } from "@/components/format";
+import { SourceIcon } from "@/components/settings/SourceIcon";
 import { SourcesSection } from "@/components/settings/SourcesSection";
 import { getUser } from "@/lib/auth";
 import { listDefinitions, listSourceTables } from "@/lib/cube/definition-store";
@@ -80,42 +81,59 @@ export default async function SourceDataPage({ searchParams }: { searchParams: P
               <div className="section-head">
                 <h2>Mitgelieferte Beispieldaten</h2>
               </div>
-              <div className="card">
+              {/* same columns as the source applications; sample data has no import and no actions */}
+              <div className="card sd-table-card">
                 <div className="tablewrap">
-                  <table>
+                  <table className="admin-table sd-sources">
                     <thead>
                       <tr>
-                        <th>Name</th>
-                        <th>Cubes</th>
-                        <th className="n">Zeilen</th>
-                        <th>Stand</th>
+                        <th>Application</th>
+                        <th>Source Selection</th>
+                        <th>Created</th>
+                        <th>Cube</th>
+                        <th>Status</th>
+                        <th aria-hidden="true" />
                       </tr>
                     </thead>
                     <tbody>
                       <tr>
-                        <td>
-                          <b className="sd-name">{sample.label}</b>
-                          <div className="dm-muted">{sample.description}</div>
+                        <td data-label="Application">
+                          <span className="sd-app">
+                            <span className="sd-app-icon">
+                              <SourceIcon kind="excel" />
+                            </span>
+                            <span className="sd-app-text">
+                              <b className="sd-name">{sample.label}</b>
+                              <span className="sd-key">Mitgeliefert</span>
+                            </span>
+                          </span>
                         </td>
-                        <td>
-                          {defs
-                            .filter((d) => d.source === sample.id)
-                            .map((d, i) => (
-                              <span key={d.id}>
-                                {i > 0 && ", "}
-                                <Link className="sd-link" href={`/data/${d.id}`} title="Zuordnung der Spalten ansehen">
+                        <td className="sd-sample-desc" data-label="Source Selection">{sample.description}</td>
+                        <td data-label="Created">–</td>
+                        <td data-label="Cube">
+                          <span className="sd-cube-list">
+                            {defs
+                              .filter((d) => d.source === sample.id)
+                              .map((d) => (
+                                <Link key={d.id} href={`/data/${d.id}`} title="Zuordnung der Spalten ansehen">
                                   {d.label}
                                 </Link>
-                              </span>
-                            ))}
+                              ))}
+                          </span>
                         </td>
-                        <td className="n">{fmt(sample.rowCount)}</td>
-                        <td>{WHEN.format(new Date(sample.asOf))}</td>
+                        <td data-label="Status">
+                          <span className="sd-status">
+                            <span className="pill-tag">Beispieldaten</span>
+                            <span className="sd-status-meta">
+                              {fmt(sample.rowCount)} Zeilen, {WHEN.format(new Date(sample.asOf))}
+                            </span>
+                          </span>
+                        </td>
+                        <td className="sd-empty-cell" />
                       </tr>
                     </tbody>
                   </table>
                 </div>
-                <p className="src-note">Erzeugte Daten zum Ausprobieren. Der Klick auf einen Cube zeigt, wie seine Spalten zugeordnet sind.</p>
               </div>
             </section>
           )}

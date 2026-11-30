@@ -419,7 +419,7 @@ td.name button:hover { color: var(--link); }
 .page-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 
 /* Page-level tabs (Source Data): underlined, unlike the segmented filters */
-.tabs { display: flex; gap: 4px; box-shadow: inset 0 -1px 0 var(--line); margin: 0 0 24px; overflow-x: auto; overflow-y: hidden; scrollbar-width: none; }
+.tabs { flex: none; display: flex; gap: 4px; box-shadow: inset 0 -1px 0 var(--line); margin: 0 0 24px; overflow-x: auto; overflow-y: hidden; scrollbar-width: none; }
 .tabs a, .tabs button {
   border: 0; background: none; padding: 10px 14px;
   color: var(--ink-2); font: inherit; font-size: 14px; font-weight: 600; text-decoration: none; white-space: nowrap; cursor: pointer;
@@ -441,6 +441,22 @@ td.name button:hover { color: var(--link); }
 .pill-tag.warn { background: var(--warn-soft); color: var(--warn); }
 .pill-tag.good { background: color-mix(in srgb, var(--good) 16%, transparent); color: var(--good); }
 .pill-tag.brand { background: color-mix(in srgb, var(--link) 14%, transparent); color: var(--link); }
+.pill-tag.bad { background: var(--bad-soft); color: var(--bad); }
+
+/* ⋯ menu of a table row or tile (ActionMenu.tsx). The list is fixed to the
+   viewport so a scrolling table never clips it. */
+.row-menu { position: relative; display: inline-flex; flex: none; }
+.row-menu-btn { display: inline-grid; place-items: center; width: 30px; height: 30px; border: 1px solid transparent; border-radius: var(--r-ctl); background: transparent; color: var(--ink-2); font-size: 18px; line-height: 1; cursor: pointer; padding: 0;
+  transition: background-color var(--fast) var(--ease), border-color var(--fast) var(--ease), color var(--fast) var(--ease); }
+.row-menu-btn:hover, .row-menu.open .row-menu-btn { background: var(--hover); border-color: var(--border-strong); color: var(--ink); }
+.row-menu-icon, .row-menu-symbol { color: var(--link); display: inline-grid; place-items: center; }
+.row-menu-icon svg, .row-menu-symbol svg { width: 22px; height: 22px; }
+.row-menu.swap .row-menu-dots { display: none; }
+.row-menu-list { position: fixed; z-index: 70; width: 190px; display: flex; flex-direction: column; background: var(--panel); border: 1px solid var(--border-strong); border-radius: 10px; box-shadow: var(--shadow); padding: 4px; }
+.row-menu-list button { text-align: left; border: 0; background: none; color: var(--ink); font: inherit; font-size: 13.5px; padding: 7px 10px; border-radius: 7px; cursor: pointer; white-space: nowrap; }
+.row-menu-list button:hover { background: var(--hover); }
+.row-menu-list button.danger { color: var(--bad); }
+.row-menu-list button:disabled { opacity: 0.5; cursor: not-allowed; background: none; }
 
 /* Local login (AUTH_MODE=local, Issue #2) – Design angelehnt an Shiryo */
 .login-page { min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 1.5rem; }
@@ -590,14 +606,18 @@ td.name button:hover { color: var(--link); }
   font-size: 15px; width: 28px; height: 28px; border-radius: 8px;
 }
 .icon-close:hover { background: var(--surface-2); color: var(--ink); }
-.modal-steps { display: flex; flex-wrap: wrap; gap: 6px; }
+/* the sections of a settings dialog: underlined tabs like the page tabs (.tabs) */
+.modal-steps { flex: none; display: flex; gap: 4px; box-shadow: inset 0 -1px 0 var(--line); overflow-x: auto; scrollbar-width: none; }
 .modal-steps .step {
-  border: 1px solid var(--line); background: var(--surface-2); color: var(--ink-2);
-  border-radius: 999px; padding: 5px 12px; font-size: 12.5px; font-weight: 600; cursor: pointer;
+  border: 0; background: none; color: var(--ink-2); padding: 8px 12px; font: inherit; font-size: 13.5px; font-weight: 600; white-space: nowrap; cursor: pointer;
+  transition: color var(--fast) var(--ease), box-shadow var(--fast) var(--ease);
 }
-.modal-steps .step.active { border-color: var(--link); color: var(--link); }
+.modal-steps .step:hover { color: var(--ink); }
+.modal-steps .step.active { color: var(--link); box-shadow: inset 0 -2px 0 var(--link); }
 .modal-body { display: flex; flex-direction: column; gap: 10px; }
-.modal-foot { display: flex; justify-content: flex-end; gap: 8px; }
+/* back on the left, next and save on the right */
+.modal-foot { display: flex; align-items: center; gap: 8px; border-top: 1px solid var(--line); padding-top: 14px; }
+.modal-foot-spacer { flex: 1; }
 
 /* ── New data source (assistant) ────────────────────────────────────────────
    A section of the Source Data page rendered as one single card: the title
@@ -673,13 +693,16 @@ td.name button:hover { color: var(--link); }
 .auth-option:hover { border-color: var(--ink-3); }
 .auth-option.on { border-color: var(--link); color: var(--link); background: color-mix(in srgb, var(--link) 8%, transparent); }
 .kv-rows { display: flex; flex-direction: column; gap: 8px; }
+/* the add-row button keeps its own width instead of stretching across the form */
+.kv-rows > .btn { align-self: flex-start; }
 .kv-row { display: grid; grid-template-columns: 1fr 1.4fr auto; gap: 8px; align-items: center; }
 .kv-row .field-input { max-width: none; }
 .check-row { display: flex; align-items: center; gap: 8px; font-size: 13.5px; color: var(--ink); cursor: pointer; }
 .check-row input { accent-color: var(--link); }
-.timeout-row { display: grid; grid-template-columns: auto 110px; gap: 5px 12px; }
-.timeout-row .hint-text { grid-column: 2; margin: 0; }
-.timeout-input { max-width: 110px; }
+.timeout-input, .conn-form .timeout-input { max-width: 160px; }
+/* a field with its own action button below (e.g. cube name + "Cube anlegen") */
+.field-stack { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; }
+.field-stack > .field-row, .field-stack > .hint-text { align-self: stretch; }
 .notice-text { margin: 0; font-size: 13px; color: var(--ink-2); background: var(--surface-2); border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; }
 .key-suggest { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .key-suggest code { font-family: ui-monospace, monospace; font-size: 12.5px; background: var(--track); border-radius: 6px; padding: 2px 8px; color: var(--ink); }
