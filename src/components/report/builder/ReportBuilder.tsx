@@ -480,14 +480,6 @@ export function ReportBuilder({
   const dims = (
     <div className="rb-dims" aria-label="Dimensions">
       <div className="rb-label">Dimensions</div>
-      {cube && (
-        <p className="rb-origin">
-          Source: <b>{cube.source?.label ?? "–"}</b> ·{" "}
-          <a className="linkbtn" href={`/data/${cube.id}`} target="_blank" rel="noreferrer">
-            View mapping
-          </a>
-        </p>
-      )}
       <input
         className="eb-input eb-dimsearch"
         type="search"

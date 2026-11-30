@@ -332,13 +332,19 @@
    a cube the first section of the side column (the column carries the card, so
    this section has no frame of its own). */
 .rb-body .rb-dims { grid-column: 1 / -1; }
-.rb-dims { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 14px; box-shadow: var(--shadow); }
-.rb-dims .rb-origin { margin: 0 0 8px; }
+/* The four sections of the builder – Dimensions, Page filters, Rows and Columns –
+   are panels of their own with the same tinted head (.rb-dims > .rb-label and
+   .eb-zone-head), so they read as separate areas at a glance. */
+.rb-dims { background: var(--panel); border: 1px solid var(--line); border-radius: var(--r-card); padding: 0 14px 14px; box-shadow: var(--shadow); }
+.rb-dims > .rb-label {
+  margin: 0 -14px 12px; padding: 9px 14px; border-radius: calc(var(--r-card) - 1px) calc(var(--r-card) - 1px) 0 0;
+  background: var(--zone-head); border-bottom: 1px solid var(--line);
+  font-size: 14px; font-weight: 700; color: var(--heading);
+}
 .rb-dims .rb-fieldlist { max-height: 320px; }
-/* Left: dimensions, page filters and rows – where the cube picker used to be.
-   Sticky and capped to the viewport, so long lists and trees scroll in the
-   column instead of stretching the page. */
-.rb-side { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 14px; box-shadow: var(--shadow); position: sticky; top: 16px; display: flex; flex-direction: column; gap: 10px; box-sizing: border-box; }
+/* Left: page filters and rows, each its own panel. Sticky, so they stay in view
+   next to a long result. */
+.rb-side { position: sticky; top: 16px; display: flex; flex-direction: column; gap: 16px; }
 .rb-fieldlist { overflow-y: auto; min-height: 0; margin: 8px -6px 0; padding: 0 6px; }
 .rb-hint { margin: 8px 0 0; font-size: 12.5px; color: var(--warn); }
 
@@ -446,12 +452,18 @@
 .eb-pagelist-foot button[aria-checked="true"] { background: var(--link); border-color: var(--link); color: var(--on-link); }
 
 /* The zones and the unused-dimension list */
-.eb-zone { display: flex; flex-direction: column; gap: 6px; background: var(--panel); border: 1px dashed var(--border-strong); border-radius: 12px; padding: 8px 10px; box-sizing: border-box; transition: border-color var(--fast) var(--ease), background-color var(--fast) var(--ease); }
-.eb-zone.accepts { border-color: var(--link); }
-.eb-zone.over { background: var(--hover); border-style: solid; }
-.eb-zone-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 16px; }
-.eb-zone-label { font-size: 12.5px; font-weight: 600; color: var(--ink-3); }
-.eb-zone-tiles { display: flex; flex-wrap: wrap; gap: 6px; align-content: flex-start; }
+.eb-zone { display: flex; flex-direction: column; background: var(--panel); border: 1px solid var(--line); border-radius: var(--r-card); box-shadow: var(--shadow); box-sizing: border-box; transition: border-color var(--fast) var(--ease), background-color var(--fast) var(--ease); }
+/* while a dimension is dragged, every zone that takes it shows a dashed accent frame */
+.eb-zone.accepts { border-color: var(--link); border-style: dashed; }
+.eb-zone.over { border-style: solid; }
+.eb-zone.over .eb-zone-tiles { background: var(--hover); }
+.eb-zone-head {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 22px;
+  padding: 8px 12px; border-radius: calc(var(--r-card) - 1px) calc(var(--r-card) - 1px) 0 0;
+  background: var(--zone-head); border-bottom: 1px solid var(--line);
+}
+.eb-zone-label { font-size: 14px; font-weight: 700; color: var(--heading); }
+.eb-zone-tiles { display: flex; flex-wrap: wrap; gap: 6px; align-content: flex-start; min-height: 50px; padding: 10px 12px; box-sizing: border-box; border-radius: 0 0 calc(var(--r-card) - 1px) calc(var(--r-card) - 1px); transition: background-color var(--fast) var(--ease); }
 .eb-zone-hint { color: var(--ink-3); font-size: 12.5px; padding: 4px 0; }
 /* The unused dimensions: compact cards like the zone tiles, wrapping rows */
 .eb-dimlist { display: flex; flex-wrap: wrap; gap: 6px; align-items: flex-start; border-radius: 10px; }
@@ -637,9 +649,6 @@
   .rb-side { position: static; }
   .rb-fieldlist { max-height: 300px; }
 }
-
-.rb-origin { margin: 10px 0 0; font-size: 12.5px; color: var(--ink-3); }
-.rb-origin b { color: var(--ink-2); }
 
 /* --- Reports page toolbar (`/reports`): search and list/tile switch -------- */
 
