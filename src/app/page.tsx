@@ -1,13 +1,19 @@
 import { redirect } from "next/navigation";
 import { getTranslations } from "next-intl/server";
 import { Cockpit, type Live } from "@/components/Cockpit";
+import { HomeBoard } from "@/components/dashboard/HomeBoard";
 import { firstName, getUser } from "@/lib/auth";
 import { canSeePerPersonIn } from "@/lib/roles";
 import { loadBrand } from "@/lib/brand";
+import { loadHome } from "@/lib/dashboard/home";
+import { availableReportsFor, boardTilesFor } from "@/lib/dashboard/tiles";
 import { loadSnapshot } from "@/lib/report/store";
 import type { User } from "@/lib/session";
 import { allowedScopes, isScope, SCOPE_TAB, scopeTeams, type Scope } from "@/lib/teams";
 import { getSituation, leadTeamOf, liveDataConfigured } from "@/lib/tidi/situation";
+// the personal report grid uses the dashboard grid and the report result views
+import "./(analyze)/reports/reports.css";
+import "./(analyze)/dashboards/dashboards.css";
 
 export const dynamic = "force-dynamic";
 
@@ -49,6 +55,8 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ t
   // Sections below "Aktuelle Lage" still use the sample report of the first selected team
   const [snapshot, live] = await Promise.all([loadSnapshot(scopeTeams(scope)[0] ?? user.teams[0]), loadLive(scope)]);
   const [brand, tDash, now] = await Promise.all([loadBrand(), getTranslations("dashboard"), Promise.resolve(new Date())]);
+  // the person's own start page: their arranged reports (with their rights) and what they may add
+  const [homeTiles, available] = await Promise.all([loadHome(user.sub).then((t) => boardTilesFor(user, t)), availableReportsFor(user)]);
 
   return (
     <Cockpit
@@ -61,6 +69,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ t
       brandName={brand.name}
       brandLogo={brand.logo}
       title={`${tDash(`greeting.${greetingOf(now)}`)}, ${firstName(user)}!`}
+      home={<HomeBoard key="home" tiles={homeTiles} available={available} />}
       subtitle={`${tDash(`scope.${scope}`)} · ${new Intl.DateTimeFormat("de-DE", { weekday: "long", day: "numeric", month: "long", year: "numeric", timeZone: "Europe/Berlin" }).format(now)}`}
     />
   );

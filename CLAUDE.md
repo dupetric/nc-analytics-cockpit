@@ -422,7 +422,10 @@ cockpit CSS variables (dark/light via `globals.css`, every new color in both blo
   `.btn.danger` (`--bad`); Icon-Buttons rund mit Border; Back-/Muted-Links (`.linkbtn`).
 - Inputs/Selects/Textareas: `--panel`-Fläche, 1px `--line`, Radius, `font: inherit`;
   Fokus = `--link`-Border + dezenter Ring; disabled senkt Opacity.
-- Tabellen: 1px Borders, Kopf auf `--surface-2`, kompaktes Padding; für Listen/Audit.
+- Tabellen: eine Darstellung im ganzen Cockpit, die der Reports-Liste: Karte ohne
+  Innenrand (`.table-card`, teilt die Regel mit `.rp-table`/`.rb-card`), Titelleiste auf
+  `--surface-2` mit kleinen grauen Labels (`.admin-table th` = `.rp-head`), Zeilen mit
+  16px Seitenabstand und Hover. Keine eigenen Tabellen-Looks pro Seite.
 - Chips/Pills/Badges: radius 999px; Rollen-Badge, Label-Pills, Filter-Chips (aktiv =
   `--link`-Border + `--link`-Text + semibold), Toggle-Chips (an = hervorgehoben).
 - Cards: `--panel`, 1px `--line`, Radius 14px, weicher Schatten (`--shadow`), Padding
@@ -471,6 +474,13 @@ cockpit CSS variables (dark/light via `globals.css`, every new color in both blo
   Teamstatistik (`#team`). The menu has one entry for the start page, "Home" (since
   2026-11-30), not one per section; the brand links home too. `Nav.tsx` writes the
   nav height to `--nav-h` so anchor jumps clear the sticky nav.
+- Personal start page (since 2026-11-30): below the question field every person has
+  their own report grid ("Meine Reports", `HomeBoard.tsx`, CSS `.hb-`). "Startseite
+  anpassen" opens a collapsible sidebar with the published reports released to that
+  person (`availableReportsFor`); reports are dragged onto the grid or added with "+".
+  Same grid as the dashboards (`TileGrid.tsx`). Stored per person (only report slugs
+  and positions) in `DASHBOARDS_DIR/home/<sha256(sub)>.json` via `PUT /api/home`, which
+  only writes the caller's own layout (UI only, not API v1/MCP). Widgets are a later step.
 - Follow-up questions from cards and the team table go through `askCockpit()`
   (`src/components/askBus.ts`), not through props.
 - Motion:
@@ -611,7 +621,9 @@ Read `docs/datenmodell.md` first. In short:
 - The brand shows the name only; `BRAND_SUB` is no longer displayed in the menu.
 - Dashboards (`src/lib/dashboard/store.ts`, `src/components/dashboard`, CSS prefix
   `.db-`) store which reports they show and how wide, never numbers. Tiles run the
-  report query on the server with the viewer rights (`runCubeForViewer`). Stored as
+  report query on the server with the viewer rights (`boardTilesFor` in
+  `src/lib/dashboard/tiles.ts`, shared with the start page). The grid (move, resize,
+  drop from a list) is `TileGrid.tsx`, used by dashboards and the start page. Stored as
   files in `DASHBOARDS_DIR`. Whoever may edit reports in any team may edit dashboards.
 - The dashboard list (`/dashboards`) shows each dashboard as a thumbnail with a mini
   chart of every report (`MiniChart.tsx`: plain SVG drawn on the server, no chart

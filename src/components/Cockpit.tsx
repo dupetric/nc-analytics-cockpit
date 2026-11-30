@@ -38,6 +38,8 @@ type Props = {
   brandLogo?: string;
   title: string;
   subtitle: string;
+  /** The person's own reports (HomeBoard), below the question field. */
+  home?: React.ReactNode;
 };
 
 const ALL = "";
@@ -60,7 +62,7 @@ function Unavailable({ title, id }: { title: string; id?: string }) {
   );
 }
 
-export function Cockpit({ snapshot, live, scope, scopes, scopeLabel, canSeePerPerson = true, brandName, brandLogo, title, subtitle }: Props) {
+export function Cockpit({ snapshot, live, scope, scopes, scopeLabel, canSeePerPerson = true, brandName, brandLogo, title, subtitle, home }: Props) {
   const router = useRouter();
   const t = useTranslations("dashboard.cockpit");
   const tRange = useTranslations("dashboard.range");
@@ -136,6 +138,8 @@ export function Cockpit({ snapshot, live, scope, scopes, scopeLabel, canSeePerPe
         </header>
 
         <Ask team={scope} range={range} queue={queue || undefined} suggestions={snapshot?.suggestedQuestions ?? []} />
+
+        {home}
 
         {!snapshot ? (
           <section className="zone">
