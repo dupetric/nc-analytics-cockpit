@@ -5,7 +5,7 @@ export function PrintButton({ label = "Als PDF drucken" }: { label?: string }) {
   return (
     <button
       type="button"
-      className="btn small"
+      className="btn"
       onClick={() => window.print()}
       title="Öffnet den Druckdialog (PDF speichern)"
     >

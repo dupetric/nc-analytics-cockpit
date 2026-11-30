@@ -537,7 +537,7 @@ export function MappingEditor({
         {!readOnly && (
           <button
             type="button"
-            className="btn small ghost"
+            className="btn small"
             onClick={() => setDef((d) => ({ ...d, calculated: [...d.calculated, { key: keyFrom("berechnet", takenKeys()), label: "Neue Kennzahl", formula: "", decimals: 1 }] }))}
           >
             + Berechnete Kennzahl
@@ -612,10 +612,10 @@ export function MappingEditor({
           <span className={error || message?.ok === false ? "err" : ""} role="status">
             {error ?? message?.text ?? (dirty ? "Ungespeicherte Änderungen" : "Gespeichert")}
           </span>
-          <button type="button" className="btn small ghost danger" disabled={busy} onClick={() => void remove()}>
+          <button type="button" className="btn small danger" disabled={busy} onClick={() => void remove()}>
             Löschen
           </button>
-          <button type="button" className="btn" disabled={busy || !!error || !dirty} onClick={() => void save()}>
+          <button type="button" className="btn primary" disabled={busy || !!error || !dirty} onClick={() => void save()}>
             Zuordnung speichern
           </button>
         </div>

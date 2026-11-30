@@ -242,7 +242,7 @@ export function ReportChat(props: ReportChatProps) {
                 }
               }}
             />
-            <button type="submit" className="btn small rc-send" disabled={busy || !draft.trim()}>
+            <button type="submit" className="btn small primary rc-send" disabled={busy || !draft.trim()}>
               Send
             </button>
           </form>

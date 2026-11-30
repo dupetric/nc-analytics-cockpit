@@ -69,7 +69,7 @@ export function NewDataArea() {
         </p>
       )}
       <div>
-        <button className="btn" type="submit" disabled={busy || !file || !label.trim()}>
+        <button className="btn primary" type="submit" disabled={busy || !file || !label.trim()}>
           {busy ? "Wird hochgeladen …" : "Hochladen und Spalten zuordnen"}
         </button>
       </div>

@@ -35,12 +35,12 @@ function KvRows({
         <div className="kv-row" key={i}>
           <input className="field-input mono" placeholder={namePh} value={r.name} onChange={(e) => update(i, { name: e.target.value })} />
           <input className="field-input mono" placeholder={valuePh} value={r.value} onChange={(e) => update(i, { value: e.target.value })} />
-          <button type="button" className="btn small ghost danger" onClick={() => onChange(rows.filter((_, j) => j !== i))}>
+          <button type="button" className="btn small danger" onClick={() => onChange(rows.filter((_, j) => j !== i))}>
             {removeLabel}
           </button>
         </div>
       ))}
-      <button type="button" className="btn small ghost" onClick={() => onChange([...rows, { name: "", value: "" }])}>
+      <button type="button" className="btn small" onClick={() => onChange([...rows, { name: "", value: "" }])}>
         {addLabel}
       </button>
     </div>
@@ -48,8 +48,8 @@ function KvRows({
 }
 
 /**
- * Typspezifische Verbindungs-Formular (Schritt „Verbindung“ des Assistenten
- * und Step 1 des Einstellungsdialogs). Die Struktur folgt dem eazyBI
+ * Typspezifische Verbindungs-Formular (Tab „Verbindung“ der Einstellungsseite
+ * einer Quelle, SourceSettings). Die Struktur folgt dem eazyBI
  * REST-Quellen-Wizard: Endpunkt + Methode, Auth-Method mit konditionalen
  * Feldern, eigene Header, Query-Parameter, Body, Format/Datenpfad und
  * Pagination – für Datei-/System-Typen (CSV, Excel, Jira, MCP, TiDi)
@@ -391,7 +391,7 @@ export function SourceConnectionForm({
         )}
       </div>
 
-      <label className="field-row timeout-row">
+      <label className="field-row">
         <span className="field-label">{t("conn.timeout")}</span>
         <input className="field-input mono timeout-input" type="number" min={1000} step={500} value={value.timeoutMs ?? 10000} onChange={(e) => set({ timeoutMs: Number(e.target.value) })} />
         <span className="hint-text">{t("conn.timeoutHint")}</span>

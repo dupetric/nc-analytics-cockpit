@@ -6,10 +6,19 @@ import { usePathname } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { ThemeToggle } from "@/components/ThemeToggle";
 
-/** The cockpit sections (in-page on `/`) and the three Analyze areas. */
-export const COCKPIT_SECTIONS = ["lage", "handlung", "fluss", "team"] as const;
-export type CockpitSection = (typeof COCKPIT_SECTIONS)[number];
+/** The start page ("Home") and the three Analyze areas. */
 export type AnalyzeArea = "sourceData" | "reports" | "dashboards";
+export type NavKey = "home" | AnalyzeArea;
+
+/** The default brand mark: the cube of the Reports page, drawn in the title color of the theme. */
+const DEFAULT_LOGO = "/logo.svg";
+function CubeMark() {
+  return (
+    <svg className="brand-mark" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16zM3.27 6.96 12 12.01l8.73-5.05M12 22.08V12" />
+    </svg>
+  );
+}
 
 const ANALYZE: { id: AnalyzeArea; href: string }[] = [
   { id: "sourceData", href: "/data" },
@@ -29,8 +38,9 @@ type Glow = { left: number; top: number; width: number; height: number };
  */
 let lastActiveKey: string | null = null;
 
-/** The Analyze area of a pathname (`/data…` / `/reports…` / `/dashboards…`), else null. */
-function areaFromPathname(pathname: string): AnalyzeArea | null {
+/** The menu entry of a pathname: `/` is Home, then the Analyze areas; else null. */
+function keyFromPathname(pathname: string): NavKey | null {
+  if (pathname === "/") return "home";
   if (pathname === "/data" || pathname.startsWith("/data/")) return "sourceData";
   if (pathname === "/reports" || pathname.startsWith("/reports/")) return "reports";
   if (pathname === "/dashboards" || pathname.startsWith("/dashboards/")) return "dashboards";
@@ -50,16 +60,14 @@ function measure(items: Map<string, HTMLAnchorElement>, nav: HTMLElement | null,
  * bar (brand on the left, the groups in the middle, settings/logout on the
  * right).
  *
- * - "Cockpit": the sections of the start page.
+ * - "Home": the start page (the brand links there too).
  * - "Analyze": Source Data (sources and cubes), Reports (analyses built on a
  *   cube) and Dashboards (saved reports arranged on one page) – the same three
  *   steps, in the same order, as in eazyBI.
  *
- * On the start page the cockpit entries scroll to their section (`onSection`);
- * everywhere else they link to it. `active` marks the current place; when it
- * is omitted the current Analyze area is derived from the URL. The `ref`
- * points at the `<nav>` element; the start page uses it to measure the bar
- * height for anchor offsets.
+ * `active` marks the current place; when it is omitted it is derived from the
+ * URL. The `ref` points at the `<nav>` element; the start page uses it to
+ * measure the bar height for anchor offsets.
  *
  * The highlight of the active entry is a single bubble (`.nav-glow`) that
  * glides to the next entry instead of appearing there – same recipe as the
@@ -70,11 +78,9 @@ export const SideNav = forwardRef<
   {
     brandName?: string;
     brandLogo?: string;
-    active?: CockpitSection | AnalyzeArea;
-    /** Start page only: handle a click on a cockpit section in place. */
-    onSection?: (id: CockpitSection) => void;
+    active?: NavKey;
   }
->(function SideNav({ brandName = "Analytics Cockpit", brandLogo = "/logo.svg", active, onSection }, navRef) {
+>(function SideNav({ brandName = "Analytics Cockpit", brandLogo = DEFAULT_LOGO, active }, navRef) {
   const t = useTranslations("nav");
   const innerNavRef = useRef<HTMLElement | null>(null);
   const itemRefs = useRef(new Map<string, HTMLAnchorElement>());
@@ -84,7 +90,7 @@ export const SideNav = forwardRef<
   // Without an explicit prop (the Analyze areas) the highlight follows the
   // URL; the start page passes its section key explicitly and wins.
   const pathname = usePathname();
-  const activeKey = active ?? areaFromPathname(pathname) ?? null;
+  const activeKey = active ?? keyFromPathname(pathname) ?? null;
 
   // The forwarded ref (bar-height measurement) and our own (bubble coordinates).
   const attachNav = (el: HTMLElement | null) => {
@@ -177,26 +183,20 @@ export const SideNav = forwardRef<
       {glow && (
         <span className="nav-glow" aria-hidden="true" style={{ transform: `translate(${glow.left}px, ${glow.top}px)`, width: glow.width, height: glow.height }} />
       )}
-      <div className="brand">
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src={brandLogo} alt="" />
-        <div>
-          <b>{brandName}</b>
-        </div>
-      </div>
+      {/* the brand leads home, like the "Home" entry; a custom logo (branding settings) stays an image */}
+      <Link className="brand" href="/" title={t("home")}>
+        {brandLogo === DEFAULT_LOGO ? (
+          <CubeMark />
+        ) : (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img src={brandLogo} alt="" />
+        )}
+        <b>{brandName}</b>
+      </Link>
       <div className="nav-group">
-        {COCKPIT_SECTIONS.map((id) => (
-          <Link
-            key={id}
-            ref={setItemRef(id)}
-            className={`nav-item${activeKey === id ? " active" : ""}`}
-            href={onSection ? `#${id}` : id === "lage" ? "/" : `/#${id}`}
-            aria-current={activeKey === id ? "location" : undefined}
-            onClick={onSection ? () => onSection(id) : undefined}
-          >
-            {t(`sections.${id}`)}
-          </Link>
-        ))}
+        <Link ref={setItemRef("home")} className={`nav-item${activeKey === "home" ? " active" : ""}`} href="/" aria-current={activeKey === "home" ? "page" : undefined}>
+          {t("home")}
+        </Link>
       </div>
       <div className="nav-group">
         {ANALYZE.map((a) => (
@@ -207,21 +207,21 @@ export const SideNav = forwardRef<
       </div>
       <div className="navfoot">
         <ThemeToggle />
-        <a className="navfoot-item" href="/settings">
+        <a className="navfoot-item" href="/settings" title={t("settings")}>
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
             <circle cx="12" cy="12" r="3" />
             <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.01a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51h.01a1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.01a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z" />
           </svg>
-          {t("settings")}
+          <span className="navfoot-label">{t("settings")}</span>
         </a>
         <form className="navfoot-form" method="post" action="/api/auth/logout">
-          <button className="navfoot-item" type="submit">
+          <button className="navfoot-item" type="submit" title={t("logout")}>
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
               <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
               <polyline points="16 17 21 12 16 7" />
               <line x1="21" y1="12" x2="9" y2="12" />
             </svg>
-            {t("logout")}
+            <span className="navfoot-label">{t("logout")}</span>
           </button>
         </form>
       </div>

@@ -1,5 +1,5 @@
-import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
+import { PageHead } from "@/components/PageHead";
 import { ReportEditorShell } from "@/components/report/ReportEditorShell";
 import { getUser } from "@/lib/auth";
 import { CUBES } from "@/lib/cube/cubes";
@@ -59,16 +59,7 @@ export default async function EditorPage({
 
   return (
     <>
-      <header className="top reports-head">
-        <h1>
-          Edit report
-        </h1>
-        <div className="filters">
-          <Link className="btn small" href="/reports">
-            ← All reports
-          </Link>
-        </div>
-      </header>
+      <PageHead back={{ href: "/reports", label: "All reports" }} title="Edit report" />
 
       <ReportEditorShell def={def} editableTeams={editableTeams} mode={mode} cubes={cubes} initialCube={initialCube} />
     </>

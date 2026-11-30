@@ -24,6 +24,7 @@
     "unknown": "Unbekannt"
   },
   "nav": {
+    "home": "Home",
     "sections": {
       "lage": "Überblick",
       "handlung": "Handlungsbedarf",
@@ -88,7 +89,7 @@
       "month": "30 Tage"
     },
     "queues": {
-      "title": "Offene Tickets nach Queue",
+      "title": "Offene Tickets nach Queue und Alter",
       "subtitle": "Bestand und Alter – wo der Rückstau tatsächlich liegt",
       "empty": "Keine offenen Tickets in dieser Queue.",
       "channel": "Eingang nach Kanal (letzter Werktag): {channels}",
@@ -97,7 +98,8 @@
         "24to48": "24–48 h",
         "over48": "> 48 h"
       },
-      "aria": "{under} unter 24 h, {middle} 24–48 h, {over} über 48 h"
+      "aria": "{under} unter 24 h, {middle} 24–48 h, {over} über 48 h",
+      "rowSummary": "{open} offen · davon {over} älter als 48 h"
     },
     "teamStats": {
       "title": "Teamstatistik",

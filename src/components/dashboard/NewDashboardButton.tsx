@@ -21,7 +21,7 @@ export function NewDashboardButton() {
   }
 
   return (
-    <button type="button" className="btn" disabled={busy} onClick={() => void create()}>
+    <button type="button" className="btn primary" disabled={busy} onClick={() => void create()}>
       {busy ? "Wird erstellt …" : "+ Neues Dashboard"}
     </button>
   );

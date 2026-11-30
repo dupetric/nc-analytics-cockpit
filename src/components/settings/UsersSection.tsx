@@ -229,10 +229,10 @@ export function UsersSection() {
                             <button type="button" className="btn small" onClick={() => setDraft((d) => [...d, { team: "", role: "employee" }])}>
                               {t("membershipAdd")}
                             </button>{" "}
-                            <button type="button" className="btn primary small" disabled={busy} onClick={() => saveMemberships(u.id)}>
+                            <button type="button" className="btn small primary" disabled={busy} onClick={() => saveMemberships(u.id)}>
                               {t("saveMemberships")}
                             </button>{" "}
-                            <button type="button" className="btn small" onClick={() => setEditMembershipsFor(null)}>
+                            <button type="button" className="btn small quiet" onClick={() => setEditMembershipsFor(null)}>
                               {tc("cancel")}
                             </button>
                           </div>
@@ -334,7 +334,7 @@ export function UsersSection() {
               <button type="button" className="btn primary" disabled={busy} onClick={createUser}>
                 {t("create")}
               </button>
-              <button type="button" className="btn" onClick={() => setCreating(false)}>
+              <button type="button" className="btn quiet" onClick={() => setCreating(false)}>
                 {tc("cancel")}
               </button>
             </div>

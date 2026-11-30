@@ -1,5 +1,5 @@
-import Link from "next/link";
 import { redirect } from "next/navigation";
+import { PageHead } from "@/components/PageHead";
 import { NewDataArea } from "@/components/data/NewDataArea";
 import { getUser } from "@/lib/auth";
 import { isAdmin } from "@/lib/roles";
@@ -14,16 +14,7 @@ export default async function NewDataAreaPage() {
 
   return (
     <>
-      <header className="top reports-head">
-        <h1>
-          Neuer Cube
-        </h1>
-        <div className="filters">
-          <Link className="btn small" href="/data">
-            ← Source Data
-          </Link>
-        </div>
-      </header>
+      <PageHead back={{ href: "/data", label: "Source Data" }} title="Neuer Cube" />
       <NewDataArea />
     </>
   );

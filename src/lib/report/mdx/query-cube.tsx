@@ -65,13 +65,17 @@ export function QueryCube({
   const origin = run as { source?: string; sourceLabel?: string; pageLine?: string };
   // reports of the first builder: chart="auto|off|bar|line"
   const legacy = !spec;
+  const same = (a: string | undefined, b: string | undefined) => !!a && !!b && a.trim() === b.trim();
+  const ownTitle = title && !same(title, data?.report?.title) ? title : undefined;
+  const ownDescription = description && !same(description, data?.report?.description) ? description : undefined;
   const kind = chartKindOf(legacy && (chart === undefined || chart === "auto") ? undefined : chart, result.rows.length);
 
   return (
     <div className="card cube-card">
-      {/* a builder report is one analysis: without an own heading the page title says what it is */}
-      {(title || legacy) && <h3>{title ?? result.cubeLabel}</h3>}
-      {description && <div className="sub">{renderMarkdown(description)}</div>}
+      {/* a builder report is one analysis: without an own heading the page title says what it is;
+          a title or description that only repeats the report's own is not shown twice */}
+      {(ownTitle || legacy) && <h3>{ownTitle ?? result.cubeLabel}</h3>}
+      {ownDescription && <div className="sub">{renderMarkdown(ownDescription)}</div>}
       {/* the page filters of the editor, read-only: a finished report is computed once per spec */}
       {origin.pageLine && <p className="cube-pages">{origin.pageLine}</p>}
       <CubeView result={result} chart={kind} labels={labels === "on" ? true : undefined} axis={axis} />

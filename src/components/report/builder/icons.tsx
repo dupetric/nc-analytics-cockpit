@@ -17,8 +17,7 @@ const PATHS = {
   export: <path d="M12 4v11M7 10l5 5 5-5M5 20h14" />,
   refresh: <path d="M20 5v5h-5M4 19v-5h5M19 10a7.5 7.5 0 0 0-13.5-2.5M5 14a7.5 7.5 0 0 0 13.5 2.5" />,
   check: <path d="M5 12.5l4.5 4.5L19 7.5" />,
-  sliders: <path d="M4 6h16M4 12h16M4 18h16M15 3.5v5M9 9.5v5M16 15.5v5" />,
-} as const;
+  sliders: <path d="M4 6h16M4 12h16M4 18h16M15 3.5v5M9 9.5v5M16 15.5v5" />,} as const;
 
 export type IconName = keyof typeof PATHS;
 

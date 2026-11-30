@@ -3,9 +3,11 @@
 import { useState } from "react";
 import type { CubeDimension } from "@/lib/cube/schema";
 import { Icon } from "./icons";
-import { SEARCH_FROM } from "./MembersPanel";
 import type { Member } from "./model";
 import { Popover, useDropdown } from "./Popover";
+
+/** From this many members on a "Search" field is shown (as in eazyBI). */
+const SEARCH_FROM = 20;
 
 /**
  * One page filter above the result: a button that names the current selection of

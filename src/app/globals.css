@@ -25,7 +25,14 @@
   /* extra shadow while a section pops towards the viewer */
   --lift-shadow: 0 26px 50px rgba(3, 6, 20, 0.55), 0 0 0 1px rgba(0, 200, 190, 0.18);
   --heading: #ffffff;
+  /* page titles: netcup colors its headlines sea green */
+  --title: #32aaa0;
   --subhead: rgba(255, 255, 255, 0.8);
+  /* radii: controls like netcup buttons, cards, pills */
+  --r-ctl: 8px;
+  --r-card: 14px;
+  /* focus ring around inputs */
+  --ring: 0 0 0 3px color-mix(in srgb, var(--link) 22%, transparent);
   /* text on a --link / --accent background */
   --on-link: #1e2855;
   --border-strong: rgba(255, 255, 255, 0.16);
@@ -34,6 +41,9 @@
   --track: rgba(255, 255, 255, 0.09);
   --surface-2: rgba(255, 255, 255, 0.025);
   --hover: rgba(255, 255, 255, 0.045);
+  /* dims the page behind a dialog; shadow of a switch knob */
+  --overlay: rgba(3, 6, 20, 0.55);
+  --knob-shadow: 0 1px 3px rgba(3, 6, 20, 0.35);
   /* Motion: one soft, decelerating curve everywhere */
   --ease: cubic-bezier(0.22, 1, 0.36, 1);
   --fast: 180ms;
@@ -65,6 +75,7 @@
   --nav-shadow: 6px 0 24px rgba(10, 20, 45, 0.06);
   --lift-shadow: 0 20px 42px rgba(10, 20, 45, 0.16), 0 0 0 1px rgba(0, 128, 122, 0.16);
   --heading: #0a142d;
+  --title: #056473;
   --subhead: #45536b;
   --on-link: #ffffff;
   --border-strong: rgba(10, 20, 45, 0.14);
@@ -72,6 +83,8 @@
   --track: rgba(10, 20, 45, 0.08);
   --surface-2: rgba(10, 20, 45, 0.02);
   --hover: rgba(10, 20, 45, 0.04);
+  --overlay: rgba(10, 20, 45, 0.4);
+  --knob-shadow: 0 1px 3px rgba(10, 20, 45, 0.25);
   color-scheme: light;
 }
 
@@ -98,6 +111,8 @@ body {
   overflow-x: hidden;
 }
 button { font: inherit; }
+/* Links without their own class: brand color, never the browser's visited purple. */
+a { color: var(--link); }
 /* Tastatur-Fokus (Tab) für Links und Buttons. Eingabefelder und Selects sind
    ausgelassen: :focus-visible matcht bei ihnen auch beim Mausklick, und der
    farbige Highlight soll beim Klick nicht erscheinen. */
@@ -111,16 +126,17 @@ nav.side {
   padding: 10px 24px;
   background: var(--panel); border-bottom: 1px solid var(--line);
 }
-.brand { color: var(--heading); display: flex; align-items: center; gap: 10px; padding: 2px 4px; position: relative; z-index: 1; }
+.brand { color: var(--heading); display: flex; align-items: center; gap: 10px; padding: 2px 4px; position: relative; z-index: 1; text-decoration: none; border-radius: var(--r-ctl); }
+.brand:hover b { color: var(--link); }
+/* the default brand mark: the cube of the Reports page in the title color */
+.brand-mark { width: 30px; height: 30px; flex: none; color: var(--title); }
 .brand img { width: 30px; height: 30px; border-radius: 8px; display: block; }
-.brand b { display: block; font-weight: 700; font-size: 15.5px; letter-spacing: 0.04em; line-height: 1.1; }
+.brand b { display: block; font-weight: 700; font-size: 16px; line-height: 1.1; white-space: nowrap; }
 .brand small { display: block; font-size: 11.5px; opacity: 0.85; }
 /* Die Dashboard-Nav nutzt dasselbe nav-item-Design wie die Einstellungen (Shiryo). */
 /* Gruppen ohne Label: die Trennung übernimmt die feine vertikale Linie. */
 .side .nav-group { display: flex; flex-direction: row; flex-wrap: wrap; align-items: center; gap: 4px; padding-left: 18px; border-left: 1px solid var(--line); position: relative; z-index: 1; }
 .side .nav-item { text-decoration: none; width: auto; padding: 7px 12px; font-size: 13.5px; }
-/* Extra page entry below the section anchors (e.g. the Reports page). */
-.side .nav-item.navto { margin-top: 10px; }
 /* The highlight of the selected entry is one bubble (.nav-glow) that glides to
    the next entry instead of appearing there (same recipe as .pill). Until the
    bubble is in place (before hydration / without JS) the static .active
@@ -156,6 +172,14 @@ nav.side {
 .navfoot-item svg { width: 16px; height: 16px; flex: none; }
 .navfoot-item:hover { background: var(--surface-2); color: var(--ink); }
 .navfoot-form { margin: 0; display: contents; }
+/* Keep the bar on one line on laptop widths: settings and logout become icon
+   buttons (their names stay in title and in the accessible name). */
+@media (max-width: 1440px) {
+  .navfoot-item { padding: 8px; }
+  .navfoot-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  nav.side { gap: 6px 14px; }
+  .side .nav-group { padding-left: 14px; }
+}
 /* Hell/Dunkel-Switch in der Top-Bar: etwas kompakter als in den Seitenköpfen */
 .side .theme-toggle button { padding: 4px 10px; }
 .linkbtn { border: 0; background: none; color: var(--link); padding: 0; cursor: pointer; font-size: 12.5px; text-decoration: none; transition: opacity var(--fast) var(--ease); }
@@ -163,14 +187,20 @@ nav.side {
 /* Sliding highlight for the segmented controls (team/time-range/theme switch).
    The dashboard section nav uses .nav-item.active and does not need this. */
 .pill { position: absolute; left: 0; top: 0; z-index: 0; border-radius: 999px; background: var(--link); pointer-events: none;
-  box-shadow: 0 4px 14px rgba(0, 200, 190, 0.25);
+  box-shadow: 0 4px 14px color-mix(in srgb, var(--link) 25%, transparent);
   transition: transform var(--slow) var(--ease), width var(--slow) var(--ease), height var(--slow) var(--ease); }
 /* Rule: the content always uses 100% of the available width – never cap <main> with max-width. */
 main { padding: 26px 32px 48px; width: 100%; min-width: 0; }
+/* phones: 16px side gutter (design rule) */
+@media (max-width: 760px) {
+  main { padding: 20px 16px 40px; }
+  nav.side { padding: 10px 16px; }
+  h1 { font-size: 24px; }
+}
 
 /* Header + filters */
 header.top { display: flex; justify-content: space-between; align-items: center; gap: 16px; flex-wrap: wrap; margin-bottom: 18px; }
-h1 { font-size: 26px; font-weight: 700; margin: 0; line-height: 1.15; color: var(--heading); }
+h1 { font-size: 28px; font-weight: 700; margin: 0; line-height: 1.15; color: var(--title); }
 h1 small { display: block; font-size: 13px; font-weight: 400; color: var(--subhead); margin-top: 2px; }
 .filters { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
 .seg { position: relative; display: inline-flex; border: 1px solid var(--line); border-radius: 999px; background: var(--panel); padding: 3px; }
@@ -184,7 +214,7 @@ h1 small { display: block; font-size: 13px; font-weight: 400; color: var(--subhe
 /* Ask */
 .ask { background: var(--panel); border: 1px solid var(--border-strong); border-radius: 16px; padding: 8px 8px 8px 18px; display: flex; align-items: center; gap: 12px; box-shadow: var(--shadow);
   transition: border-color var(--fast) var(--ease), box-shadow var(--slow) var(--ease); }
-.ask:focus-within { border-color: rgba(0, 200, 190, 0.55); box-shadow: var(--shadow), 0 0 0 4px rgba(0, 200, 190, 0.12); }
+.ask:focus-within { border-color: var(--link); box-shadow: var(--shadow), var(--ring); }
 .ask input { flex: 1; border: 0; background: transparent; font: inherit; font-size: 16px; color: var(--ink); outline: none; min-width: 0; }
 .ask input::placeholder { color: var(--ink-3); }
 .ask button { border: 0; background: var(--link); color: var(--on-link); width: 38px; height: 38px; border-radius: 50%; cursor: pointer; display: grid; place-items: center; flex: none; padding: 0;
@@ -194,10 +224,15 @@ h1 small { display: block; font-size: 13px; font-weight: 400; color: var(--subhe
 .ask button:disabled { opacity: 0.5; cursor: progress; transform: none; }
 .ask button svg { width: 18px; height: 18px; display: block; }
 .chips { display: flex; gap: 8px; flex-wrap: wrap; margin: 10px 0 0; }
-.chip { border: 1px solid var(--border-strong); background: var(--panel); color: var(--ink-2); border-radius: 999px; padding: 5px 12px; font-size: 12.5px; cursor: pointer; text-align: left;
+/* Chips (the one definition): pill, 1px border. Clickable chips (suggestions
+   under the question field) fill with the brand color on hover; .chip.on marks
+   a selected toggle chip in settings. */
+.chip { display: inline-flex; align-items: center; gap: 6px; border: 1px solid var(--border-strong); background: var(--panel); color: var(--ink-2); border-radius: 999px; padding: 5px 12px; font-size: 12.5px; text-align: left;
   transition: background-color var(--fast) var(--ease), border-color var(--fast) var(--ease), color var(--fast) var(--ease), transform var(--fast) var(--ease); }
-.chip:hover { border-color: var(--link); background: var(--link); color: var(--on-link); transform: translateY(-1px); }
-.chip:active { transform: scale(0.97); }
+button.chip { cursor: pointer; }
+button.chip:hover { border-color: var(--link); background: var(--link); color: var(--on-link); transform: translateY(-1px); }
+button.chip:active { transform: scale(0.97); }
+.chip.on { border-color: var(--link); color: var(--link); font-weight: 600; }
 .answer { margin-top: 14px; background: var(--panel); border: 1px solid var(--line); box-shadow: var(--shadow); border-left: 4px solid var(--link); border-radius: 14px; padding: 16px 18px; }
 .answer.error { border-left-color: var(--bad); }
 .answer .q { color: var(--ink-3); font-size: 12.5px; margin-bottom: 6px; }
@@ -217,7 +252,7 @@ h1 small { display: block; font-size: 13px; font-weight: 400; color: var(--subhe
 /* Zones */
 .zone { margin-top: 26px; }
 .zone-h { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; margin-bottom: 10px; flex-wrap: wrap; }
-.zone-h h2 { font-size: 13px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--ink-2); margin: 0; }
+.zone-h h2 { font-size: 17px; font-weight: 700; color: var(--heading); margin: 0; }
 .zone-h span { font-size: 12.5px; color: var(--ink-3); }
 
 /* KPIs */
@@ -277,13 +312,17 @@ h1 small { display: block; font-size: 13px; font-weight: 400; color: var(--subhe
 
 /* Queues */
 .queues { display: flex; flex-direction: column; gap: 12px; }
-.qrow { display: grid; grid-template-columns: 110px minmax(0, 1fr) 84px; gap: 12px; align-items: center; font-size: 13.5px; }
+.qrow { display: grid; grid-template-columns: 110px minmax(0, 1fr) minmax(150px, auto); gap: 12px; align-items: center; font-size: 13.5px; }
 .qrow .n { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .qbar { height: 14px; background: var(--track); border-radius: 7px; overflow: hidden; display: flex; }
 .qbar b { display: block; height: 100%; transition: width var(--slow) var(--ease); }
-.qbar .a { background: var(--nc-light); } .qbar .b { background: var(--nc); } .qbar .c { background: var(--bad); }
+/* ticket age like a traffic light: fresh, getting old, too old */
+.qbar .a, .qlegend .a { background: var(--accent); } .qbar .b, .qlegend .b { background: var(--warn); } .qbar .c, .qlegend .c { background: var(--bad); }
 .qrow .c2 { text-align: right; color: var(--ink-2); font-size: 12.5px; }
-.qrow .c2 b { color: var(--ink); font-weight: 700; font-size: 14px; }
+@media (max-width: 760px) {
+  .qrow { grid-template-columns: 90px minmax(0, 1fr); }
+  .qrow .c2 { grid-column: 1 / -1; text-align: left; margin-top: -6px; }
+}
 .qlegend { display: flex; gap: 14px; font-size: 12px; color: var(--ink-2); margin-top: 14px; flex-wrap: wrap; }
 .qlegend i { display: inline-block; width: 10px; height: 10px; border-radius: 3px; vertical-align: -1px; margin-right: 6px; }
 
@@ -321,6 +360,11 @@ td.name button:hover { color: var(--link); }
 .loadcell em { font-style: normal; color: var(--ink-3); }
 .load b { width: 6px; background: var(--link); border-radius: 2px; display: block; }
 .load.high b { background: var(--warn); }
+/* Teamstatistik: today's open tickets as a number with the 5-day trend next to it */
+.opencell { display: flex; align-items: center; gap: 10px; }
+.opencell > b { min-width: 22px; text-align: right; font-size: 14px; font-weight: 700; color: var(--ink); font-variant-numeric: tabular-nums; }
+.opencell > b.high { color: var(--warn); }
+.loadcell .delta { min-width: 38px; text-align: right; color: var(--ink-2); font-variant-numeric: tabular-nums; }
 
 /*
  * Light/dark switch: a segmented control like the team and time-range switches (.seg),
@@ -338,17 +382,109 @@ td.name button:hover { color: var(--link); }
 .center { min-height: 100vh; display: grid; place-items: center; padding: 16px; }
 .center .card { max-width: 460px; text-align: center; padding: 32px; }
 .center .card p { color: var(--ink-2); }
-.btn { display: inline-block; border: 0; background: var(--link); color: var(--on-link); font-weight: 600; padding: 9px 18px; border-radius: 999px; text-decoration: none; cursor: pointer; }
+/*
+ * Buttons (single source, see docs/ui-redesign.md). Like netcup: 8px radius.
+ * .btn           neutral, outlined – every ordinary action
+ * .btn.primary   filled brand color – the ONE main action of a view
+ * .btn.danger    outlined in --bad – triggers a delete
+ * .btn.primary.danger  filled --bad – the confirmation in a dialog
+ * .btn.quiet     no frame – tertiary ("Abbrechen")
+ * .btn.small     compact (table rows, toolbars)
+ */
+.btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+  border: 1px solid var(--border-strong); background: transparent; color: var(--ink);
+  font: inherit; font-size: 13.5px; font-weight: 600; line-height: 1.2;
+  padding: 8px 16px; border-radius: var(--r-ctl); text-decoration: none; cursor: pointer; white-space: nowrap;
+  transition: background-color var(--fast) var(--ease), border-color var(--fast) var(--ease), color var(--fast) var(--ease);
+}
+.btn:hover { background: var(--hover); border-color: var(--border-hover); color: var(--ink); }
+.btn:active { background: var(--track); }
+.btn.primary { background: var(--link); border-color: var(--link); color: var(--on-link); }
+.btn.primary:hover { background: color-mix(in srgb, var(--link) 86%, var(--heading)); border-color: transparent; color: var(--on-link); }
+.btn.danger { color: var(--bad); border-color: color-mix(in srgb, var(--bad) 45%, transparent); }
+.btn.danger:hover { background: color-mix(in srgb, var(--bad) 12%, transparent); border-color: var(--bad); color: var(--bad); }
+.btn.primary.danger { background: var(--bad); border-color: var(--bad); color: var(--bg); }
+.btn.primary.danger:hover { background: color-mix(in srgb, var(--bad) 86%, var(--heading)); color: var(--bg); }
+.btn.quiet { border-color: transparent; color: var(--ink-2); }
+.btn.quiet:hover { background: var(--hover); color: var(--ink); }
+.btn.small { padding: 5px 11px; font-size: 12.5px; }
+/* disabled buttons keep pointer events so their title (the reason) still shows */
+.btn:disabled { opacity: 0.5; cursor: not-allowed; }
+.btn:disabled:hover { background: transparent; border-color: var(--border-strong); color: var(--ink); }
+.btn.primary:disabled:hover { background: var(--link); border-color: var(--link); color: var(--on-link); }
+.btn.danger:disabled:hover { background: transparent; border-color: color-mix(in srgb, var(--bad) 45%, transparent); color: var(--bad); }
+.btn.quiet:disabled:hover { border-color: transparent; color: var(--ink-2); }
+.btn[aria-disabled="true"] { opacity: 0.5; cursor: not-allowed; pointer-events: none; }
+.btn svg { width: 16px; height: 16px; flex: none; }
+.btn.small svg { width: 14px; height: 14px; }
+
+/* Text inputs, selects and search fields: one focus state everywhere */
+.field-input, .dm-input, .rb-search, .rl-search, .select { transition: border-color var(--fast) var(--ease), box-shadow var(--fast) var(--ease); }
+.field-input:focus, .dm-input:focus, .rb-search:focus, .rl-search:focus, .select:focus-visible { outline: none; border-color: var(--link); box-shadow: var(--ring); }
+.field-input:disabled, .dm-input:disabled { opacity: 0.6; }
+
+/*
+ * Page head of the Analyze pages (PageHead.tsx): optional back link, the title,
+ * one sentence on what this page is for, the main action on the right.
+ */
+.page-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px 24px; flex-wrap: wrap; margin: 0 0 22px; }
+.page-head-text { min-width: 0; flex: 1 1 360px; }
+.page-head .back-link { margin-bottom: 6px; }
+.page-head h1 { overflow-wrap: anywhere; }
+.page-lede { margin: 6px 0 0; max-width: 72ch; color: var(--ink-2); font-size: 14.5px; }
+.page-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+
+/* Page-level tabs (Source Data): underlined, unlike the segmented filters */
+.tabs { flex: none; display: flex; gap: 4px; box-shadow: inset 0 -1px 0 var(--line); margin: 0 0 24px; overflow-x: auto; overflow-y: hidden; scrollbar-width: none; }
+.tabs a, .tabs button {
+  border: 0; background: none; padding: 10px 14px;
+  color: var(--ink-2); font: inherit; font-size: 14px; font-weight: 600; text-decoration: none; white-space: nowrap; cursor: pointer;
+  transition: color var(--fast) var(--ease), box-shadow var(--fast) var(--ease);
+}
+.tabs a:hover, .tabs button:hover { color: var(--ink); }
+.tabs [aria-selected="true"], .tabs [aria-selected="true"]:hover { color: var(--link); box-shadow: inset 0 -2px 0 var(--link); }
+
+/* Section heading inside a page: title left, meta and actions right */
+.section-head { display: flex; align-items: center; justify-content: space-between; gap: 10px 16px; flex-wrap: wrap; margin: 0 0 12px; }
+.section-head h2 { display: flex; align-items: center; gap: 10px; margin: 0; font-size: 18px; font-weight: 700; color: var(--heading); min-width: 0; }
+.section-head h2 svg { width: 20px; height: 20px; color: var(--title); flex: none; }
+.section-head .count { font-size: 13px; font-weight: 600; color: var(--ink-3); }
+.section-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+
+/* Status pills in tables and lists: sentence case, never all caps */
+.pill-tag { display: inline-flex; align-items: center; font-size: 12px; font-weight: 600; line-height: 1.5; padding: 0 8px; border-radius: 999px; white-space: nowrap; flex: none;
+  background: var(--track); color: var(--ink-2); }
+.pill-tag.warn { background: var(--warn-soft); color: var(--warn); }
+.pill-tag.good { background: color-mix(in srgb, var(--good) 16%, transparent); color: var(--good); }
+.pill-tag.brand { background: color-mix(in srgb, var(--link) 14%, transparent); color: var(--link); }
+.pill-tag.bad { background: var(--bad-soft); color: var(--bad); }
+
+/* ⋯ menu of a table row or tile (ActionMenu.tsx). The list is fixed to the
+   viewport so a scrolling table never clips it. */
+.row-menu { position: relative; display: inline-flex; flex: none; }
+.row-menu-btn { display: inline-grid; place-items: center; width: 30px; height: 30px; border: 1px solid transparent; border-radius: var(--r-ctl); background: transparent; color: var(--ink-2); font-size: 18px; line-height: 1; cursor: pointer; padding: 0;
+  transition: background-color var(--fast) var(--ease), border-color var(--fast) var(--ease), color var(--fast) var(--ease); }
+.row-menu-btn:hover, .row-menu.open .row-menu-btn { background: var(--hover); border-color: var(--border-strong); color: var(--ink); }
+.row-menu-icon, .row-menu-symbol { color: var(--link); display: inline-grid; place-items: center; }
+.row-menu-icon svg, .row-menu-symbol svg { width: 22px; height: 22px; }
+.row-menu.swap .row-menu-dots { display: none; }
+.row-menu-list { position: fixed; z-index: 70; width: 190px; display: flex; flex-direction: column; background: var(--panel); border: 1px solid var(--border-strong); border-radius: 10px; box-shadow: var(--shadow); padding: 4px; }
+.row-menu-list button { text-align: left; border: 0; background: none; color: var(--ink); font: inherit; font-size: 13.5px; padding: 7px 10px; border-radius: 7px; cursor: pointer; white-space: nowrap; }
+.row-menu-list button:hover { background: var(--hover); }
+.row-menu-list button.danger { color: var(--bad); }
+.row-menu-list button:disabled { opacity: 0.5; cursor: not-allowed; background: none; }
 
 /* Local login (AUTH_MODE=local, Issue #2) – Design angelehnt an Shiryo */
 .login-page { min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 1.5rem; }
 .login-form { width: 100%; max-width: 360px; display: flex; flex-direction: column; gap: 16px; }
 .login-form h1 { font-size: 1.75rem; font-weight: 700; text-align: center; margin: 0 0 8px; color: var(--heading); }
 .login-form label { display: flex; flex-direction: column; gap: 4px; font-size: 0.875rem; font-weight: 500; color: var(--ink-2); }
-.login-form input { padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface-2); color: var(--ink); font-size: 1rem; outline: none; transition: border-color var(--fast) var(--ease); }
+.login-form input { padding: 10px 12px; border: 1px solid var(--border-strong); border-radius: var(--r-ctl); background: var(--surface-2); color: var(--ink); font-size: 1rem; outline: none; transition: border-color var(--fast) var(--ease), box-shadow var(--fast) var(--ease); }
+.login-form input:focus { border-color: var(--link); box-shadow: var(--ring); }
 .login-form .primary { margin-top: 8px; padding: 12px 24px; background: var(--link); color: var(--on-link); border: none; border-radius: 10px; font-size: 1rem; font-weight: 600; cursor: pointer; transition: opacity var(--fast) var(--ease); }
 .login-form .primary:hover { opacity: 0.9; }
-.login-form .error { color: var(--accent); font-size: 0.875rem; text-align: center; margin: 0; }
+.login-form .error { color: var(--bad); font-size: 0.875rem; text-align: center; margin: 0; }
 
 /* ── Einstellungen / Admin (Issue #7) – Layout angelehnt an Shiryo ───────── */
 .settings-shell { padding: 26px 32px 48px; width: 100%; }
@@ -362,11 +498,8 @@ td.name button:hover { color: var(--link); }
 .back-link svg { width: 16px; height: 16px; flex: none; }
 .back-link:hover { color: var(--accent); }
 .settings-title-row { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
-.settings-title { margin: 0; font-size: 22px; font-weight: 700; color: var(--heading); }
+.settings-title { margin: 0; font-size: 24px; font-weight: 700; color: var(--title); }
 .settings-page { display: flex; align-items: flex-start; gap: 20px; }
-.settings-block { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
-.settings-block-title { margin: 0; font-size: 16px; font-weight: 700; color: var(--heading); }
-.settings-chooser { max-width: 520px; }
 .settings-nav {
   flex: 0 0 240px; position: sticky; top: 20px;
   background: var(--panel); border: 1px solid var(--line); border-radius: 14px;
@@ -374,8 +507,7 @@ td.name button:hover { color: var(--link); }
 }
 .nav-group { display: flex; flex-direction: column; gap: 3px; }
 .nav-group-label {
-  font-size: 11.5px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.05em;
-  color: var(--ink-3); padding: 0 8px 5px;
+  font-size: 12.5px; font-weight: 600; color: var(--ink-3); padding: 0 8px 5px;
 }
 .nav-item {
   appearance: none; display: flex; align-items: center; justify-content: space-between;
@@ -402,41 +534,48 @@ td.name button:hover { color: var(--link); }
   padding: 16px 20px; box-shadow: var(--shadow); min-width: 0;
 }
 .card-title { font-weight: 600; font-size: 14px; color: var(--heading); }
-.card-title-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .field-row { display: flex; flex-direction: column; gap: 5px; }
-.field-label { font-size: 11.5px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.03em; color: var(--ink-3); }
+.field-label { font-size: 12.5px; font-weight: 600; color: var(--ink-2); }
 .field-input {
   width: 100%; max-width: 30rem; padding: 8px 11px;
-  border: 1px solid var(--line); border-radius: 10px; background: var(--surface-2);
+  border: 1px solid var(--border-strong); border-radius: var(--r-ctl); background: var(--surface-2);
   color: var(--ink); font: inherit; font-size: 13.5px;
 }
 /* Switch für Booleans in Settings (Design-Guidelines: nie einfache Checkbox) */
 .switch { position: relative; display: inline-block; width: 40px; height: 22px; flex: none; cursor: pointer; vertical-align: middle; }
 .switch input { position: absolute; opacity: 0; width: 100%; height: 100%; margin: 0; cursor: pointer; z-index: 1; }
 .switch .track { position: absolute; inset: 0; border-radius: 999px; background: var(--ink-3); transition: background var(--fast) var(--ease); }
-.switch .track::after { content: ""; position: absolute; top: 3px; left: 3px; width: 16px; height: 16px; border-radius: 999px; background: var(--heading); box-shadow: 0 1px 3px rgba(3, 6, 20, 0.35); transition: left var(--fast) var(--ease); }
+.switch .track::after { content: ""; position: absolute; top: 3px; left: 3px; width: 16px; height: 16px; border-radius: 999px; background: var(--heading); box-shadow: var(--knob-shadow); transition: left var(--fast) var(--ease); }
 .switch input:checked + .track { background: var(--link); }
 .switch input:checked + .track::after { left: 21px; }
 .field-actions { display: flex; gap: 8px; margin-top: 2px; align-items: center; }
-.btn.primary { background: var(--link); color: var(--on-link); }
-.btn.danger { background: var(--bad); color: #2b1120; }
-.btn.small { padding: 6px 12px; font-size: 12.5px; }
-.btn:disabled { opacity: 0.5; cursor: not-allowed; }
-.admin-table { border-collapse: collapse; width: 100%; }
-.admin-table th, .admin-table td { border-bottom: 1px solid var(--line); padding: 9px 10px; text-align: left; font-size: 13px; vertical-align: middle; }
-.admin-table th { border-bottom: 2px solid var(--line); color: var(--ink-2); font-weight: 600; font-size: 12px; }
-.admin-table tbody tr:hover { background: var(--surface-2); }
-.admin-table .row-actions { display: flex; gap: 6px; justify-content: flex-end; }
+/* One table look across the cockpit, the one of the Reports list: a card that holds
+   only the table (.table-card, also .rp-table and the editor sections .rb-card), a
+   title bar on --surface-2 with small muted labels (.admin-table th, .rp-head,
+   .rb-card-head), rows with 16px side padding that light up on hover. */
+.table-card, .rp-table, .rb-card { background: var(--panel); border: 1px solid var(--line); border-radius: var(--r-card); box-shadow: var(--shadow); min-width: 0; }
+.table-card { overflow-x: auto; }
+.table-card > .empty, .table-card > .empty-text, .table-card > .error-text, .table-card > .rb-state { margin: 0; padding: 16px; }
+.admin-table th, .rp-head, .rb-card-head { padding: 11px 16px 9px; font-size: 12.5px; font-weight: 600; color: var(--ink-3); background: var(--surface-2); }
+.admin-table { border-collapse: collapse; width: 100%; margin: 0; }
+.admin-table th.n, .admin-table td.n { text-align: right; }
+.admin-table th, .admin-table td { border-bottom: 1px solid var(--line); text-align: left; vertical-align: middle; }
+.admin-table td { padding: 8px 16px; font-size: 13px; color: var(--ink-2); }
+.admin-table td b, .admin-table td strong { color: var(--heading); }
+.admin-table th { white-space: nowrap; }
+.admin-table tbody tr:hover { background: var(--hover); }
+/* a table in a settings card runs to the card edges, like in a table card */
+.admin-card > .tablewrap { margin: 0 -20px; }
+.admin-card > .tablewrap .admin-table th:first-child, .admin-card > .tablewrap .admin-table td:first-child { padding-left: 20px; }
+.admin-card > .tablewrap .admin-table th:last-child, .admin-card > .tablewrap .admin-table td:last-child { padding-right: 20px; }
+.admin-table tbody tr:last-child td { border-bottom: 0; }
+/* never make the cell itself flex – that takes it out of the table layout */
+.admin-table .row-actions { text-align: right; white-space: nowrap; }
+.admin-table .row-actions > * + * { margin-left: 6px; }
 .hint-text { color: var(--ink-3); font-size: 12.5px; margin: 0; }
 .empty-text { color: var(--ink-3); font-size: 13px; margin: 0; }
 .error-text { color: var(--bad); font-size: 13px; margin: 0; font-weight: 600; }
 .success-text { color: var(--good); font-size: 13px; margin: 0; font-weight: 600; }
-.chip {
-  display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px; border-radius: 999px;
-  border: 1px solid var(--line); background: var(--surface-2); font-size: 12px; color: var(--ink-2);
-}
-.chip.on { border-color: var(--link); color: var(--link); }
-.team-tree .tree-child { margin: 2px 0 2px 22px; padding-left: 10px; border-left: 1px solid var(--line); }
 .teams-add { display: flex; flex-wrap: wrap; gap: 8px; align-items: flex-end; }
 .teams-add .field-row { flex: 1 1 140px; }
 
@@ -472,109 +611,30 @@ td.name button:hover { color: var(--link); }
 .license-name { color: var(--ink-3); }
 .about-link { word-break: break-all; }
 
-/* ── Datenquellen (Issue #5): Icons, Typ-Picker, Einstellungs-Dialog ─────── */
+/* ── Datenquellen (Issue #5): icons and the choice cards of the source settings
+   (type of a new source, "Neuen Cube anlegen" / "Vorhandenen Cube beliefern").
+   The settings page itself is styled in data.css (.src-*). */
 .source-icon { width: 18px; height: 18px; flex: none; }
-.source-icon-btn {
-  display: inline-flex; align-items: center; justify-content: center;
-  width: 32px; height: 32px; border-radius: 8px; border: 1px solid var(--line);
-  background: var(--surface-2); color: var(--ink-2); cursor: pointer;
-  transition: border-color var(--fast) var(--ease), color var(--fast) var(--ease);
-}
-.source-icon-btn:hover { border-color: var(--link); color: var(--link); }
-.source-type-picker { display: flex; flex-wrap: wrap; gap: 8px; }
-.source-type { display: inline-flex; align-items: center; gap: 6px; }
-.source-type .source-icon { width: 16px; height: 16px; }
-
-.modal-backdrop {
-  position: fixed; inset: 0; z-index: 50; background: rgba(3, 6, 20, 0.55);
-  display: grid; place-items: center; padding: 20px;
-}
-.modal {
-  width: 100%; max-width: 620px; max-height: calc(100dvh - 48px); overflow: auto;
-  background: var(--panel); border: 1px solid var(--border-strong, var(--line));
-  border-radius: 14px; box-shadow: var(--shadow); padding: 16px 20px;
-  display: flex; flex-direction: column; gap: 14px;
-}
-.modal-head { display: flex; align-items: center; gap: 12px; }
-.modal-head h3 { margin: 0; font-size: 16px; color: var(--heading); flex: 1; }
-.icon-close {
-  border: 0; background: none; color: var(--ink-2); cursor: pointer;
-  font-size: 15px; width: 28px; height: 28px; border-radius: 8px;
-}
-.icon-close:hover { background: var(--surface-2); color: var(--ink); }
-.modal-steps { display: flex; flex-wrap: wrap; gap: 6px; }
-.modal-steps .step {
-  border: 1px solid var(--line); background: var(--surface-2); color: var(--ink-2);
-  border-radius: 999px; padding: 5px 12px; font-size: 12.5px; font-weight: 600; cursor: pointer;
-}
-.modal-steps .step.active { border-color: var(--link); color: var(--link); }
-.modal-body { display: flex; flex-direction: column; gap: 10px; }
-.modal-foot { display: flex; justify-content: flex-end; gap: 8px; }
-
-/* ── New data source (assistant) ────────────────────────────────────────────
-   A section of the Source Data page rendered as one single card: the title
-   bar, the numbered steps, the step content and the action bar are parts of
-   the same card, separated by thin dividers. */
-.wizard-backdrop { display: block; }
-.wizard {
-  display: flex; flex-direction: column; gap: 16px;
-  background: var(--panel); border: 1px solid var(--line); border-radius: 14px;
-  padding: 18px 20px; box-shadow: var(--shadow);
-}
-.wizard-head {
-  display: flex; align-items: center; gap: 12px;
-  padding-bottom: 16px; border-bottom: 1px solid var(--line);
-}
-.wizard-head h3 { margin: 0; font-size: 20px; font-weight: 700; color: var(--heading); }
-.wizard-sub { margin: 2px 0 0; font-size: 13px; color: var(--ink-2); }
-.wizard-icon {
-  flex: none; display: grid; place-items: center; width: 38px; height: 38px; border-radius: 10px;
-  background: color-mix(in srgb, var(--link) 14%, transparent); color: var(--link);
-}
-.wizard-icon .source-icon { width: 20px; height: 20px; }
-.wizard-title { flex: 1; min-width: 0; }
-.wizard-steps { display: flex; flex-wrap: wrap; gap: 4px; align-self: flex-start; max-width: 100%; }
-.wizard-step {
-  display: inline-flex; align-items: center; gap: 8px; border: 0; background: transparent; color: var(--ink-3);
-  border-radius: 9px; padding: 6px 12px 6px 8px; font: inherit; font-size: 12.5px; font-weight: 600; cursor: default;
-  transition: color var(--fast) var(--ease), background-color var(--fast) var(--ease);
-}
-.wizard-step.active { background: var(--link); color: var(--on-link); }
-.wizard-step.done { color: var(--ink); cursor: pointer; }
-.wizard-step.done:hover { background: var(--hover); }
-.wizard-step-num {
-  display: inline-grid; place-items: center; width: 20px; height: 20px; border-radius: 50%;
-  background: var(--track); color: inherit; font-size: 11.5px; font-weight: 700;
-}
-.wizard-step.active .wizard-step-num { background: color-mix(in srgb, var(--on-link) 18%, transparent); }
-.wizard-step.done .wizard-step-num { background: color-mix(in srgb, var(--good) 22%, transparent); color: var(--good); }
-.wizard-body { display: flex; flex-direction: column; gap: 14px; }
-.wizard-card { display: flex; flex-direction: column; gap: 12px; max-width: 760px; }
-.wizard-card h4 { margin: 0; font-size: 16px; font-weight: 700; color: var(--heading); }
-.wizard-card .hint-text { color: var(--ink-2); font-size: 13px; }
-.wizard-card .field-input { max-width: none; }
 .source-type-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 10px; }
 .source-type-card {
   display: flex; flex-direction: column; align-items: center; gap: 8px;
   border: 1px solid var(--line); background: var(--surface-2); color: var(--ink);
-  border-radius: 12px; padding: 18px 10px; cursor: pointer; font: inherit;
+  border-radius: 12px; padding: 18px 10px; cursor: pointer; font: inherit; text-decoration: none;
   transition: border-color var(--fast) var(--ease), transform var(--fast) var(--ease);
 }
 .source-type-card:hover { border-color: var(--link); transform: translateY(-2px); }
 .source-type-card.on { border-color: var(--link); background: var(--hover); box-shadow: inset 0 0 0 1px var(--link); }
 .source-type-card .source-icon { width: 26px; height: 26px; color: var(--link); }
 .source-type-card span { font-size: 13.5px; font-weight: 600; }
-.wizard-foot {
-  position: sticky; bottom: 14px; z-index: 1; display: flex; align-items: center; gap: 8px;
-  background: var(--panel); border-top: 1px solid var(--line); padding-top: 16px;
-}
-.wizard-foot-spacer { flex: 1; }
 
 /* Verbindung (typspezifisch, eazyBI-artig): Grids, Auth-Optionen, KV-Zeilen */
 .conn-form { display: flex; flex-direction: column; gap: 14px; max-width: none; }
 .conn-form .field-input { max-width: none; }
 .conn-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
 .conn-grid-3 { display: grid; grid-template-columns: 1fr 1fr 0.7fr; gap: 12px; }
+@media (max-width: 640px) {
+  .conn-grid, .conn-grid-3 { grid-template-columns: 1fr; }
+}
 .auth-fields { display: flex; flex-direction: column; gap: 12px; }
 .conn-auth { display: flex; flex-wrap: wrap; gap: 8px; }
 .auth-option {
@@ -585,16 +645,17 @@ td.name button:hover { color: var(--link); }
 .auth-option:hover { border-color: var(--ink-3); }
 .auth-option.on { border-color: var(--link); color: var(--link); background: color-mix(in srgb, var(--link) 8%, transparent); }
 .kv-rows { display: flex; flex-direction: column; gap: 8px; }
+/* the add-row button keeps its own width instead of stretching across the form */
+.kv-rows > .btn { align-self: flex-start; }
 .kv-row { display: grid; grid-template-columns: 1fr 1.4fr auto; gap: 8px; align-items: center; }
 .kv-row .field-input { max-width: none; }
 .check-row { display: flex; align-items: center; gap: 8px; font-size: 13.5px; color: var(--ink); cursor: pointer; }
 .check-row input { accent-color: var(--link); }
-.timeout-row { display: grid; grid-template-columns: auto 110px; gap: 5px 12px; }
-.timeout-row .hint-text { grid-column: 2; margin: 0; }
-.timeout-input { max-width: 110px; }
+.timeout-input, .conn-form .timeout-input { max-width: 160px; }
+/* a field with its own action button below (e.g. cube name + "Cube anlegen") */
+.field-stack { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; }
+.field-stack > .field-row, .field-stack > .hint-text { align-self: stretch; }
 .notice-text { margin: 0; font-size: 13px; color: var(--ink-2); background: var(--surface-2); border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; }
-.key-suggest { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
-.key-suggest code { font-family: ui-monospace, monospace; font-size: 12.5px; background: var(--track); border-radius: 6px; padding: 2px 8px; color: var(--ink); }
 
 /* Verbindungstest: Button + Ergebnis-Panel (Status, Felder, Vorschau) */
 .test-block { display: flex; flex-direction: column; gap: 10px; }
@@ -611,8 +672,9 @@ td.name button:hover { color: var(--link); }
 .test-chip.err { background: color-mix(in srgb, var(--bad) 18%, transparent); color: var(--bad); }
 .test-meta { font-size: 13px; color: var(--ink-2); }
 .test-fields { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
-.test-label { font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.03em; color: var(--ink-3); }
-.chip { font-size: 12px; font-weight: 600; border-radius: 6px; padding: 2px 8px; background: var(--track); color: var(--ink); }
+.test-label { font-size: 12.5px; font-weight: 600; color: var(--ink-3); }
+/* field names of a test result: small code tags, not pills */
+.test-fields .chip { font-size: 12px; font-weight: 600; border: 0; border-radius: 6px; padding: 2px 8px; background: var(--track); color: var(--ink); }
 .test-table { max-height: 220px; overflow: auto; }
 
 /* Mapping-Vorschlag aus einem erfolgreichen Test */
@@ -622,13 +684,7 @@ td.name button:hover { color: var(--link); }
   background: color-mix(in srgb, var(--link) 6%, transparent); font-size: 13px; color: var(--ink-2);
 }
 
-/* The mapping and schedule steps use the full width. */
-.wizard-card--mapping-wide { max-width: none; }
-.wizard-card--mapping-wide .field-row .field-input { max-width: 420px; }
-.wizard-card--mapping-wide .admin-table .field-input { max-width: none; }
-
 /* Import-Zeitplan (Häufigkeit) */
-.wizard-card .schedule-editor { max-width: none; width: 100%; }
 .schedule-editor { display: flex; flex-direction: column; gap: 12px; }
 .schedule-modes { display: flex; flex-wrap: wrap; gap: 8px; }
 .schedule-mode {
@@ -640,12 +696,6 @@ td.name button:hover { color: var(--link); }
 .schedule-mode input { accent-color: var(--link); }
 .schedule-mode:hover { border-color: var(--ink-3); }
 .schedule-mode.on { border-color: var(--link); color: var(--link); background: color-mix(in srgb, var(--link) 8%, transparent); }
-.schedule-sep { border-top: 1px solid var(--line); padding-top: 12px; margin-top: 8px; display: flex; flex-direction: column; gap: 12px; }
-.schedule-title { margin: 0; font-size: 14px; color: var(--heading); }
-
-.wizard-review { display: grid; grid-template-columns: auto 1fr; gap: 8px 24px; margin: 0; }
-.wizard-review dt { font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.03em; color: var(--ink-3); }
-.wizard-review dd { margin: 0; font-size: 14px; color: var(--ink); }
 
 /* ── Übersicht (Issue #7) – nach Shiryo OverviewSection ─────────────────── */.stat-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; }
 .stat-card {
@@ -654,7 +704,7 @@ td.name button:hover { color: var(--link); }
   padding: 16px 18px; box-shadow: var(--shadow);
 }
 .stat-value { font-size: 26px; font-weight: 700; color: var(--heading); }
-.stat-label { font-size: 11.5px; color: var(--ink-3); text-transform: uppercase; letter-spacing: 0.04em; }
+.stat-label { font-size: 12.5px; color: var(--ink-3); }
 .panel-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 14px; }
 .meter-row { display: flex; align-items: center; gap: 10px; font-size: 13px; }
 .meter { flex: 1; min-width: 0; height: 8px; border-radius: 999px; background: var(--surface-2); border: 1px solid var(--line); overflow: hidden; }
@@ -702,26 +752,6 @@ main.entering > :nth-child(5) { animation-delay: 240ms; }
 main.entering > :nth-child(n + 6) { animation-delay: 300ms; }
 .answer { animation: rise 0.4s var(--ease) both; }
 
-/*
- * Menu jump: the whole section pops towards the viewer (class "flash" set by Nav).
- * A short lift with a springy settle (slight overshoot), while its cards get a deeper,
- * softer shadow – the eye reads that as "coming closer". Only transform and shadow are
- * animated; the shadow strength comes from --lift-shadow, set per theme.
- */
-.zone.flash { position: relative; z-index: 2; animation: section-pop 0.8s cubic-bezier(0.33, 1, 0.68, 1) both; transform-origin: 50% 40%; }
-.zone.flash .card,
-.zone.flash .kpi { animation: card-lift 0.8s cubic-bezier(0.33, 1, 0.68, 1) both; }
-@keyframes section-pop {
-  0% { transform: none; }
-  32% { transform: translateY(-6px) scale(1.016); }
-  58% { transform: translateY(1px) scale(0.998); }
-  78% { transform: translateY(-1px) scale(1.002); }
-  100% { transform: none; }
-}
-@keyframes card-lift {
-  0%, 100% { box-shadow: var(--shadow); }
-  32% { box-shadow: var(--shadow), var(--lift-shadow); }
-}
 .kpi .t.swap { animation: fade var(--slow) var(--ease) both; }
 
 @media (prefers-reduced-motion: reduce) {

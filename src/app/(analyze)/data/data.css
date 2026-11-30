@@ -2,24 +2,6 @@
  * `/data`: overview of cubes and sources; `/data/[id]`: column mapping.
  * Prefixed `.dm-`. Role colors match the report builder: dimension teal,
  * measure lime, date amber. */
-
-.dm-flow { display: flex; align-items: stretch; gap: 10px; flex-wrap: wrap; margin-bottom: 8px; }
-.dm-flow > div { flex: 1 1 170px; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; display: flex; flex-direction: column; gap: 2px; }
-.dm-flow b { font-size: 13px; color: var(--link); }
-.dm-flow span { font-size: 12.5px; color: var(--ink-2); line-height: 1.4; }
-.dm-flow > i { align-self: center; color: var(--ink-3); font-style: normal; }
-
-.dm-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(340px, 1fr)); gap: 14px; }
-.dm-card { display: flex; flex-direction: column; text-decoration: none; color: inherit; transition: border-color var(--fast) var(--ease), transform var(--fast) var(--ease); }
-.dm-card:hover { border-color: var(--link); transform: translateY(-2px); }
-.dm-card-head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
-.dm-card-head h3 { margin: 0; flex: 1; }
-.dm-card-head .badge { margin: 0; }
-.dm-facts { margin: 0; display: grid; gap: 8px; }
-.dm-facts div { display: grid; grid-template-columns: 124px minmax(0, 1fr); gap: 8px; font-size: 13px; }
-.dm-facts dt { color: var(--ink-3); }
-.dm-facts dd { margin: 0; color: var(--ink-2); }
-.dm-more { margin-top: auto; padding-top: 12px; color: var(--link); font-size: 13px; font-weight: 600; }
 .dm-muted { color: var(--ink-3); font-size: 12.5px; }
 .dm-muted code, .dm-map code, .card .sub code { font-size: 12.5px; background: var(--surface-2); border: 1px solid var(--line); border-radius: 5px; padding: 0 4px; color: var(--ink-2); }
 
@@ -28,7 +10,7 @@
 .dm-head-fields { display: flex; gap: 12px; flex-wrap: wrap; margin-bottom: 8px; }
 .dm-head-fields label, .dm-new label { display: flex; flex-direction: column; gap: 4px; font-size: 12.5px; color: var(--ink-2); flex: 1 1 220px; }
 .dm-head-fields label.wide { flex: 3 1 360px; }
-.dm-input { border: 1px solid var(--border-strong); background: var(--surface-2); color: var(--ink); font: inherit; font-size: 13.5px; border-radius: 8px; padding: 6px 9px; min-width: 0; max-width: 100%; box-sizing: border-box; outline: none; }
+.dm-input { border: 1px solid var(--border-strong); background: var(--surface-2); color: var(--ink); font: inherit; font-size: 13.5px; border-radius: var(--r-ctl); padding: 6px 9px; min-width: 0; max-width: 100%; box-sizing: border-box; }
 .dm-input:disabled { opacity: 0.75; cursor: default; }
 .dm-input.small { width: 150px; }
 .dm-input.tiny { width: 78px; }
@@ -74,34 +56,82 @@
 
 
 /* Source Data page: tabs for source applications and source files */
-.sd-tabs { display: inline-flex; gap: 2px; margin: 0 0 14px; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 3px; }
-.sd-tabs a { text-decoration: none; color: var(--ink-2); font-size: 13px; font-weight: 600; padding: 7px 14px; border-radius: 8px; transition: color var(--fast) var(--ease), background-color var(--fast) var(--ease); }
-.sd-tabs a:hover { color: var(--ink); background: var(--hover); }
-.sd-tabs a.active { background: var(--link); color: var(--on-link); }
-.sd-intro { margin: 0 0 14px; max-width: 760px; color: var(--ink-2); font-size: 13.5px; }
-.sd-cardhead { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 8px; }
-.sd-cardhead h3 { margin: 0; }
-.sd-actions { text-align: right; white-space: nowrap; }
-.sd-actions .btn { margin-left: 6px; }
-.sd-link { color: var(--link); text-decoration: none; font-weight: 600; }
-.sd-link:hover { text-decoration: underline; }
-.dm-banner + .settings-section, .sd-intro + .dm-banner { margin-top: 0; }
-.dm-banner { margin-bottom: 14px; }
+.sd-name { display: block; color: var(--heading); font-weight: 600; white-space: nowrap; }
+.sd-key { display: block; font-size: 12px; color: var(--ink-3); white-space: nowrap; }
 
-/* long names and descriptions stay inside their card */
-.dm-card { min-width: 0; }
-.dm-card h3, .dm-card .sub { overflow-wrap: anywhere; min-width: 0; }
-.dm-card .sub { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+/* Source applications (eazyBI layout): Application | Source Selection | Created |
+   Cube | Status | Actions. Status is a pill plus one muted line; the actions
+   (Import, Edit, ⋯) never wrap. */
+.sd-sources { table-layout: fixed; min-width: 980px; }
+.sd-sources td { vertical-align: middle; color: var(--ink-2); overflow-wrap: anywhere; }
+/* the same column widths in both tables, so they line up on the page */
+.sd-sources th:nth-child(1) { width: 22%; }
+.sd-sources th:nth-child(2) { width: 22%; }
+.sd-sources th:nth-child(3) { width: 9%; }
+.sd-sources th:nth-child(4) { width: 14%; }
+.sd-sources th:nth-child(5) { width: 17%; }
+.sd-sources th:nth-child(6) { width: 16%; }
+.sd-sources a { font-weight: 600; text-decoration: none; }
+.sd-sources a:hover { text-decoration: underline; }
+.sd-sources tr.off .sd-name, .sd-sources tr.off .sd-app-icon { opacity: 0.55; }
+.sd-app { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.sd-app-icon { flex: none; display: grid; place-items: center; width: 34px; height: 34px; border-radius: var(--r-ctl); background: color-mix(in srgb, var(--link) 12%, transparent); color: var(--link); }
+.sd-app-icon svg { width: 18px; height: 18px; }
+.sd-app-text { display: flex; flex-direction: column; min-width: 0; }
+.sd-app-text .sd-name, .sd-app-text .sd-key { overflow: hidden; text-overflow: ellipsis; }
+.sd-selection { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sd-status { display: flex; flex-direction: column; align-items: flex-start; gap: 3px; }
+.sd-status-meta { font-size: 12px; color: var(--ink-3); white-space: nowrap; }
+.sd-status-meta.err { color: var(--bad); white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.sd-row-actions { display: inline-flex; align-items: center; gap: 6px; }
+.sd-sample-desc { overflow-wrap: normal; }
+.sd-cube-list { display: flex; flex-direction: column; gap: 2px; white-space: nowrap; }
+.sd-sources .row-actions > * + * { margin-left: 0; }
+
+/* phones: every source becomes a stacked card with labelled fields, so Import,
+   Edit and ⋯ are reachable without scrolling the table sideways */
+@media (max-width: 760px) {
+  .sd-sources { min-width: 0; table-layout: auto; }
+  .sd-sources thead { display: none; }
+  .sd-sources, .sd-sources tbody, .sd-sources tr, .sd-sources td { display: block; width: 100%; }
+  .sd-sources tr { padding: 12px 16px; border-bottom: 1px solid var(--line); }
+  .sd-sources tbody tr:last-child { border-bottom: 0; }
+  .sd-sources td { border: 0; padding: 4px 0; text-align: left; background: none; }
+  .sd-sources td[data-label]:not([data-label="Application"])::before { content: attr(data-label); display: block; font-size: 12px; font-weight: 600; color: var(--ink-3); margin-bottom: 1px; }
+  .sd-sources td.row-actions { padding-top: 10px; text-align: left; }
+  .sd-sources td.sd-empty-cell { display: none; }
+  .sd-selection { white-space: normal; overflow-wrap: anywhere; }
+}
+
+/* Source settings page (/data/sources/new, /data/sources/{id}), like the eazyBI
+   source application settings: tabs for the sections, one card with the
+   section, and the sticky save bar of the mapping editor (.dm-savebar). */
+.src-type-grid { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); }
+.src-settings { display: flex; flex-direction: column; }
+.src-settings > .tabs { margin-bottom: 16px; }
+.src-card { display: flex; flex-direction: column; gap: 22px; }
+.src-block { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+.src-block + .src-block { border-top: 1px solid var(--line); padding-top: 20px; }
+.src-block h2 { margin: 0; font-size: 16px; color: var(--heading); }
+.src-block .field-input { max-width: none; }
+.src-kind { display: flex; align-items: center; gap: 10px; }
+.src-kind-text { display: flex; flex-direction: column; }
+.src-kind-text b { color: var(--heading); }
+.src-kind-change { margin-left: 8px; font-size: 13px; }
+.src-script { min-height: 180px; resize: vertical; }
+.src-add { align-self: flex-start; }
+.src-savebar { margin-top: 16px; flex-wrap: wrap; }
+
+/* the linked cube on the Data Mapping tab of the source settings */
+.linked-cube { display: flex; flex-direction: column; gap: 8px; border: 1px solid var(--line); border-radius: var(--r-ctl); padding: 10px 12px; }
+.linked-cube-row { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.linked-cube-name { font-weight: 600; }
+.dm-banner + .settings-section { margin-top: 0; }
+.dm-banner { margin-bottom: 14px; }
 
 /* API sources in the data model: CSV/API badge in the files list, endpoint
    URL, and the "Neu laden" bar of the mapping editor. */
 .sd-src-name { display: inline-flex; align-items: center; gap: 7px; min-width: 0; }
-.sd-src-badge { flex: none; font-size: 10.5px; font-weight: 700; letter-spacing: 0.5px; text-transform: uppercase; border-radius: 5px; padding: 1px 6px; }
-.sd-src-badge-csv { background: color-mix(in srgb, var(--accent) 16%, transparent); color: var(--accent-2); }
-.sd-src-badge-api { background: color-mix(in srgb, var(--accent-2) 18%, transparent); color: var(--accent-2); }
-.sd-src-url { margin-top: 3px; font-size: 12px; overflow-wrap: anywhere; }
-.sd-src-url a { color: var(--link); text-decoration: none; }
-.sd-src-url a:hover { text-decoration: underline; }
 
 .dm-api-url { color: var(--link); text-decoration: none; overflow-wrap: anywhere; }
 .dm-api-url:hover { text-decoration: underline; }

@@ -163,36 +163,37 @@ export function ReportEditorShell({
           </span>
           {!isDraft && <span className="badge published">Published</span>}
           {!isDraft && dirty && (
-            <button type="button" className="btn small" disabled={saving} onClick={() => void save()}>
+            <button type="button" className="btn small primary" disabled={saving} onClick={() => void save()}>
               Publish changes
             </button>
           )}
           {!isDraft && (
-            <a className="btn small ghost" href={`/reports/${def.slug}`}>
+            <a className="btn small" href={`/reports/${def.slug}`}>
               View
             </a>
           )}
           <button
             type="button"
-            className={`btn small${isDraft ? "" : " ghost"}`}
+            className={`btn small${isDraft ? " primary" : ""}`}
             disabled={saving || (isDraft && !mdx.trim())}
             title={isDraft && !mdx.trim() ? "Build a report first" : undefined}
             onClick={() => void save(isDraft ? "published" : "draft")}
           >
             {isDraft ? "Publish" : "Withdraw"}
           </button>
-          <button type="button" className="btn small ghost danger" disabled={saving} onClick={() => void remove()}>
+          <button type="button" className="btn small danger" disabled={saving} onClick={() => void remove()}>
             Delete
           </button>
         </div>
       </div>
 
       <div className="report-shell-head">
-        <div className="report-tabs" role="tablist" aria-label="Editor view">
-          <button type="button" role="tab" aria-selected={tab === "builder"} className={tab === "builder" ? "active" : undefined} onClick={() => setTab("builder")}>
+        {/* the page tabs of every Analyze page (.tabs), not a control of their own */}
+        <div className="tabs" role="tablist" aria-label="Editor view">
+          <button type="button" role="tab" aria-selected={tab === "builder"} onClick={() => setTab("builder")}>
             Builder
           </button>
-          <button type="button" role="tab" aria-selected={tab === "source"} className={tab === "source" ? "active" : undefined} onClick={() => setTab("source")}>
+          <button type="button" role="tab" aria-selected={tab === "source"} onClick={() => setTab("source")}>
             Source
           </button>
         </div>

@@ -48,7 +48,7 @@ export default async function ReportPreviewPage({ params }: { params: Promise<{ 
 
   return (
     <div className="mdx preview">
-      <ReportDataProvider team={def.team} snapshot={snapshot} cubeResults={cubeResults}>
+      <ReportDataProvider team={def.team} snapshot={snapshot} cubeResults={cubeResults} report={{ title: def.title, description: def.description }}>
         {content}
       </ReportDataProvider>
     </div>

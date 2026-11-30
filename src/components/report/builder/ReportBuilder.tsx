@@ -66,7 +66,6 @@ import {
   type Zone,
 } from "./model";
 import { MeasuresPanel } from "./MeasuresPanel";
-import { MembersPanel } from "./MembersPanel";
 import { PageFilterButton } from "./PageFilterButton";
 import { Popover, useDropdown } from "./Popover";
 import { useHistory } from "./useHistory";
@@ -160,6 +159,8 @@ export function ReportBuilder({
   const [dragging, setDragging] = useState<DragData | null>(null);
   const [hint, setHint] = useState<string | null>(null);
   const [panel, setPanel] = useState<Panel | null>(null);
+  /** Where the opened dimension tile is: its members open in a popover right below it. */
+  const [dimAnchor, setDimAnchor] = useState<DOMRect | null>(null);
   const [menu, setMenu] = useState<MenuTarget | null>(null);
   const [formula, setFormula] = useState<{ editing?: CalculatedMeasure } | null>(null);
   /** The "Diagramm-Optionen" menu: data labels and the axes of the chart. */
@@ -310,7 +311,8 @@ export function ReportBuilder({
   }
 
   function applyTemplate(t: (typeof TEMPLATES)[number]) {
-    hist.set({ ...t.analysis, title: t.title });
+    // the template names the report (below), not the chart: the report shows its name once
+    hist.set({ ...t.analysis });
     setChartChosen(true);
     // "Neuer Report" is the default title of drafts created before 2026-11-30
     if (!meta.title.trim() || meta.title === "New report" || meta.title === "Neuer Report") onMetaChange({ title: t.title });
@@ -358,7 +360,7 @@ export function ReportBuilder({
             </button>
             <button
               type="button"
-              className="btn small ghost"
+              className="btn small"
               onClick={() => {
                 if (window.confirm("Replace the current content with a new report?")) {
                   hist.reset(EMPTY);
@@ -434,7 +436,81 @@ export function ReportBuilder({
     const ms = members[d.key];
     return ms ? ms.map((m) => ({ key: m.key, label: m.label })) : undefined;
   };
-  const openTree = openDef ? treeOf(openDef) : undefined;
+  /**
+   * The members of one opened dimension as a tree, with its name and "Close" on
+   * top: the same block under "Dimensions" and inside a zone, so a dimension opens
+   * the same way wherever it is. `actions` adds the zone moves of a zone tile.
+   */
+  const memberTree = (d: CubeDimension, onClose: () => void, actions?: React.ReactNode) => {
+    const tree = treeOf(d);
+    return (
+      <div className="rb-dimtree">
+        <div className="rb-dimtree-head">
+          <b>{d.label}</b>
+          <span className="eb-muted">{selection(q, d.key).length === 0 ? "All members" : `${selection(q, d.key).length} selected`}</span>
+          <button type="button" className="linkbtn" onClick={onClose}>
+            Close
+          </button>
+        </div>
+        {tree === undefined ? (
+          <span className="eb-tree-hint eb-muted">Loading members…</span>
+        ) : tree.length === 0 ? (
+          <span className="eb-tree-hint eb-muted">This dimension has no values.</span>
+        ) : (
+          <DimensionTree
+            nodes={tree}
+            selected={selection(q, d.key)}
+            onToggleMember={(k) => apply(toggleMember(q, d.key, k))}
+            onToggleBranch={(n) => apply(toggleBranch(q, d.key, n))}
+          />
+        )}
+        {actions && <div className="rb-dimtree-foot">{actions}</div>}
+      </div>
+    );
+  };
+
+  const ZONE_NAME: Record<Zone, string> = { pages: "Page filters", rows: "Rows", columns: "Columns" };
+
+  /**
+   * One dimension tile is open at a time, wherever it is (Dimensions, Page filters,
+   * Rows, Columns): its members open in the same compact popover below the tile.
+   */
+  const closeDimPop = () => {
+    setOpenDim(null);
+    setTimeTree(false);
+    setPanel((p) => (p?.kind === "dim" ? null : p));
+    setDimAnchor(null);
+  };
+  const openDimPop = (anchor: DOMRect, open: () => void) => {
+    closeDimPop();
+    setDimAnchor(anchor);
+    open();
+  };
+
+  /** The members of an opened zone tile, with the moves to the other zones. */
+  const zonePanel = (zone: Zone) => {
+    if (panel?.kind !== "dim" || panel.zone !== zone) return undefined;
+    const d = dimOf(panel.key);
+    if (!d) return undefined;
+    const moves: Zone[] = zone === "rows" ? ["columns"] : zone === "columns" ? ["rows"] : ["rows", "columns"];
+    const inPages = (q.pages ?? []).includes(d.key);
+    return memberTree(
+      d,
+      closeDimPop,
+      <>
+        {moves.map((to) => (
+          <button key={to} type="button" className="linkbtn" title={`Move ${d.label} from “${ZONE_NAME[zone]}” to “${ZONE_NAME[to]}”`} onClick={() => apply(moveDimension(q, d.key, zone, to))}>
+            Move to {ZONE_NAME[to]}
+          </button>
+        ))}
+        {!inPages && (
+          <button type="button" className="linkbtn" title="Also show as a page filter above the result" onClick={() => apply(moveDimension(q, d.key, "list", "pages"))}>
+            Add to page filters
+          </button>
+        )}
+      </>,
+    );
+  };
 
   const zoneTile = (zone: Zone, k: string) => {
     const d = dimOf(k);
@@ -447,7 +523,7 @@ export function ReportBuilder({
         dim={d}
         summary={summaryOf(k)}
         expanded={open}
-        onToggle={() => setPanel(open ? null : { kind: "dim", zone, key: k })}
+        onToggle={(anchor) => (open ? closeDimPop() : openDimPop(anchor, () => setPanel({ kind: "dim", zone, key: k })))}
         onRemove={() => apply(moveDimension(q, k, zone, "list"))}
       />
     );
@@ -478,106 +554,94 @@ export function ReportBuilder({
    * the result.
    */
   const dims = (
-    <div className="rb-dims" aria-label="Dimensions">
-      <div className="rb-label">Dimensions</div>
-      {cube && (
-        <p className="rb-origin">
-          Source: <b>{cube.source?.label ?? "–"}</b> ·{" "}
-          <a className="linkbtn" href={`/data/${cube.id}`} target="_blank" rel="noreferrer">
-            View mapping
-          </a>
-        </p>
-      )}
-      <input
-        className="eb-input eb-dimsearch"
-        type="search"
-        value={search}
-        placeholder="Search dimensions…"
-        aria-label="Search dimensions"
-        onChange={(e) => setSearch(e.target.value)}
-      />
-      <div className="rb-fieldlist">
-        <ListDrop accepts={dragDim}>
-          {timeTileShown && timeHead && levelDefault && (
-            <TimeGroupTile
-              key="zeit-gruppe"
-              label={timeHead.group ?? "Zeit"}
-              summary={groupSummary}
-              defaultKey={levelDefault.key}
-              expanded={timeTreeOpen}
-              onAdd={() => apply(moveDimension(q, levelDefault.key, "list", "rows"))}
-              onToggle={() => setTimeTree((v) => !v)}
-            />
-          )}
-          {available.map((d) => (
-            <AvailableTile
-              key={d.key}
-              dim={d}
-              summary={summaryOf(d.key)}
-              expanded={openKey === d.key}
-              onAdd={() => apply(moveDimension(q, d.key, "list", "rows"))}
-              onToggle={() => setOpenDim(openKey === d.key ? null : d.key)}
-            />
-          ))}
-          {available.length === 0 && !timeTileShown && (
-            <span className="eb-muted">{cube ? "All dimensions are already in a zone." : "No cube is selected for this report yet."}</span>
-          )}
-        </ListDrop>
-        {timeTreeOpen && timeHead && (
-          <div className="rb-dimtree">
-            <div className="rb-dimtree-head">
-              <b>{timeHead.group ?? "Zeit"}</b>
-              <span className="eb-muted">Levels of the time dimension</span>
-              <button type="button" className="linkbtn" onClick={() => setTimeTree(false)}>
-                Close
-              </button>
-            </div>
-            {timeLevels.map((l) => (
-              <TimeLevelRow
-                key={l.key}
-                dim={l}
-                nodes={treeOf(l)}
-                selected={selection(q, l.key)}
-                inZone={usedDims.has(l.key)}
-                open={openLevel === l.key}
-                onToggleOpen={() => setOpenLevel(openLevel === l.key ? null : l.key)}
-                onToggleAll={() => apply(toggleBranch(q, l.key, { key: l.key, label: l.label, children: treeOf(l) ?? [] }))}
-                onToggleMember={(k) => apply(toggleMember(q, l.key, k))}
-                onToggleBranch={(n) => apply(toggleBranch(q, l.key, n))}
-                onAddToRows={() => apply(moveDimension(q, l.key, "list", "rows"))}
-              />
-            ))}
-          </div>
-        )}
-        {openKey && openDef && (
-          <div className="rb-dimtree">
-            <div className="rb-dimtree-head">
-              <b>{openDef.label}</b>
-              <button type="button" className="linkbtn" onClick={() => setOpenDim(null)}>
-                Close
-              </button>
-            </div>
-            {openTree === undefined ? (
-              <span className="eb-tree-hint eb-muted">Loading members…</span>
-            ) : openTree.length === 0 ? (
-              <span className="eb-tree-hint eb-muted">This dimension has no values.</span>
-            ) : (
-              <DimensionTree
-                nodes={openTree}
-                selected={selection(q, openKey)}
-                onToggleMember={(k) => apply(toggleMember(q, openKey, k))}
-                onToggleBranch={(n) => apply(toggleBranch(q, openKey, n))}
+    // a card with a title bar like the tables of the Reports page, as the zones
+    <section className="rb-card rb-dims" aria-label="Dimensions">
+      <div className="rb-card-head">
+        <span>Dimensions</span>
+      </div>
+      <div className="rb-dims-body">
+        <input
+          className="eb-input eb-dimsearch"
+          type="search"
+          value={search}
+          placeholder="Search dimensions…"
+          aria-label="Search dimensions"
+          onChange={(e) => setSearch(e.target.value)}
+        />
+        <div className="rb-fieldlist">
+          <ListDrop accepts={dragDim}>
+            {timeTileShown && timeHead && levelDefault && (
+              <TimeGroupTile
+                key="zeit-gruppe"
+                label={timeHead.group ?? "Zeit"}
+                summary={groupSummary}
+                defaultKey={levelDefault.key}
+                expanded={timeTreeOpen}
+                onAdd={() => apply(moveDimension(q, levelDefault.key, "list", "rows"))}
+                onToggle={(anchor) => (timeTreeOpen ? closeDimPop() : openDimPop(anchor, () => setTimeTree(true)))}
               />
             )}
-          </div>
-        )}
+            {available.map((d) => (
+              <AvailableTile
+                key={d.key}
+                dim={d}
+                summary={summaryOf(d.key)}
+                expanded={openKey === d.key}
+                onAdd={() => apply(moveDimension(q, d.key, "list", "rows"))}
+                onToggle={(anchor) => (openKey === d.key ? closeDimPop() : openDimPop(anchor, () => setOpenDim(d.key)))}
+              />
+            ))}
+            {available.length === 0 && !timeTileShown && (
+              <span className="eb-muted">{cube ? "All dimensions are already in a zone." : "No cube is selected for this report yet."}</span>
+            )}
+          </ListDrop>
+        </div>
       </div>
-    </div>
+    </section>
   );
+
+  // The content of the one open dimension popover: an unused dimension, the time
+  // group with its levels, or a dimension in a zone – the same tree each time.
+  const dimPopContent =
+    openKey && openDef ? (
+      memberTree(openDef, closeDimPop)
+    ) : timeTreeOpen && timeHead ? (
+      <div className="rb-dimtree">
+        <div className="rb-dimtree-head">
+          <b>{timeHead.group ?? "Zeit"}</b>
+          <span className="eb-muted">Levels</span>
+          <button type="button" className="linkbtn" onClick={closeDimPop}>
+            Close
+          </button>
+        </div>
+        {timeLevels.map((l) => (
+          <TimeLevelRow
+            key={l.key}
+            dim={l}
+            nodes={treeOf(l)}
+            selected={selection(q, l.key)}
+            inZone={usedDims.has(l.key)}
+            open={openLevel === l.key}
+            onToggleOpen={() => setOpenLevel(openLevel === l.key ? null : l.key)}
+            onToggleAll={() => apply(toggleBranch(q, l.key, { key: l.key, label: l.label, children: treeOf(l) ?? [] }))}
+            onToggleMember={(k) => apply(toggleMember(q, l.key, k))}
+            onToggleBranch={(n) => apply(toggleBranch(q, l.key, n))}
+            onAddToRows={() => apply(moveDimension(q, l.key, "list", "rows"))}
+          />
+        ))}
+      </div>
+    ) : panel?.kind === "dim" ? (
+      zonePanel(panel.zone)
+    ) : null;
 
   return (
     <DndContext sensors={sensors} onDragStart={onDragStart} onDragEnd={onDragEnd} onDragCancel={() => setDragging(null)}>
       <div className={`rb${maximized ? " maximized" : ""}`}>
+        {dimAnchor && dimPopContent && (
+          <Popover anchor={dimAnchor} onClose={closeDimPop} label="Members" role="dialog" className="eb-dimpop">
+            {dimPopContent}
+          </Popover>
+        )}
         <div className={`rb-body${cube ? "" : " solo"}`}>
           {/* ── Top: the unused dimensions, full width ────────────────────── */}
           {dims}
@@ -631,6 +695,22 @@ export function ReportBuilder({
                   zone="columns"
                   label="Columns"
                   accepts={dragDim}
+                  panel={
+                    panel?.kind === "measures" ? (
+                      <MeasuresPanel
+                        cube={cube}
+                        query={q}
+                        dragging={dragging?.type === "measure"}
+                        onToggle={(k) => apply(toggleMeasure(q, k))}
+                        onReorder={(k, t) => apply(reorderMeasure(q, k, t))}
+                        onDefine={() => setFormula({})}
+                        onEdit={(k) => {
+                          const m = (q.calculated ?? []).find((c) => c.key === k);
+                          if (m) setFormula({ editing: m });
+                        }}
+                      />
+                    ) : undefined
+                  }
                   extra={
                     q.columns.length > 0 ? (
                       <Switch
@@ -645,41 +725,6 @@ export function ReportBuilder({
                   <MeasuresTile count={q.measures.length} expanded={panel?.kind === "measures"} onToggle={() => setPanel(panel?.kind === "measures" ? null : { kind: "measures" })} />
                   {q.columns.map((k) => zoneTile("columns", k))}
                 </DropZone>
-
-                {panel &&
-                  cube &&
-                  (panel.kind === "measures" ? (
-                    <MeasuresPanel
-                      cube={cube}
-                      query={q}
-                      dragging={dragging?.type === "measure"}
-                      onToggle={(k) => apply(toggleMeasure(q, k))}
-                      onReorder={(k, t) => apply(reorderMeasure(q, k, t))}
-                      onDefine={() => setFormula({})}
-                      onEdit={(k) => {
-                        const m = (q.calculated ?? []).find((c) => c.key === k);
-                        if (m) setFormula({ editing: m });
-                      }}
-                    />
-                  ) : (
-                    (() => {
-                      const d = dimOf(panel.key);
-                      if (!d) return null;
-                      return (
-                        <MembersPanel
-                          dim={d}
-                          zone={panel.zone}
-                          members={members[panel.key]}
-                          selected={selection(q, panel.key)}
-                          inPages={(q.pages ?? []).includes(panel.key)}
-                          canMoveTo={panel.zone === "rows" ? ["columns"] : panel.zone === "columns" ? ["rows"] : ["rows", "columns"]}
-                          onChange={(next) => apply(setMembers(q, panel.key, next))}
-                          onAddPage={() => apply(moveDimension(q, panel.key, "list", "pages"))}
-                          onMove={(to) => apply(moveDimension(q, panel.key, panel.zone, to))}
-                        />
-                      );
-                    })()
-                  ))}
 
                 {hint && (
                   <p className="rb-hint" role="status">
@@ -757,7 +802,7 @@ export function ReportBuilder({
                     </button>
                     <button
                       type="button"
-                      className="btn small ghost eb-csv"
+                      className="btn small eb-csv"
                       title="Download the result as CSV (for Excel)"
                       disabled={!result}
                       onClick={() => result && downloadCsv(meta.title, result.result)}
@@ -792,24 +837,8 @@ export function ReportBuilder({
                   </Popover>
                 )}
 
+                {/* title and description are edited once, in the report header above */}
                 <div className="card rb-result" data-loading={loading || undefined}>
-                  <input
-                    className="rb-result-title"
-                    value={analysis.title ?? ""}
-                    maxLength={120}
-                    placeholder={cube.label}
-                    aria-label="Report title"
-                    onChange={(e) => setPart({ title: e.target.value })}
-                  />
-                  <textarea
-                    className="rb-result-desc"
-                    value={analysis.description ?? ""}
-                    maxLength={200}
-                    rows={1}
-                    placeholder="Description (Markdown, optional)"
-                    aria-label="Description"
-                    onChange={(e) => setPart({ description: e.target.value || undefined })}
-                  />
                   {/* the page filters of the query, above the result */}
                   {valid &&
                     pageDims(q).length > 0 && (

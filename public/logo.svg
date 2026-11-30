@@ -1,6 +1,5 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="Analytics Cockpit Logo">
-  <!-- Flat brand mark: solid teal tile, navy rising trend line, lime endpoint node. No gradients, filters, masks or opacity. -->
-  <rect width="64" height="64" rx="14" fill="#00807a"/>
-  <path d="M14 46 26 32 36 38 50 20" fill="none" stroke="#0a142d" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>
-  <circle cx="50" cy="20" r="4" fill="#beff82" stroke="#0a142d" stroke-width="3"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" role="img" aria-label="Analytics Cockpit">
+  <!-- The cube of the Reports page (same path as CubeMark in SideNav.tsx), in the netcup sea green (--title, dark theme).
+       Used as favicon and wherever the logo is an image; the menu draws the cube inline in the theme's title color. -->
+  <path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16zM3.27 6.96 12 12.01l8.73-5.05M12 22.08V12" fill="none" stroke="#32aaa0" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
 </svg>

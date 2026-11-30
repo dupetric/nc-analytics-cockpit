@@ -1,5 +1,5 @@
-import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
+import { PageHead } from "@/components/PageHead";
 import { MappingEditor } from "@/components/data/MappingEditor";
 import { getUser } from "@/lib/auth";
 import { loadDefinition, loadSourceTable } from "@/lib/cube/definition-store";
@@ -34,16 +34,10 @@ export default async function DataAreaPage({ params }: { params: Promise<{ id: s
 
   return (
     <>
-      <header className="top reports-head">
-        <h1>
-          {def.label}
-        </h1>
-        <div className="filters">
-          <Link className="btn small" href="/data">
-            ← Source Data
-          </Link>
-        </div>
-      </header>
+      <PageHead
+        back={{ href: "/data", label: "Source Data" }}
+        title={def.label}
+      />
       <MappingEditor
         initial={definition}
         source={{

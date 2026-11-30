@@ -19,11 +19,16 @@ export type DragData = { type: "dim"; key: string; from: Place } | { type: "meas
 /** Where it can be dropped: a zone (optionally on one of its tiles) or a selected measure. */
 export type DropData = { type: "zone"; zone: Place; target?: string } | { type: "measure"; key: string };
 
+/** The rectangle of the whole tile a button sits in: the member popover opens below it. */
+function tileRect(e: React.MouseEvent<HTMLElement>): DOMRect {
+  return (e.currentTarget.closest(".eb-tile") ?? e.currentTarget).getBoundingClientRect();
+}
+
 /**
  * A dimension that is not used yet, in the "Dimensions" row: one card with the
  * chevron and the name. Clicking the name puts the dimension on the rows; the
  * chevron opens the element tree of the dimension (the members grouped as a
- * hierarchy, as in eazyBI's dimension browser) in the panel below the row.
+ * hierarchy, as in eazyBI's dimension browser) in a popover below the tile.
  */
 export function AvailableTile({
   dim,
@@ -38,7 +43,7 @@ export function AvailableTile({
   /** The element tree is open below the row. */
   expanded: boolean;
   onAdd: () => void;
-  onToggle: () => void;
+  onToggle: (anchor: DOMRect) => void;
 }) {
   const { attributes, listeners, setNodeRef, isDragging } = useDraggable({
     id: `list:${dim.key}`,
@@ -51,7 +56,7 @@ export function AvailableTile({
         className="eb-tile-caret"
         aria-expanded={expanded}
         title={expanded ? "Collapse members" : "Show members of the dimension"}
-        onClick={onToggle}
+        onClick={(e) => onToggle(tileRect(e))}
       >
         <Icon name={expanded ? "caret" : "chevron"} />
       </button>
@@ -75,7 +80,7 @@ export function AvailableTile({
  * time hierarchy (Jahr, Monat, Woche, Tag, Wochentag) instead of one tile per
  * level. Clicking the name puts the default level (the week, if still free,
  * otherwise the coarsest free level) on the rows; the chevron opens the
- * consolidated levels tree in the panel below the row.
+ * consolidated levels tree in a popover below the tile.
  */
 export function TimeGroupTile({
   label,
@@ -97,7 +102,7 @@ export function TimeGroupTile({
   /** The levels tree is open below the row. */
   expanded: boolean;
   onAdd: () => void;
-  onToggle: () => void;
+  onToggle: (anchor: DOMRect) => void;
 }) {
   const { attributes, listeners, setNodeRef, isDragging } = useDraggable({
     id: `list:${defaultKey}`,
@@ -110,7 +115,7 @@ export function TimeGroupTile({
         className="eb-tile-caret"
         aria-expanded={expanded}
         title={expanded ? "Collapse levels" : "Show levels of the time dimension"}
-        onClick={onToggle}
+        onClick={(e) => onToggle(tileRect(e))}
       >
         <Icon name={expanded ? "caret" : "chevron"} />
       </button>
@@ -130,7 +135,7 @@ export function TimeGroupTile({
   );
 }
 
-/** A dimension in a zone: opens its members on click, can be dragged on and dropped on. */
+/** A dimension in a zone: opens its members (popover below the tile) on click, can be dragged on and dropped on. */
 export function ZoneTile({
   zone,
   dim,
@@ -144,7 +149,7 @@ export function ZoneTile({
   /** The member selection in short ("3 selected"), if there is one. */
   summary?: string;
   expanded: boolean;
-  onToggle: () => void;
+  onToggle: (anchor: DOMRect) => void;
   onRemove: () => void;
 }) {
   const id = `${zone}:${dim.key}`;
@@ -166,8 +171,11 @@ export function ZoneTile({
       ref={setRef}
       className={`eb-tile in-zone${expanded ? " open" : ""}${drag.isDragging ? " dragging" : ""}${drop.isOver && !drag.isDragging ? " over" : ""}`}
     >
-      <button type="button" className="eb-tile-main" aria-expanded={expanded} title={dim.description} {...drag.listeners} {...drag.attributes} onClick={onToggle}>
+      {/* built like the tiles under "Dimensions": the chevron opens the members */}
+      <button type="button" className="eb-tile-caret" aria-expanded={expanded} title={expanded ? "Collapse members" : "Show members of the dimension"} onClick={(e) => onToggle(tileRect(e))}>
         <Icon name={expanded ? "caret" : "chevron"} />
+      </button>
+      <button type="button" className="eb-tile-main" title={dim.description} {...drag.listeners} {...drag.attributes} onClick={(e) => onToggle(tileRect(e))}>
         <b>{dim.label}</b>
         {summary && <span className="eb-tile-sum">{summary}</span>}
       </button>
@@ -199,13 +207,19 @@ export function TileGhost({ label }: { label: string }) {
   );
 }
 
-/** A dashed zone tiles are dropped into. `accepts` is true while a dimension is being dragged. */
+/**
+ * A zone tiles are dropped into: a card with a title bar like the tables of the
+ * Reports page (.rb-card, .rb-card-head). `panel` shows below the tiles (the
+ * measures in "Columns"); a dimension tile opens its members in a popover.
+ * `accepts` is true while a dimension is being dragged.
+ */
 export function DropZone({
   zone,
   label,
   hint,
   accepts,
   extra,
+  panel,
   children,
 }: {
   zone: Zone;
@@ -213,22 +227,25 @@ export function DropZone({
   /** Shown while the zone holds no dimension. */
   hint?: string;
   accepts: boolean;
-  /** Control at the right end of the zone (the "Nonempty" switch). */
+  /** Control at the right end of the title bar (the "Nonempty" switch). */
   extra?: React.ReactNode;
+  /** The members of the opened tile, below the tiles. */
+  panel?: React.ReactNode;
   children: React.ReactNode;
 }) {
   const { setNodeRef, isOver } = useDroppable({ id: `zone:${zone}`, data: { type: "zone", zone } satisfies DropData });
   return (
-    <div ref={setNodeRef} className={`eb-zone${accepts ? " accepts" : ""}${isOver && accepts ? " over" : ""}`}>
-      <div className="eb-zone-head">
-        <div className="eb-zone-label">{label}</div>
+    <section ref={setNodeRef} aria-label={label} className={`rb-card eb-zone${accepts ? " accepts" : ""}${isOver && accepts ? " over" : ""}`}>
+      <div className="rb-card-head">
+        <span>{label}</span>
         {extra}
       </div>
       <div className="eb-zone-tiles">
         {children}
         {hint && <span className="eb-zone-hint">{hint}</span>}
       </div>
-    </div>
+      {panel}
+    </section>
   );
 }
 

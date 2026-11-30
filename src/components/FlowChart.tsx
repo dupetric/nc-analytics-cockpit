@@ -66,7 +66,9 @@ export function FlowChart({ flow }: { flow: Flow }) {
             name: "Eingang",
             type: "line",
             data: [...flow.incoming.slice(0, history), ...pad(n - history)],
-            color: t.accent2,
+            // Eingang and its forecast in the accent, Geschlossen in lime: the two lines must
+            // not look alike (they were two shades of teal)
+            color: t.accent,
             lineStyle: { width: 2.2 },
             symbol: "circle",
             symbolSize: 5,
@@ -93,7 +95,7 @@ export function FlowChart({ flow }: { flow: Flow }) {
             name: "Geschlossen",
             type: "line",
             data: [...flow.closed.slice(0, history), ...pad(n - history)],
-            color: t.accent,
+            color: t.lime,
             lineStyle: { width: 2 },
             symbol: "circle",
             symbolSize: 5,
@@ -115,7 +117,7 @@ export function FlowChart({ flow }: { flow: Flow }) {
             stack: "band",
             data: width,
             lineStyle: { opacity: 0 },
-            areaStyle: { color: t.accent2, opacity: 0.18 },
+            areaStyle: { color: t.accent, opacity: 0.16 },
             symbol: "none",
             silent: true,
           },
@@ -123,7 +125,7 @@ export function FlowChart({ flow }: { flow: Flow }) {
             name: "Prognose",
             type: "line",
             data: fc((f) => f.mid),
-            color: t.accent2,
+            color: t.accent,
             lineStyle: { width: 2, type: [5, 4] },
             symbol: "circle",
             symbolSize: 5,
@@ -142,9 +144,9 @@ export function FlowChart({ flow }: { flow: Flow }) {
         Eingehende und geschlossene Tickets pro Woche, mit Vorhersage für die nächsten {forecast.length} Wochen
       </div>
       <div className="legend">
-        <span><i style={{ background: "var(--accent-2)" }} />Eingang</span>
-        <span><i style={{ background: "var(--accent)" }} />Geschlossen</span>
-        <span><i style={{ background: "var(--accent-2)", opacity: 0.35, height: 8 }} />Prognose (80 %-Band)</span>
+        <span><i style={{ background: "var(--accent)" }} />Eingang</span>
+        <span><i style={{ background: "var(--lime)" }} />Geschlossen</span>
+        <span><i style={{ background: "var(--accent)", opacity: 0.35, height: 8 }} />Prognose Eingang (80 %-Band)</span>
         <span><i style={{ background: "var(--bad)" }} />Kapazität bei aktueller Besetzung</span>
       </div>
       <EChart

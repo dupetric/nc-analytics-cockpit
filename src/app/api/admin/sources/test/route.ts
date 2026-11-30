@@ -9,8 +9,8 @@ export const dynamic = "force-dynamic";
 /**
  * Verbindungstest: holt die Daten der angegebenen Verbindung (ohne etwas zu
  * speichern) und liefert Status, Zeilenanzahl, erkannte Felder und eine
- * Vorschau. Braucht keine Datenbank – der Assistent und der
- * Einstellungsdialog nutzen ihn, bevor eine Quelle angelegt wird.
+ * Vorschau. Braucht keine Datenbank – die Einstellungsseite einer Quelle
+ * nutzt ihn, auch bevor eine Quelle angelegt wird.
  */
 export async function POST(req: NextRequest) {
   const user = await getUser();

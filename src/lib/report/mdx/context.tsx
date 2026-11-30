@@ -34,6 +34,11 @@ export type ReportData = {
    * keyed by `resultKey`. Widgets read from here; no facts reach the browser.
    */
   cubeResults: Record<string, ServerCubeRun>;
+  /**
+   * Title and description of the report itself (its page head). A widget does not
+   * repeat them as its own heading, so a builder report shows its name once.
+   */
+  report?: { title?: string; description?: string };
 };
 
 /** Provides the report's team + snapshot to every allowlisted widget. */
@@ -44,12 +49,14 @@ export function ReportDataProvider({
   snapshot,
   sourceFacts = {},
   cubeResults = {},
+  report,
   children,
 }: {
   team: Team;
   snapshot: Snapshot | null;
   sourceFacts?: Record<string, CubeFact[]>;
   cubeResults?: Record<string, ServerCubeRun>;
+  report?: { title?: string; description?: string };
   children: React.ReactNode;
 }) {
   // Results map keyed by cubeId → (query → result). A report may embed queries
@@ -72,7 +79,7 @@ export function ReportDataProvider({
     [snapshot, sourceFacts],
   );
 
-  return <ReportDataContext.Provider value={{ team, snapshot, sourceFacts, runCube, cubeResults }}>{children}</ReportDataContext.Provider>;
+  return <ReportDataContext.Provider value={{ team, snapshot, sourceFacts, runCube, cubeResults, report }}>{children}</ReportDataContext.Provider>;
 }
 
 /** The snapshot the author picked via the front-matter "team" field; null outside a provider. */

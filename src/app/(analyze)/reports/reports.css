@@ -2,51 +2,11 @@
  * Follows the dashboard design system: CSS variables only, full width (no max-width on
  * the content column), usable on phones (the .app/.side layout handles the top-bar switch). */
 
-/* --- Report overview ------------------------------------------------------ */
-
-.reports-head { margin-bottom: 10px; }
-
-/* head of a rendered report: title, then the Markdown description under it */
-.reports-head-text { min-width: 0; flex: 1 1 auto; }
-.report-desc { margin-top: 2px; font-size: 13px; color: var(--subhead); line-height: 1.45; }
+/* the Markdown description of a rendered report, shown as the lede of its PageHead */
+.report-desc { line-height: 1.45; }
 .report-desc .md { max-width: 70ch; }
 
-.report-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
-  gap: 14px;
-  width: 100%;
-}
-
-.report-card {
-  display: block;
-  background: var(--panel);
-  border: 1px solid var(--line);
-  border-radius: 14px;
-  padding: 18px 20px;
-  box-shadow: var(--shadow);
-  text-decoration: none;
-  color: inherit;
-  transition: border-color var(--fast) var(--ease), transform var(--fast) var(--ease);
-}
-
-.report-card:hover { border-color: var(--border-strong); transform: translateY(-2px); }
-
-.report-card .team {
-  display: block;
-  color: var(--link);
-  font-size: 11.5px;
-  font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
-  margin-bottom: 8px;
-}
-
-.report-card h3 { font-size: 16px; font-weight: 700; margin: 0 0 4px; color: var(--heading); }
-.report-card p { color: var(--ink-2); font-size: 13.5px; margin: 0; }
-.report-card:hover h3 { color: var(--link); }
-
-.crumbs { color: var(--ink-2); font-size: 13px; margin: -4px 0 14px; }
+.crumbs { color: var(--ink-3); font-size: 13px; margin: -10px 0 18px; }
 .crumbs a { color: var(--link); text-decoration: none; }
 .crumbs a:hover { text-decoration: underline; }
 
@@ -111,9 +71,6 @@
 .mdx table { margin-top: 8px; }
 .mdx .card { margin-top: 14px; }
 .mdx .kpis { margin-top: 14px; margin-bottom: 14px; }
-
-.cube-chart { margin-bottom: 4px; }
-.cube-chart .echart { width: 100%; }
 .cube-query {
   display: block;
   margin-top: 10px;
@@ -153,70 +110,26 @@
 
 /* --- List page: sections, badges, owner -------------------------------- */
 
-.report-section { margin-top: 18px; }
-.report-section h2 { color: var(--heading); font-size: 15px; font-weight: 700; margin: 0 0 10px; }
-.report-section > h2 + .report-grid { margin-top: 0; }
-
-.report-card .meta {
-  display: block;
-  margin-top: 10px;
-  color: var(--ink-3);
-  font-size: 12px;
-}
-.report-card .owner { color: var(--ink-2); }
+.report-section { margin-top: 32px; }
+.report-section > h2 { color: var(--heading); font-size: 15px; font-weight: 700; margin: 0 0 10px; }
 
 .badge {
   display: inline-block;
   margin-left: 8px;
-  padding: 1px 8px;
+  padding: 0 8px;
   border-radius: 999px;
-  font-size: 10.5px;
-  font-weight: 700;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.5;
   vertical-align: middle;
 }
-.badge.draft { background: var(--warn-soft, var(--surface-2)); color: var(--warn); border: 1px solid var(--warn); }
-.badge.published { background: var(--surface-2); color: var(--good); border: 1px solid var(--good); }
-
-.report-edit-badge {
-  display: inline-block;
-  margin-right: 6px;
-  color: var(--link);
-  font-size: 13px;
-}
-
-/* --- New report form ----------------------------------------------------- */
-
-.report-new { display: flex; flex-direction: column; gap: 14px; max-width: 720px; }
-.report-new label { display: flex; flex-direction: column; gap: 6px; color: var(--ink-2); font-size: 13px; font-weight: 600; }
-.report-new input,
-.report-new select {
-  background: var(--panel);
-  border: 1px solid var(--line);
-  border-radius: 10px;
-  padding: 10px 12px;
-  color: var(--ink);
-  font-size: 14px;
-  font-weight: 400;
-}
-.report-new .req { color: var(--bad); }
-.report-new .form-actions { display: flex; justify-content: flex-end; }
-.form-error { color: var(--bad); font-size: 13px; margin: 0; }
+/* same look as .pill-tag: tinted fill, no frame, sentence case */
+.badge.draft { background: var(--warn-soft); color: var(--warn); }
+.badge.published { background: color-mix(in srgb, var(--good) 16%, transparent); color: var(--good); }
 
 /* --- Editor --------------------------------------------------------------- */
 
 .editor { display: flex; flex-direction: column; gap: 12px; margin-top: 4px; }
-
-.editor-team {
-  font-size: 13px;
-  padding: 6px 10px;
-  width: fit-content;
-  background: var(--panel);
-  color: var(--ink);
-  border: 1px solid var(--line);
-  border-radius: 8px;
-}
 
 .save-note { margin: 0; font-size: 13px; }
 .save-note.ok { color: var(--good); }
@@ -259,10 +172,8 @@
 }
 .editor-pane-label {
   padding: 8px 14px;
-  font-size: 11px;
-  font-weight: 700;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
+  font-size: 12.5px;
+  font-weight: 600;
   color: var(--ink-3);
   border-bottom: 1px solid var(--line);
 }
@@ -299,158 +210,11 @@
 @media print {
   .side,
   .print-hide,
-  .reports-head .filters,
   .crumbs,
   .report-asof { display: none !important; }
   .app { display: block; }
   .mdx { max-width: 100%; }
 }
-
-/* --- Visual editor (WG2 – Superset/eazyBI-like cube-chart builder) --------
- * Appended section for the visual mode of the report editor
- * (`/reports/editor/[slug]/visual`). Only NEW rules further down – no existing
- * selector was modified. The editor shell reuses the shared `.editor-*`,
- * `.badge`, `.save-note`, `.btn` and token classes from above; everything below
- * is prefixed `.visual-editor-…` to avoid any collision with `.editor-*`.
- * Desktop-only, like the MDX editor. */
-
-.visual-editor { display: flex; flex-direction: column; gap: 12px; margin-top: 4px; }
-
-/* "Visuell" mode indicator in the page header. */
-.visual-editor-mode {
-  display: inline-flex;
-  align-items: center;
-  align-self: center;
-  gap: 6px;
-  padding: 3px 12px;
-  border-radius: 999px;
-  border: 1px solid var(--line);
-  background: var(--panel);
-  color: var(--link);
-  font-size: 12px;
-  font-weight: 700;
-  letter-spacing: 0.05em;
-  text-transform: uppercase;
-}
-
-/* Two-column desktop layout: config panel left, live preview right. */
-.visual-editor-layout {
-  display: grid;
-  grid-template-columns: minmax(300px, 360px) minmax(360px, 1fr);
-  gap: 14px;
-  height: 70vh;
-  min-height: 440px;
-}
-/* The preview side is the existing shared `.editor-preview` (panel frame +
-   resizeable iframe), defined in the editor section above; only the config
-   panel is new. */
-.visual-editor-config {
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
-  min-height: 0;
-  background: var(--panel);
-  border: 1px solid var(--line);
-  border-radius: 14px;
-  overflow: hidden;
-}
-.visual-editor-config-body {
-  flex: 1;
-  min-height: 0;
-  overflow-y: auto;
-  padding: 14px;
-  display: flex;
-  flex-direction: column;
-  gap: 14px;
-}
-
-.visual-editor-field {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  min-width: 0;
-}
-.visual-editor-field > label,
-.visual-editor-field-label {
-  color: var(--ink-2);
-  font-size: 12px;
-  font-weight: 700;
-  letter-spacing: 0.05em;
-  text-transform: uppercase;
-}
-.visual-editor-field > label { text-transform: none; font-weight: 600; }
-
-.visual-editor-select,
-.visual-editor-input {
-  width: 100%;
-  background: var(--bg);
-  border: 1px solid var(--line);
-  border-radius: 10px;
-  padding: 9px 11px;
-  color: var(--ink);
-  font-size: 13.5px;
-}
-
-
-.visual-editor-hint { margin: 0; font-size: 12.5px; color: var(--ink-3); }
-.visual-editor-error { margin: 0; font-size: 13px; color: var(--bad); }
-
-/* Measure multi-select (checkbox list with German labels). */
-.visual-editor-measures {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  max-height: 220px;
-  overflow-y: auto;
-  border: 1px solid var(--line);
-  border-radius: 10px;
-  padding: 6px;
-  background: var(--bg);
-}
-.visual-editor-measures label {
-  display: flex;
-  align-items: flex-start;
-  gap: 8px;
-  padding: 5px 8px;
-  border-radius: 8px;
-  color: var(--ink);
-  font-size: 13.5px;
-  cursor: pointer;
-}
-.visual-editor-measures label:hover { background: var(--surface-2); }
-.visual-editor-measures input { margin-top: 2px; accent-color: var(--accent); }
-
-/* Chart-type segmented control (Tabelle / Balken / Linie). */
-.visual-editor-charttypes {
-  display: flex;
-  border: 1px solid var(--line);
-  border-radius: 10px;
-  overflow: hidden;
-  background: var(--bg);
-}
-.visual-editor-charttypes button {
-  flex: 1;
-  background: transparent;
-  border: 0;
-  color: var(--ink-2);
-  font-size: 13px;
-  font-weight: 600;
-  padding: 9px 6px;
-  cursor: pointer;
-  transition: background var(--fast) var(--ease), color var(--fast) var(--ease);
-}
-.visual-editor-charttypes button + button { border-left: 1px solid var(--line); }
-.visual-editor-charttypes button:hover { background: var(--surface-2); color: var(--ink); }
-.visual-editor-charttypes button.active,
-.visual-editor-charttypes button[aria-pressed="true"] {
-  background: var(--accent);
-  color: var(--bg);
-}
-
-/* German notice for reports that are not visual-built. */
-.visual-editor-notice { max-width: 720px; }
-.visual-editor-notice h3 { margin-top: 0; }
-.visual-editor-notice .empty { margin: 8px 0 14px; }
 
 /* --- Report editor shell (WG1-A: one page, Visuell/Quelltext tabs) ---------
  * Appended section for the unified editor shell (ReportEditorShell) on
@@ -460,38 +224,11 @@
  * the shell renders the tab bar, the shared live-preview toolbar (moved from
  * both editors) and BOTH preview iframes (one per editor). Only NEW rules
  * further down – no existing selector was modified. New classes are prefixed
- * .report-shell-… / .report-tabs-…; the scoped descendant rules adapt the
+ * .report-shell-…; the scoped descendant rules adapt the
  * editors' inner two-column grids inside the shell (their preview column is
  * now the shell's own panel next to the editor). Desktop-only, full width. */
 
-.report-shell { display: flex; flex-direction: column; gap: 12px; margin-top: 4px; }
-
-/* Tab bar – segmented control in the idiom of .visual-editor-charttypes. */
-.report-tabs {
-  display: inline-flex;
-  align-self: flex-start;
-  border: 1px solid var(--line);
-  border-radius: 10px;
-  overflow: hidden;
-  background: var(--bg);
-}
-.report-tabs button {
-  background: transparent;
-  border: 0;
-  color: var(--ink-2);
-  font-size: 13px;
-  font-weight: 600;
-  padding: 9px 18px;
-  cursor: pointer;
-  transition: background var(--fast) var(--ease), color var(--fast) var(--ease);
-}
-.report-tabs button + button { border-left: 1px solid var(--line); }
-.report-tabs button:hover { background: var(--surface-2); color: var(--ink); }
-.report-tabs button.active,
-.report-tabs button[aria-selected="true"] {
-  background: var(--accent);
-  color: var(--bg);
-}
+.report-shell { display: flex; flex-direction: column; gap: 16px; }
 
 /* Shared toolbar row (drafts save automatically; only "Vorschau aktualisieren"
    stays), rendered once by the shell instead of in both editors. Reuses the
@@ -513,8 +250,7 @@
   gap: 14px;
   align-items: flex-end;
 }
-.report-shell-pane > .editor,
-.report-shell-pane > .visual-editor {
+.report-shell-pane > .editor {
   flex: 1 1 320px;
   min-width: 320px;
   margin-top: 0;
@@ -531,196 +267,6 @@
    as a sibling), so inside the shell they collapse to a single column – same
    70vh height as before. */
 .report-shell .editor-split { grid-template-columns: minmax(0, 1fr); }
-.report-shell .visual-editor-layout { grid-template-columns: minmax(0, 1fr); }
-
-/* --- WG2: DnD field panel + drop zones (eazyBI/Superset-style) --------------
- * Appended section for the visual editor's drag & drop (VisualReportEditor,
- * the .visual-editor-dnd subtree): the field panel's draggable Dimensionen /
- * Measures chips, the two drop zones "Werte" / "Zeilen" (dashed outline with
- * drag-over highlight) and the drag overlay chip. Only NEW rules below – no
- * existing selector was modified. New classes are prefixed .visual-editor-dnd-… */
-
-.visual-editor-dnd {
-  display: flex;
-  flex-direction: column;
-  gap: 14px;
-}
-
-.visual-editor-dnd-panel {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-}
-
-/* Field panel chip rows (draggable Dimensionen / Measures chips). */
-.visual-editor-dnd-chips {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-  padding: 6px;
-  border: 1px solid var(--line);
-  border-radius: 10px;
-  background: var(--bg);
-}
-
-/* Chip – field panel, drop zones and drag overlay (dimension vs. measure
-   variants; "dragging" marks the source slot under the drag overlay). */
-.visual-editor-dnd-chip {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  max-width: 100%;
-  padding: 4px 10px;
-  border: 1px solid var(--line);
-  border-radius: 999px;
-  background: var(--bg);
-  color: var(--ink);
-  font-size: 13px;
-  line-height: 1.3;
-  cursor: grab;
-  user-select: none;
-  touch-action: none;
-  transition: border-color var(--fast) var(--ease), background var(--fast) var(--ease);
-}
-.visual-editor-dnd-chip:hover { border-color: var(--link); }
-.visual-editor-dnd-chip:active { cursor: grabbing; }
-.visual-editor-dnd-chip:focus-visible { outline: 2px solid var(--link); outline-offset: 1px; }
-.visual-editor-dnd-chip.dimension { background: var(--surface-2); }
-.visual-editor-dnd-chip.measure { border-color: var(--accent); }
-.visual-editor-dnd-chip-note { color: var(--ink-3); font-size: 12px; }
-.visual-editor-dnd-chip.dragging { opacity: 0.35; }
-
-/* Drop zones "Werte" / "Zeilen" side by side (dashed outline, drag-over
-   highlight via .active, set from dnd-kit useDroppable `isOver`). */
-.visual-editor-dnd-zones {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 12px;
-}
-.visual-editor-dnd-zone {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-start;
-  align-content: flex-start;
-  gap: 6px;
-  min-height: 58px;
-  padding: 6px;
-  border: 1px dashed var(--line);
-  border-radius: 10px;
-  background: var(--bg);
-  transition: border-color var(--fast) var(--ease), background var(--fast) var(--ease);
-}
-.visual-editor-dnd-zone.active {
-  border-color: var(--link);
-  background: var(--surface-2);
-}
-.visual-editor-dnd-zone-empty {
-  margin: auto;
-  width: 100%;
-  color: var(--ink-3);
-  font-size: 12.5px;
-  text-align: center;
-}
-
-/* Drag overlay chip (follows the cursor while a drag is active). */
-.visual-editor-dnd-chip-overlay {
-  cursor: grabbing;
-  border-color: var(--link);
-  background: var(--panel);
-  box-shadow: var(--shadow);
-}
-
-/* --- Report card actions (management surface on /reports) ----------------
- * Appended section for the card-level actions on the /reports list
- * (Umbenennen, Löschen with two-step German confirmation, Veröffentlichen /
- * Zurückziehen). Only NEW rules below – no existing selector was modified.
- * The card itself keeps the existing `.report-card` class rules from above
- * (class selector, so the `<div>` card picks them up); everything new here is
- * prefixed `.report-card-actions-…` / `.report-card-rename-…`. Desktop-only,
- * like the rest of the list page. */
-
-.report-card-actions {
-  display: flex;
-  align-items: center;
-  justify-content: flex-end;
-  gap: 6px;
-  margin-top: 10px;
-}
-
-.report-card-actions-btn {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  background: transparent;
-  border: 1px solid var(--line);
-  border-radius: 8px;
-  padding: 4px 9px;
-  color: var(--ink-2);
-  font-size: 12.5px;
-  font-weight: 600;
-  line-height: 1.3;
-  cursor: pointer;
-  transition: border-color var(--fast) var(--ease), color var(--fast) var(--ease), background var(--fast) var(--ease);
-}
-.report-card-actions-btn:hover { border-color: var(--border-strong); color: var(--ink); background: var(--surface-2); }
-.report-card-actions-btn:focus-visible { outline: 2px solid var(--link); outline-offset: 1px; }
-.report-card-actions-btn:disabled { opacity: 0.55; cursor: not-allowed; }
-
-/* Destructive trigger (✕): danger tint on hover. */
-.report-card-actions-destructive:hover {
-  border-color: var(--bad);
-  color: var(--bad);
-  background: var(--bad-soft, var(--surface-2));
-}
-
-/* Solid destructive button ("Ja, löschen"), follows the `.btn.danger` idiom. */
-.report-card-actions-solid {
-  background: var(--bad);
-  border-color: var(--bad);
-  color: #2b1120;
-  font-weight: 700;
-}
-.report-card-actions-solid:hover { background: var(--bad); border-color: var(--bad); color: #2b1120; filter: brightness(0.95); }
-.report-card-actions-solid:focus-visible { outline: 2px solid var(--bad); outline-offset: 1px; }
-
-/* Rename mode: the card title becomes an input inside the <h3>. */
-.report-card-rename-input {
-  width: 100%;
-  max-width: 100%;
-  background: transparent;
-  border: 0;
-  border-bottom: 1px solid var(--link);
-  border-radius: 0;
-  padding: 2px 0;
-  color: var(--heading);
-  font-size: 16px;
-  font-weight: 700;
-  outline: none;
-}
-
-/* Two-step delete confirmation (replaces the action bar while active). */
-.report-card-actions-confirm {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  margin-top: 10px;
-  padding: 10px 12px;
-  border: 1px solid var(--bad);
-  border-radius: 10px;
-  background: var(--bad-soft, var(--surface-2));
-}
-.report-card-actions-confirm-text { color: var(--heading); font-size: 13px; font-weight: 600; }
-.report-card-actions-confirm-buttons { display: flex; justify-content: flex-end; gap: 6px; }
-
-/* Error surface (role="alert"), shown below the action bar. */
-.report-card-actions-error {
-  display: block;
-  margin-top: 8px;
-  color: var(--bad);
-  font-size: 12.5px;
-  line-height: 1.4;
-}
-
 
 /* --- Report builder ("Baukasten") ----------------------------------------
  * `/reports/editor/[slug]`, tab "Baukasten": fields on the left, shelves and the
@@ -728,46 +274,52 @@
  * with finished reports are prefixed `.cube-`. Dimensions are teal, measures
  * lime: the same two colors in the field list, on the shelves and while dragging. */
 
-.report-shell-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 12px; }
-.report-shell-head .report-tabs,
-.report-shell-head .report-shell-toolbar { margin: 0; }
+.report-shell-head { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 12px; box-shadow: inset 0 -1px 0 var(--line); }
+/* Builder/Source centered; the row carries the tab underline, "Refresh preview" sits at its right end */
+.report-shell-head .tabs { grid-column: 2; margin: 0; box-shadow: none; }
+.report-shell-head .report-shell-toolbar { grid-column: 3; justify-self: end; margin: 0; }
 
-.rb { display: flex; flex-direction: column; gap: 14px; }
-.rb-bar { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 12px 16px; box-shadow: var(--shadow); }
+.rb { display: flex; flex-direction: column; gap: 16px; }
+.rb-bar { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; background: var(--panel); border: 1px solid var(--line); border-radius: var(--r-card); padding: 12px 16px; box-shadow: var(--shadow); }
 .rb-titles { flex: 1 1 320px; min-width: 0; display: flex; flex-direction: column; }
-.rb-title, .rb-desc, .rb-result-title, .rb-result-desc { border: 1px solid transparent; background: transparent; font: inherit; border-radius: 8px; padding: 3px 8px; margin-left: -8px; min-width: 0; outline: none; transition: border-color var(--fast) var(--ease), background-color var(--fast) var(--ease); }
+.rb-title, .rb-desc { border: 1px solid transparent; background: transparent; font: inherit; border-radius: 8px; padding: 3px 8px; margin-left: -8px; min-width: 0; outline: none; transition: border-color var(--fast) var(--ease), background-color var(--fast) var(--ease); }
 .rb-title { font-size: 20px; font-weight: 700; color: var(--heading); }
 .rb-desc { font-size: 13px; color: var(--ink-2); }
-.rb-title:hover, .rb-desc:hover, .rb-result-title:hover, .rb-result-desc:hover { border-color: var(--line); }
-.rb-title:focus, .rb-desc:focus, .rb-result-title:focus, .rb-result-desc:focus { background: var(--surface-2); }
-.rb-title::placeholder, .rb-desc::placeholder, .rb-result-title::placeholder, .rb-result-desc::placeholder { color: var(--ink-3); }
+.rb-title:hover, .rb-desc:hover { border-color: var(--line); }
+.rb-title:focus, .rb-desc:focus { background: var(--surface-2); }
+.rb-title::placeholder, .rb-desc::placeholder { color: var(--ink-3); }
 .rb-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .rb-actions .badge { margin: 0; }
 .rb-state { font-size: 12.5px; color: var(--ink-3); margin-right: 4px; }
 .rb-state.err { color: var(--bad); }
-.btn.ghost { background: transparent; color: var(--ink-2); box-shadow: inset 0 0 0 1px var(--border-strong); }
-.btn.ghost:hover { color: var(--ink); box-shadow: inset 0 0 0 1px var(--border-hover); }
-.btn.ghost.danger { color: var(--bad); }
 
 .rb-body { display: grid; grid-template-columns: 290px minmax(0, 1fr); gap: 16px; align-items: start; }
 /* With a cube: dimensions + page filters + rows fill the left column, the zones
    and the result sit on the right. Without a cube the unused dimensions are the
    full-width top bar. */
 .rb-body.solo { grid-template-columns: minmax(0, 1fr); }
-.rb-label { font-size: 11.5px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--ink-3); margin: 2px 0 8px; }
-.rb-main > .rb-label:not(:first-child) { margin-top: 18px; }
 
 /* The unused dimensions: without a cube the full-width top bar (card look), with
    a cube the first section of the side column (the column carries the card, so
    this section has no frame of its own). */
 .rb-body .rb-dims { grid-column: 1 / -1; }
-.rb-dims { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 14px; box-shadow: var(--shadow); }
-.rb-dims .rb-origin { margin: 0 0 8px; }
+/* The four sections of the builder – Dimensions, Page filters, Rows and Columns –
+   are cards with a title bar like the tables of the Reports page: .rb-card shares
+   its rule with .rp-table and .rb-card-head with .rp-head (see "list" below). An
+   opened dimension or the measures show inside their section's card. */
+.rb-card { min-width: 0; }
+.rb-card-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 22px; border-radius: calc(var(--r-card) - 1px) calc(var(--r-card) - 1px) 0 0; border-bottom: 1px solid var(--line); }
+.rb-dims-body { padding: 12px 16px 16px; }
 .rb-dims .rb-fieldlist { max-height: 320px; }
-/* Left: dimensions, page filters and rows – where the cube picker used to be.
-   Sticky and capped to the viewport, so long lists and trees scroll in the
-   column instead of stretching the page. */
-.rb-side { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 14px; box-shadow: var(--shadow); position: sticky; top: 16px; display: flex; flex-direction: column; gap: 10px; box-sizing: border-box; }
+.rb-card > .eb-panel { margin: 0 16px 16px; }
+.rb-card > .eb-panel { background: var(--surface-2); box-shadow: none; border-radius: 10px; }
+.rb-dimtree-foot { display: flex; align-items: center; gap: 6px 14px; flex-wrap: wrap; border-top: 1px solid var(--line); margin-top: 6px; padding-top: 8px; }
+/* Left: page filters and rows, each its own panel. Sticky, so they stay in view
+   next to a long result. */
+.rb-side { position: sticky; top: 16px; display: flex; flex-direction: column; gap: 16px; }
+/* Right: columns, toolbar and result – the same 16px rhythm as every other block */
+.rb-main { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+.rb-main > * { margin-top: 0; margin-bottom: 0; }
 .rb-fieldlist { overflow-y: auto; min-height: 0; margin: 8px -6px 0; padding: 0 6px; }
 .rb-hint { margin: 8px 0 0; font-size: 12.5px; color: var(--warn); }
 
@@ -789,11 +341,9 @@
 .rb-kinds .rb-kinds-more .rb-icon { width: 13px; height: 13px; }
 .rb-icon { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; flex: none; }
 
-.rb-result { margin-top: 12px; transition: opacity var(--fast) var(--ease); }
+.rb-result { transition: opacity var(--fast) var(--ease); }
 .rb-result[data-loading] { opacity: 0.6; }
-.rb-result-title { display: block; width: 100%; box-sizing: border-box; font-size: 16px; font-weight: 700; color: var(--heading); margin-bottom: 4px; }
 /* Markdown description of the analysis: one line that can be pulled open */
-.rb-result-desc { display: block; width: 100%; box-sizing: border-box; font-size: 13px; color: var(--ink-2); line-height: 1.45; margin-bottom: 8px; resize: vertical; min-height: 2.4em; }
 .rb-placeholder { min-height: 240px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; text-align: center; color: var(--ink-3); font-size: 13.5px; border: 1px dashed var(--line); border-radius: 12px; padding: 24px; }
 .rb-placeholder b { color: var(--ink-2); font-size: 15px; }
 .rb-placeholder span { max-width: 420px; }
@@ -812,7 +362,7 @@
 /* ── Baukasten: zone editor, dialogs and menus (.eb-*) ───────────────────── */
 
 /* Modal dialogs (name, formula) */
-.eb-overlay { position: fixed; inset: 0; z-index: 60; background: rgba(10, 14, 20, 0.45); display: flex; align-items: center; justify-content: center; padding: 20px; }
+.eb-overlay { position: fixed; inset: 0; z-index: 60; background: var(--overlay); display: flex; align-items: center; justify-content: center; padding: 20px; }
 .eb-dialog { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; box-shadow: var(--shadow); width: min(460px, 100%); max-height: calc(100vh - 40px); overflow-y: auto; padding: 18px; display: flex; flex-direction: column; gap: 12px; }
 .eb-dialog.wide { width: min(880px, 100%); }
 .eb-dialog h3 { margin: 0; font-size: 16px; font-weight: 700; }
@@ -846,7 +396,7 @@
 /* Chart options of the builder: data labels and the axes (eazyBI "Customize chart") */
 .eb-chartopts { min-width: 264px; }
 .eb-chartopts .eb-switch { padding: 8px 8px 6px; }
-.eb-opt-head { font-size: 11.5px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--ink-3); padding: 8px 8px 2px; }
+.eb-opt-head { font-size: 12.5px; font-weight: 600; color: var(--ink-3); padding: 8px 8px 2px; }
 .eb-opt-sub { font-size: 11.5px; color: var(--ink-3); padding: 0 8px 6px; }
 .eb-opt-row { display: flex; align-items: center; gap: 8px; padding: 0 8px 6px; font-size: 12.5px; color: var(--ink-2); }
 .eb-opt-row span { flex: none; width: 76px; }
@@ -875,12 +425,12 @@
 .eb-pagelist-foot button[aria-checked="true"] { background: var(--link); border-color: var(--link); color: var(--on-link); }
 
 /* The zones and the unused-dimension list */
-.eb-zone { display: flex; flex-direction: column; gap: 6px; background: var(--panel); border: 1px dashed var(--border-strong); border-radius: 12px; padding: 8px 10px; box-sizing: border-box; transition: border-color var(--fast) var(--ease), background-color var(--fast) var(--ease); }
-.eb-zone.accepts { border-color: var(--link); }
-.eb-zone.over { background: var(--hover); border-style: solid; }
-.eb-zone-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 16px; }
-.eb-zone-label { font-size: 11px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--ink-3); }
-.eb-zone-tiles { display: flex; flex-wrap: wrap; gap: 6px; align-content: flex-start; }
+.eb-zone { display: flex; flex-direction: column; transition: border-color var(--fast) var(--ease); }
+.eb-zone-tiles { display: flex; flex-wrap: wrap; gap: 6px; align-content: flex-start; min-height: 54px; padding: 12px 16px; box-sizing: border-box; border-radius: 0 0 var(--r-card) var(--r-card); transition: background-color var(--fast) var(--ease); }
+/* while a dimension is dragged, every zone that takes it shows a dashed accent frame */
+.eb-zone.accepts { border-color: var(--link); border-style: dashed; }
+.eb-zone.over { border-style: solid; }
+.eb-zone.over .eb-zone-tiles { background: var(--hover); }
 .eb-zone-hint { color: var(--ink-3); font-size: 12.5px; padding: 4px 0; }
 /* The unused dimensions: compact cards like the zone tiles, wrapping rows */
 .eb-dimlist { display: flex; flex-wrap: wrap; gap: 6px; align-items: flex-start; border-radius: 10px; }
@@ -902,7 +452,7 @@
    the wrapper carries the card look, main and x stay transparent inside. */
 .eb-tile.in-zone { background: color-mix(in srgb, var(--accent) 14%, var(--panel)); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 40%, var(--line)); padding: 0; gap: 0; font-weight: inherit; cursor: default; }
 .eb-tile.in-zone.open { background: color-mix(in srgb, var(--accent) 24%, var(--panel)); }
-.eb-tile.in-zone .eb-tile-main { background: none; box-shadow: none; }
+.eb-tile.in-zone .eb-tile-main { min-width: 0; background: none; box-shadow: none; border-radius: 0; padding: 5px 4px 5px 3px; }
 .eb-tile-main { display: inline-flex; align-items: center; gap: 5px; max-width: 100%; border: 0; background: color-mix(in srgb, var(--accent) 14%, var(--panel)); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 40%, var(--line)); color: var(--ink); font: inherit; font-size: 13px; font-weight: 600; padding: 5px 6px 5px 9px; border-radius: 8px 0 0 8px; cursor: grab; touch-action: none; transition: background-color var(--fast) var(--ease); }
 .eb-tile-main b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .eb-tile-x { display: inline-flex; align-items: center; border: 0; background: none; color: var(--ink-2); padding: 4px 7px 4px 3px; border-radius: 0 8px 8px 0; cursor: pointer; transition: color var(--fast) var(--ease), background-color var(--fast) var(--ease); }
@@ -923,7 +473,10 @@
 .eb-tile.available .eb-tile-main:hover { background: none; }
 
 /* The element tree of an open dimension: a panel below the chip row */
-.rb-dimtree { margin-top: 8px; background: var(--surface-2); border: 1px solid var(--line); border-radius: 10px; padding: 8px 10px; }
+/* The members of an opened dimension tile – the same compact popover below the
+   tile under "Dimensions" and in every zone, never the full width of a section. */
+.eb-dimpop { width: 340px; padding: 10px 12px; }
+.rb-dimtree { min-width: 0; }
 .rb-dimtree-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 4px; font-size: 13px; }
 .eb-tree { display: flex; flex-direction: column; gap: 1px; margin: 1px 0 2px 13px; border-left: 1px solid var(--line); padding-left: 7px; min-width: 0; }
 .eb-tree-children { display: flex; flex-direction: column; gap: 1px; margin-left: 9px; border-left: 1px solid var(--line); padding-left: 6px; }
@@ -956,14 +509,14 @@
 .eb-switch:hover { color: var(--ink); background: var(--hover); }
 .eb-switch[aria-checked="true"] { color: var(--ink); }
 .eb-switch i { position: relative; flex: none; width: 26px; height: 15px; border-radius: 999px; background: var(--track); transition: background-color var(--fast) var(--ease); }
-.eb-switch i::after { content: ""; position: absolute; top: 2px; left: 2px; width: 11px; height: 11px; border-radius: 50%; background: var(--panel); box-shadow: 0 1px 2px rgba(0, 0, 0, 0.3); transition: transform var(--fast) var(--ease); }
+.eb-switch i::after { content: ""; position: absolute; top: 2px; left: 2px; width: 11px; height: 11px; border-radius: 50%; background: var(--panel); box-shadow: var(--knob-shadow); transition: transform var(--fast) var(--ease); }
 .eb-switch[aria-checked="true"] i { background: var(--link); }
 .eb-switch[aria-checked="true"] i::after { transform: translateX(11px); }
 
 /* Panels below the zones: measures of the report, members of a dimension */
 .eb-panel { margin-top: 8px; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; box-shadow: var(--shadow); padding: 12px 14px; display: flex; flex-direction: column; gap: 10px; box-sizing: border-box; }
-.eb-panel h4 { margin: 0; font-size: 11.5px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--ink-3); }
-.eb-panel h4 small { font-size: 11px; font-weight: 500; letter-spacing: 0; text-transform: none; margin-left: 6px; }
+.eb-panel h4 { margin: 0; font-size: 13px; font-weight: 600; color: var(--ink-3); }
+.eb-panel h4 small { font-size: 12px; font-weight: 500; margin-left: 6px; }
 .eb-panel-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
 .eb-panel-head h4 { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .eb-panel-search { flex: 0 1 200px; }
@@ -992,7 +545,7 @@
 /* Toolbar: undo/redo, chart kinds, table toggle, CSV. Sits under the zones,
  * so it needs a little more distance from the box above than the zones have
  * from each other – the icons and the kind buttons are light elements. */
-.eb-toolbar { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-top: 16px; }
+.eb-toolbar { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
 .eb-undo { display: inline-flex; gap: 2px; }
 .eb-iconbtn { display: inline-flex; align-items: center; justify-content: center; width: 30px; height: 30px; border: 0; background: transparent; color: var(--ink-2); border-radius: 8px; cursor: pointer; transition: background-color var(--fast) var(--ease), color var(--fast) var(--ease); }
 .eb-iconbtn:hover:not(:disabled) { background: var(--hover); color: var(--ink); }
@@ -1013,7 +566,7 @@
 .eb-code-gutter { position: absolute; top: 0; left: 0; bottom: 0; width: 30px; overflow: hidden; text-align: right; padding: 10px 8px 10px 0; font: 500 13px/1.55 ui-monospace, "Cascadia Mono", Consolas, monospace; color: var(--ink-3); user-select: none; pointer-events: none; }
 .eb-formula-format { width: 250px; max-width: 100%; }
 .eb-formula-side { background: var(--surface-2); border: 1px solid var(--line); border-radius: 10px; padding: 12px; display: flex; flex-direction: column; gap: 8px; }
-.eb-formula-side h4 { margin: 0; font-size: 11px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--ink-3); }
+.eb-formula-side h4 { margin: 0; font-size: 12.5px; font-weight: 600; color: var(--ink-3); }
 .eb-formula-side .eb-chips { gap: 4px; }
 .eb-formula-side .eb-chip { font-size: 12px; padding: 4px 8px; }
 .eb-formula-error { flex: 1; min-width: 0; margin: 0; font-size: 12.5px; color: var(--bad); }
@@ -1065,65 +618,20 @@
   .rb-body { grid-template-columns: minmax(0, 1fr); }
   .rb-side { position: static; }
   .rb-fieldlist { max-height: 300px; }
-  .rb-shelves { grid-template-columns: minmax(0, 1fr); }
-  .rb-field-actions { display: flex; }
 }
 
-.rb-origin { margin: 10px 0 0; font-size: 12.5px; color: var(--ink-3); }
-.rb-origin b { color: var(--ink-2); }
+/* --- Reports page toolbar (`/reports`): search and list/tile switch -------- */
 
-/* --- Report overview (`/reports`) -----------------------------------------
- * Toolbar, tiles and list. Prefixed `.rl-`. The same item markup
- * (`ReportCard`) is laid out as a tile (`.rl-card`) or as a list row (`.rl-row`). */
-
-.rl-toolbar { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin: 6px 0 16px; }
 /* Same size and frame as the "Select cube" field next to it. */
-.rl-search { flex: 1 1 240px; max-width: 360px; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; color: var(--ink); font: inherit; font-size: 13px; font-weight: 500; padding: 8px 14px; outline: none; transition: border-color var(--fast) var(--ease); }
+.rl-search { flex: 1 1 240px; max-width: 360px; background: var(--panel); border: 1px solid var(--border-strong); border-radius: var(--r-ctl); color: var(--ink); font: inherit; font-size: 13.5px; padding: 8px 14px; outline: none; }
 .rl-search::placeholder { color: var(--ink-3); }
 .rl-search:hover { border-color: var(--border-hover); }
-.rl-tabs { display: inline-flex; gap: 2px; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 3px; }
-.rl-tabs button { border: 0; background: transparent; color: var(--ink-2); font: inherit; font-size: 12.5px; font-weight: 600; padding: 6px 11px; border-radius: 8px; cursor: pointer; display: inline-flex; align-items: center; transition: color var(--fast) var(--ease), background-color var(--fast) var(--ease); }
-.rl-tabs button:hover { color: var(--ink); background: var(--hover); }
-.rl-tabs button[aria-checked="true"] { background: var(--link); color: var(--on-link); }
+/* view switch (list / tiles): the selected icon sits on a raised square in brand color */
+.rl-tabs { display: inline-flex; gap: 2px; background: var(--panel); border: 1px solid var(--border-strong); border-radius: var(--r-ctl); padding: 2px; }
+.rl-tabs button { border: 0; background: transparent; color: var(--ink-3); font: inherit; font-size: 12.5px; font-weight: 600; padding: 6px 10px; border-radius: 6px; cursor: pointer; display: inline-flex; align-items: center; transition: color var(--fast) var(--ease), background-color var(--fast) var(--ease); }
+.rl-tabs button:hover { color: var(--ink); }
+.rl-tabs button[aria-checked="true"] { background: color-mix(in srgb, var(--link) 16%, transparent); color: var(--link); }
 .rl-view { margin-left: auto; }
-.rl-toolbar .select { border-radius: 10px; padding: 8px 12px; }
-.rl-none { padding: 28px 0; text-align: center; }
-.rl-empty { max-width: 640px; }
-
-.rl-item h3 { margin: 0; font-size: 15.5px; font-weight: 700; line-height: 1.3; }
-.rl-item h3 a { color: var(--heading); text-decoration: none; }
-.rl-item h3 a:hover, .rl-item:hover h3 a { color: var(--link); }
-.rl-item p { margin: 2px 0 0; color: var(--ink-2); font-size: 13px; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
-.rl-item .badge { margin: 0; }
-.rl-icon { display: grid; place-items: center; width: 38px; height: 38px; border-radius: 10px; background: color-mix(in srgb, var(--link) 14%, transparent); color: var(--link); flex: none; }
-.rl-icon .rb-icon { width: 20px; height: 20px; }
-.rl-cell { color: var(--ink-2); font-size: 13px; min-width: 0; }
-.rl-cell .owner { color: var(--ink-3); }
-.rl-item .report-card-actions, .rl-item .report-card-actions-confirm { margin: 0; }
-
-/* Tiles */
-.rl-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 14px; }
-.rl-card { position: relative; display: grid; grid-template-columns: 38px minmax(0, 1fr); gap: 4px 12px; align-content: start; background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 16px; box-shadow: var(--shadow); transition: border-color var(--fast) var(--ease), transform var(--fast) var(--ease); }
-.rl-card:hover { border-color: var(--border-strong); transform: translateY(-2px); }
-.rl-card .rl-main { min-height: 56px; padding-right: 128px; }
-.rl-card .rl-status { position: absolute; top: 16px; right: 16px; }
-.rl-card .rl-cell, .rl-card .report-card-actions, .rl-card .report-card-actions-confirm, .rl-card .report-card-actions-error { grid-column: 1 / -1; }
-.rl-card .rl-cube { margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--line); color: var(--ink); font-weight: 600; }
-.rl-card .rl-cube::before { content: "Cube: "; color: var(--ink-3); font-weight: 400; }
-.rl-card .rl-changed::before { content: "Geändert: "; color: var(--ink-3); }
-.rl-card .report-card-actions { margin-top: 10px; justify-content: flex-start; }
-
-/* List */
-.rl-list { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; box-shadow: var(--shadow); overflow-x: auto; }
-.rl-row { display: grid; grid-template-columns: 38px minmax(220px, 2.4fr) minmax(130px, 1fr) 126px minmax(150px, 0.9fr) minmax(190px, auto); gap: 12px; align-items: center; padding: 10px 16px; border-top: 1px solid var(--line); min-width: 880px; }
-.rl-row:hover { background: var(--hover); }
-.rl-headrow { border-top: 0; padding-top: 12px; padding-bottom: 8px; font-size: 11.5px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--ink-3); }
-.rl-headrow:hover { background: transparent; }
-.rl-row .rl-icon { width: 32px; height: 32px; border-radius: 8px; }
-.rl-row .rl-icon .rb-icon { width: 17px; height: 17px; }
-.rl-row p { -webkit-line-clamp: 1; }
-.rl-row .report-card-actions { justify-content: flex-end; flex-wrap: nowrap; }
-.rl-row .report-card-actions-error { grid-column: 2 / -1; }
 
 @media (max-width: 760px) {
   .rl-view { margin-left: 0; }
@@ -1134,42 +642,36 @@
  * Prefixed `.rp-`. List: a table per cube. Tiles: names only. The symbol in front
  * of a folder (and of a report tile) turns into the ⋯ menu on hover. */
 
-.rp { display: flex; flex-direction: column; gap: 18px; }
+.rp { display: flex; flex-direction: column; gap: 32px; }
 /* stretch makes the search field exactly as tall as the "Select cube" field */
 .rp-top { display: flex; align-items: stretch; gap: 12px; flex-wrap: wrap; }
 .rp-top > .rp-select, .rp-top > .rl-view { align-self: center; }
-.rp-select { display: inline-flex; align-items: center; gap: 8px; font-size: 14px; font-weight: 600; color: var(--ink); }
-.rp-select .select { border-radius: 10px; padding: 8px 12px; min-width: 220px; }
+.rp-select { display: inline-flex; align-items: center; gap: 8px; font-size: 14px; font-weight: 600; color: var(--ink-2); }
+.rp-select .select { border-radius: var(--r-ctl); padding: 8px 12px; min-width: 220px; color: var(--ink); }
 
-/* Each cube section is its own group panel (same recipe as .rp-folder-block):
-   surface-2 + 1px border + 14px radius, no shadow. The inner tiles/table keep
-   their --panel background, so the section reads as a clear group. */
-.rp-cube { background: var(--surface-2); border: 1px solid var(--line); border-radius: 14px; padding: 12px; }
-
-/* Cube heading: the name on top, the action buttons in a row underneath. */
-.rp-cube > header { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; padding: 6px 8px; margin: 0 -8px 6px; border-radius: 10px; }
-.rp-cube > header h2 { margin: 0; display: inline-flex; align-items: center; gap: 7px; font-size: 20px; font-weight: 700; color: var(--heading); }
-.rp-cube > header h2 .rb-icon { width: 20px; height: 20px; color: var(--link); }
-/* Under the cube name: "New report", "New folder", "Import | Export". */
-.rp-cube-actions { display: inline-flex; align-items: center; gap: 6px; flex-wrap: wrap; }
-.btn-count { margin-left: 4px; padding: 1px 7px; border-radius: 999px; background: color-mix(in srgb, var(--ink-2) 18%, transparent); font-size: 11px; font-weight: 700; }
-/* "Import | Export" as one split button: neutral (no brand color), the two
-   halves separated only by the vertical line. */
-.btn-split { display: inline-flex; align-items: stretch; border-radius: 999px; overflow: hidden; box-shadow: inset 0 0 0 1px var(--border-strong); color: var(--ink-2); }
-.btn-split > .btn { border-radius: 0; background: transparent; box-shadow: none; color: inherit; }
-.btn-split > .btn:hover { background: var(--hover); color: var(--ink); }
+/* A cube is a section of the page: heading row (.section-head from globals.css)
+   with its actions, then the table as the one card – no card inside a card. */
+.rp-cube { min-width: 0; }
+.rp-cube > .section-head { padding: 4px 6px; margin: 0 -6px 10px; border-radius: var(--r-ctl); transition: background-color var(--fast) var(--ease); }
+.rp-cube > .section-head h2 .rb-icon { width: 20px; height: 20px; color: var(--title); }
+.btn-count { margin-left: 2px; padding: 0 7px; border-radius: 999px; background: var(--track); font-size: 11.5px; font-weight: 600; color: var(--ink-2); }
+/* "Import | Export" as one split button: neutral, the two halves separated only
+   by the vertical line. */
+.btn-split { display: inline-flex; align-items: stretch; border-radius: var(--r-ctl); overflow: hidden; border: 1px solid var(--border-strong); }
+.btn-split > .btn { border: 0; border-radius: 0; }
 .btn-sep { align-self: stretch; flex: none; width: 1px; background: var(--border-strong); }
-.rp-cube > header[data-over], .rp-folder[data-over] { background: color-mix(in srgb, var(--link) 16%, transparent); outline: 1px dashed var(--link); }
-.rp-none { margin: 0; padding: 10px 0; }
+.rp-cube > .section-head[data-over], .rp-folder[data-over] { background: color-mix(in srgb, var(--link) 14%, transparent); outline: 1px dashed var(--link); }
+.rp-none { margin: 0; padding: 18px 20px; background: var(--panel); border: 1px dashed var(--border-strong); border-radius: var(--r-card); }
 
 /* list */
-.rp-table { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; overflow-x: auto; }
+/* .rb-card / .rb-card-head: the sections of the report editor share this look */
+/* .rp-table and .rb-card share the table card of globals.css (.table-card) */
+.rp-table { overflow-x: auto; }
 .rp-row { display: grid; grid-template-columns: minmax(260px, 2.4fr) 140px minmax(110px, 1fr) 140px minmax(110px, 1fr) 70px; gap: 12px; align-items: center; padding: 8px 16px; border-top: 1px solid var(--line); font-size: 13px; color: var(--ink-2); min-width: 900px; }
 .rp-row:hover { background: var(--hover); }
 .rp-row[draggable="true"], .rp-tile[draggable="true"] { cursor: grab; }
-.rp-head { border-top: 0; font-size: 11.5px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--ink-3); }
-.rp-head:hover { background: transparent; }
-.rp-row.nested .rp-name { padding-left: 26px; }
+.rp-head { border-top: 0; }
+.rp-head:hover { background: var(--surface-2); }
 .rp-actions { text-align: center; }
 .rp-table .rp-folder { grid-template-columns: minmax(0, 1fr); background: var(--surface-2); }
 
@@ -1178,8 +680,6 @@
 .rp-name a:hover { color: var(--link); }
 .rp-symbol { display: inline-grid; place-items: center; width: 30px; height: 30px; color: var(--link); flex: none; }
 .rp-symbol .rb-icon { width: 22px; height: 22px; }
-.rp-flag { font-size: 10.5px; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; color: var(--warn); border: 1px solid var(--warn); border-radius: 999px; padding: 0 6px; flex: none; }
-.rp-flag.private { color: var(--ink-2); border-color: var(--border-strong); }
 .rp-rename { flex: 1; padding: 3px 8px; }
 .rp-folder-name { border: 0; background: none; color: var(--heading); font: inherit; font-size: 13.5px; font-weight: 700; padding: 0; cursor: pointer; }
 .rp-folder-name:hover { color: var(--link); }
@@ -1191,32 +691,18 @@
 .rp-tile.rp-folder { background: var(--surface-2); }
 
 /* tiles */
-.rp-grid { display: flex; flex-direction: column; gap: 12px; }
 .rp-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 10px; }
 .rp-tile { display: flex; align-items: center; gap: 8px; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; min-width: 0; transition: border-color var(--fast) var(--ease); }
 .rp-tile:hover { border-color: var(--border-strong); }
-.rp-folder-block { border: 1px solid var(--line); border-radius: 14px; padding: 8px 12px 12px; background: var(--surface-2); }
-.rp-folder-block .rp-folder { padding: 4px 0 8px; border-radius: 8px; }
-.rp-folder-block .rp-tiles { margin-top: 2px; }
 
 /* ⋯ menu */
-.rp-menu { position: relative; display: inline-flex; flex: none; }
-.rp-menu-btn { display: inline-grid; place-items: center; width: 26px; height: 26px; border: 0; border-radius: 7px; background: transparent; color: var(--ink-2); font-size: 18px; line-height: 1; cursor: pointer; padding: 0; }
-.rp-menu-btn:hover, .rp-menu.open .rp-menu-btn { background: var(--hover); color: var(--ink); }
-.rp-menu-icon { color: var(--link); display: inline-grid; }
-.rp-menu-icon .rb-icon { width: 22px; height: 22px; }
-.rp-menu.swap .rp-menu-dots { display: none; }
-.rp-row:hover .rp-menu.swap .rp-menu-icon, .rp-tile:hover .rp-menu.swap .rp-menu-icon, .rp-folder:hover .rp-menu.swap .rp-menu-icon,
-.rp-menu.swap.open .rp-menu-icon, .rp-menu.swap .rp-menu-btn:focus-visible .rp-menu-icon { display: none; }
-.rp-row:hover .rp-menu.swap .rp-menu-dots, .rp-tile:hover .rp-menu.swap .rp-menu-dots, .rp-folder:hover .rp-menu.swap .rp-menu-dots,
-.rp-menu.swap.open .rp-menu-dots, .rp-menu.swap .rp-menu-btn:focus-visible .rp-menu-dots { display: inline; }
-.rp-menu-list { position: fixed; z-index: 70; width: 190px; display: flex; flex-direction: column; background: var(--panel); border: 1px solid var(--border-strong); border-radius: 10px; box-shadow: var(--shadow); padding: 4px; }
-.rp-menu-list button { text-align: left; border: 0; background: none; color: var(--ink); font: inherit; font-size: 13.5px; padding: 7px 10px; border-radius: 7px; cursor: pointer; white-space: nowrap; }
-.rp-menu-list button:hover { background: var(--hover); }
-.rp-menu-list button.danger { color: var(--bad); }
+.rp-row:hover .row-menu.swap .row-menu-icon, .rp-tile:hover .row-menu.swap .row-menu-icon, .rp-folder:hover .row-menu.swap .row-menu-icon,
+.row-menu.swap.open .row-menu-icon, .row-menu.swap .row-menu-btn:focus-visible .row-menu-icon { display: none; }
+.rp-row:hover .row-menu.swap .row-menu-dots, .rp-tile:hover .row-menu.swap .row-menu-dots, .rp-folder:hover .row-menu.swap .row-menu-dots,
+.row-menu.swap.open .row-menu-dots, .row-menu.swap .row-menu-btn:focus-visible .row-menu-dots { display: inline; }
 
 /* folder dialog */
-.rp-overlay { position: fixed; inset: 0; z-index: 60; background: rgba(3, 6, 20, 0.55); display: grid; place-items: center; padding: 16px; }
+.rp-overlay { position: fixed; inset: 0; z-index: 60; background: var(--overlay); display: grid; place-items: center; padding: 16px; }
 .rp-dialog { width: min(460px, 100%); background: var(--panel); border: 1px solid var(--border-strong); border-radius: 16px; box-shadow: var(--shadow); padding: 20px; display: flex; flex-direction: column; gap: 14px; }
 .rp-dialog h3 { margin: 0; font-size: 17px; }
 .rp-dialog label { display: flex; flex-direction: column; gap: 5px; font-size: 13px; color: var(--ink-2); }

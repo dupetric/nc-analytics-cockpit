@@ -1,7 +1,9 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
+import { PageHead } from "@/components/PageHead";
 import { SourceFiles, type SourceFileRow } from "@/components/data/SourceFiles";
 import { fmt } from "@/components/format";
+import { SourceIcon } from "@/components/settings/SourceIcon";
 import { SourcesSection } from "@/components/settings/SourcesSection";
 import { getUser } from "@/lib/auth";
 import { listDefinitions, listSourceTables } from "@/lib/cube/definition-store";
@@ -22,23 +24,24 @@ const WHEN = new Intl.DateTimeFormat("de-DE", { day: "2-digit", month: "2-digit"
  *
  * Cubes are a result of the import and are chosen on the Reports page.
  */
-export default async function SourceDataPage({ searchParams }: { searchParams: Promise<{ tab?: string }> }) {
+export default async function SourceDataPage({ searchParams }: { searchParams: Promise<{ tab?: string; created?: string; saved?: string }> }) {
   const user = await getUser();
   if (!user) redirect("/api/auth/login");
 
-  const tab = (await searchParams).tab === "files" ? "files" : "applications";
+  const query = await searchParams;
+  const tab = query.tab === "files" ? "files" : "applications";
+  // set by the source settings page after saving (a source key, looked up in the list)
+  const notice = query.created ? { kind: "created" as const, key: query.created } : query.saved ? { kind: "saved" as const, key: query.saved } : undefined;
   const admin = isAdmin(user.role);
   const [defs, tables] = await Promise.all([listDefinitions(), listSourceTables()]);
 
-  // every non-builtin table feeds one cube: uploaded CSV files and API sources
+  // uploaded files only; tables loaded from an API belong to their source application
   const files: SourceFileRow[] = tables.flatMap((t) => {
-    if (t.kind !== "csv" && t.kind !== "api") return [];
+    if (t.kind !== "csv") return [];
     const cube = defs.find((d) => d.source === t.id);
     return {
       id: t.id,
       name: t.label,
-      kind: t.kind,
-      url: t.url,
       cubeId: cube?.id,
       cubeLabel: cube?.label,
       rows: t.rowCount,
@@ -51,17 +54,13 @@ export default async function SourceDataPage({ searchParams }: { searchParams: P
 
   return (
     <>
-      <header className="top reports-head">
-        <h1>
-          Source Data
-        </h1>
-      </header>
+      <PageHead title="Source Data" lede="Woher die Zahlen der Reports kommen: angebundene Systeme und hochgeladene Dateien." />
 
-      <div className="sd-tabs" role="tablist" aria-label="Source Data">
-        <Link role="tab" aria-selected={tab === "applications"} className={tab === "applications" ? "active" : undefined} href="/data">
+      <div className="tabs" role="tablist" aria-label="Source Data">
+        <Link role="tab" aria-selected={tab === "applications"} href="/data">
           Source applications
         </Link>
-        <Link role="tab" aria-selected={tab === "files"} className={tab === "files" ? "active" : undefined} href="/data?tab=files">
+        <Link role="tab" aria-selected={tab === "files"} href="/data?tab=files">
           Source files
         </Link>
       </div>
@@ -73,50 +72,69 @@ export default async function SourceDataPage({ searchParams }: { searchParams: P
               <p className="empty">Source applications richten Admins ein.</p>
             </div>
           ) : (
-            <>
-              <SourcesSection />
-            </>
+            <SourcesSection notice={notice} />
           )}
 
           {sample && (
             <section className="report-section">
-              <h2>Mitgelieferte Beispieldaten</h2>
-              <div className="card">
+              <div className="section-head">
+                <h2>
+                  Mitgelieferte Beispieldaten <span className="count">1</span>
+                </h2>
+              </div>
+              {/* same columns as the source applications; sample data has no import and no actions */}
+              <div className="table-card">
                 <div className="tablewrap">
-                  <table>
+                  <table className="admin-table sd-sources">
                     <thead>
                       <tr>
-                        <th>Name</th>
-                        <th>Cubes</th>
-                        <th className="n">Zeilen</th>
-                        <th>Stand</th>
+                        <th>Application</th>
+                        <th>Source Selection</th>
+                        <th>Created</th>
+                        <th>Cube</th>
+                        <th>Status</th>
+                        <th aria-hidden="true" />
                       </tr>
                     </thead>
                     <tbody>
                       <tr>
-                        <td>
-                          <b>{sample.label}</b>
-                          <div className="dm-muted">{sample.description}</div>
+                        <td data-label="Application">
+                          <span className="sd-app">
+                            <span className="sd-app-icon">
+                              <SourceIcon kind="excel" />
+                            </span>
+                            <span className="sd-app-text">
+                              <b className="sd-name">{sample.label}</b>
+                              <span className="sd-key">Mitgeliefert</span>
+                            </span>
+                          </span>
                         </td>
-                        <td>
-                          {defs
-                            .filter((d) => d.source === sample.id)
-                            .map((d, i) => (
-                              <span key={d.id}>
-                                {i > 0 && ", "}
-                                <Link className="sd-link" href={`/data/${d.id}`} title="Zuordnung der Spalten ansehen">
+                        <td className="sd-sample-desc" data-label="Source Selection">{sample.description}</td>
+                        <td data-label="Created">–</td>
+                        <td data-label="Cube">
+                          <span className="sd-cube-list">
+                            {defs
+                              .filter((d) => d.source === sample.id)
+                              .map((d) => (
+                                <Link key={d.id} href={`/data/${d.id}`} title="Zuordnung der Spalten ansehen">
                                   {d.label}
                                 </Link>
-                              </span>
-                            ))}
+                              ))}
+                          </span>
                         </td>
-                        <td className="n">{fmt(sample.rowCount)}</td>
-                        <td>{WHEN.format(new Date(sample.asOf))}</td>
+                        <td data-label="Status">
+                          <span className="sd-status">
+                            <span className="pill-tag">Beispieldaten</span>
+                            <span className="sd-status-meta">
+                              {fmt(sample.rowCount)} Zeilen, {WHEN.format(new Date(sample.asOf))}
+                            </span>
+                          </span>
+                        </td>
+                        <td className="sd-empty-cell" />
                       </tr>
                     </tbody>
                   </table>
                 </div>
-                <p className="src-note">Erzeugte Daten zum Ausprobieren. Der Klick auf einen Cube zeigt, wie seine Spalten zugeordnet sind.</p>
               </div>
             </section>
           )}
