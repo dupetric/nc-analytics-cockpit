@@ -445,7 +445,9 @@ cockpit CSS variables (dark/light via `globals.css`, every new color in both blo
   status flags use `.pill-tag`. No card inside a card.
 - Logo: a cube, the same as the cube sections of the Reports page. The menu draws it
   inline in `--title` (`CubeMark` in `SideNav.tsx`); `public/logo.svg` is the same cube
-  (favicon, About). A custom logo from the branding settings is shown as an image.
+  (About). The favicon is always the cube too: `src/app/icon.svg` (Next's icon file
+  convention, served with a content hash). A custom logo from the branding settings is
+  shown as an image in the menu, never as favicon.
 
 **Harte Bedien-Regeln (Hard control rules, wie shiryo)**
 - Booleans in **Settings**-Oberflächen sind immer ein **Switch** (an/aus), nie eine
@@ -475,16 +477,23 @@ cockpit CSS variables (dark/light via `globals.css`, every new color in both blo
   2026-11-30), not one per section; the brand links home too. `Nav.tsx` writes the
   nav height to `--nav-h` so anchor jumps clear the sticky nav.
 - Personal start page (since 2026-11-30): below the question field every person has
-  their own report grid ("Meine Reports", `HomeBoard.tsx`, CSS `.hb-`). "Startseite
-  anpassen" opens a collapsible sidebar with the published reports released to that
-  person (`availableReportsFor`); reports are dragged onto the grid or added with "+".
-  Same grid as the dashboards (`TileGrid.tsx`). Stored per person (only report slugs
-  and positions) in `DASHBOARDS_DIR/home/<sha256(sub)>.json` via `PUT /api/home`, which
-  only writes the caller's own layout (UI only, not API v1/MCP). In the same edit mode the
-  fixed sections (Aktuelle Lage, Handlungsbedarf, Ticketfluss, Teamstatistik) can be removed
-  per person (`HomeSection` in `HomeEdit.tsx`, keys in `src/lib/dashboard/home-sections.ts`,
-  stored as `hidden` in the same file); the sidebar lists removed ones to put back in
-  their place. Widgets are a later step.
+  their own grid (`HomeBoard.tsx`, CSS `.hb-`), the same grid as the dashboards
+  (`TileGrid.tsx`). Since 2026-12-01 it holds **widgets and reports as equal tiles**:
+  the former fixed sections (Aktuelle Lage, Handlungsbedarf, Ticketfluss,
+  Teamstatistik) are widgets, moved, resized and removed like report tiles. A widget
+  tile stores `report: "@<key>"` (keys and default heights in
+  `src/lib/dashboard/home-sections.ts`; "@" never starts a report slug); its content
+  is rendered by `Cockpit` with the live data and passed to the grid (`widgets`).
+  Widget tiles have no card of their own (their sections bring cards); while editing
+  they get the dashed frame and the drag bar. "Startseite anpassen" opens the sidebar
+  "Reports & Widgets": "Widgets" (each at most once on the page; placed ones say "Auf der
+  Startseite") and "Reports" (published reports released to the person,
+  `availableReportsFor`); both are dragged onto the grid or added with "+". Stored per
+  person (only tile refs and positions) in `DASHBOARDS_DIR/home/<sha256(sub)>.json`
+  (`v: 2`) via `PUT /api/home`, which only writes the caller's own layout (UI only, not
+  API v1/MCP) and rejects a widget placed twice. Older files (no `v`, with `hidden`)
+  are migrated on load: their shown sections go full width below the reports. A person
+  without a file gets all four widgets. Further widget types are a later step.
 - Follow-up questions from cards and the team table go through `askCockpit()`
   (`src/components/askBus.ts`), not through props.
 - Motion:
@@ -614,6 +623,9 @@ Read `docs/datenmodell.md` first. In short:
   source editor, their dialogs, hints and error texts shown in the editor. This
   overrides the general "UI text German" rule for the editor only; the other pages
   stay German. The texts are literals and not yet in `messages/*.json` (i18n open).
+  The cube page `/data/[id]` (`MappingEditor`, section "Data mapping") is English
+  too (2026-12-01). Default labels it SAVES into definitions ("Anzahl nach …",
+  "Anzahl", "Neue Kennzahl") stay German: they are data, shared with `definition.ts`.
 
 ## Navigation (since 2026-11-23)
 

@@ -77,7 +77,6 @@ export function DashboardBoard({
     <PageHead
       back={{ href: "/dashboards", label: "Alle Dashboards" }}
       title="Dashboard bearbeiten"
-      lede="Änderungen werden sofort gespeichert."
       actions={
         <>
           <button type="button" className="btn danger" disabled={busy} onClick={() => void remove()}>

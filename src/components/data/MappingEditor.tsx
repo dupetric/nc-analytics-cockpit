@@ -6,8 +6,6 @@ import {
   COLUMN_ROLES,
   cubeFromDefinition,
   definitionError,
-  ROLE_HELP,
-  ROLE_LABEL,
   TIME_PARTS,
   timePartLabel,
   type ColumnMapping,
@@ -17,25 +15,38 @@ import {
 } from "@/lib/cube/definition";
 
 /**
- * The column mapping of one cube, in the style of an eazyBI data mapping:
- * every source column is one column with Feldname, Datentyp, Dimension,
- * "Level oder Kennzahl" and expandable advanced options. Below, the result:
- * the fields the report builder will offer. Built-in cubes are shown read-only.
+ * The data mapping of one cube, in the style of an eazyBI data mapping: every
+ * source column is one column of a transposed table with Field name, Data
+ * type, Dimension, "Level or measure" and expandable advanced options. Below,
+ * the result: the fields the report builder will offer. Built-in cubes are
+ * shown read-only. The page is English (like the report editor); default
+ * labels that are SAVED into the definition (e.g. "Anzahl nach …") stay as
+ * they are, because they are data, not UI text.
  */
 
 type Source = { label: string; kind: "sample" | "csv" | "api"; rowCount: number; asOf: string; columns: string[]; url?: string; fetchedBy?: string };
 
-/** "Stand" like the data page formats it: de-DE, Europe/Berlin. */
+/** "As of" like the data page formats it: de-DE, Europe/Berlin. */
 const STAND = new Intl.DateTimeFormat("de-DE", { day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit", timeZone: "Europe/Berlin" });
 function stand(iso: string): string {
   const d = new Date(iso);
   return Number.isNaN(d.getTime()) ? iso : STAND.format(d);
 }
 
-const AGG_LABEL = { sum: "Summe", avg: "Durchschnitt", min: "Minimum", max: "Maximum" } as const;
+const AGG_LABEL = { sum: "Sum", avg: "Average", min: "Minimum", max: "Maximum" } as const;
 
-/** The eazyBI "Datentyp" column: derived from the role, informational only. */
-const DATA_TYPE: Record<ColumnRole, string> = { dimension: "Zeichenkette", team: "Zeichenkette", ignore: "Zeichenkette", measure: "Zahl", date: "Datum" };
+/** The roles in English for this page (the shared `ROLE_LABEL` stays German for the other pages). */
+const ROLE_EN: Record<ColumnRole, string> = { dimension: "Dimension", measure: "Measure", date: "Date", team: "Team", ignore: "Ignore" };
+const ROLE_HELP_EN: Record<ColumnRole, string> = {
+  dimension: "A property to split and filter by (e.g. queue).",
+  measure: "A number that is summarized (sum, average, minimum, maximum).",
+  date: "The date of an event. Creates the time dimension and counts the events.",
+  team: "The team a row belongs to. Becomes the dimension “Team”; per-person cubes show leads only their own team.",
+  ignore: "The column is not used.",
+};
+
+/** The eazyBI "Data type" row: derived from the role, informational only. */
+const DATA_TYPE: Record<ColumnRole, string> = { dimension: "Text", team: "Text", ignore: "Text", measure: "Number", date: "Date" };
 
 function keyFrom(text: string, taken: Set<string>): string {
   const base =
@@ -72,14 +83,14 @@ export function MappingEditor({
   const [saved, setSaved] = useState(JSON.stringify(initial));
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null);
-  // the source as shown to the editor; a successful "Neu laden" updates this
+  // the source as shown to the editor; a successful "Reload" updates this
   // local state from the A2 answer without reloading the page
   const [src, setSrc] = useState<Source>(source);
   const [previewRows, setPreviewRows] = useState<SourceRow[]>(preview);
   const [refreshing, setRefreshing] = useState(false);
   const [refreshMsg, setRefreshMsg] = useState<{ ok: boolean; text: string } | null>(null);
   const [removedCols, setRemovedCols] = useState<string[] | null>(null);
-  // which rows of the mapping table have their advanced options open
+  // which columns of the mapping table have their advanced options open
   const [openRows, setOpenRows] = useState<Set<string>>(() => new Set());
 
   const error = useMemo(() => definitionError(def, src.columns), [def, src.columns]);
@@ -89,7 +100,7 @@ export function MappingEditor({
   const takenKeys = () => new Set([...def.columns.map((c) => c.key ?? ""), ...def.calculated.map((c) => c.key), def.rowCount?.key ?? ""]);
 
   // the dimension names (labels) already used in the mapping; the options of
-  // the "Dimension" column of the table, like in eazyBI
+  // the "Dimension" row of the table, like in eazyBI
   const dimensionNames: string[] = [];
   for (const c of def.columns) {
     if (c.role !== "dimension") continue;
@@ -147,28 +158,28 @@ export function MappingEditor({
     try {
       const res = await fetch(`/api/data/cubes/${def.id}`, { method: "PUT", headers: { "content-type": "application/json" }, body: JSON.stringify(def) });
       const data = (await res.json().catch(() => null)) as { error?: string } | null;
-      if (!res.ok) setMessage({ ok: false, text: data?.error ?? "Speichern fehlgeschlagen." });
+      if (!res.ok) setMessage({ ok: false, text: data?.error ?? "Saving failed." });
       else {
         setSaved(JSON.stringify(def));
-        setMessage({ ok: true, text: "Gespeichert. Der Cube steht im Report-Baukasten zur Verfügung." });
+        setMessage({ ok: true, text: "Saved. The cube is available in the report builder." });
       }
     } catch {
-      setMessage({ ok: false, text: "Netzwerkfehler beim Speichern." });
+      setMessage({ ok: false, text: "Network error while saving." });
     } finally {
       setBusy(false);
     }
   }
 
   async function remove() {
-    if (!window.confirm(`Cube „${def.label}“ und die hochgeladene Datei endgültig löschen? Reports, die ihn verwenden, zeigen dann einen Fehler.`)) return;
+    if (!window.confirm(`Delete cube “${def.label}” and its uploaded file permanently? Reports that use it will show an error.`)) return;
     const res = await fetch(`/api/data/cubes/${def.id}`, { method: "DELETE" });
     if (res.ok) window.location.href = "/data?tab=files";
-    else setMessage({ ok: false, text: "Löschen fehlgeschlagen." });
+    else setMessage({ ok: false, text: "Deleting failed." });
   }
 
   /**
    * Reloads an API cube from its stored connection (A2). On success the
-   * editor's own source state (rows, columns, "Stand", preview) comes from the
+   * editor's own source state (rows, columns, "as of", preview) comes from the
    * answer — no page reload. On any error (422 …) the state stays untouched.
    */
   async function refresh() {
@@ -180,15 +191,15 @@ export function MappingEditor({
         | { ok?: boolean; rowCount?: number; columns?: string[]; asOf?: string; removed?: string[]; preview?: SourceRow[]; error?: string }
         | null;
       if (!res.ok || data?.ok !== true) {
-        setRefreshMsg({ ok: false, text: data?.error ?? "Neu laden fehlgeschlagen." });
+        setRefreshMsg({ ok: false, text: data?.error ?? "Reloading failed." });
         return;
       }
       setSrc((s) => ({ ...s, rowCount: data.rowCount ?? s.rowCount, columns: data.columns ?? s.columns, asOf: data.asOf ?? s.asOf }));
       if (data.preview) setPreviewRows(data.preview);
       setRemovedCols(data.removed ?? []);
-      setRefreshMsg({ ok: true, text: `Aktualisiert: ${fmt(data.rowCount ?? 0)} Zeilen · Stand ${stand(data.asOf ?? "")}` });
+      setRefreshMsg({ ok: true, text: `Updated: ${fmt(data.rowCount ?? 0)} rows · as of ${stand(data.asOf ?? "")}` });
     } catch {
-      setRefreshMsg({ ok: false, text: "Netzwerkfehler beim Neu laden." });
+      setRefreshMsg({ ok: false, text: "Network error while reloading." });
     } finally {
       setRefreshing(false);
     }
@@ -205,12 +216,15 @@ export function MappingEditor({
     return seen;
   };
 
+  /** The mapping of one table column (a source column, or an extra mapping of it). */
+  const mappingOf = (column: string, index: number): ColumnMapping => (index >= 0 ? def.columns[index] : { column, role: "ignore" });
+
   return (
     <div className="dm-editor">
       {builtin && (
         <p className="dm-banner">
-          Dieser Cube wird mitgeliefert und kann nicht geändert werden. Er zeigt, wie eine Zuordnung aussieht: Eigene Cubes legst du
-          unter Source Data → Source files an.
+          This cube ships with the cockpit and cannot be changed. It shows what a mapping looks like: create your own cubes under Source Data → Source
+          files.
         </p>
       )}
 
@@ -221,25 +235,25 @@ export function MappingEditor({
             <input className="dm-input" value={def.label} maxLength={80} disabled={readOnly} onChange={(e) => setDef({ ...def, label: e.target.value })} />
           </label>
           <label className="wide">
-            Beschreibung
+            Description
             <input
               className="dm-input"
               value={def.description}
               maxLength={300}
               disabled={readOnly}
-              placeholder="Was zeigt dieser Cube?"
+              placeholder="What does this cube show?"
               onChange={(e) => setDef({ ...def, description: e.target.value })}
             />
           </label>
         </div>
         <p className="dm-muted">
-          Quelle: <b>{src.label}</b> · {fmt(src.rowCount)} Zeilen · {src.columns.length} Spalten
-          {src.kind === "sample" && " · Beispieldaten"}
-          {src.kind === "csv" && " · CSV-Datei"}
+          Source: <b>{src.label}</b> · {fmt(src.rowCount)} rows · {src.columns.length} columns
+          {src.kind === "sample" && " · sample data"}
+          {src.kind === "csv" && " · CSV file"}
           {src.kind === "api" && (
             <>
-              {" · API-Quelle"}
-              {" · Stand "}
+              {" · API source"}
+              {" · as of "}
               <b>{stand(src.asOf)}</b>
               {src.url && (
                 <>
@@ -251,13 +265,13 @@ export function MappingEditor({
               )}
             </>
           )}
-          {" · Schlüssel "}
+          {" · key "}
           <code>{def.id}</code>
         </p>
         {src.kind === "api" && !readOnly && (
           <div className="dm-api-bar">
             <button type="button" className="btn small" disabled={refreshing || busy} onClick={() => void refresh()}>
-              {refreshing ? "Wird neu geladen…" : "Neu laden"}
+              {refreshing ? "Reloading…" : "Reload"}
             </button>
             {refreshMsg && (
               <span className={refreshMsg.ok ? "dm-refresh-msg ok" : "dm-refresh-msg err"} role="status">
@@ -270,14 +284,15 @@ export function MappingEditor({
 
       {removedCols && removedCols.length > 0 && (
         <p className="dm-banner dm-removed" role="alert">
-          Diese Spalte{removedCols.length > 1 ? "n" : ""} gibt es in der Quelle nach dem Neu laden nicht mehr: {removedCols.map((c) => `„${c}“`).join(", ")}. Zuordnungen,
-          die sie verwenden, sind markiert – der Cube ist erst wieder gültig, wenn die Spalte in der Quelle zurückkehrt oder die Zuordnung angepasst wird.
+          {removedCols.length > 1 ? "These columns no longer exist" : "This column no longer exists"} in the source after reloading:{" "}
+          {removedCols.map((c) => `“${c}”`).join(", ")}. Mappings that use {removedCols.length > 1 ? "them" : "it"} are marked – the cube is valid again once
+          the column returns in the source or the mapping is changed.
         </p>
       )}
 
       <section className="card">
-        <h3>Welche Zeilen zählen</h3>
-        <p className="sub">Standard: alle Zeilen der Quelle. Mit einer Bedingung zählt nur ein Teil, z. B. nur Tickets ohne Abschlussdatum.</p>
+        <h3>Which rows count</h3>
+        <p className="sub">Default: all rows of the source. With a condition only some of them count, e.g. only tickets without a closing date.</p>
         <div className="dm-inline">
           <select
             className="dm-input"
@@ -288,10 +303,10 @@ export function MappingEditor({
               setDef({ ...def, rowFilter: op ? { column: def.rowFilter?.column ?? src.columns[0], op, value: def.rowFilter?.value } : undefined });
             }}
           >
-            <option value="">Alle Zeilen</option>
-            <option value="empty">Nur Zeilen, in denen eine Spalte leer ist</option>
-            <option value="notEmpty">Nur Zeilen, in denen eine Spalte gefüllt ist</option>
-            <option value="equals">Nur Zeilen mit einem bestimmten Wert</option>
+            <option value="">All rows</option>
+            <option value="empty">Only rows where a column is empty</option>
+            <option value="notEmpty">Only rows where a column is filled</option>
+            <option value="equals">Only rows with a certain value</option>
           </select>
           {def.rowFilter && (
             <select className="dm-input" disabled={readOnly} value={def.rowFilter.column} onChange={(e) => setDef({ ...def, rowFilter: { ...def.rowFilter!, column: e.target.value } })}>
@@ -301,7 +316,7 @@ export function MappingEditor({
             </select>
           )}
           {def.rowFilter?.op === "equals" && (
-            <input className="dm-input" disabled={readOnly} placeholder="Wert" value={def.rowFilter.value ?? ""} onChange={(e) => setDef({ ...def, rowFilter: { ...def.rowFilter!, value: e.target.value } })} />
+            <input className="dm-input" disabled={readOnly} placeholder="Value" value={def.rowFilter.value ?? ""} onChange={(e) => setDef({ ...def, rowFilter: { ...def.rowFilter!, value: e.target.value } })} />
           )}
         </div>
         {dates.length === 0 && (
@@ -312,42 +327,46 @@ export function MappingEditor({
               checked={!!def.rowCount}
               onChange={(e) => setDef({ ...def, rowCount: e.target.checked ? { key: keyFrom("anzahl", takenKeys()), label: "Anzahl" } : undefined })}
             />
-            Zeilen zählen als Kennzahl
+            Count rows as a measure
             {def.rowCount && (
-              <input className="dm-input" disabled={readOnly} value={def.rowCount.label} maxLength={80} aria-label="Name der Kennzahl" onChange={(e) => setDef({ ...def, rowCount: { ...def.rowCount!, label: e.target.value } })} />
+              <input className="dm-input" disabled={readOnly} value={def.rowCount.label} maxLength={80} aria-label="Name of the measure" onChange={(e) => setDef({ ...def, rowCount: { ...def.rowCount!, label: e.target.value } })} />
             )}
           </label>
         )}
       </section>
 
-      <section className="card">
-        <h3>Spalten zuordnen</h3>
-        <p className="sub">Jede Spalte der Quelle als eigene Spalte: was die Spalte ist (Dimension), wie sie heißt (Level oder Kennzahl) und ihre erweiterten Optionen.</p>
+      <section className="dm-mapping">
+        <div className="section-head">
+          <h3>Data mapping</h3>
+        </div>
         <div className="dm-legend">
           {COLUMN_ROLES.map((r) => (
-            <span key={r} title={ROLE_HELP[r]}>
+            <span key={r} title={ROLE_HELP_EN[r]}>
               <i className={`dm-dot ${r}`} />
-              <b>{ROLE_LABEL[r]}</b> {ROLE_HELP[r]}
+              <b>{ROLE_EN[r]}</b> {ROLE_HELP_EN[r]}
             </span>
           ))}
         </div>
-        <div className="tablewrap">
+        <div className="table-card dm-map-card">
           <table className="dm-map">
             <tbody>
               <tr>
-                <th scope="row">Feldname:</th>
+                <th scope="row">Field name</th>
                 {rows.map(({ column, index, extra }) => {
-                  const c: ColumnMapping = index >= 0 ? def.columns[index] : { column, role: "ignore" };
+                  const c = mappingOf(column, index);
                   const values = sample(column);
-                  const rid = `${column}:${index}`;
                   return (
-                    <td key={rid} className={c.role === "ignore" ? "ignored" : undefined}>
+                    <td key={`${column}:${index}`} className={c.role === "ignore" ? "ignored" : undefined}>
                       {extra ? (
-                        <span className="dm-muted">↳ noch einmal</span>
+                        <span className="dm-muted">↳ again</span>
                       ) : (
                         <>
-                          <code>{column}</code>
-                          {values.length > 0 && <div className="dm-muted">{values.join(" · ")}</div>}
+                          <code className="dm-field-name">{column}</code>
+                          {values.length > 0 && (
+                            <div className="dm-sample" title={values.join(" · ")}>
+                              {values.join(" · ")}
+                            </div>
+                          )}
                         </>
                       )}
                     </td>
@@ -355,13 +374,12 @@ export function MappingEditor({
                 })}
               </tr>
               <tr>
-                <th scope="row">Datentyp:</th>
+                <th scope="row">Data type</th>
                 {rows.map(({ column, index }) => {
-                  const c: ColumnMapping = index >= 0 ? def.columns[index] : { column, role: "ignore" };
-                  const rid = `${column}:${index}`;
+                  const c = mappingOf(column, index);
                   return (
-                    <td key={rid} className={c.role === "ignore" ? "ignored" : undefined}>
-                      <span className="dm-type" title="Wird aus der Rolle abgeleitet.">
+                    <td key={`${column}:${index}`} className={c.role === "ignore" ? "ignored" : undefined}>
+                      <span className="dm-type" title="Derived from the role.">
                         {DATA_TYPE[c.role]}
                       </span>
                     </td>
@@ -369,38 +387,37 @@ export function MappingEditor({
                 })}
               </tr>
               <tr>
-                <th scope="row">Dimension:</th>
+                <th scope="row">Dimension</th>
                 {rows.map(({ column, index }) => {
-                  const c: ColumnMapping = index >= 0 ? def.columns[index] : { column, role: "ignore" };
-                  const rid = `${column}:${index}`;
-                  // the value of the "Dimension" column: a role, the name of an
+                  const c = mappingOf(column, index);
+                  // the value of the "Dimension" row: a role, the name of an
                   // existing dimension, or "new" – every dimension option maps
                   // to setRole(…, "dimension"), like the role select before
                   const dimValue = c.role === "dimension" ? (dimensionNames.includes(c.label ?? "") ? (c.label as string) : "__new") : c.role;
                   return (
-                    <td key={rid} className={c.role === "ignore" ? "ignored" : undefined}>
+                    <td key={`${column}:${index}`} className={c.role === "ignore" ? "ignored" : undefined}>
                       <span className="dm-role">
                         <i className={`dm-dot ${c.role}`} />
                         <select
                           className="dm-input"
                           disabled={readOnly}
                           value={dimValue}
-                          aria-label={`Dimension von ${column}`}
+                          aria-label={`Dimension of ${column}`}
                           onChange={(e) => {
                             const v = e.target.value;
                             setRole(index, column, v === "measure" || v === "team" || v === "date" || v === "ignore" ? (v as ColumnRole) : "dimension");
                           }}
                         >
-                          <option value="measure">(Kennzahl)</option>
+                          <option value="measure">(Measure)</option>
                           <option value="team">(Team)</option>
-                          <option value="date">(Zeit – Datum)</option>
-                          <option value="ignore">(Ignorieren)</option>
+                          <option value="date">(Time – date)</option>
+                          <option value="ignore">(Ignore)</option>
                           {dimensionNames.map((n) => (
                             <option key={n} value={n}>
                               {n}
                             </option>
                           ))}
-                          <option value="__new">Neue Dimension…</option>
+                          <option value="__new">New dimension…</option>
                         </select>
                       </span>
                     </td>
@@ -408,12 +425,11 @@ export function MappingEditor({
                 })}
               </tr>
               <tr>
-                <th scope="row">Level oder Kennzahl:</th>
+                <th scope="row">Level or measure</th>
                 {rows.map(({ column, index }) => {
-                  const c: ColumnMapping = index >= 0 ? def.columns[index] : { column, role: "ignore" };
-                  const rid = `${column}:${index}`;
+                  const c = mappingOf(column, index);
                   return (
-                    <td key={rid} className={c.role === "ignore" ? "ignored" : undefined}>
+                    <td key={`${column}:${index}`} className={c.role === "ignore" ? "ignored" : undefined}>
                       {c.role === "dimension" || c.role === "measure" ? (
                         <input className="dm-input" disabled={readOnly} value={c.label ?? ""} maxLength={80} aria-label="Name" onChange={(e) => setColumn(index, column, { label: e.target.value })} />
                       ) : c.role === "date" ? (
@@ -422,60 +438,60 @@ export function MappingEditor({
                             type="checkbox"
                             disabled={readOnly}
                             checked={!!c.key}
-                            title="Zählt die Zeilen an diesem Datum als eigene Kennzahl"
+                            title="Counts the rows on this date as a measure of its own"
                             onChange={(e) => setColumn(index, column, e.target.checked ? { key: keyFrom(column, takenKeys()), label: `Anzahl nach ${nice(column)}` } : { key: undefined, label: undefined })}
                           />
                           {c.key ? (
-                            <input className="dm-input" disabled={readOnly} value={c.label ?? ""} maxLength={80} aria-label="Name der Zählung" onChange={(e) => setColumn(index, column, { label: e.target.value })} />
+                            <input className="dm-input" disabled={readOnly} value={c.label ?? ""} maxLength={80} aria-label="Name of the count" onChange={(e) => setColumn(index, column, { label: e.target.value })} />
                           ) : (
-                            "Ereignisse zählen"
+                            "Count events"
                           )}
                         </label>
                       ) : (
-                        <span className="dm-muted">{c.role === "team" ? "wird zur Dimension „Team“" : "–"}</span>
+                        <span className="dm-muted">{c.role === "team" ? "becomes the dimension “Team”" : "–"}</span>
                       )}
                     </td>
                   );
                 })}
               </tr>
               <tr>
-                <th scope="row">Erweiterte Optionen:</th>
+                <th scope="row">Advanced options</th>
                 {rows.map(({ column, index, extra }) => {
-                  const c: ColumnMapping = index >= 0 ? def.columns[index] : { column, role: "ignore" };
+                  const c = mappingOf(column, index);
                   const rid = `${column}:${index}`;
                   const open = openRows.has(rid);
                   return (
                     <td key={rid} className={c.role === "ignore" ? "ignored" : undefined}>
-                      <button type="button" className="dm-adv-btn" aria-expanded={open} aria-label={open ? "Erweiterte Optionen zuklappen" : "Erweiterte Optionen aufklappen"} onClick={() => toggleAdv(rid)}>
+                      <button type="button" className="dm-adv-btn" aria-expanded={open} aria-label={open ? "Hide advanced options" : "Show advanced options"} onClick={() => toggleAdv(rid)}>
                         {open ? "–" : "+"}
                       </button>
                       {open && (
                         <div className="dm-inline dm-adv">
                           {c.role === "dimension" && (
                             <>
-                              <input className="dm-input small" disabled={readOnly} placeholder="Gruppe" value={c.group ?? ""} maxLength={40} title="Überschrift in der Feldliste" onChange={(e) => setColumn(index, column, { group: e.target.value || undefined })} />
-                              <label className="dm-check" title="Die Werte sind Personen. Der Cube ist dann nur für Teamleads und Leitung sichtbar.">
+                              <input className="dm-input" disabled={readOnly} placeholder="Group" value={c.group ?? ""} maxLength={40} title="Heading in the field list" onChange={(e) => setColumn(index, column, { group: e.target.value || undefined })} />
+                              <label className="dm-check" title="The values are people. The cube is then only visible to team leads and heads.">
                                 <input type="checkbox" disabled={readOnly} checked={!!c.personal} onChange={(e) => setColumn(index, column, { personal: e.target.checked || undefined })} />
-                                Personenbezogen
+                                Per person
                               </label>
                             </>
                           )}
                           {c.role === "measure" && (
                             <>
-                              <select className="dm-input small" disabled={readOnly} value={c.aggregate ?? "sum"} aria-label="Zusammenfassung" onChange={(e) => setColumn(index, column, { aggregate: e.target.value as ColumnMapping["aggregate"] })}>
+                              <select className="dm-input" disabled={readOnly} value={c.aggregate ?? "sum"} aria-label="Summary" onChange={(e) => setColumn(index, column, { aggregate: e.target.value as ColumnMapping["aggregate"] })}>
                                 {(Object.keys(AGG_LABEL) as (keyof typeof AGG_LABEL)[]).map((a) => (
                                   <option key={a} value={a}>
                                     {AGG_LABEL[a]}
                                   </option>
                                 ))}
                               </select>
-                              <input className="dm-input tiny" disabled={readOnly} placeholder="Einheit" value={c.unit ?? ""} maxLength={12} onChange={(e) => setColumn(index, column, { unit: e.target.value || undefined })} />
+                              <input className="dm-input" disabled={readOnly} placeholder="Unit" value={c.unit ?? ""} maxLength={12} onChange={(e) => setColumn(index, column, { unit: e.target.value || undefined })} />
                               {dates.length > 0 && (
-                                <select className="dm-input small" disabled={readOnly} value={c.bookedBy ?? ""} title="An welchem Datum der Wert in der Zeitachse erscheint" onChange={(e) => setColumn(index, column, { bookedBy: e.target.value || undefined })}>
-                                  <option value="">Datum wählen …</option>
+                                <select className="dm-input" disabled={readOnly} value={c.bookedBy ?? ""} title="The date at which the value appears on the time axis" onChange={(e) => setColumn(index, column, { bookedBy: e.target.value || undefined })}>
+                                  <option value="">Choose date…</option>
                                   {dates.map((d) => (
                                     <option key={d.column} value={d.column}>
-                                      nach {d.column}
+                                      by {d.column}
                                     </option>
                                   ))}
                                 </select>
@@ -484,22 +500,22 @@ export function MappingEditor({
                                 <button
                                   type="button"
                                   className="linkbtn"
-                                  title="Dieselbe Spalte noch einmal verwenden, z. B. als Durchschnitt und als Maximum"
+                                  title="Use the same column once more, e.g. as average and as maximum"
                                   onClick={() => setDef((d) => ({ ...d, columns: [...d.columns, { ...c, key: keyFrom(`${column}_2`, takenKeys()), label: `${c.label ?? nice(column)} (2)` }] }))}
                                 >
-                                  + weitere Kennzahl
+                                  + Another measure
                                 </button>
                               )}
                             </>
                           )}
                           {extra && !readOnly && (
                             <button type="button" className="linkbtn" onClick={() => setDef((d) => ({ ...d, columns: d.columns.filter((_, i) => i !== index) }))}>
-                              entfernen
+                              Remove
                             </button>
                           )}
-                          {c.role === "date" && <span className="dm-muted">erzeugt die Zeit-Dimension: {(def.timeParts ?? TIME_PARTS).map(timePartLabel).join(", ")}</span>}
-                          {c.role === "team" && <span className="dm-muted">zum Aufteilen und Filtern nach Team</span>}
-                          {c.role === "ignore" && <span className="dm-muted">Keine Optionen.</span>}
+                          {c.role === "date" && <span className="dm-muted">creates the time dimension: {(def.timeParts ?? TIME_PARTS).map(timePartLabel).join(", ")}</span>}
+                          {c.role === "team" && <span className="dm-muted">to split and filter by team</span>}
+                          {c.role === "ignore" && <span className="dm-muted">No options.</span>}
                         </div>
                       )}
                     </td>
@@ -512,9 +528,9 @@ export function MappingEditor({
       </section>
 
       <section className="card">
-        <h3>Berechnete Kennzahlen</h3>
+        <h3>Calculated measures</h3>
         <p className="sub">
-          Aus anderen Kennzahlen berechnet, nach dem Zusammenfassen. Erlaubt sind <code>+ - * /</code>, Klammern und die Schlüssel der Kennzahlen:{" "}
+          Calculated from other measures, after summarizing. Allowed are <code>+ - * /</code>, parentheses and the keys of the measures:{" "}
           {cube.measures.filter((m) => !m.calculated).map((m) => m.key).join(", ") || "–"}
         </p>
         {def.calculated.map((c, i) => {
@@ -523,67 +539,32 @@ export function MappingEditor({
             <div className="dm-inline dm-calc" key={c.key}>
               <input className="dm-input" disabled={readOnly} value={c.label} maxLength={80} aria-label="Name" onChange={(e) => set({ label: e.target.value })} />
               <span>=</span>
-              <input className="dm-input wide mono" disabled={readOnly} value={c.formula} maxLength={200} aria-label="Formel" placeholder="z. B. geschlossen / eingang * 100" onChange={(e) => set({ formula: e.target.value })} />
-              <input className="dm-input tiny" disabled={readOnly} placeholder="Einheit" value={c.unit ?? ""} maxLength={12} onChange={(e) => set({ unit: e.target.value || undefined })} />
+              <input className="dm-input wide mono" disabled={readOnly} value={c.formula} maxLength={200} aria-label="Formula" placeholder="e.g. geschlossen / eingang * 100" onChange={(e) => set({ formula: e.target.value })} />
+              <input className="dm-input tiny" disabled={readOnly} placeholder="Unit" value={c.unit ?? ""} maxLength={12} onChange={(e) => set({ unit: e.target.value || undefined })} />
               {!readOnly && (
                 <button type="button" className="linkbtn" onClick={() => setDef((d) => ({ ...d, calculated: d.calculated.filter((_, j) => j !== i) }))}>
-                  entfernen
+                  Remove
                 </button>
               )}
             </div>
           );
         })}
-        {def.calculated.length === 0 && <p className="empty">Keine berechneten Kennzahlen.</p>}
+        {def.calculated.length === 0 && <p className="empty">No calculated measures.</p>}
         {!readOnly && (
           <button
             type="button"
             className="btn small"
             onClick={() => setDef((d) => ({ ...d, calculated: [...d.calculated, { key: keyFrom("berechnet", takenKeys()), label: "Neue Kennzahl", formula: "", decimals: 1 }] }))}
           >
-            + Berechnete Kennzahl
+            + Calculated measure
           </button>
         )}
       </section>
 
-      <section className="card">
-        <h3>Ergebnis: Felder im Report-Baukasten</h3>
-        <p className="sub">So erscheint der Cube beim Erstellen eines Reports.</p>
-        <div className="dm-result">
-          <div>
-            <div className="rb-group">Kennzahlen</div>
-            {cube.measures.filter((m) => !m.hidden).map((m) => (
-              <div key={m.key} className="dm-field">
-                <i className="dm-dot measure" />
-                <b>{m.label}</b>
-                <span className="dm-muted">
-                  {m.calculated ? `= ${m.calculated}` : `${AGG_LABEL[m.aggregate ?? "sum"]} · ${m.from ?? ""}`}
-                  {m.unit ? ` · ${m.unit}` : ""}
-                </span>
-              </div>
-            ))}
-            {cube.measures.length === 0 && <p className="empty">Noch keine Kennzahl.</p>}
-          </div>
-          <div>
-            <div className="rb-group">Dimensionen</div>
-            {cube.dimensions.map((d) => (
-              <div key={d.key} className="dm-field">
-                <i className="dm-dot dimension" />
-                <b>{d.label}</b>
-                <span className="dm-muted">
-                  {d.group ? `${d.group} · ` : ""}aus {d.from}
-                </span>
-              </div>
-            ))}
-            {cube.dimensions.length === 0 && <p className="empty">Noch keine Dimension.</p>}
-          </div>
-        </div>
-        {cube.perPerson && <p className="rb-hint">Enthält Personendaten: nur für Teamleads, Leitung und Admins sichtbar.</p>}
-      </section>
-
       {previewRows.length > 0 && (
         <section className="card">
-          <h3>Vorschau der Quelle</h3>
-          <p className="sub">Die ersten {previewRows.length} Zeilen, unverändert.</p>
+          <h3>Source preview</h3>
+          <p className="sub">The first {previewRows.length} rows, unchanged.</p>
           <div className="tablewrap dm-preview">
             <table>
               <thead>
@@ -610,13 +591,13 @@ export function MappingEditor({
       {!readOnly && (
         <div className="dm-savebar">
           <span className={error || message?.ok === false ? "err" : ""} role="status">
-            {error ?? message?.text ?? (dirty ? "Ungespeicherte Änderungen" : "Gespeichert")}
+            {error ?? message?.text ?? (dirty ? "Unsaved changes" : "Saved")}
           </span>
           <button type="button" className="btn small danger" disabled={busy} onClick={() => void remove()}>
-            Löschen
+            Delete
           </button>
           <button type="button" className="btn primary" disabled={busy || !!error || !dirty} onClick={() => void save()}>
-            Zuordnung speichern
+            Save mapping
           </button>
         </div>
       )}

@@ -54,7 +54,7 @@ export default async function SourceDataPage({ searchParams }: { searchParams: P
 
   return (
     <>
-      <PageHead title="Source Data" lede="Woher die Zahlen der Reports kommen: angebundene Systeme und hochgeladene Dateien." />
+      <PageHead title="Source Data" />
 
       <div className="tabs" role="tablist" aria-label="Source Data">
         <Link role="tab" aria-selected={tab === "applications"} href="/data">
@@ -105,7 +105,6 @@ export default async function SourceDataPage({ searchParams }: { searchParams: P
                             </span>
                             <span className="sd-app-text">
                               <b className="sd-name">{sample.label}</b>
-                              <span className="sd-key">Mitgeliefert</span>
                             </span>
                           </span>
                         </td>

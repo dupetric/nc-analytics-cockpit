@@ -1,7 +1,6 @@
 import { redirect } from "next/navigation";
 import { getTranslations } from "next-intl/server";
 import { Cockpit, type Live } from "@/components/Cockpit";
-import { HomeBoard } from "@/components/dashboard/HomeBoard";
 import { firstName, getUser } from "@/lib/auth";
 import { canSeePerPersonIn } from "@/lib/roles";
 import { loadBrand } from "@/lib/brand";
@@ -70,8 +69,8 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ t
       brandName={brand.name}
       brandLogo={brand.logo}
       title={`${tDash(`greeting.${greetingOf(now)}`)}, ${firstName(user)}!`}
-      home={<HomeBoard key="home" tiles={homeTiles} available={available} />}
-      hidden={home.hidden}
+      homeTiles={homeTiles}
+      available={available}
       subtitle={`${tDash(`scope.${scope}`)} · ${new Intl.DateTimeFormat("de-DE", { weekday: "long", day: "numeric", month: "long", year: "numeric", timeZone: "Europe/Berlin" }).format(now)}`}
     />
   );

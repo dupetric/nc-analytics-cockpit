@@ -25,7 +25,6 @@ export default async function ReportsPage() {
     <>
       <PageHead
         title="Reports"
-        lede="Auswertungen auf den Cubes aus Source Data, nach Cube gruppiert. Ziehe einen Report auf einen Ordner, um ihn einzusortieren."
         actions={defaultTeam ? <NewReportButton defaultTeam={defaultTeam} /> : undefined}
       />
 

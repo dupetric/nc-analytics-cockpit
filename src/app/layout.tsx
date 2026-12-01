@@ -21,7 +21,8 @@ export async function generateMetadata(): Promise<Metadata> {
     title: brand.name,
     description: brand.description,
     robots: { index: false, follow: false },
-    icons: { icon: brand.logo },
+    // The favicon is always the cube (src/app/icon.svg, Next's icon convention);
+    // a custom brand logo is shown in the menu, not as favicon.
   };
 }
 

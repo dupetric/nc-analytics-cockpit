@@ -4,6 +4,8 @@ import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, useTransition } from "react";
 import { useTranslations } from "next-intl";
 import type { HomeSectionKey } from "@/lib/dashboard/home-sections";
+import { HomeBoard } from "./dashboard/HomeBoard";
+import type { AvailableReport, BoardTile } from "./dashboard/TileGrid";
 import type { Range } from "@/lib/ranges";
 import { RANGES } from "@/lib/ranges";
 import type { Snapshot } from "@/lib/report/schema";
@@ -12,7 +14,7 @@ import type { Situation } from "@/lib/tidi/situation";
 import { Actions } from "./Actions";
 import { AiAnswers } from "./AiAnswers";
 import { Ask } from "./Ask";
-import { HomeEditProvider, HomeSection } from "./dashboard/HomeEdit";
+import { HomeEditProvider } from "./dashboard/HomeEdit";
 import { FlowChart } from "./FlowChart";
 import { Kpis } from "./Kpis";
 import { pillStyle, useSlidingPill } from "./motion";
@@ -40,10 +42,10 @@ type Props = {
   brandLogo?: string;
   title: string;
   subtitle: string;
-  /** The person's own reports (HomeBoard), below the question field. */
-  home?: React.ReactNode;
-  /** fixed sections the person removed from their start page */
-  hidden?: HomeSectionKey[];
+  /** The person's start page grid (HomeBoard): their tiles, reports and widgets … */
+  homeTiles: BoardTile[];
+  /** … and the published reports they may add. */
+  available: AvailableReport[];
 };
 
 const ALL = "";
@@ -66,7 +68,16 @@ function Unavailable({ title }: { title: string }) {
   );
 }
 
-export function Cockpit({ snapshot, live, scope, scopes, scopeLabel, canSeePerPerson = true, brandName, brandLogo, title, subtitle, home, hidden = [] }: Props) {
+/** One widget of the start page: the former fixed section, now a tile of the grid. */
+function Widget({ name, className, pending, children }: { name: HomeSectionKey; className?: string; pending?: boolean; children: React.ReactNode }) {
+  return (
+    <section className={className ? `zone ${className}` : "zone"} id={name} data-pending={pending || undefined}>
+      {children}
+    </section>
+  );
+}
+
+export function Cockpit({ snapshot, live, scope, scopes, scopeLabel, canSeePerPerson = true, brandName, brandLogo, title, subtitle, homeTiles, available }: Props) {
   const router = useRouter();
   const t = useTranslations("dashboard.cockpit");
   const tRange = useTranslations("dashboard.range");
@@ -95,11 +106,119 @@ export function Cockpit({ snapshot, live, scope, scopes, scopeLabel, canSeePerPe
     startTransition(() => router.replace(`/?team=${s}`, { scroll: false }));
   }
 
+  // The widgets of the start page, placed by the person on the grid (HomeBoard).
+  // Without a snapshot only "Aktuelle Lage" says so; TiDi down: every widget says so.
+  const widgets: Partial<Record<HomeSectionKey, React.ReactNode>> = !snapshot
+    ? {
+        lage: (
+          <Widget name="lage">
+            <div className="card">
+              <h3>{t("noReportTitle")}</h3>
+              <p className="empty">{t("noReportText")}</p>
+            </div>
+          </Widget>
+        ),
+      }
+    : {
+        lage: (
+          <Widget name="lage" pending={pending}>
+            <div className="zone-h">
+              <h2>{t("situation")}</h2>
+              <span>
+                {live?.ok
+                  ? t("liveAt", { time: clock(live.situation.fetchedAt) })
+                  : live
+                    ? t("tidiDown")
+                    : `${t("dataAsOf", {
+                        data: date(snapshot.dataAsOf, { dateStyle: "medium" }),
+                        generated: date(snapshot.generatedAt, { dateStyle: "short", timeStyle: "short" }),
+                      })}${snapshot.source === "mock" ? ` · ${t("sample")}` : ""}`}
+              </span>
+            </div>
+            {live && !live.ok ? (
+              <div className="card">
+                <h3>{t("tidiDownTitle")}</h3>
+                <p className="empty">{t("tidiDownText")}</p>
+              </div>
+            ) : live?.ok ? (
+              <>
+                <Kpis kpis={live.situation.kpis[range]} />
+                <div className="stack">
+                  <AiAnswers
+                    stats={live.situation.ai}
+                    range={range}
+                    teamLabel={scopeLabel}
+                    note={scope === "all" ? t("aiNoteAll") : t("aiNote", { scopeLabel })}
+                  />
+                </div>
+              </>
+            ) : (
+              <Kpis kpis={snapshot.kpis[range]} />
+            )}
+          </Widget>
+        ),
+        ...(live && !live.ok
+          ? // TiDi is configured but failed: say so instead of showing sample numbers
+            {
+              handlung: (
+                <Widget name="handlung">
+                  <Unavailable title={td("actions.title")} />
+                </Widget>
+              ),
+              fluss: (
+                <Widget name="fluss">
+                  <Unavailable title={td("weekly.title")} />
+                </Widget>
+              ),
+              team: (
+                <Widget name="team">
+                  <Unavailable title={td("teamStats.title")} />
+                </Widget>
+              ),
+            }
+          : live?.ok
+            ? {
+                handlung: (
+                  <Widget name="handlung" pending={pending}>
+                    <Actions actions={live.situation.actions} />
+                  </Widget>
+                ),
+                fluss: (
+                  <Widget name="fluss" pending={pending}>
+                    <WeeklyFlow weekly={live.situation.weekly} scopeLabel={scopeLabel} />
+                  </Widget>
+                ),
+                team: (
+                  <Widget name="team" pending={pending}>
+                    <TeamStats stats={live.situation.teamStats} range={range} scopeLabel={scopeLabel} canSeePerPerson={canSeePerPerson} />
+                  </Widget>
+                ),
+              }
+            : {
+                handlung: (
+                  <Widget name="handlung" className="grid">
+                    <Actions actions={snapshot.actions} />
+                    <Queues queues={snapshot.openByQueue} filter={queue} channels={snapshot.channels} />
+                  </Widget>
+                ),
+                fluss: (
+                  <Widget name="fluss">
+                    <FlowChart flow={snapshot.flow} />
+                  </Widget>
+                ),
+                team: (
+                  <Widget name="team">
+                    <TeamTable members={snapshot.members} median={snapshot.medianWorklogs} />
+                  </Widget>
+                ),
+              }),
+      };
+
   return (
     <div className="app">
       <Nav brandName={brandName} brandLogo={brandLogo} />
       <main className={entering ? "entering" : undefined}>
-        <HomeEditProvider hidden={hidden}>
+        <HomeEditProvider>
         <header className="top">
           <h1>
             {title}
@@ -144,94 +263,7 @@ export function Cockpit({ snapshot, live, scope, scopes, scopeLabel, canSeePerPe
 
         <Ask team={scope} range={range} queue={queue || undefined} suggestions={snapshot?.suggestedQuestions ?? []} />
 
-        {home}
-
-        {!snapshot ? (
-          <section className="zone">
-            <div className="card">
-              <h3>{t("noReportTitle")}</h3>
-              <p className="empty">{t("noReportText")}</p>
-            </div>
-          </section>
-        ) : (
-          <>
-            <HomeSection name="lage" pending={pending}>
-              <div className="zone-h">
-                <h2>{t("situation")}</h2>
-                <span>
-                  {live?.ok
-                    ? t("liveAt", { time: clock(live.situation.fetchedAt) })
-                    : live
-                      ? t("tidiDown")
-                      : `${t("dataAsOf", {
-                          data: date(snapshot.dataAsOf, { dateStyle: "medium" }),
-                          generated: date(snapshot.generatedAt, { dateStyle: "short", timeStyle: "short" }),
-                        })}${snapshot.source === "mock" ? ` · ${t("sample")}` : ""}`}
-                </span>
-              </div>
-              {live && !live.ok ? (
-                <div className="card">
-                  <h3>{t("tidiDownTitle")}</h3>
-                  <p className="empty">{t("tidiDownText")}</p>
-                </div>
-              ) : live?.ok ? (
-                <>
-                  <Kpis kpis={live.situation.kpis[range]} />
-                  <div className="stack">
-                    <AiAnswers
-                      stats={live.situation.ai}
-                      range={range}
-                      teamLabel={scopeLabel}
-                      note={scope === "all" ? t("aiNoteAll") : t("aiNote", { scopeLabel })}
-                    />
-                  </div>
-                </>
-              ) : (
-                <Kpis kpis={snapshot.kpis[range]} />
-              )}
-            </HomeSection>
-
-            {live && !live.ok ? (
-              // TiDi is configured but failed: say so instead of showing sample numbers
-              <>
-                <HomeSection name="handlung">
-                  <Unavailable title={td("actions.title")} />
-                </HomeSection>
-                <HomeSection name="fluss">
-                  <Unavailable title={td("weekly.title")} />
-                </HomeSection>
-                <HomeSection name="team">
-                  <Unavailable title={td("teamStats.title")} />
-                </HomeSection>
-              </>
-            ) : live?.ok ? (
-              <>
-                <HomeSection name="handlung" pending={pending}>
-                  <Actions actions={live.situation.actions} />
-                </HomeSection>
-                <HomeSection name="fluss" pending={pending}>
-                  <WeeklyFlow weekly={live.situation.weekly} scopeLabel={scopeLabel} />
-                </HomeSection>
-                <HomeSection name="team" pending={pending}>
-                  <TeamStats stats={live.situation.teamStats} range={range} scopeLabel={scopeLabel} canSeePerPerson={canSeePerPerson} />
-                </HomeSection>
-              </>
-            ) : (
-              <>
-                <HomeSection name="handlung" className="grid">
-                  <Actions actions={snapshot.actions} />
-                  <Queues queues={snapshot.openByQueue} filter={queue} channels={snapshot.channels} />
-                </HomeSection>
-                <HomeSection name="fluss">
-                  <FlowChart flow={snapshot.flow} />
-                </HomeSection>
-                <HomeSection name="team">
-                  <TeamTable members={snapshot.members} median={snapshot.medianWorklogs} />
-                </HomeSection>
-              </>
-            )}
-          </>
-        )}
+        <HomeBoard tiles={homeTiles} available={available} widgets={widgets} />
         </HomeEditProvider>
       </main>
     </div>

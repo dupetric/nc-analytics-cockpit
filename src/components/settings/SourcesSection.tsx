@@ -269,9 +269,6 @@ export function SourcesSection({ notice }: { notice?: { kind: "created" | "saved
                           </span>
                           <span className="sd-app-text">
                             <b className="sd-name">{s.name}</b>
-                            <span className="sd-key">
-                              {t(`types.${s.kind}`)} · <span className="mono">{s.key}</span>
-                            </span>
                           </span>
                         </span>
                       </td>

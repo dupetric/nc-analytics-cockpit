@@ -22,6 +22,26 @@
 .db-tile h3 a { color: var(--heading); text-decoration: none; }
 .db-tile h3 a:hover { color: var(--link); }
 .db-content { flex: 1; min-height: 0; overflow: auto; }
+/* full screen of a report tile (TileGrid): button in the title bar, overlay card */
+.db-full-btn { flex: none; display: inline-grid; place-items: center; width: 28px; height: 28px; padding: 0; border: 1px solid transparent; border-radius: var(--r-ctl); background: transparent; color: var(--ink-3); cursor: pointer; transition: color var(--fast) var(--ease), border-color var(--fast) var(--ease); }
+.db-full-btn:hover { color: var(--link); border-color: var(--line); }
+.db-full-btn svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.db-full { position: fixed; inset: 0; z-index: 100; display: flex; padding: 24px; background: var(--overlay); }
+.db-full-card { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.db-full-card header { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 4px; }
+.db-full-card h3 { margin: 0; }
+.db-full-card h3 a { color: var(--heading); text-decoration: none; }
+.db-full-card h3 a:hover { color: var(--link); }
+html.db-full-open { overflow: hidden; }
+/* The card grows out of its tile and shrinks back into it (FLIP via the Web
+   Animations API in TileGrid, transform only); the backdrop fades with it and
+   the tile itself is hidden meanwhile, so the report seems to lift out of it. */
+.db-full-card { transform-origin: 0 0; }
+.db-full { animation: db-full-fade var(--slow) var(--ease) both; }
+.db-full.closing { animation: db-full-fade-out var(--slow) var(--ease) both; }
+.db-tile.db-in-full { visibility: hidden; }
+@keyframes db-full-fade { from { background: transparent; } to { background: var(--overlay); } }
+@keyframes db-full-fade-out { from { background: var(--overlay); } to { background: transparent; } }
 .db-link { display: flex; align-items: center; gap: 10px; color: var(--link); text-decoration: none; font-size: 13.5px; padding: 18px 0; }
 .db-hint { position: absolute; inset: 0; display: grid; place-items: center; text-align: center; z-index: 2; }
 
@@ -99,7 +119,7 @@
    right lists the reports released to the person; it collapses to a slim tab.
    The page makes room for the open sidebar (html.home-editing). */
 .hb-invite { display: flex; align-items: center; justify-content: space-between; gap: 10px 16px; flex-wrap: wrap; margin-top: 16px; padding: 10px 14px; border: 1px dashed var(--border-strong); border-radius: var(--r-card); color: var(--ink-2); font-size: 13px; }
-.hb-actions { display: flex; align-items: center; gap: 10px; }
+.hb-actions { display: flex; align-items: center; justify-content: flex-end; gap: 10px; margin-bottom: 10px; }
 .hb[data-busy] .db-grid { cursor: progress; }
 .hb-side { position: fixed; z-index: 45; top: var(--nav-h, 62px); right: 0; bottom: 0; display: flex; background: var(--panel); border-left: 1px solid var(--line); box-shadow: var(--shadow); }
 .hb-side.open { width: 320px; }
@@ -108,6 +128,12 @@
 .hb-toggle svg { width: 18px; height: 18px; }
 .hb-toggle span { writing-mode: vertical-rl; font-size: 12.5px; font-weight: 600; }
 .hb-side-body { flex: 1; min-width: 0; display: flex; flex-direction: column; overflow: hidden; }
+/* "Reports & Widgets": the title of the sidebar above its two sections */
+.hb-side-title { flex: none; padding: 14px 16px 12px; border-bottom: 1px solid var(--line); background: var(--surface-2); }
+.hb-side-title h2 { margin: 0; font-size: 16px; color: var(--heading); }
+/* a widget that is on the start page: muted, no action */
+.hb-list li.static.on:hover { border-color: var(--line); background: var(--panel); }
+.hb-list li.static.on .hb-item-text b { color: var(--ink-2); }
 .hb-side-head { display: flex; flex-direction: column; gap: 8px; padding: 14px 16px; border-bottom: 1px solid var(--line); }
 .hb-side-head h3 { margin: 0; font-size: 15px; color: var(--heading); }
 .hb-side-head .field-input { max-width: none; }
@@ -128,10 +154,14 @@
 .hb-add { flex: none; width: 28px; height: 28px; border: 1px solid var(--border-strong); border-radius: var(--r-ctl); background: var(--panel); color: var(--ink-2); font: inherit; font-size: 16px; line-height: 1; cursor: pointer; transition: border-color var(--fast) var(--ease), color var(--fast) var(--ease); }
 .hb-add:hover:not(:disabled) { border-color: var(--link); color: var(--link); }
 .hb-add:disabled { opacity: 0.5; cursor: default; }
-/* a fixed section in the edit mode (HomeSection in HomeEdit.tsx): framed like tiles in the edit mode */
-.hs.editing { margin-top: 26px; padding: 10px 14px 14px; border: 1px dashed var(--accent); border-radius: var(--r-card); }
-.hs.editing > .zone { margin-top: 0; }
-.hs-bar { display: flex; justify-content: flex-end; margin-bottom: 8px; }
+/* a widget on the start page grid (TileGrid, report "@<key>"): its section brings
+   its own cards, so the tile has no card; while editing it is framed and gets
+   the title bar to drag it, like the report tiles */
+.db-widget .zone { margin-top: 0; }
+.db-widget > .db-content { overflow: auto; }
+.db-widget.editing { padding: 10px 14px 14px; border: 1px dashed var(--accent); border-radius: var(--r-card); background: var(--bg); }
+.db-grid.narrow .db-widget { height: auto; }
+.db-grid.narrow .db-widget > .db-content { overflow: visible; }
 html.home-editing main { padding-right: calc(320px + 32px); }
 html.home-editing-min main { padding-right: calc(36px + 16px); }
 @media (max-width: 760px) {
