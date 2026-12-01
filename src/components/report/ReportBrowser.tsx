@@ -2,7 +2,8 @@
 
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { ChartIcon } from "@/components/report/ChartIcon";
+import { ActionMenu, type ActionMenuItem } from "@/components/ActionMenu";
+import { NewReportButton } from "@/components/report/NewReportButton";
 import type { ReportCard as Report } from "@/lib/report/reader";
 import { ROLE_LABEL, ROLES, type Role } from "@/lib/roles";
 
@@ -25,11 +26,9 @@ export type BrowserCube = { id: string; label: string };
 export type BrowserFolder = { id: string; cube: string; name: string; roles: Role[] };
 
 type View = "list" | "grid";
-type MenuItem = { label: string; onSelect: () => void; danger?: boolean };
 
 const VIEW_KEY = "cockpit-reports-view";
 const OTHER = "";
-const MENU_WIDTH = 190;
 const WHEN = new Intl.DateTimeFormat("de-DE", { day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit", timeZone: "Europe/Berlin" });
 
 function when(iso?: string): string {
@@ -44,68 +43,20 @@ function FolderIcon() {
   );
 }
 
-/** A ⋯ menu. With `icon`, the icon is shown and turns into ⋯ on hover or focus. */
-function Menu({ items, label, icon }: { items: MenuItem[]; label: string; icon?: React.ReactNode }) {
-  // where the open menu sits, in viewport coordinates; null = closed
-  const [at, setAt] = useState<React.CSSProperties | null>(null);
-  const open = at !== null;
-  const ref = useRef<HTMLSpanElement>(null);
-
-  function toggle() {
-    if (open) return setAt(null);
-    const r = ref.current!.getBoundingClientRect();
-    const height = items.length * 34 + 10;
-    // below the button, or above it when there is no room; aligned so it stays on screen
-    const top = r.bottom + height + 8 > window.innerHeight ? Math.max(8, r.top - height - 4) : r.bottom + 4;
-    setAt(r.left + MENU_WIDTH + 8 > window.innerWidth ? { top, right: Math.max(8, window.innerWidth - r.right) } : { top, left: r.left });
-  }
-
-  useEffect(() => {
-    if (!open) return;
-    const close = (e: Event) => {
-      if (e instanceof KeyboardEvent ? e.key === "Escape" : e.type !== "mousedown" || !ref.current?.contains(e.target as Node)) setAt(null);
-    };
-    document.addEventListener("mousedown", close);
-    document.addEventListener("keydown", close);
-    // the menu is fixed to the viewport: it must not stay behind when the page moves
-    window.addEventListener("scroll", close, true);
-    window.addEventListener("resize", close);
-    return () => {
-      document.removeEventListener("mousedown", close);
-      document.removeEventListener("keydown", close);
-      window.removeEventListener("scroll", close, true);
-      window.removeEventListener("resize", close);
-    };
-  }, [open]);
-
-  if (items.length === 0) return icon ? <span className="rp-symbol">{icon}</span> : null;
+function CubeIcon() {
   return (
-    <span className={`rp-menu${icon ? " swap" : ""}${open ? " open" : ""}`} ref={ref}>
-      <button type="button" className="rp-menu-btn" aria-haspopup="menu" aria-expanded={open} aria-label={label} title={label} onClick={toggle}>
-        {icon && <span className="rp-menu-icon">{icon}</span>}
-        <span className="rp-menu-dots" aria-hidden="true">
-          ⋯
-        </span>
-      </button>
-      {open && (
-        <span className="rp-menu-list" role="menu" style={at}>
-          {items.map((item) => (
-            <button
-              key={item.label}
-              type="button"
-              role="menuitem"
-              className={item.danger ? "danger" : undefined}
-              onClick={() => {
-                setAt(null);
-                item.onSelect();
-              }}
-            >
-              {item.label}
-            </button>
-          ))}
-        </span>
-      )}
-    </span>
+    <svg viewBox="0 0 24 24" aria-hidden="true" className="rb-icon">
+      <path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16zM3.27 6.96 12 12.01l8.73-5.05M12 22.08V12" />
+    </svg>
+  );
+}
+
+/** The one symbol for all reports: a document with a small bar chart. */
+function ReportIcon() {
+  return (
+    <svg viewBox="0 0 24 24" aria-hidden="true" className="rb-icon">
+      <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8zM14 2v6h6M8 17v-3M12 17v-7M16 17v-5" />
+    </svg>
   );
 }
 
@@ -183,10 +134,10 @@ function FolderDialog({
           </p>
         )}
         <div className="rp-dialog-actions">
-          <button type="button" className="btn small ghost" onClick={onClose}>
+          <button type="button" className="btn small quiet" onClick={onClose}>
             Cancel
           </button>
-          <button type="submit" className="btn small" disabled={busy || !name.trim()}>
+          <button type="submit" className="btn small primary" disabled={busy || !name.trim()}>
             Save
           </button>
         </div>
@@ -195,7 +146,96 @@ function FolderDialog({
   );
 }
 
-export function ReportBrowser({ reports, cubes, folders, canEdit }: { reports: Report[]; cubes: BrowserCube[]; folders: BrowserFolder[]; canEdit: boolean }) {
+/**
+ * "Import | Export" under a cube name: one split button, the two halves
+ * separated by a vertical line. The left half opens a file picker (every
+ * definition becomes a new draft report and keeps the cube from its own MDX);
+ * the right half downloads the reports of the cube as JSON.
+ */
+function CubeTransfer({ cube, count }: { cube: string | null; count: number }) {
+  const router = useRouter();
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState<string | null>(null);
+  const inputRef = useRef<HTMLInputElement>(null);
+
+  async function onFiles(e: React.ChangeEvent<HTMLInputElement>) {
+    const files = Array.from(e.target.files ?? []);
+    e.target.value = "";
+    if (files.length === 0) return;
+    setBusy(true);
+    setErr(null);
+    try {
+      // one report per file, or all reports of an exported bundle
+      const reports: unknown[] = [];
+      for (const file of files) {
+        const data: unknown = JSON.parse(await file.text());
+        if (Array.isArray(data)) reports.push(...data);
+        else if (data && typeof data === "object" && Array.isArray((data as { reports?: unknown[] }).reports))
+          reports.push(...(data as { reports: unknown[] }).reports);
+        else reports.push(data);
+      }
+      const res = await fetch("/api/reports/import", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ reports }),
+      });
+      const out = (await res.json().catch(() => null)) as { error?: string } | null;
+      if (!res.ok) {
+        setErr(out?.error ?? "Der Import ist fehlgeschlagen.");
+        return;
+      }
+      router.refresh();
+    } catch {
+      setErr("Datei konnte nicht gelesen werden – ein JSON-Report wird erwartet.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <>
+      <span className="btn-split">
+        <button
+          type="button"
+          className={busy ? "btn small busy" : "btn small"}
+          disabled={busy}
+          onClick={() => inputRef.current?.click()}
+        >
+          {busy ? "Importiere …" : "Import"}
+        </button>
+        <span className="btn-sep" aria-hidden="true" />
+        <a
+          className="btn small"
+          href={`/api/reports/export-all?cube=${encodeURIComponent(cube ?? "other")}`}
+          title={cube ? "Alle Reports dieses Cubes als JSON laden" : "Alle Reports ohne Cube als JSON laden"}
+        >
+          Export <span className="btn-count">{count}</span>
+        </a>
+        <input ref={inputRef} type="file" accept=".json,application/json" multiple hidden disabled={busy} onChange={(e) => void onFiles(e)} />
+      </span>
+      {err && (
+        <span className="report-create-err" role="alert">
+          {err}
+        </span>
+      )}
+    </>
+  );
+}
+
+export function ReportBrowser({
+  reports,
+  cubes,
+  folders,
+  canEdit,
+  defaultTeam,
+}: {
+  reports: Report[];
+  cubes: BrowserCube[];
+  folders: BrowserFolder[];
+  canEdit: boolean;
+  /** The team a new report is created in (undefined = the user may not create). */
+  defaultTeam?: string;
+}) {
   const router = useRouter();
   const [view, setView] = useState<View>("list");
   const [cube, setCube] = useState("all");
@@ -258,9 +298,11 @@ export function ReportBrowser({ reports, cubes, folders, canEdit }: { reports: R
     ...(cube === "all" && shown.some((r) => !r.cubeId || !cubes.some((c) => c.id === r.cubeId)) ? [{ id: OTHER, label: "Other reports" }] : []),
   ];
   const inSection = (id: string) => shown.filter((r) => (id === OTHER ? !r.cubeId || !cubes.some((c) => c.id === r.cubeId) : r.cubeId === id));
+  // what the per-cube "Export" downloads: everything the user may see, search not applied
+  const countIn = (id: string) => reports.filter((r) => (id === OTHER ? !r.cubeId || !cubes.some((c) => c.id === r.cubeId) : r.cubeId === id)).length;
 
-  function reportMenu(r: Report): MenuItem[] {
-    const items: MenuItem[] = [];
+  function reportMenu(r: Report): ActionMenuItem[] {
+    const items: ActionMenuItem[] = [];
     if (r.source === "editor" && r.editable) {
       items.push({ label: "Rename", onSelect: () => setRenaming({ slug: r.slug, title: r.title }) });
       items.push({ label: r.private ? "Make Public" : "Make Private", onSelect: () => void act(`/api/reports/${r.slug}`, "PUT", { private: !r.private }) });
@@ -276,7 +318,7 @@ export function ReportBrowser({ reports, cubes, folders, canEdit }: { reports: R
     return items;
   }
 
-  function folderMenu(f: BrowserFolder): MenuItem[] {
+  function folderMenu(f: BrowserFolder): ActionMenuItem[] {
     if (!canEdit) return [];
     return [
       { label: "Edit", onSelect: () => setDialog({ cube: f.cube, folder: f }) },
@@ -314,8 +356,8 @@ export function ReportBrowser({ reports, cubes, folders, canEdit }: { reports: R
     return (
       <>
         <a href={r.status === "draft" ? `/reports/editor/${r.slug}` : `/reports/${r.slug}`}>{r.title}</a>
-        {r.status === "draft" && <span className="rp-flag">Entwurf</span>}
-        {r.private && <span className="rp-flag private">Private</span>}
+        {r.status === "draft" && <span className="pill-tag warn">Entwurf</span>}
+        {r.private && <span className="pill-tag">Private</span>}
       </>
     );
   }
@@ -361,7 +403,7 @@ export function ReportBrowser({ reports, cubes, folders, canEdit }: { reports: R
     <div key={r.slug} className="rp-row" role="row" {...drag(r)}>
       <span className="rp-name" role="cell">
         <span className="rp-symbol">
-          <ChartIcon kind={r.chart ?? "text"} />
+          <ReportIcon />
         </span>
         {name(r)}
       </span>
@@ -370,14 +412,14 @@ export function ReportBrowser({ reports, cubes, folders, canEdit }: { reports: R
       <span role="cell">{when(r.updatedAt)}</span>
       <span role="cell">{r.updatedByName ?? "–"}</span>
       <span role="cell" className="rp-actions">
-        <Menu items={reportMenu(r)} label={`Aktionen für ${r.title}`} />
+        <ActionMenu items={reportMenu(r)} label={`Aktionen für ${r.title}`} />
       </span>
     </div>
   );
 
   const tile = (r: Report) => (
     <div key={r.slug} className="rp-tile" {...drag(r)}>
-      <Menu items={reportMenu(r)} label={`Aktionen für ${r.title}`} icon={<ChartIcon kind={r.chart ?? "text"} />} />
+      <ActionMenu items={reportMenu(r)} label={`Aktionen für ${r.title}`} icon={<ReportIcon />} />
       <span className="rp-name">{name(r)}</span>
     </div>
   );
@@ -421,7 +463,7 @@ export function ReportBrowser({ reports, cubes, folders, canEdit }: { reports: R
   const folderHead = (f: BrowserFolder) => (
     <div key={f.id} className={`rp-folder ${view === "list" ? "rp-row" : "rp-tile"}`} role={view === "list" ? "row" : undefined} {...drop(f.cube, f.id)}>
       <span className="rp-name">
-        <Menu items={folderMenu(f)} label={`Aktionen für Ordner ${f.name}`} icon={<FolderIcon />} />
+        <ActionMenu items={folderMenu(f)} label={`Aktionen für Ordner ${f.name}`} icon={<FolderIcon />} />
         <button type="button" className="rp-folder-name" title="Ordner öffnen" onClick={() => setInside(f.id)}>
           {f.name}
         </button>
@@ -446,7 +488,7 @@ export function ReportBrowser({ reports, cubes, folders, canEdit }: { reports: R
           </button>
           <span aria-hidden="true">/</span>
           <b className="rp-name">
-            <Menu items={folderMenu(current)} label={`Aktionen für Ordner ${current.name}`} icon={<FolderIcon />} />
+            <ActionMenu items={folderMenu(current)} label={`Aktionen für Ordner ${current.name}`} icon={<FolderIcon />} />
             {current.name}
           </b>
           <span className="db-spacer" />
@@ -502,13 +544,23 @@ export function ReportBrowser({ reports, cubes, folders, canEdit }: { reports: R
         const empty = all.length === 0 && own.length === 0;
         return (
           <section key={section.id || "other"} className="rp-cube">
-            <header {...(section.id ? drop(section.id, null) : {})}>
-              <h2>{section.label}</h2>
-              {canEdit && section.id && (
-                <button type="button" className="linkbtn" onClick={() => setDialog({ cube: section.id, folder: null })}>
-                  + New folder
-                </button>
-              )}
+            <header className="section-head" {...(section.id ? drop(section.id, null) : {})}>
+              <h2>
+                {section.id && <CubeIcon />}
+                {section.label}
+                <span className="count" title={all.length === 1 ? "1 Report" : `${all.length} Reports`}>
+                  {all.length}
+                </span>
+              </h2>
+              <div className="section-actions">
+                {canEdit && section.id && defaultTeam && <NewReportButton defaultTeam={defaultTeam} cube={section.id} small />}
+                {canEdit && section.id && (
+                  <button type="button" className="btn small" onClick={() => setDialog({ cube: section.id, folder: null })}>
+                    New folder
+                  </button>
+                )}
+                {canEdit && defaultTeam && <CubeTransfer cube={section.id || null} count={countIn(section.id)} />}
+              </div>
             </header>
             {empty ? (
               <p className="empty rp-none">{needle ? "Kein Report passt zur Suche." : "Noch keine Reports in diesem Cube."}</p>

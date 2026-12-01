@@ -4,7 +4,7 @@ import { useCallback } from "react";
 import { EChart, type ChartOption, type ChartTheme } from "@/components/EChart";
 import { fmt } from "@/components/format";
 import type { CubeResult, CubeResultColumn, CubeResultRow } from "@/lib/cube/engine";
-import type { ChartKind } from "@/lib/report/editor/builder/spec";
+import type { AxisOptions, ChartKind } from "@/lib/report/editor/builder/spec";
 
 /**
  * Renders the result of a cube query as a table, a chart or number tiles.
@@ -99,13 +99,21 @@ function legend(t: ChartTheme) {
   return { top: 0, left: 0, type: "scroll" as const, textStyle: { color: t.ink2, fontSize: 12 }, icon: "roundRect", itemWidth: 12, itemHeight: 6 };
 }
 
+/** The chart options the author can set (eazyBI: "Data labels", "Axes options"). */
+export type ChartOptions = {
+  /** Show the value on the bars or points (not needed for pie/kpi/gauge/table). */
+  labels?: boolean;
+  /** Title and range of the first value axis. */
+  axis?: AxisOptions;
+};
+
 /**
  * The ECharts option for every chart kind that is one chart ("gauge" is one chart
  * per column, see `gaugeOption`; "table" and "kpi" are HTML). Every column is
  * plotted, calc columns included – except in "stacked" and "pie", where a share
  * or a running sum next to its own base measure would be counted twice.
  */
-export function cubeChartOption(result: CubeResult, chart: ChartKind, t: ChartTheme): ChartOption {
+export function cubeChartOption(result: CubeResult, chart: ChartKind, t: ChartTheme, opts?: ChartOptions): ChartOption {
   const colors = palette(t);
   const all: Plotted[] = result.columnMeta.map((c, index) => ({ ...c, index }));
 
@@ -159,8 +167,17 @@ export function cubeChartOption(result: CubeResult, chart: ChartKind, t: ChartTh
           return `<b>${esc(p.name)}</b><br>${esc(x.label)}: <b>${value(p.value[0], x.unit, x.decimals)}</b><br>${esc(y.label)}: <b>${value(p.value[1], y.unit, y.decimals)}</b>`;
         },
       },
+      // "Axes options" address the second measure: the axis the points are read against
       xAxis: { ...axis(x), nameLocation: "middle", nameGap: 28 },
-      yAxis: { ...axis(y), nameLocation: "end", nameTextStyle: { color: t.ink2, fontSize: 12, align: "left" } },
+      yAxis: {
+        ...axis(y),
+        name: opts?.axis?.title ?? y.label,
+        nameLocation: "end",
+        nameTextStyle: { color: t.ink2, fontSize: 12, align: "left" },
+        ...(opts?.axis?.min !== undefined ? { min: opts.axis.min } : {}),
+        ...(opts?.axis?.max !== undefined ? { max: opts.axis.max } : {}),
+        ...(opts?.axis?.step !== undefined ? { interval: opts.axis.step } : {}),
+      },
       series: [
         {
           type: "scatter",
@@ -172,6 +189,21 @@ export function cubeChartOption(result: CubeResult, chart: ChartKind, t: ChartTh
             const b = r.values[y.index];
             return a === null || b === null ? [] : [{ name: rowLabel(result, r), value: [a, b] }];
           }),
+          ...(opts?.labels
+            ? {
+                label: {
+                  show: true,
+                  color: t.ink2,
+                  fontSize: 11,
+                  position: "top",
+                  // the second measure is the value a point stands for
+                  formatter: (raw: unknown) => {
+                    const p = raw as { value: [number, number] };
+                    return value(p.value[1], y.unit, y.decimals);
+                  },
+                },
+              }
+            : {}),
         },
       ],
     } as ChartOption;
@@ -236,6 +268,16 @@ export function cubeChartOption(result: CubeResult, chart: ChartKind, t: ChartTh
     type: "value" as const,
     splitLine: { show: !second, lineStyle: { color: t.line } },
     axisLabel: { color: t.ink2, formatter: (v: number) => (unit ? `${fmt(v)} ${unit}` : fmt(v)) },
+    // "Axes options" address the first value axis (the left one, or the bottom
+    // one of horizontal bars); a second axis of another unit keeps its own range
+    ...(opts?.axis && !second
+      ? {
+          ...(opts.axis.min !== undefined ? { min: opts.axis.min } : {}),
+          ...(opts.axis.max !== undefined ? { max: opts.axis.max } : {}),
+          ...(opts.axis.step !== undefined ? { interval: opts.axis.step } : {}),
+          ...(opts.axis.title ? { name: opts.axis.title, nameTextStyle: { color: t.ink2, fontSize: 12 } } : {}),
+        }
+      : {}),
   });
   const categoryAxis = {
     type: "category" as const,
@@ -247,7 +289,9 @@ export function cubeChartOption(result: CubeResult, chart: ChartKind, t: ChartTh
 
   return {
     color: colors,
-    grid: { left: 8, right: twoAxes ? 8 : 16, top: cols.length > 1 ? 36 : 14, bottom: zoom ? 44 : 4, containLabel: true },
+    // a vertical value axis carries its title above the top of the axis and
+    // needs its own room (horizontal bars read it at the right end, no room)
+    grid: { left: 8, right: twoAxes ? 8 : 16, top: Math.max(cols.length > 1 ? 36 : 14, opts?.axis?.title && !horizontal ? 44 : 0), bottom: zoom ? 44 : 4, containLabel: true },
     legend: cols.length > 1 ? legend(t) : undefined,
     tooltip: {
       trigger: "axis",
@@ -293,6 +337,23 @@ export function cubeChartOption(result: CubeResult, chart: ChartKind, t: ChartTh
       ...(twoAxes ? { yAxisIndex: units.indexOf(c.unit ?? "") } : {}),
       ...(chart === "stacked" ? { stack: "total" } : {}),
       data: rows.map((r) => r.values[c.index]),
+      // eazyBI "Data labels": the value on the bar or point, in the unit of the measure
+      ...(opts?.labels
+        ? {
+            label: {
+              show: true,
+              color: t.ink2,
+              fontSize: 11,
+              position: horizontal ? "right" : "top",
+              // many line points crowd each other: hide the labels that do not fit
+              ...(type === "line" ? { hideOverlap: true } : {}),
+              formatter: (raw: unknown) => {
+                const p = raw as { value: number | null };
+                return p.value === null || p.value === undefined ? "" : value(p.value, c.unit, c.decimals);
+              },
+            },
+          }
+        : {}),
       ...(type === "bar"
         ? { barMaxWidth: 28, itemStyle: { borderRadius: chart === "stacked" ? 0 : horizontal ? [0, 4, 4, 0] : [4, 4, 0, 0] } }
         : { symbol: "circle", symbolSize: 6, lineStyle: { width: 2.4 }, ...(chart === "area" ? { areaStyle: { opacity: 0.14 } } : {}) }),
@@ -381,9 +442,16 @@ export function CubeView({
   result,
   chart,
   height = 320,
+  labels,
+  axis,
   ...table
-}: { result: CubeResult; chart: ChartKind; height?: number } & CubeTableInteraction) {
-  const build = useCallback((t: ChartTheme) => cubeChartOption(result, chart, t), [result, chart]);
+}: { result: CubeResult; chart: ChartKind; height?: number; labels?: boolean; axis?: AxisOptions } & CubeTableInteraction) {
+  // `labels` and `axis` are stable values of the analysis: a new function only
+  // when one of them really changes, so ECharts does not re-render for nothing
+  const build = useCallback(
+    (t: ChartTheme) => cubeChartOption(result, chart, t, labels || axis ? { labels, axis } : undefined),
+    [result, chart, labels, axis],
+  );
 
   if (result.rows.length === 0) {
     return <p className="empty cube-empty">Für diese Auswahl gibt es keine Daten. Prüfe die Filter oder wähle andere Felder.</p>;

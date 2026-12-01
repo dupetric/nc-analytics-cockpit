@@ -6,7 +6,7 @@ export type SourceKind = (typeof SOURCE_KINDS)[number];
 export const SOURCE_CUBE_IDS = ["tickets", "eingang", "mitarbeiter"] as const;
 export type SourceCubeId = (typeof SOURCE_CUBE_IDS)[number];
 
-/** Data-Mapping-Zeile (Step 3 des Einstellungsdialogs). */
+/** Data-Mapping-Zeile (Tab „Data Mapping“ der Quellen-Einstellungen). */
 export type SourceMapping = {
   from: string;
   to: string;
@@ -26,6 +26,10 @@ export type SourceSchedule = {
 };
 
 export const DEFAULT_SOURCE_SCHEDULE: SourceSchedule = { mode: "manual" };
+
+/** Sections of the source settings page (`/data/sources/…?tab=`). */
+export const SOURCE_TABS = ["connection", "script", "mapping", "schedule"] as const;
+export type SourceTab = (typeof SOURCE_TABS)[number];
 
 /** Authentifizierung einer API-Quelle. */
 export type SourceAuthType = "none" | "apikey" | "bearer" | "basic" | "oauth2";
@@ -102,7 +106,7 @@ export type SourceConnection = {
   csv?: { delimiter?: string; quote?: string; header?: boolean };
 };
 
-/** config-Struktur einer Quelle (Step 1–3 des Einstellungsdialogs). */
+/** config-Struktur einer Quelle (alle Tabs der Quellen-Einstellungen). */
 export type SourceConfig = {
   connection?: SourceConnection;
   /** Optionales JavaScript – wird serverseitig beim Anbinden ausgeführt (entwicklungs-/adminseitig). */

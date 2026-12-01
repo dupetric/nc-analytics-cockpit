@@ -11,7 +11,7 @@ import {
 } from "@dnd-kit/core";
 import { useEffect, useRef, useState } from "react";
 import { ChartIcon } from "@/components/report/ChartIcon";
-import { CubeTable, CubeView } from "@/components/report/CubeView";
+import { CubeView } from "@/components/report/CubeView";
 import { fmt } from "@/components/format";
 import { getCube, registerCubes } from "@/lib/cube/cubes";
 import type { CubeResult, CubeResultColumn } from "@/lib/cube/engine";
@@ -23,6 +23,7 @@ import {
   analysisToMdx,
   CHART_KINDS,
   CHART_LABEL,
+  hasAxisOptions,
   type Analysis,
   type ChartKind,
 } from "@/lib/report/editor/builder/spec";
@@ -36,11 +37,12 @@ import {
   MeasuresTile,
   Switch,
   TileGhost,
+  TimeGroupTile,
   ZoneTile,
   type DragData,
   type DropData,
 } from "./DimensionTile";
-import { DimensionTree } from "./DimensionTree";
+import { DimensionTree, TimeLevelRow } from "./DimensionTree";
 import { FormulaDialog } from "./FormulaDialog";
 import { HeaderMenu, type MenuTarget } from "./HeaderMenu";
 import { Icon } from "./icons";
@@ -48,7 +50,6 @@ import { applyHeaderAction, columnMarks, deleteCalculated, reorderMeasure, saveC
 import {
   EMPTY,
   TEMPLATES,
-  isEmptyAnalysis,
   isRefusal,
   isStarter,
   moveDimension,
@@ -65,19 +66,21 @@ import {
   type Zone,
 } from "./model";
 import { MeasuresPanel } from "./MeasuresPanel";
-import { MembersPanel } from "./MembersPanel";
 import { PageFilterButton } from "./PageFilterButton";
+import { Popover, useDropdown } from "./Popover";
 import { useHistory } from "./useHistory";
 
 /**
  * The report builder ("Baukasten"): the eazyBI-style zone editor.
  *
- * Three zones above the result: "Page filters" (dropdowns limiting the whole
- * report), "Rows" (up to two dimensions) and "Columns" (one dimension plus the
- * fixed "Measures" tile). Dimensions are dragged between the zones and the
- * list of unused dimensions; measures and members are chosen in the panels the
- * tiles open, and the headers of the result table offer ordering, top/bottom,
- * row filters and calc columns.
+ * The unused dimensions span the top of the page; "Page filters" (dropdowns
+ * limiting the whole report) and "Rows" (up to two dimensions) sit on the
+ * left, "Columns" (one dimension plus the fixed "Measures" tile) directly
+ * above the result. The cube is not chosen here – the Reports page sets it
+ * ("New report" under a cube). Dimensions are dragged between the zones and
+ * the list of unused dimensions; measures and members are chosen in the
+ * panels the tiles open, and the headers of the result table offer ordering,
+ * top/bottom, row filters and calc columns.
  *
  * The whole report is one query: every interaction is a change of it (the rules
  * live in `model.ts` and `measures.ts`). The shared MDX body stores it as a
@@ -91,9 +94,10 @@ import { useHistory } from "./useHistory";
  */
 
 type Meta = { title: string; description: string; team: Team; status: ReportStatus };
-type Saved = { title: string; description: string; team: Team; mdx: string };
 /** The panel below the zones: the measures of the report or the members of a zone tile. */
 type Panel = { kind: "measures" } | { kind: "dim"; zone: Zone; key: string };
+/** The chart kinds shown as buttons in the toolbar; the rest open behind "Weitere". */
+const MAIN_CHART_KINDS: ChartKind[] = ["table", "bar", "line", "pie"];
 
 export function ReportBuilder({
   def,
@@ -102,8 +106,8 @@ export function ReportBuilder({
   onMetaChange,
   mdx,
   onMdxChange,
-  onSaved,
   onOpenSource,
+  initialCube,
 }: {
   def: EditorReportDef;
   /** All data areas, loaded on the server (built-in and from "Datenmodell"). */
@@ -113,8 +117,9 @@ export function ReportBuilder({
   /** Shared report body (owned by the editor shell, also edited in "Quelltext"). */
   mdx: string;
   onMdxChange: (next: string) => void;
-  onSaved: () => void;
   onOpenSource: () => void;
+  /** A fresh report opened from a cube's "New report" starts with this cube selected. */
+  initialCube?: string;
 }) {
   // The browser has its own cube registry: fill it before the report body is read
   const registered = useRef(false);
@@ -125,7 +130,14 @@ export function ReportBuilder({
 
   // The whole report, with undo and redo; null = a hand-written report
   // the builder cannot show
-  const hist = useHistory<Analysis | null>(() => analysisFromMdx(def.mdx) ?? (isStarter(def.mdx) ? EMPTY : null), sameAnalysis);
+  const hist = useHistory<Analysis | null>(() => {
+    const parsed = analysisFromMdx(def.mdx);
+    if (parsed) return parsed;
+    if (!isStarter(def.mdx)) return null;
+    // opened from a cube's "New report": that cube is already selected
+    if (initialCube && cubes.some((c) => c.id === initialCube)) return { ...EMPTY, cube: initialCube };
+    return EMPTY;
+  }, sameAnalysis);
   const histReset = hist.reset;
   const analysis = hist.value;
   const [chartChosen, setChartChosen] = useState(() => analysisFromMdx(def.mdx) !== null);
@@ -137,18 +149,26 @@ export function ReportBuilder({
   const [hierarchies, setHierarchies] = useState<Hierarchies>({});
   /** The dimension whose element tree is open in the list (null = none). */
   const [openDim, setOpenDim] = useState<string | null>(null);
+  /** The consolidated time levels tree is open in the list. */
+  const [timeTree, setTimeTree] = useState(false);
+  /** The time level whose own tree is open in the levels tree (null = none). */
+  const [openLevel, setOpenLevel] = useState<string | null>(null);
   const [result, setResult] = useState<{ result: CubeResult; source?: string; sourceLabel?: string } | null>(null);
   const [queryError, setQueryError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [dragging, setDragging] = useState<DragData | null>(null);
   const [hint, setHint] = useState<string | null>(null);
   const [panel, setPanel] = useState<Panel | null>(null);
+  /** Where the opened dimension tile is: its members open in a popover right below it. */
+  const [dimAnchor, setDimAnchor] = useState<DOMRect | null>(null);
   const [menu, setMenu] = useState<MenuTarget | null>(null);
   const [formula, setFormula] = useState<{ editing?: CalculatedMeasure } | null>(null);
-
-  const [saved, setSaved] = useState<Saved>({ title: def.title, description: def.description ?? "", team: def.team, mdx: def.mdx });
-  const [saving, setSaving] = useState(false);
-  const [saveError, setSaveError] = useState<string | null>(null);
+  /** The "Diagramm-Optionen" menu: data labels and the axes of the chart. */
+  const chartOpts = useDropdown();
+  /** The "Weitere" dropdown: the chart kinds that are not shown as buttons. */
+  const moreKinds = useDropdown();
+  /** Focus mode: the result is maximized (icon button, Escape leaves it). Not saved. */
+  const [maximized, setMaximized] = useState(false);
 
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 6 } }));
   const cube = analysis?.cube ? getCube(analysis.cube) : undefined;
@@ -225,10 +245,10 @@ export function ReportBuilder({
             setQueryError(null);
           } else {
             setResult(null);
-            setQueryError(data?.error ?? "Die Auswertung konnte nicht berechnet werden.");
+            setQueryError(data?.error ?? "The report could not be computed.");
           }
         })
-        .catch(() => !stale && setQueryError("Netzwerkfehler – die Auswertung konnte nicht geladen werden."))
+        .catch(() => !stale && setQueryError("Network error – the report could not be loaded."))
         .finally(() => !stale && setLoading(false));
     }, 200);
     return () => {
@@ -251,56 +271,15 @@ export function ReportBuilder({
     }
   }, [panel, analysis]);
 
-  // ── Saving ────────────────────────────────────────────────────────────────
-  const dirty = meta.title !== saved.title || meta.description !== saved.description || meta.team !== saved.team || mdx !== saved.mdx;
-  const isDraft = meta.status === "draft";
-
-  async function save(status?: ReportStatus): Promise<boolean> {
-    if (!meta.title.trim()) {
-      setSaveError("Der Report braucht einen Titel.");
-      return false;
-    }
-    setSaving(true);
-    setSaveError(null);
-    const body = { title: meta.title, description: meta.description, team: meta.team, mdx };
-    try {
-      const res = await fetch(`/api/reports/${def.slug}`, {
-        method: "PUT",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({ ...body, status }),
-      });
-      const data = (await res.json().catch(() => null)) as { report?: { status?: ReportStatus }; error?: string } | null;
-      if (!res.ok) {
-        setSaveError(data?.error ?? "Speichern fehlgeschlagen.");
-        return false;
-      }
-      setSaved(body);
-      onMetaChange({ status: data?.report?.status ?? meta.status });
-      onSaved();
-      return true;
-    } catch {
-      setSaveError("Netzwerkfehler beim Speichern.");
-      return false;
-    } finally {
-      setSaving(false);
-    }
-  }
-  const saveRef = useRef(save);
-  saveRef.current = save;
-
-  // Drafts save themselves; a published report only changes when you say so
+  // Escape leaves the maximized result view
   useEffect(() => {
-    if (!isDraft || !dirty || !meta.title.trim()) return;
-    const timer = window.setTimeout(() => void saveRef.current(), 1200);
-    return () => window.clearTimeout(timer);
-  }, [isDraft, dirty, meta.title, meta.description, meta.team, mdx]);
-
-  async function remove() {
-    if (!window.confirm(`Report „${meta.title}“ endgültig löschen?`)) return;
-    const res = await fetch(`/api/reports/${def.slug}`, { method: "DELETE" });
-    if (res.ok) window.location.href = "/reports";
-    else setSaveError("Löschen fehlgeschlagen.");
-  }
+    if (!maximized) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setMaximized(false);
+    };
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, [maximized]);
 
   // ── Changing the analysis ─────────────────────────────────────────────────
   function flash(text: string) {
@@ -321,29 +300,22 @@ export function ReportBuilder({
     hist.set({ ...a, query: next, chart: chartChosenRef.current ? a.chart : autoChart(next, c) });
   }
 
-  /** A change of the analysis that is not the query (chart, table, title). */
-  function setPart(patch: Partial<Pick<Analysis, "chart" | "showTable" | "title">>) {
+  /** A change of the analysis that is not the query (chart, title, description, chart options). */
+  function setPart(patch: Partial<Pick<Analysis, "chart" | "title" | "description" | "labels" | "axis">>) {
     const a = hist.latest();
     if (!a) return;
-    hist.set({ ...a, ...patch });
-  }
-
-  function chooseCube(id: string) {
-    const a = hist.latest();
-    if (a?.cube === id) return;
-    if (a && a.cube && !isEmptyAnalysis(a) && !window.confirm("Den Cube wechseln? Die gewählten Felder und Kennzahlen gehen verloren.")) return;
-    hist.set({ ...EMPTY, cube: id });
-    setChartChosen(false);
-    setPanel(null);
-    setMenu(null);
-    setMembersState({});
-    setHierarchies({});
+    const next = { ...a, ...patch };
+    // an axis with nothing set is the same as no axis at all
+    if (next.axis !== undefined && !hasAxisOptions(next.axis)) delete next.axis;
+    hist.set(next);
   }
 
   function applyTemplate(t: (typeof TEMPLATES)[number]) {
-    hist.set({ ...t.analysis, title: t.title });
+    // the template names the report (below), not the chart: the report shows its name once
+    hist.set({ ...t.analysis });
     setChartChosen(true);
-    if (!meta.title.trim() || meta.title === "Neuer Report") onMetaChange({ title: t.title });
+    // "Neuer Report" is the default title of drafts created before 2026-11-30
+    if (!meta.title.trim() || meta.title === "New report" || meta.title === "Neuer Report") onMetaChange({ title: t.title });
   }
 
   /** A sensible chart for the fields, as long as the author has not picked one. */
@@ -373,82 +345,30 @@ export function ReportBuilder({
   }
 
   // ── Rendering ─────────────────────────────────────────────────────────────
-  const header = (
-    <div className="rb-bar">
-      <div className="rb-titles">
-        <input
-          className="rb-title"
-          value={meta.title}
-          maxLength={160}
-          aria-label="Titel des Reports"
-          placeholder="Titel des Reports"
-          onChange={(e) => onMetaChange({ title: e.target.value })}
-        />
-        <input
-          className="rb-desc"
-          value={meta.description}
-          maxLength={400}
-          aria-label="Beschreibung"
-          placeholder="Beschreibung hinzufügen (optional)"
-          onChange={(e) => onMetaChange({ description: e.target.value })}
-        />
-      </div>
-      <div className="rb-actions">
-        <span className={`rb-state${saveError ? " err" : ""}`} role="status">
-          {saveError ?? (saving ? "Speichert …" : dirty ? (isDraft ? "Ungespeicherte Änderungen" : "Änderungen noch nicht veröffentlicht") : "Gespeichert")}
-        </span>
-        <span className={`badge ${isDraft ? "draft" : "published"}`}>{isDraft ? "Entwurf" : "Veröffentlicht"}</span>
-        {!isDraft && dirty && (
-          <button type="button" className="btn small" disabled={saving || !valid} onClick={() => void save()}>
-            Änderungen veröffentlichen
-          </button>
-        )}
-        {!isDraft && (
-          <a className="btn small ghost" href={`/reports/${def.slug}`}>
-            Ansehen
-          </a>
-        )}
-        <button
-          type="button"
-          className={`btn small${isDraft ? "" : " ghost"}`}
-          disabled={saving || (isDraft && !valid)}
-          title={isDraft && !valid ? "Erst eine Auswertung zusammenstellen" : undefined}
-          onClick={() => void save(isDraft ? "published" : "draft")}
-        >
-          {isDraft ? "Veröffentlichen" : "Zurückziehen"}
-        </button>
-        <button type="button" className="btn small ghost danger" disabled={saving} onClick={() => void remove()}>
-          Löschen
-        </button>
-      </div>
-    </div>
-  );
-
   if (!analysis) {
     return (
       <div className="rb">
-        {header}
         <div className="card rb-notice">
-          <h3>Dieser Report ist im Quelltext geschrieben</h3>
+          <h3>This report is written in the source</h3>
           <p className="empty">
-            Er enthält mehrere Bausteine oder eigenen Text und lässt sich deshalb nicht im Baukasten bearbeiten. Du kannst ihn im Quelltext
-            weiter pflegen oder hier mit einer neuen Auswertung beginnen (der bisherige Inhalt wird dann ersetzt).
+            It contains several blocks or its own text and therefore cannot be edited in the builder. You can continue editing it in the source
+            or start a new report here (the current content will then be replaced).
           </p>
           <div className="rb-notice-actions">
             <button type="button" className="btn small" onClick={onOpenSource}>
-              Im Quelltext bearbeiten
+              Edit in the source
             </button>
             <button
               type="button"
-              className="btn small ghost"
+              className="btn small"
               onClick={() => {
-                if (window.confirm("Den bisherigen Inhalt durch eine neue Auswertung ersetzen?")) {
+                if (window.confirm("Replace the current content with a new report?")) {
                   hist.reset(EMPTY);
                   setChartChosen(false);
                 }
               }}
             >
-              Neu im Baukasten beginnen
+              Start fresh in the builder
             </button>
           </div>
         </div>
@@ -464,7 +384,20 @@ export function ReportBuilder({
   const match = (f: { label: string; description?: string }) => !needle || f.label.toLowerCase().includes(needle) || (f.description ?? "").toLowerCase().includes(needle);
   // a dimension is "available" while it is in no zone at all
   const usedDims = new Set([...q.rows, ...q.columns, ...(q.pages ?? [])]);
-  const available = (cube?.dimensions ?? []).filter((d) => !usedDims.has(d.key) && match(d));
+  // The time levels are ONE dimension in the list ("Zeit"): the group tile
+  // stands for them, the levels only appear in the zones (rows, columns,
+  // page filters) and in the consolidated levels tree below the row
+  const timeHead = (cube?.dimensions ?? []).find((d) => d.levels?.length);
+  const timeLevels: CubeDimension[] = timeHead
+    ? (timeHead.levels ?? []).map((l) => dimOf(l.key)).filter((d): d is CubeDimension => !!d)
+    : [];
+  const levelSet = new Set(timeLevels.map((d) => d.key));
+  const levelFree = timeLevels.filter((d) => !usedDims.has(d.key));
+  // a click or drag on the group tile puts the week on the rows, if the week is
+  // still free; otherwise the coarsest free level
+  const levelDefault = levelFree.find((d) => d.key === "Zeit") ?? levelFree[0];
+  const timeTileShown = !!timeHead && levelFree.length > 0 && (!needle || (timeHead.group ?? "Zeit").toLowerCase().includes(needle) || timeLevels.some(match));
+  const available = (cube?.dimensions ?? []).filter((d) => !usedDims.has(d.key) && !levelSet.has(d.key) && match(d));
 
   /** The member selection in short ("A, B" or "A +2"), if there is one. */
   const summaryOf = (k: string): string | undefined => {
@@ -475,19 +408,108 @@ export function ReportBuilder({
     return names.length <= 2 ? names.join(", ") : `${names[0]} +${names.length - 1}`;
   };
 
+  /** The member selection of the whole time group in short, if any level has one. */
+  const groupSummary = (() => {
+    const names: string[] = [];
+    for (const l of timeLevels) {
+      const all = members[l.key] ?? [];
+      for (const m of selection(q, l.key)) names.push(all.find((x) => x.key === m)?.label ?? m);
+    }
+    if (names.length === 0) return undefined;
+    return names.length <= 2 ? names.join(", ") : `${names[0]} +${names.length - 1}`;
+  })();
+
   // the open tree stays open only while its dimension is still in the list
   const openKey = openDim && available.some((d) => d.key === openDim) ? openDim : null;
+  const openDef = openKey ? dimOf(openKey) : undefined;
+  // the consolidated levels tree stays open only while the group tile is shown
+  const timeTreeOpen = timeTree && timeTileShown;
 
   /**
    * The elements of a dimension as a tree: the hierarchy the cube provides
-   * (years → months → weeks), otherwise the flat member list. Undefined while
-   * the members are being loaded.
+   * (years → months → weeks → days), otherwise the flat member list. Undefined
+   * while the members are being loaded.
    */
   const treeOf = (d: CubeDimension): HierNode[] | undefined => {
     const h = hierarchies[d.key];
     if (h?.length) return h;
     const ms = members[d.key];
     return ms ? ms.map((m) => ({ key: m.key, label: m.label })) : undefined;
+  };
+  /**
+   * The members of one opened dimension as a tree, with its name and "Close" on
+   * top: the same block under "Dimensions" and inside a zone, so a dimension opens
+   * the same way wherever it is. `actions` adds the zone moves of a zone tile.
+   */
+  const memberTree = (d: CubeDimension, onClose: () => void, actions?: React.ReactNode) => {
+    const tree = treeOf(d);
+    return (
+      <div className="rb-dimtree">
+        <div className="rb-dimtree-head">
+          <b>{d.label}</b>
+          <span className="eb-muted">{selection(q, d.key).length === 0 ? "All members" : `${selection(q, d.key).length} selected`}</span>
+          <button type="button" className="linkbtn" onClick={onClose}>
+            Close
+          </button>
+        </div>
+        {tree === undefined ? (
+          <span className="eb-tree-hint eb-muted">Loading members…</span>
+        ) : tree.length === 0 ? (
+          <span className="eb-tree-hint eb-muted">This dimension has no values.</span>
+        ) : (
+          <DimensionTree
+            nodes={tree}
+            selected={selection(q, d.key)}
+            onToggleMember={(k) => apply(toggleMember(q, d.key, k))}
+            onToggleBranch={(n) => apply(toggleBranch(q, d.key, n))}
+          />
+        )}
+        {actions && <div className="rb-dimtree-foot">{actions}</div>}
+      </div>
+    );
+  };
+
+  const ZONE_NAME: Record<Zone, string> = { pages: "Page filters", rows: "Rows", columns: "Columns" };
+
+  /**
+   * One dimension tile is open at a time, wherever it is (Dimensions, Page filters,
+   * Rows, Columns): its members open in the same compact popover below the tile.
+   */
+  const closeDimPop = () => {
+    setOpenDim(null);
+    setTimeTree(false);
+    setPanel((p) => (p?.kind === "dim" ? null : p));
+    setDimAnchor(null);
+  };
+  const openDimPop = (anchor: DOMRect, open: () => void) => {
+    closeDimPop();
+    setDimAnchor(anchor);
+    open();
+  };
+
+  /** The members of an opened zone tile, with the moves to the other zones. */
+  const zonePanel = (zone: Zone) => {
+    if (panel?.kind !== "dim" || panel.zone !== zone) return undefined;
+    const d = dimOf(panel.key);
+    if (!d) return undefined;
+    const moves: Zone[] = zone === "rows" ? ["columns"] : zone === "columns" ? ["rows"] : ["rows", "columns"];
+    const inPages = (q.pages ?? []).includes(d.key);
+    return memberTree(
+      d,
+      closeDimPop,
+      <>
+        {moves.map((to) => (
+          <button key={to} type="button" className="linkbtn" title={`Move ${d.label} from “${ZONE_NAME[zone]}” to “${ZONE_NAME[to]}”`} onClick={() => apply(moveDimension(q, d.key, zone, to))}>
+            Move to {ZONE_NAME[to]}
+          </button>
+        ))}
+        {!inPages && (
+          <button type="button" className="linkbtn" title="Also show as a page filter above the result" onClick={() => apply(moveDimension(q, d.key, "list", "pages"))}>
+            Add to page filters
+          </button>
+        )}
+      </>,
+    );
   };
 
   const zoneTile = (zone: Zone, k: string) => {
@@ -501,7 +523,7 @@ export function ReportBuilder({
         dim={d}
         summary={summaryOf(k)}
         expanded={open}
-        onToggle={() => setPanel(open ? null : { kind: "dim", zone, key: k })}
+        onToggle={(anchor) => (open ? closeDimPop() : openDimPop(anchor, () => setPanel({ kind: "dim", zone, key: k })))}
         onRemove={() => apply(moveDimension(q, k, zone, "list"))}
       />
     );
@@ -521,81 +543,142 @@ export function ReportBuilder({
     marks: columnMarks(q),
   };
 
+  // The chart picker: the four main kinds as buttons, the rest behind "Weitere". A
+  // kind outside the main set is shown as the fifth, active button right away and
+  // stays selectable in the popover, where the active one is marked.
+  const shownKinds: ChartKind[] = MAIN_CHART_KINDS.includes(analysis.chart) ? MAIN_CHART_KINDS : [...MAIN_CHART_KINDS, analysis.chart];
+  const restKinds = CHART_KINDS.filter((k) => !MAIN_CHART_KINDS.includes(k));
+
+  /**
+   * The unused dimensions: the full-width bar above page filters, rows and
+   * the result.
+   */
+  const dims = (
+    // a card with a title bar like the tables of the Reports page, as the zones
+    <section className="rb-card rb-dims" aria-label="Dimensions">
+      <div className="rb-card-head">
+        <span>Dimensions</span>
+      </div>
+      <div className="rb-dims-body">
+        <input
+          className="eb-input eb-dimsearch"
+          type="search"
+          value={search}
+          placeholder="Search dimensions…"
+          aria-label="Search dimensions"
+          onChange={(e) => setSearch(e.target.value)}
+        />
+        <div className="rb-fieldlist">
+          <ListDrop accepts={dragDim}>
+            {timeTileShown && timeHead && levelDefault && (
+              <TimeGroupTile
+                key="zeit-gruppe"
+                label={timeHead.group ?? "Zeit"}
+                summary={groupSummary}
+                defaultKey={levelDefault.key}
+                expanded={timeTreeOpen}
+                onAdd={() => apply(moveDimension(q, levelDefault.key, "list", "rows"))}
+                onToggle={(anchor) => (timeTreeOpen ? closeDimPop() : openDimPop(anchor, () => setTimeTree(true)))}
+              />
+            )}
+            {available.map((d) => (
+              <AvailableTile
+                key={d.key}
+                dim={d}
+                summary={summaryOf(d.key)}
+                expanded={openKey === d.key}
+                onAdd={() => apply(moveDimension(q, d.key, "list", "rows"))}
+                onToggle={(anchor) => (openKey === d.key ? closeDimPop() : openDimPop(anchor, () => setOpenDim(d.key)))}
+              />
+            ))}
+            {available.length === 0 && !timeTileShown && (
+              <span className="eb-muted">{cube ? "All dimensions are already in a zone." : "No cube is selected for this report yet."}</span>
+            )}
+          </ListDrop>
+        </div>
+      </div>
+    </section>
+  );
+
+  // The content of the one open dimension popover: an unused dimension, the time
+  // group with its levels, or a dimension in a zone – the same tree each time.
+  const dimPopContent =
+    openKey && openDef ? (
+      memberTree(openDef, closeDimPop)
+    ) : timeTreeOpen && timeHead ? (
+      <div className="rb-dimtree">
+        <div className="rb-dimtree-head">
+          <b>{timeHead.group ?? "Zeit"}</b>
+          <span className="eb-muted">Levels</span>
+          <button type="button" className="linkbtn" onClick={closeDimPop}>
+            Close
+          </button>
+        </div>
+        {timeLevels.map((l) => (
+          <TimeLevelRow
+            key={l.key}
+            dim={l}
+            nodes={treeOf(l)}
+            selected={selection(q, l.key)}
+            inZone={usedDims.has(l.key)}
+            open={openLevel === l.key}
+            onToggleOpen={() => setOpenLevel(openLevel === l.key ? null : l.key)}
+            onToggleAll={() => apply(toggleBranch(q, l.key, { key: l.key, label: l.label, children: treeOf(l) ?? [] }))}
+            onToggleMember={(k) => apply(toggleMember(q, l.key, k))}
+            onToggleBranch={(n) => apply(toggleBranch(q, l.key, n))}
+            onAddToRows={() => apply(moveDimension(q, l.key, "list", "rows"))}
+          />
+        ))}
+      </div>
+    ) : panel?.kind === "dim" ? (
+      zonePanel(panel.zone)
+    ) : null;
+
   return (
     <DndContext sensors={sensors} onDragStart={onDragStart} onDragEnd={onDragEnd} onDragCancel={() => setDragging(null)}>
-      <div className="rb">
-        {header}
-        <div className="rb-body">
-          {/* ── Left: data area and the unused dimensions ──────────────────── */}
-          <aside className="rb-fields" aria-label="Daten">
-            <div className="rb-label">1 · Cube</div>
-            <div className="rb-cubes" role="radiogroup" aria-label="Cube">
-              {cubes.map((c) => (
-                <button key={c.id} type="button" role="radio" aria-checked={c.id === analysis.cube} className="rb-cube" onClick={() => chooseCube(c.id)}>
-                  <b>
-                    {c.label}
-                    {c.perPerson && <span className="rb-tag">Personendaten</span>}
-                  </b>
-                  <small>{c.description}</small>
-                </button>
-              ))}
-            </div>
-            {cube && (
-              <p className="rb-origin">
-                Quelle: <b>{cube.source?.label ?? "–"}</b> ·{" "}
-                <a className="linkbtn" href={`/data/${cube.id}`} target="_blank" rel="noreferrer">
-                  Zuordnung ansehen
-                </a>
-              </p>
-            )}
-            <div className="rb-label">2 · Dimensions</div>
-            <input
-              className="eb-input eb-dimsearch"
-              type="search"
-              value={search}
-              placeholder="Dimensions durchsuchen …"
-              aria-label="Dimensions durchsuchen"
-              onChange={(e) => setSearch(e.target.value)}
-            />
-            <div className="rb-fieldlist">
-              <ListDrop accepts={dragDim}>
-                {available.map((d) => {
-                  const tree = treeOf(d);
-                  return (
-                    <AvailableTile
-                      key={d.key}
-                      dim={d}
-                      summary={summaryOf(d.key)}
-                      expanded={openKey === d.key}
-                      onAdd={() => apply(moveDimension(q, d.key, "list", "rows"))}
-                      onToggle={() => setOpenDim(openKey === d.key ? null : d.key)}
-                    >
-                      {tree === undefined ? (
-                        <span className="eb-tree-hint eb-muted">Elemente werden geladen …</span>
-                      ) : tree.length === 0 ? (
-                        <span className="eb-tree-hint eb-muted">Für diese Dimension gibt es keine Werte.</span>
-                      ) : (
-                        <DimensionTree
-                          nodes={tree}
-                          selected={selection(q, d.key)}
-                          onToggleMember={(k) => apply(toggleMember(q, d.key, k))}
-                          onToggleBranch={(n) => apply(toggleBranch(q, d.key, n))}
-                        />
-                      )}
-                    </AvailableTile>
-                  );
-                })}
-                {available.length === 0 && <span className="eb-muted">Alle Dimensionen sind in einem Bereich.</span>}
-              </ListDrop>
-            </div>
-          </aside>
+      <div className={`rb${maximized ? " maximized" : ""}`}>
+        {dimAnchor && dimPopContent && (
+          <Popover anchor={dimAnchor} onClose={closeDimPop} label="Members" role="dialog" className="eb-dimpop">
+            {dimPopContent}
+          </Popover>
+        )}
+        <div className={`rb-body${cube ? "" : " solo"}`}>
+          {/* ── Top: the unused dimensions, full width ────────────────────── */}
+          {dims}
+
+          {/* ── Left: page filters and rows ──────────────────────────────── */}
+          {cube && (
+            <aside className="rb-side" aria-label="Page filters and rows">
+              <DropZone zone="pages" label="Page filters" accepts={dragDim}>
+                {(q.pages ?? []).map((k) => zoneTile("pages", k))}
+              </DropZone>
+              <DropZone
+                zone="rows"
+                label="Rows"
+                hint={q.rows.length === 0 ? "Drop a dimension here (max. 2)" : undefined}
+                accepts={dragDim}
+                extra={
+                  q.rows.length > 0 ? (
+                    <Switch
+                      label="Nonempty"
+                      title="Hide rows without data"
+                      checked={!q.showEmpty}
+                      onChange={(v) => apply({ ...q, showEmpty: v ? undefined : true })}
+                    />
+                  ) : undefined
+                }
+              >
+                {q.rows.map((k) => zoneTile("rows", k))}
+              </DropZone>
+            </aside>
+          )}
 
           {/* ── Right: zones, panels, display, result ──────────────────────── */}
           <section className="rb-main">
             {!cube ? (
               <div className="rb-start">
-                <h3>Womit möchtest du beginnen?</h3>
-                <p className="empty">Wähle links einen Cube – oder starte mit einer Vorlage und passe sie an.</p>
+                <h3>Where would you like to start?</h3>
+                <p className="empty">Start with a template and adapt it – the cube is fixed on the Reports page via “New report” under the respective cube.</p>
                 <div className="rb-templates">
                   {TEMPLATES.map((t) => (
                     <button key={t.title} type="button" className="rb-template" onClick={() => applyTemplate(t)}>
@@ -608,83 +691,40 @@ export function ReportBuilder({
               </div>
             ) : (
               <>
-                <div className="rb-label">3 · Aufbau</div>
-                <div className="eb-zones">
-                  <DropZone zone="pages" label="Page filters" hint="Dimension hierher: Auswahl als Dropdown über dem Ergebnis" accepts={dragDim}>
-                    {(q.pages ?? []).map((k) => zoneTile("pages", k))}
-                  </DropZone>
-                  <DropZone
-                    zone="rows"
-                    label="Rows"
-                    hint={q.rows.length === 0 ? "Dimension hierher ziehen (max. 2)" : undefined}
-                    accepts={dragDim}
-                    extra={
-                      q.rows.length > 0 ? (
-                        <Switch
-                          label="Nonempty"
-                          title="Zeilen ohne Daten ausblenden"
-                          checked={!q.showEmpty}
-                          onChange={(v) => apply({ ...q, showEmpty: v ? undefined : true })}
-                        />
-                      ) : undefined
-                    }
-                  >
-                    {q.rows.map((k) => zoneTile("rows", k))}
-                  </DropZone>
-                  <DropZone
-                    zone="columns"
-                    label="Columns"
-                    accepts={dragDim}
-                    extra={
-                      q.columns.length > 0 ? (
-                        <Switch
-                          label="Total"
-                          title="Summenspalte für die Kreuztabelle"
-                          checked={!!q.totalColumn}
-                          onChange={(v) => apply({ ...q, totalColumn: v ? true : undefined })}
-                        />
-                      ) : undefined
-                    }
-                  >
-                    <MeasuresTile count={q.measures.length} expanded={panel?.kind === "measures"} onToggle={() => setPanel(panel?.kind === "measures" ? null : { kind: "measures" })} />
-                    {q.columns.map((k) => zoneTile("columns", k))}
-                  </DropZone>
-                </div>
-
-                {panel &&
-                  cube &&
-                  (panel.kind === "measures" ? (
-                    <MeasuresPanel
-                      cube={cube}
-                      query={q}
-                      dragging={dragging?.type === "measure"}
-                      onToggle={(k) => apply(toggleMeasure(q, k))}
-                      onReorder={(k, t) => apply(reorderMeasure(q, k, t))}
-                      onDefine={() => setFormula({})}
-                      onEdit={(k) => {
-                        const m = (q.calculated ?? []).find((c) => c.key === k);
-                        if (m) setFormula({ editing: m });
-                      }}
-                    />
-                  ) : (
-                    (() => {
-                      const d = dimOf(panel.key);
-                      if (!d) return null;
-                      return (
-                        <MembersPanel
-                          dim={d}
-                          zone={panel.zone}
-                          members={members[panel.key]}
-                          selected={selection(q, panel.key)}
-                          inPages={(q.pages ?? []).includes(panel.key)}
-                          canMoveTo={panel.zone === "rows" ? ["columns"] : panel.zone === "columns" ? ["rows"] : ["rows", "columns"]}
-                          onChange={(next) => apply(setMembers(q, panel.key, next))}
-                          onAddPage={() => apply(moveDimension(q, panel.key, "list", "pages"))}
-                          onMove={(to) => apply(moveDimension(q, panel.key, panel.zone, to))}
-                        />
-                      );
-                    })()
-                  ))}
+                <DropZone
+                  zone="columns"
+                  label="Columns"
+                  accepts={dragDim}
+                  panel={
+                    panel?.kind === "measures" ? (
+                      <MeasuresPanel
+                        cube={cube}
+                        query={q}
+                        dragging={dragging?.type === "measure"}
+                        onToggle={(k) => apply(toggleMeasure(q, k))}
+                        onReorder={(k, t) => apply(reorderMeasure(q, k, t))}
+                        onDefine={() => setFormula({})}
+                        onEdit={(k) => {
+                          const m = (q.calculated ?? []).find((c) => c.key === k);
+                          if (m) setFormula({ editing: m });
+                        }}
+                      />
+                    ) : undefined
+                  }
+                  extra={
+                    q.columns.length > 0 ? (
+                      <Switch
+                        label="Total"
+                        title="Total column for the cross table"
+                        checked={!!q.totalColumn}
+                        onChange={(v) => apply({ ...q, totalColumn: v ? true : undefined })}
+                      />
+                    ) : undefined
+                  }
+                >
+                  <MeasuresTile count={q.measures.length} expanded={panel?.kind === "measures"} onToggle={() => setPanel(panel?.kind === "measures" ? null : { kind: "measures" })} />
+                  {q.columns.map((k) => zoneTile("columns", k))}
+                </DropZone>
 
                 {hint && (
                   <p className="rb-hint" role="status">
@@ -692,18 +732,17 @@ export function ReportBuilder({
                   </p>
                 )}
 
-                <div className="rb-label">4 · Darstellung</div>
                 <div className="eb-toolbar">
                   <span className="eb-undo">
-                    <button type="button" className="eb-iconbtn" title="Rückgängig" aria-label="Rückgängig" disabled={!hist.canUndo} onClick={hist.undo}>
+                    <button type="button" className="eb-iconbtn" title="Undo" aria-label="Undo" disabled={!hist.canUndo} onClick={hist.undo}>
                       <Icon name="undo" />
                     </button>
-                    <button type="button" className="eb-iconbtn" title="Wiederholen" aria-label="Wiederholen" disabled={!hist.canRedo} onClick={hist.redo}>
+                    <button type="button" className="eb-iconbtn" title="Redo" aria-label="Redo" disabled={!hist.canRedo} onClick={hist.redo}>
                       <Icon name="redo" />
                     </button>
                   </span>
-                  <div className="rb-kinds" role="radiogroup" aria-label="Darstellung">
-                    {CHART_KINDS.map((k) => (
+                  <div className="rb-kinds" role="radiogroup" aria-label="Chart type">
+                    {shownKinds.map((k) => (
                       <button
                         key={k}
                         type="button"
@@ -719,15 +758,52 @@ export function ReportBuilder({
                         <span>{CHART_LABEL[k]}</span>
                       </button>
                     ))}
+                    <button type="button" className="rb-kinds-more" title="More chart types" {...moreKinds.trigger}>
+                      More
+                      <Icon name="caret" />
+                    </button>
                   </div>
+                  {moreKinds.anchor && (
+                    <Popover anchor={moreKinds.anchor} onClose={moreKinds.close} label="More chart types">
+                      {restKinds.map((k) => (
+                        <button
+                          key={k}
+                          type="button"
+                          role="radio"
+                          aria-checked={analysis.chart === k}
+                          className="eb-item"
+                          title={CHART_LABEL[k]}
+                          onClick={() => {
+                            moreKinds.close();
+                            setChartChosen(true);
+                            setPart({ chart: k });
+                          }}
+                        >
+                          <span className="eb-item-tick">{analysis.chart === k && <Icon name="check" />}</span>
+                          <ChartIcon kind={k} />
+                          <span className="eb-item-text">{CHART_LABEL[k]}</span>
+                        </button>
+                      ))}
+                    </Popover>
+                  )}
                   <span className="eb-toolbar-actions">
-                    {analysis.chart !== "table" && (
-                      <Switch label="Tabelle darunter" checked={analysis.showTable} onChange={(v) => setPart({ showTable: v })} />
-                    )}
                     <button
                       type="button"
-                      className="btn small ghost eb-csv"
-                      title="Das Ergebnis als CSV (für Excel) herunterladen"
+                      className="eb-iconbtn"
+                      aria-pressed={maximized}
+                      title={maximized ? "Minimize result" : "Maximize result"}
+                      aria-label={maximized ? "Minimize result" : "Maximize result"}
+                      onClick={() => setMaximized((v) => !v)}
+                    >
+                      <Icon name={maximized ? "restore" : "maximize"} />
+                    </button>
+                    <button type="button" className="eb-iconbtn" title="Chart options: data labels and axes" aria-label="Chart options" disabled={!analysis} {...chartOpts.trigger}>
+                      <Icon name="sliders" />
+                    </button>
+                    <button
+                      type="button"
+                      className="btn small eb-csv"
+                      title="Download the result as CSV (for Excel)"
                       disabled={!result}
                       onClick={() => result && downloadCsv(meta.title, result.result)}
                     >
@@ -736,15 +812,33 @@ export function ReportBuilder({
                   </span>
                 </div>
 
+                {chartOpts.anchor && analysis && (
+                  <Popover anchor={chartOpts.anchor} onClose={chartOpts.close} label="Chart options" role="dialog" className="eb-chartopts" align="right">
+                    <Switch label="Data labels" title="Show the values on the chart" checked={!!analysis.labels} onChange={(v) => setPart({ labels: v || undefined })} />
+                    <div className="eb-divider" />
+                    <div className="eb-opt-head">Axes options</div>
+                    <div className="eb-opt-sub">applies to the first value axis</div>
+                    <label className="eb-opt-row">
+                      <span>Axis title</span>
+                      <input
+                        className="eb-input"
+                        value={analysis.axis?.title ?? ""}
+                        maxLength={40}
+                        placeholder="e.g. Tickets"
+                        aria-label="Axis title"
+                        onChange={(e) => setPart({ axis: { ...analysis.axis, title: e.target.value || undefined } })}
+                      />
+                    </label>
+                    <div className="eb-opt-grid">
+                      <AxisNum label="Min" value={analysis.axis?.min} onCommit={(v) => setPart({ axis: { ...analysis.axis, min: v } })} />
+                      <AxisNum label="Max" value={analysis.axis?.max} onCommit={(v) => setPart({ axis: { ...analysis.axis, max: v } })} />
+                      <AxisNum label="Step" value={analysis.axis?.step} onCommit={(v) => setPart({ axis: { ...analysis.axis, step: v } })} />
+                    </div>
+                  </Popover>
+                )}
+
+                {/* title and description are edited once, in the report header above */}
                 <div className="card rb-result" data-loading={loading || undefined}>
-                  <input
-                    className="rb-result-title"
-                    value={analysis.title ?? ""}
-                    maxLength={120}
-                    placeholder={cube.label}
-                    aria-label="Überschrift der Auswertung"
-                    onChange={(e) => setPart({ title: e.target.value })}
-                  />
                   {/* the page filters of the query, above the result */}
                   {valid &&
                     pageDims(q).length > 0 && (
@@ -767,7 +861,7 @@ export function ReportBuilder({
                     <div className="rb-placeholder">
                       <b>{error}</b>
                       <span>
-                        Öffne die „Measures“-Kachel in „Columns“ und wähle eine Kennzahl, oder ziehe eine Dimension in „Rows“ – die Auswahl wird unten live berechnet.
+                        Open the “Measures” tile in “Columns” and choose a measure, or drop a dimension into “Rows” – the selection is computed below live.
                       </span>
                     </div>
                   ) : queryError ? (
@@ -776,17 +870,16 @@ export function ReportBuilder({
                     </div>
                   ) : result ? (
                     <>
-                      <CubeView result={result.result} chart={analysis.chart} height={340} {...table} />
-                      {analysis.chart !== "table" && analysis.showTable && result.result.rows.length > 0 && <CubeTable result={result.result} {...table} />}
+                      <CubeView result={result.result} chart={analysis.chart} height={340} labels={analysis.labels} axis={analysis.axis} {...table} />
                       <div className="src-note">
-                        {fmt(result.result.rows.length)} {result.result.rows.length === 1 ? "Zeile" : "Zeilen"}
-                        {result.sourceLabel ? ` · Quelle: ${result.sourceLabel}` : ""}
-                        {result.source === "sample" ? " (Beispieldaten)" : ""}
+                        {fmt(result.result.rows.length)} {result.result.rows.length === 1 ? "row" : "rows"}
+                        {result.sourceLabel ? ` · Source: ${result.sourceLabel}` : ""}
+                        {result.source === "sample" ? " (sample data)" : ""}
                       </div>
                     </>
                   ) : (
                     <div className="rb-placeholder">
-                      <span>Wird berechnet …</span>
+                      <span>Computing…</span>
                     </div>
                   )}
                 </div>
@@ -833,5 +926,42 @@ export function ReportBuilder({
           />
         )}
     </DndContext>
+  );
+}
+
+/**
+ * One number of the axes options. It commits as soon as the text is a complete
+ * number, so "0.5" can be typed digit by digit and nothing depends on blur
+ * (which also fires when the user only switches the tab). An unparseable
+ * intermediate state ("-", "1.") waits for the next digit; an empty field
+ * removes the value again.
+ */
+function AxisNum({ label, value, onCommit }: { label: string; value?: number; onCommit: (v: number | undefined) => void }) {
+  const [text, setText] = useState(value === undefined ? "" : String(value));
+  useEffect(() => {
+    setText(value === undefined ? "" : String(value));
+  }, [value]);
+  function onChange(e: React.ChangeEvent<HTMLInputElement>) {
+    const raw = e.target.value;
+    setText(raw);
+    if (raw.trim() === "") {
+      if (value !== undefined) onCommit(undefined);
+      return;
+    }
+    const n = Number(raw);
+    if (Number.isFinite(n)) onCommit(n);
+  }
+  return (
+    <label className="eb-opt-num">
+      <span>{label}</span>
+      <input
+        className="eb-input"
+        type="text"
+        inputMode="decimal"
+        value={text}
+        onChange={onChange}
+        aria-label={`Axis: ${label}`}
+      />
+    </label>
   );
 }

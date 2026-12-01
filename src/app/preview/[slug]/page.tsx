@@ -1,6 +1,6 @@
 import { notFound, redirect } from "next/navigation";
 import { compileMDX } from "next-mdx-remote/rsc";
-import "../../reports/reports.css";
+import "../../(analyze)/reports/reports.css";
 import { getUser } from "@/lib/auth";
 import { mdReportComponents } from "@/lib/report/mdx/allowlist";
 import { ReportDataProvider } from "@/lib/report/mdx/context";
@@ -48,7 +48,7 @@ export default async function ReportPreviewPage({ params }: { params: Promise<{ 
 
   return (
     <div className="mdx preview">
-      <ReportDataProvider team={def.team} snapshot={snapshot} cubeResults={cubeResults}>
+      <ReportDataProvider team={def.team} snapshot={snapshot} cubeResults={cubeResults} report={{ title: def.title, description: def.description }}>
         {content}
       </ReportDataProvider>
     </div>

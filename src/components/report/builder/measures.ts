@@ -35,7 +35,7 @@ function pruneMeasureRefs(q: CubeQuery): CubeQuery {
 /** Click on a measure chip: select it (as the last column) or take it out. */
 export function toggleMeasure(q: CubeQuery, key: string): CubeQuery | Refusal {
   if (q.measures.includes(key)) return removeMeasure(q, key);
-  if (q.measures.length >= MAX_MEASURES) return { refused: `Mehr als ${MAX_MEASURES} Kennzahlen sind nicht möglich.` };
+  if (q.measures.length >= MAX_MEASURES) return { refused: `A maximum of ${MAX_MEASURES} measures is allowed.` };
   return { ...q, measures: [...q.measures, key] };
 }
 
@@ -91,7 +91,7 @@ export function applyHeaderAction(q: CubeQuery, action: HeaderAction): CubeQuery
         // sorting by the column goes with it
         return pruneMeasureRefs({ ...q, calcs: calcs.filter((c) => !(c.of === action.of && c.fn === action.fn)) });
       }
-      if (calcs.length >= MAX_CALCS) return { refused: `Mehr als ${MAX_CALCS} berechnete Spalten sind nicht möglich.` };
+      if (calcs.length >= MAX_CALCS) return { refused: `A maximum of ${MAX_CALCS} calculated columns is allowed.` };
       return { ...q, calcs: [...calcs, { of: action.of, fn: action.fn }] };
     }
     case "selectMeasure":
@@ -112,7 +112,7 @@ export function applyHeaderAction(q: CubeQuery, action: HeaderAction): CubeQuery
       if (filters.some((x) => sameColumn(x, f.measure, f.member))) {
         return { ...q, rowFilters: filters.map((x) => (sameColumn(x, f.measure, f.member) ? f : x)) };
       }
-      if (filters.length >= MAX_ROW_FILTERS) return { refused: `Mehr als ${MAX_ROW_FILTERS} Zeilenfilter sind nicht möglich.` };
+      if (filters.length >= MAX_ROW_FILTERS) return { refused: `A maximum of ${MAX_ROW_FILTERS} row filters is allowed.` };
       return { ...q, rowFilters: [...filters, f] };
     }
     case "clearRowFilter":
@@ -196,7 +196,7 @@ export function calculatedKey(name: string, taken: Iterable<string>): string {
 export function saveCalculated(q: CubeQuery, cube: CubeDef, measure: CalculatedMeasure): CubeQuery | Refusal {
   const own = q.calculated ?? [];
   const exists = own.some((c) => c.key === measure.key);
-  if (!exists && own.length >= MAX_CALCULATED) return { refused: `Mehr als ${MAX_CALCULATED} berechnete Kennzahlen je Report sind nicht möglich.` };
+  if (!exists && own.length >= MAX_CALCULATED) return { refused: `A maximum of ${MAX_CALCULATED} calculated measures per report is allowed.` };
   const calculated = exists ? own.map((c) => (c.key === measure.key ? measure : c)) : [...own, measure];
   const checked = extendCube(cube, { calculated });
   if ("error" in checked) return { refused: checked.error };
@@ -209,6 +209,6 @@ export function saveCalculated(q: CubeQuery, cube: CubeDef, measure: CalculatedM
 export function deleteCalculated(q: CubeQuery, cube: CubeDef, key: string): CubeQuery | Refusal {
   const calculated = (q.calculated ?? []).filter((c) => c.key !== key);
   const checked = extendCube(cube, { calculated });
-  if ("error" in checked) return { refused: `Die Kennzahl wird noch verwendet. ${checked.error}` };
+  if ("error" in checked) return { refused: `The measure is still in use. ${checked.error}` };
   return removeMeasure({ ...q, calculated }, key);
 }

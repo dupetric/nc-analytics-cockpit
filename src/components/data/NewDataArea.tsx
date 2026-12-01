@@ -3,7 +3,7 @@
 import { useState } from "react";
 
 /**
- * Upload of a CSV file as a new data area. The file is read in the browser and
+ * Upload of a CSV file as a new cube. The file is read in the browser and
  * sent as text; the server stores it, suggests a column mapping and the mapping
  * page opens for checking.
  */
@@ -69,7 +69,7 @@ export function NewDataArea() {
         </p>
       )}
       <div>
-        <button className="btn" type="submit" disabled={busy || !file || !label.trim()}>
+        <button className="btn primary" type="submit" disabled={busy || !file || !label.trim()}>
           {busy ? "Wird hochgeladen …" : "Hochladen und Spalten zuordnen"}
         </button>
       </div>

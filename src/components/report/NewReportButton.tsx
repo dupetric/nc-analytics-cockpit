@@ -7,8 +7,11 @@ import { useRouter } from "next/navigation";
  * Creates a draft report immediately and jumps straight into the editor – the
  * report details (Titel, Beschreibung, Team) are entered there, not in a form
  * in between. The draft is created with the first team the user may edit in.
+ * With `cube` (a button under a cube name), the editor opens with that cube
+ * already selected; `small` renders the compact, neutral "New report" button
+ * of a cube section (the page head carries the one primary "+ Neuer Report").
  */
-export function NewReportButton({ defaultTeam }: { defaultTeam: string }) {
+export function NewReportButton({ defaultTeam, cube, small }: { defaultTeam: string; cube?: string; small?: boolean }) {
   const router = useRouter();
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
@@ -29,7 +32,7 @@ export function NewReportButton({ defaultTeam }: { defaultTeam: string }) {
         setBusy(false);
         return;
       }
-      router.push(`/reports/editor/${data.slug}`);
+      router.push(cube ? `/reports/editor/${data.slug}?cube=${encodeURIComponent(cube)}` : `/reports/editor/${data.slug}`);
     } catch {
       setErr("Netzwerkfehler beim Anlegen.");
       setBusy(false);
@@ -38,8 +41,8 @@ export function NewReportButton({ defaultTeam }: { defaultTeam: string }) {
 
   return (
     <>
-      <button className="btn primary" type="button" disabled={busy} onClick={() => void create()}>
-        {busy ? "Wird erstellt …" : "+ Neuer Report"}
+      <button className={small ? "btn small" : "btn primary"} type="button" disabled={busy} onClick={() => void create()}>
+        {busy ? "Wird erstellt …" : small ? "New report" : "+ Neuer Report"}
       </button>
       {err && (
         <span className="report-create-err" role="alert">

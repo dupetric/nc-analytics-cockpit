@@ -3,7 +3,6 @@ import { z } from "zod";
 import { getUser } from "@/lib/auth";
 import { canEditReportsIn } from "@/lib/roles";
 import { type Team } from "@/lib/teams";
-import { starterMdx } from "@/lib/report/editor/blocks";
 import { newDraft, saveReportDefinition, uniqueSlug } from "@/lib/report/editor/store";
 
 export const runtime = "nodejs";
@@ -17,8 +16,10 @@ const createSchema = z.object({
 /**
  * Creates a new draft report and returns the slug the editor should open.
  * The details (Titel/Beschreibung/Team) are edited in the editor afterwards, so
- * an empty draft is fine here: title defaults to "Neuer Report" and team to the
- * first team the user may edit in.
+ * an empty draft is fine here: title defaults to "New report" and team to the
+ * first team the user may edit in. The body starts EMPTY: builder and source
+ * are two views of the same report, so there must be no starter text that only
+ * one of them shows.
  */
 export async function POST(req: NextRequest) {
   const user = await getUser();
@@ -39,15 +40,15 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: "Keine Berechtigung, Reports zu erstellen." }, { status: 403 });
   }
 
-  const slug = await uniqueSlug(title || "Neuer Report");
+  const slug = await uniqueSlug(title || "New report");
   const def = newDraft({
     slug,
-    title: title || "Neuer Report",
+    title: title || "New report",
     description,
     team: teamKey,
     userSub: user.sub,
     userName: user.name,
-    mdx: starterMdx(),
+    mdx: "",
   });
   await saveReportDefinition(def);
 

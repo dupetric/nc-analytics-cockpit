@@ -3,10 +3,12 @@ import { mkdir, readdir, readFile, rename, unlink, writeFile } from "node:fs/pro
 import path from "node:path";
 import { z } from "zod";
 import { getConfig } from "@/lib/config";
+import type { SourceConnection } from "@/lib/source-types";
 import { BUILTIN_DEFINITIONS, isBuiltinCube } from "./builtin";
 import { registerCubes } from "./cubes";
 import { SAMPLE_COLUMNS, SAMPLE_SOURCE, SAMPLE_TODAY, sampleRows } from "./dataset";
 import { cubeDefinitionSchema, cubeFromDefinition, type CubeDefinition, type SourceRow } from "./definition";
+import { fetchSourceData } from "./source-fetch";
 
 /**
  * Storage of the data model: source tables and cube definitions.
@@ -23,13 +25,16 @@ import { cubeDefinitionSchema, cubeFromDefinition, type CubeDefinition, type Sou
 export type SourceInfo = {
   id: string;
   label: string;
-  kind: "sample" | "csv";
+  kind: "sample" | "csv" | "api";
   description: string;
   columns: string[];
   rowCount: number;
-  /** ISO time of the data: upload time, or the fixed end of the sample data. */
+  /** ISO time of the data: upload time, the fixed end of the sample data, or the last API load. */
   asOf: string;
+  /** The admin who uploaded the CSV / last loaded the API source. */
   uploadedBy?: string;
+  /** Only for kind "api": the endpoint URL. */
+  url?: string;
 };
 
 const storedSourceSchema = z.object({
@@ -41,6 +46,66 @@ const storedSourceSchema = z.object({
   uploadedBy: z.string().max(120).optional(),
 });
 type StoredSource = z.infer<typeof storedSourceSchema>;
+
+/**
+ * The connection of an API source, validated the same way the fetcher
+ * understands it (`source-fetch.ts`). Extra fields stay (passthrough) so a
+ * connection saved by a newer version remains readable.
+ */
+export const sourceConnectionSchema = z
+  .object({
+    baseUrl: z.string().optional(),
+    token: z.string().optional(),
+    username: z.string().optional(),
+    password: z.string().optional(),
+    url: z.string().optional(),
+    method: z.enum(["GET", "POST"]).optional(),
+    format: z.enum(["json", "csv"]).optional(),
+    dataPath: z.string().max(200).optional(),
+    auth: z
+      .object({
+        type: z.enum(["none", "apikey", "bearer", "basic", "oauth2"]),
+        headerName: z.string().max(120).optional(),
+        paramName: z.string().max(120).optional(),
+        apiKey: z.string().max(500).optional(),
+        username: z.string().max(200).optional(),
+        password: z.string().max(500).optional(),
+        tokenUrl: z.string().max(500).optional(),
+        clientId: z.string().max(200).optional(),
+        clientSecret: z.string().max(500).optional(),
+      })
+      .optional(),
+    headers: z.array(z.object({ name: z.string().max(120), value: z.string().max(500) })).max(20).optional(),
+    params: z.array(z.object({ name: z.string().max(120), value: z.string().max(500) })).max(50).optional(),
+    body: z.string().max(10_000).optional(),
+    pagination: z
+      .object({
+        mode: z.enum(["none", "page", "offset", "nexturl", "cursor"]),
+        param: z.string().max(120).optional(),
+        offsetParam: z.string().max(120).optional(),
+        limitParam: z.string().max(120).optional(),
+        limit: z.number().int().positive().max(10_000).optional(),
+        path: z.string().max(200).optional(),
+      })
+      .optional(),
+    timeoutMs: z.number().int().positive().max(300_000).optional(),
+    csv: z.object({ delimiter: z.string().max(2).optional(), quote: z.string().max(2).optional(), header: z.boolean().optional() }).optional(),
+  })
+  .passthrough();
+
+const storedApiSourceSchema = z.object({
+  id: z.string().regex(/^[a-z0-9-]{1,60}$/),
+  label: z.string().min(1).max(80),
+  kind: z.literal("api"),
+  columns: z.array(z.string().min(1).max(120)).min(1).max(80),
+  rows: z.array(z.record(z.unknown())).max(50_000),
+  fetchedAt: z.string(),
+  fetchedBy: z.string().max(120).optional(),
+  sourceKey: z.string().max(64).optional(),
+  sourceName: z.string().max(120).optional(),
+  connection: sourceConnectionSchema,
+});
+type StoredApiSource = z.infer<typeof storedApiSourceSchema>;
 
 const ID = /^[A-Za-z0-9_-]{1,60}$/;
 
@@ -106,25 +171,126 @@ function info(s: StoredSource): SourceInfo {
   };
 }
 
-async function storedSource(id: string): Promise<StoredSource | null> {
-  const parsed = storedSourceSchema.safeParse(await readJson("sources", id));
-  return parsed.success ? parsed.data : null;
+function apiInfo(s: StoredApiSource): SourceInfo {
+  const url = s.connection.url ?? s.connection.baseUrl;
+  return {
+    id: s.id,
+    label: s.label,
+    kind: "api",
+    description: `API-Quelle: ${url ?? "keine URL"}.`,
+    columns: s.columns,
+    rowCount: s.rows.length,
+    asOf: s.fetchedAt,
+    uploadedBy: s.fetchedBy,
+    ...(url ? { url } : {}),
+  };
+}
+
+/** Reads a stored source table (CSV or API) by id; null if it does not exist. */
+async function storedTable(id: string): Promise<{ info: SourceInfo; rows: SourceRow[] } | null> {
+  const raw = await readJson("sources", id);
+  if (raw === null) return null;
+  const csv = storedSourceSchema.safeParse(raw);
+  if (csv.success) return { info: info(csv.data), rows: csv.data.rows };
+  const api = storedApiSourceSchema.safeParse(raw);
+  if (api.success) return { info: apiInfo(api.data), rows: api.data.rows };
+  return null;
 }
 
 export async function listSourceTables(): Promise<SourceInfo[]> {
-  const stored = await Promise.all((await ids("sources")).map(storedSource));
-  return [SAMPLE_INFO(), ...stored.filter((s): s is StoredSource => s !== null).map(info)];
+  const stored = await Promise.all((await ids("sources")).map(async (id) => (await storedTable(id))?.info ?? null));
+  return [SAMPLE_INFO(), ...stored.filter((s): s is SourceInfo => s !== null)];
 }
 
 export async function loadSourceTable(id: string): Promise<{ info: SourceInfo; rows: SourceRow[] } | null> {
   if (id === SAMPLE_SOURCE.id) return { info: SAMPLE_INFO(), rows: sampleRows() };
-  const s = await storedSource(id);
-  return s ? { info: info(s), rows: s.rows } : null;
+  return storedTable(id);
 }
 
 export async function saveCsvSource(input: { id: string; label: string; columns: string[]; rows: SourceRow[]; uploadedBy?: string }): Promise<void> {
   const value = storedSourceSchema.parse({ ...input, uploadedAt: new Date().toISOString() });
   await writeJson("sources", value.id, value);
+}
+
+/**
+ * The data_sources reference of an API source table (key/name of the saved
+ * source it was created from); null when the table is not an API source or
+ * was created from a direct connection.
+ */
+export async function loadApiSourceMeta(id: string): Promise<{ sourceKey?: string; sourceName?: string } | null> {
+  const raw = await readJson("sources", id);
+  const parsed = storedApiSourceSchema.safeParse(raw);
+  if (!parsed.success) return null;
+  return {
+    ...(parsed.data.sourceKey ? { sourceKey: parsed.data.sourceKey } : {}),
+    ...(parsed.data.sourceName ? { sourceName: parsed.data.sourceName } : {}),
+  };
+}
+
+/** Saves an API source table (rows of one load + the connection to reload them). */
+export async function saveApiSource(input: {
+  id: string;
+  label: string;
+  columns: string[];
+  rows: SourceRow[];
+  fetchedBy?: string;
+  sourceKey?: string;
+  sourceName?: string;
+  connection: SourceConnection;
+}): Promise<void> {
+  const value = storedApiSourceSchema.parse({
+    id: input.id,
+    label: input.label,
+    kind: "api",
+    columns: input.columns,
+    rows: input.rows,
+    fetchedAt: new Date().toISOString(),
+    ...(input.fetchedBy ? { fetchedBy: input.fetchedBy } : {}),
+    ...(input.sourceKey ? { sourceKey: input.sourceKey } : {}),
+    ...(input.sourceName ? { sourceName: input.sourceName } : {}),
+    connection: input.connection,
+  });
+  await writeJson("sources", value.id, value);
+}
+
+/**
+ * Reloads an API source table from its stored connection. On any error the
+ * stored rows stay intact (no partial update). Returns the new rows plus the
+ * columns that appeared (added) or disappeared (removed) compared to before.
+ */
+export async function refreshApiSource(
+  id: string,
+  updatedBy?: string,
+): Promise<
+  | { ok: true; rows: SourceRow[]; columns: string[]; asOf: string; added: string[]; removed: string[] }
+  | { ok: false; error: string }
+> {
+  const raw = await readJson("sources", id);
+  const parsed = storedApiSourceSchema.safeParse(raw);
+  if (!parsed.success) return { ok: false, error: "Die Quellentabelle dieses Cubes ist keine API-Quelle." };
+  const current = parsed.data;
+
+  const fetched = await fetchSourceData(current.connection);
+  if (!fetched.ok) return { ok: false, error: fetched.error ?? "Die Quelle konnte nicht geladen werden." };
+  const rows = fetched.rows ?? [];
+  if (rows.length === 0) return { ok: false, error: "Der Endpunkt lieferte keine Datenzeilen (Format/Datenpfad prüfen)." };
+  if (rows.length > 50_000) return { ok: false, error: "Mehr als 50.000 Zeilen sind nicht möglich." };
+
+  const columns = fetched.fields ?? [];
+  const before = new Set(current.columns);
+  const after = new Set(columns);
+  const added = columns.filter((c) => !before.has(c));
+  const removed = current.columns.filter((c) => !after.has(c));
+
+  const next: StoredApiSource = {
+    ...current,
+    columns,
+    rows,
+    fetchedAt: new Date().toISOString(),
+    ...(updatedBy ? { fetchedBy: updatedBy } : {}),
+  };
+  await writeJson("sources", next.id, next);
+  return { ok: true, rows, columns, asOf: next.fetchedAt, added, removed };
 }
 
 async function remove(kind: "sources" | "cubes", id: string): Promise<void> {

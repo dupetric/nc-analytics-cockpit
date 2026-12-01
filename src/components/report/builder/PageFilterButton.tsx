@@ -3,9 +3,11 @@
 import { useState } from "react";
 import type { CubeDimension } from "@/lib/cube/schema";
 import { Icon } from "./icons";
-import { SEARCH_FROM } from "./MembersPanel";
 import type { Member } from "./model";
 import { Popover, useDropdown } from "./Popover";
+
+/** From this many members on a "Search" field is shown (as in eazyBI). */
+const SEARCH_FROM = 20;
 
 /**
  * One page filter above the result: a button that names the current selection of
@@ -38,8 +40,9 @@ export function PageFilterButton({
   const all = [...known, ...missing];
   const needle = text.trim().toLowerCase();
   const shown = needle ? all.filter((m) => m.label.toLowerCase().includes(needle)) : all;
-  const allLabel = `All ${dim.label}`;
-  const current = selected.length === 0 ? allLabel : selected.length === 1 ? labelOf(selected[0]) : `${selected.length} selected`;
+  // "Team: All" rather than "All Team": the dimension label is singular
+  const allLabel = `${dim.label}: All`;
+  const current = selected.length === 0 ? allLabel : selected.length === 1 ? labelOf(selected[0]) : `${dim.label}: ${selected.length} selected`;
 
   function close() {
     menu.close();
@@ -62,17 +65,17 @@ export function PageFilterButton({
       {menu.anchor && (
         <Popover anchor={menu.anchor} onClose={close} label={`Page filter ${dim.label}`} role="dialog" className="eb-pagelist">
           {all.length >= SEARCH_FROM && (
-            <input className="eb-input" type="search" value={text} placeholder="Search" aria-label={`${dim.label} durchsuchen`} data-autofocus onChange={(e) => setText(e.target.value)} />
+            <input className="eb-input" type="search" value={text} placeholder="Search" aria-label={`Search ${dim.label}`} data-autofocus onChange={(e) => setText(e.target.value)} />
           )}
           <div className="eb-pagelist-items">
             {!needle && <Option label={allLabel} checked={selected.length === 0} multiple={multiple} onSelect={() => pick(null)} />}
             {shown.map((m) => (
               <Option key={m.key} label={m.label} checked={selected.includes(m.key)} multiple={multiple} onSelect={() => pick(m.key)} />
             ))}
-            {members === undefined && <span className="eb-muted">Werte werden geladen …</span>}
-            {needle && shown.length === 0 && <span className="eb-muted">Kein Wert passt zu „{text}“.</span>}
+            {members === undefined && <span className="eb-muted">Loading members…</span>}
+            {needle && shown.length === 0 && <span className="eb-muted">No member matches “{text}”.</span>}
           </div>
-          <div className="eb-pagelist-foot" role="radiogroup" aria-label="Auswahlart">
+          <div className="eb-pagelist-foot" role="radiogroup" aria-label="Selection mode">
             <button type="button" role="radio" aria-checked={!multiple} onClick={() => setMultiple(false)}>
               single
             </button>

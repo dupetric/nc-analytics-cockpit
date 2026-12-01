@@ -15,7 +15,7 @@ async function admin() {
   return { user };
 }
 
-/** PUT /api/data/cubes/{id} – saves the column mapping of a data area (admin only). */
+/** PUT /api/data/cubes/{id} – saves the column mapping of a cube (admin only). */
 export async function PUT(req: NextRequest, ctx: { params: Promise<{ id: string }> }) {
   const auth = await admin();
   if (auth.error) return auth.error;
@@ -30,7 +30,7 @@ export async function PUT(req: NextRequest, ctx: { params: Promise<{ id: string 
     const issue = parsed.error.issues[0];
     return NextResponse.json({ error: issue ? `${issue.message}` : "Ungültige Eingabe." }, { status: 400 });
   }
-  // id and source of a data area never change: reports and the stored file refer to them
+  // id and source of a cube never change: reports and the stored file refer to them
   const def = { ...parsed.data, id, source: current.source };
 
   const table = await loadSourceTable(def.source);
@@ -38,7 +38,7 @@ export async function PUT(req: NextRequest, ctx: { params: Promise<{ id: string 
   const invalid = definitionError(def, table.info.columns);
   if (invalid) return NextResponse.json({ error: invalid }, { status: 400 });
 
-  // formulas may only use + - * / and measures of this data area
+  // formulas may only use + - * / and measures of this cube
   const cube = cubeFromDefinition(def);
   for (const c of def.calculated) {
     try {
@@ -53,7 +53,7 @@ export async function PUT(req: NextRequest, ctx: { params: Promise<{ id: string 
   return NextResponse.json({ ok: true });
 }
 
-/** DELETE /api/data/cubes/{id} – removes a data area and its uploaded file (admin only). */
+/** DELETE /api/data/cubes/{id} – removes a cube and its uploaded file (admin only). */
 export async function DELETE(_req: NextRequest, ctx: { params: Promise<{ id: string }> }) {
   const auth = await admin();
   if (auth.error) return auth.error;

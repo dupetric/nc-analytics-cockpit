@@ -1,5 +1,5 @@
 /**
- * The data areas that ship with the cockpit, as column mappings of the sample
+ * The cubes that ship with the cockpit, as column mappings of the sample
  * ticket table (`sampleRows` in `dataset.ts`). They are ordinary cube
  * definitions: the same format an admin creates in "Datenmodell" for an own
  * source, only read-only.

@@ -84,7 +84,7 @@ export function FormulaDialog({
   // after it and a circle is found.
   const list = editing ? calculated.map((c) => (c.key === editing.key ? measure : c)) : [...calculated, measure];
   const checked = extendCube(cube, { calculated: list });
-  const error = !measure.expr ? "Die Formel fehlt." : !measure.label ? "Die berechnete Kennzahl braucht einen Namen." : "error" in checked ? checked.error : null;
+  const error = !measure.expr ? "A formula is required." : !measure.label ? "The calculated measure needs a name." : "error" in checked ? checked.error : null;
   // an untouched new dialog is not an error yet
   const pristine = !editing && !name && !expr;
 
@@ -113,7 +113,7 @@ export function FormulaDialog({
         <div className="eb-formula-main">
           <label className="eb-formula-name">
             <span aria-hidden="true">[Measures].[</span>
-            <input className="eb-input" value={name} maxLength={60} aria-label="Name der berechneten Kennzahl" placeholder="Name" data-autofocus onChange={(e) => setName(e.target.value)} />
+            <input className="eb-input" value={name} maxLength={60} aria-label="Name of the calculated measure" placeholder="Name" data-autofocus onChange={(e) => setName(e.target.value)} />
             <span aria-hidden="true">] =</span>
           </label>
           <div className="eb-code">
@@ -128,7 +128,7 @@ export function FormulaDialog({
               maxLength={300}
               rows={7}
               spellCheck={false}
-              aria-label="Formel"
+              aria-label="Formula"
               onChange={(e) => setExpr(e.target.value)}
               onScroll={(e) => {
                 if (gutter.current) gutter.current.scrollTop = e.currentTarget.scrollTop;
@@ -149,7 +149,7 @@ export function FormulaDialog({
           </label>
           <p className="eb-muted">Formula: measure keys with + - * / and parentheses.</p>
           <p className="eb-muted">
-            Schlüssel dieser Kennzahl: <code>{key}</code>. Prozentformate ändern nur die Anzeige: für einen Anteil in Prozent mit <code>* 100</code> rechnen.
+            Key of this measure: <code>{key}</code>. Percent formats only change the display: multiply the value by <code>* 100</code> for a percentage share.
           </p>
         </div>
         <aside className="eb-formula-side" aria-label="Measures">
@@ -158,12 +158,12 @@ export function FormulaDialog({
             {cube.measures
               .filter((m) => !m.hidden)
               .map((m) => (
-                <button key={m.key} type="button" className="eb-chip" title={`${m.key} einfügen`} onClick={() => insertText(m.key)}>
+                <button key={m.key} type="button" className="eb-chip" title={`Insert ${m.key}`} onClick={() => insertText(m.key)}>
                   {m.label}
                 </button>
               ))}
             {others.map((m) => (
-              <button key={m.key} type="button" className="eb-chip" title={`${m.key} einfügen`} onClick={() => insertText(m.key)}>
+              <button key={m.key} type="button" className="eb-chip" title={`Insert ${m.key}`} onClick={() => insertText(m.key)}>
                 {m.label}
                 <span className="eb-chip-calc">=</span>
               </button>
@@ -172,7 +172,7 @@ export function FormulaDialog({
           <h4>Operators</h4>
           <div className="eb-chips">
             {OPERATORS.map((o) => (
-              <button key={o} type="button" className="eb-chip op" aria-label={`${o} einfügen`} onClick={() => insertText(o)}>
+              <button key={o} type="button" className="eb-chip op" aria-label={`Insert ${o}`} onClick={() => insertText(o)}>
                 {o}
               </button>
             ))}
@@ -184,14 +184,14 @@ export function FormulaDialog({
           {deleteError ?? (pristine ? "" : error)}
         </p>
         <span className="eb-dialog-buttons">
-          <button type="submit" className="btn small" disabled={error !== null}>
+          <button type="submit" className="btn small primary" disabled={error !== null}>
             {editing ? "Update" : "Create"}
           </button>
           {editing && (
             <button
               type="button"
-              className="btn small ghost danger"
-              onClick={() => window.confirm(`Berechnete Kennzahl „${editing.label}“ löschen?`) && setDeleteError(onDelete(editing.key))}
+              className="btn small danger"
+              onClick={() => window.confirm(`Delete calculated measure “${editing.label}”?`) && setDeleteError(onDelete(editing.key))}
             >
               Delete
             </button>

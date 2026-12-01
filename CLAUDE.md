@@ -72,7 +72,8 @@ DB-gestützte Rate-Limits/Sessions (#4) und die OIDC-User-Spiegelung.
 - Language:
   - Identifiers, comments, log lines and API error codes: English.
   - UI text, API error messages shown to users, and LLM prompts: German. There is no
-    i18n. UI strings live directly in the components.
+    i18n. UI strings live directly in the components. Exception: the report editor
+    is English (see "Cube engine and report builder").
   - Numbers and dates are formatted with `de-DE` and time zone `Europe/Berlin`
     (`src/components/format.ts`).
 - Server-only code (anything importing `config`, `session`, `llm`, `tidi`) must never be
@@ -380,6 +381,9 @@ DB-gestützte Rate-Limits/Sessions (#4) und die OIDC-User-Spiegelung.
   - light: background #F3F6F9, panels #FFFFFF, text #0A142D, link #00807A, lime #7FAE00
   - Use `--on-link` for text on a `--link`/`--accent` background, `--track` for empty bar
     parts, `--hover`/`--surface-2` for subtle backgrounds, `--heading` instead of white.
+  - No color literals (hex, `rgb()`/`rgba()`) outside the two token blocks, not even in
+    shadows: dialog backdrops use `--overlay`, switch knobs `--knob-shadow`, tints of the
+    brand color `color-mix(in srgb, var(--link) N%, …)` (so whitelabel colors follow).
 - Theme switch: `ThemeToggle` (sun/moon segmented control, styled like the team and time
   switches with `.seg` and a sliding pill, top right) sets `data-theme` on `<html>` and
   stores the choice in localStorage (`cockpit-theme`, per viewer). `THEME_INIT_SCRIPT` in
@@ -418,13 +422,32 @@ cockpit CSS variables (dark/light via `globals.css`, every new color in both blo
   `.btn.danger` (`--bad`); Icon-Buttons rund mit Border; Back-/Muted-Links (`.linkbtn`).
 - Inputs/Selects/Textareas: `--panel`-Fläche, 1px `--line`, Radius, `font: inherit`;
   Fokus = `--link`-Border + dezenter Ring; disabled senkt Opacity.
-- Tabellen: 1px Borders, Kopf auf `--surface-2`, kompaktes Padding; für Listen/Audit.
+- Tabellen: eine Darstellung im ganzen Cockpit, die der Reports-Liste: Karte ohne
+  Innenrand (`.table-card`, teilt die Regel mit `.rp-table`/`.rb-card`), Titelleiste auf
+  `--surface-2` mit kleinen grauen Labels (`.admin-table th` = `.rp-head`), Zeilen mit
+  16px Seitenabstand und Hover. Keine eigenen Tabellen-Looks pro Seite.
 - Chips/Pills/Badges: radius 999px; Rollen-Badge, Label-Pills, Filter-Chips (aktiv =
   `--link`-Border + `--link`-Text + semibold), Toggle-Chips (an = hervorgehoben).
 - Cards: `--panel`, 1px `--line`, Radius 14px, weicher Schatten (`--shadow`), Padding
   ≈ 14–20px. Accordions für gruppierte Inhalte; Dialoge = Overlay + zentrierte Card.
 - Zustände: empty muted; loading „…“; error `--bad`; success `--good`; disabled senkt
   Opacity und blockiert Klicks.
+
+**netcup-CD (since 2026-11-30, details in `docs/ui-redesign.md`)**
+- Font only Titillium Web. Page titles (h1) use `--title` (sea green #32AAA0 dark /
+  petrol #056473 light), like netcup's headlines. No ALL-CAPS labels or tracked text.
+- Buttons: `.btn` is neutral (outlined); `.btn.primary` (filled) only for the ONE main
+  action of a view; `.btn.danger` outlined red for delete triggers, `.btn.primary.danger`
+  only for the final confirm in a dialog; `.btn.quiet` for cancel/back. Radius
+  `--r-ctl` (8px) like netcup buttons; pills only for chips/badges/segmented controls.
+- Analyze pages start with `PageHead` (`src/components/PageHead.tsx`: back link, h1,
+  one-sentence lede, actions). Sections use `.section-head`; page tabs use `.tabs`;
+  status flags use `.pill-tag`. No card inside a card.
+- Logo: a cube, the same as the cube sections of the Reports page. The menu draws it
+  inline in `--title` (`CubeMark` in `SideNav.tsx`); `public/logo.svg` is the same cube
+  (About). The favicon is always the cube too: `src/app/icon.svg` (Next's icon file
+  convention, served with a content hash). A custom logo from the branding settings is
+  shown as an image in the menu, never as favicon.
 
 **Harte Bedien-Regeln (Hard control rules, wie shiryo)**
 - Booleans in **Settings**-Oberflächen sind immer ein **Switch** (an/aus), nie eine
@@ -450,10 +473,27 @@ cockpit CSS variables (dark/light via `globals.css`, every new color in both blo
   a desktop. Below 760px the side nav becomes a wrapping top bar.
 - Page order: greeting with filters, question field with suggestion chips, then the
   sections Überblick (`#lage`), Handlungsbedarf (`#handlung`), Ticketfluss (`#fluss`),
-  Teamstatistik (`#team`). The menu lists only these four, in this order.
-- Menu highlight: the active entry is the last section whose top passed the reading line.
-  After a menu click the clicked entry stays locked until the scroll ends. On phones
-  the nav height is written to `--nav-h` so anchor jumps clear the sticky nav.
+  Teamstatistik (`#team`). The menu has one entry for the start page, "Home" (since
+  2026-11-30), not one per section; the brand links home too. `Nav.tsx` writes the
+  nav height to `--nav-h` so anchor jumps clear the sticky nav.
+- Personal start page (since 2026-11-30): below the question field every person has
+  their own grid (`HomeBoard.tsx`, CSS `.hb-`), the same grid as the dashboards
+  (`TileGrid.tsx`). Since 2026-12-01 it holds **widgets and reports as equal tiles**:
+  the former fixed sections (Aktuelle Lage, Handlungsbedarf, Ticketfluss,
+  Teamstatistik) are widgets, moved, resized and removed like report tiles. A widget
+  tile stores `report: "@<key>"` (keys and default heights in
+  `src/lib/dashboard/home-sections.ts`; "@" never starts a report slug); its content
+  is rendered by `Cockpit` with the live data and passed to the grid (`widgets`).
+  Widget tiles have no card of their own (their sections bring cards); while editing
+  they get the dashed frame and the drag bar. "Startseite anpassen" opens the sidebar
+  "Reports & Widgets": "Widgets" (each at most once on the page; placed ones say "Auf der
+  Startseite") and "Reports" (published reports released to the person,
+  `availableReportsFor`); both are dragged onto the grid or added with "+". Stored per
+  person (only tile refs and positions) in `DASHBOARDS_DIR/home/<sha256(sub)>.json`
+  (`v: 2`) via `PUT /api/home`, which only writes the caller's own layout (UI only, not
+  API v1/MCP) and rejects a widget placed twice. Older files (no `v`, with `hidden`)
+  are migrated on load: their shown sections go full width below the reports. A person
+  without a file gets all four widgets. Further widget types are a later step.
 - Follow-up questions from cards and the team table go through `askCockpit()`
   (`src/components/askBus.ts`), not through props.
 - Motion:
@@ -562,22 +602,50 @@ Read `docs/datenmodell.md` first. In short:
   (`src/lib/report/editor/builder/spec.ts`). The builder is
   `src/components/report/ReportBuilder.tsx`; CSS classes are prefixed `.rb-`,
   shared result views `.cube-`.
+- The builder sections Dimensions, Page filters, Rows and Columns are cards with a
+  title bar like the tables of the Reports page (`.rb-card`/`.rb-card-head` share their
+  rules with `.rp-table`/`.rp-head`). Every dimension tile (unused, time group, page
+  filter, row, column) has the same build (chevron, name, remove in zones) and opens
+  its members in the same compact popover below the tile (`.eb-dimpop`, `memberTree`
+  in `ReportBuilder.tsx`), never across the full width; one is open at a time. The
+  measures open inside "Columns".
+- A report's title and description are edited once, in the editor header. The builder
+  no longer sets a `title`/`description` on its `QueryCube` tag (older tags keep theirs
+  until removed in the Source tab), and the widget does not
+  repeat a tag title or description that equals the report's own (`report` in
+  `ReportDataProvider`); a different one (Source tab, older reports) still shows.
+- Column mappings look the same everywhere: the transposed eazyBI table `.dm-map`
+  (one column per source field) in the cube (`MappingEditor`) and in the Data Mapping
+  tab of the source settings.
 - After changes to the engine, cubes or the storage format run
   `npm run builder:check`, `npm run cube:check` and `npm run guard:check`.
-- The builder texts are German literals and not yet in `messages/*.json` (i18n open).
+- **The whole report editor is English** (decided 2026-11-30, like eazyBI): builder,
+  source editor, their dialogs, hints and error texts shown in the editor. This
+  overrides the general "UI text German" rule for the editor only; the other pages
+  stay German. The texts are literals and not yet in `messages/*.json` (i18n open).
+  The cube page `/data/[id]` (`MappingEditor`, section "Data mapping") is English
+  too (2026-12-01). Default labels it SAVES into definitions ("Anzahl nach …",
+  "Anzahl", "Neue Kennzahl") stay German: they are data, shared with `definition.ts`.
 
 ## Navigation (since 2026-11-23)
 
 - One side menu on every page (`src/components/SideNav.tsx`), two groups:
-  "Cockpit" (the sections of the start page) and "Analyze" with Source Data
+  "Home" (the start page) and "Analyze" with Source Data
   (`/data`), Reports (`/reports`) and Dashboards (`/dashboards`) – the eazyBI
   flow: sources and cubes → reports on a cube → dashboards of saved reports.
 - The Analyze pages use `AppShell` (`src/components/AppShell.tsx`) as their layout.
 - The brand shows the name only; `BRAND_SUB` is no longer displayed in the menu.
 - Dashboards (`src/lib/dashboard/store.ts`, `src/components/dashboard`, CSS prefix
   `.db-`) store which reports they show and how wide, never numbers. Tiles run the
-  report query on the server with the viewer rights (`runCubeForViewer`). Stored as
+  report query on the server with the viewer rights (`boardTilesFor` in
+  `src/lib/dashboard/tiles.ts`, shared with the start page). The grid (move, resize,
+  drop from a list) is `TileGrid.tsx`, used by dashboards and the start page. Stored as
   files in `DASHBOARDS_DIR`. Whoever may edit reports in any team may edit dashboards.
+- The dashboard list (`/dashboards`) shows each dashboard as a thumbnail with a mini
+  chart of every report (`MiniChart.tsx`: plain SVG drawn on the server, no chart
+  library on that page; numbers only, no labels). `tilePreview` in
+  `src/lib/dashboard/previews.ts` runs the report with the viewer rights like the
+  dashboard page, once per request (`cache`); the thumbnails stream in via Suspense.
 
 ## Reports page (since 2026-11-23)
 
@@ -604,3 +672,20 @@ Read `docs/datenmodell.md` first. In short:
 - The column mapping of a cube is opened from its source (`/data/[id]`). The
   built-in sample data is listed below the source applications with links to the
   mappings of its cubes.
+- Source applications are one table like eazyBI (`SourcesSection.tsx`, CSS
+  `.sd-sources`): columns Application, Source Selection, Created, Cube, Status,
+  Actions (headers and action labels English on purpose). Actions per row:
+  **Import** (POST `/api/data/cubes/{id}/refresh`; without a cube it opens the
+  settings at the Data Mapping tab, where the cube is created), **Edit** (the
+  settings page) and **⋯** (`ActionMenu`: Rename, Enable/Disable, Open
+  mapping, Delete). Status comes from `/api/data/cubes/links` (last import time,
+  rows; shared logic in `src/lib/cube/source-links.ts`). The sample data table
+  uses the same columns. Below 760px the rows stack as labelled cards.
+- New and existing sources use **one** settings page, like eazyBI
+  (`SourceSettings.tsx`, CSS `.src-`): `/data/sources/new` picks the type, then
+  `/data/sources/new?kind=…` and `/data/sources/{id}` show the same tabs
+  Verbindung (name, key, connection, test), JavaScript, Data Mapping, Zeitplan
+  (`?tab=` opens one) and one save bar. The key is fixed after creation; an
+  empty key takes the suggestion from the URL. For API sources "Neuen Cube
+  anlegen" creates the cube on save and opens its mapping. Don't add a second
+  form or dialog for sources.

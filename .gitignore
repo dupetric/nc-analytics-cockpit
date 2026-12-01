@@ -10,3 +10,6 @@ next-env.d.ts
 
 # Generated reports (root-level data dir only — NOT src/**/data)
 /data/
+
+# Run records of the OpenCode Autoprompt workflow (local only)
+/.autoprompt/

@@ -24,6 +24,7 @@
     "unknown": "Unknown"
   },
   "nav": {
+    "home": "Home",
     "sections": {
       "lage": "Overview",
       "handlung": "Needs attention",
@@ -88,7 +89,7 @@
       "month": "30 days"
     },
     "queues": {
-      "title": "Open tickets by queue",
+      "title": "Open tickets by queue and age",
       "subtitle": "Backlog size and age – where the pile-up actually is",
       "empty": "No open tickets in this queue.",
       "channel": "Incoming by channel (last workday): {channels}",
@@ -97,7 +98,8 @@
         "24to48": "24–48 h",
         "over48": "> 48 h"
       },
-      "aria": "{under} under 24 h, {middle} 24–48 h, {over} over 48 h"
+      "aria": "{under} under 24 h, {middle} 24–48 h, {over} over 48 h",
+      "rowSummary": "{open} open · {over} older than 48 h"
     },
     "teamStats": {
       "title": "Team stats",
@@ -430,12 +432,21 @@
         "key": "Key",
         "name": "Name",
         "kind": "Type",
-        "status": "Active"
+        "status": "Active",
+        "dataArea": "Cube"
       },
       "create": "Create",
       "rename": "Rename",
       "saved": "Data source saved.",
       "confirmDelete": "Really delete data source {name}?",
+      "dataArea": "Cube",
+      "dataAreaNone": "no cube",
+      "linkedArea": "Linked cube",
+      "openMapping": "Open mapping",
+      "openArea": "Open cube",
+      "refresh": "Refresh",
+      "refreshing": "Refreshing…",
+      "refreshed": "Cube \"{label}\" refreshed: {rows} rows · as of {asOf}.",
       "hint": "TiDi is just one possible source – more can be added here. Click the icon to open the settings.",
       "types": {
         "tidi": "TiDi",
@@ -453,7 +464,10 @@
         "close": "Close",
         "step1": "1 · Connection settings",
         "step2": "2 · Additional JavaScript",
-        "step3": "3 · Data mapping"
+        "step3": "3 · Data mapping",
+        "createArea": "Create cube",
+        "areaCreating": "Creating cube…",
+        "areaCreated": "Cube \"{label}\" created."
       },
       "conn": {
         "baseUrl": "URL / Server",
@@ -593,7 +607,19 @@
         "reviewPagination": "Pagination",
         "scheduleTitle": "Import schedule",
         "scheduleHint": "How often should this source be imported? (v1: The schedule is stored, but automatic import is not implemented yet.)",
-        "reviewSchedule": "Import"
+        "reviewSchedule": "Import",
+        "reviewDataArea": "Cube",
+        "apiChoiceTitle": "How should this API's data be used?",
+        "apiChoiceA": "Create a new cube",
+        "apiChoiceAHint": "A new cube is created from this source's data. You assign the actual columns (roles, measures) in the cube afterwards – eazyBI-style.",
+        "apiChoiceB": "Feed an existing cube",
+        "apiChoiceBHint": "The source's facts are mapped to one of the built-in cubes (target cube and field rows as before).",
+        "apiAreaName": "Cube name",
+        "apiAreaNameHint": "1–80 characters. The actual column assignment happens in the cube afterwards.",
+        "creatingArea": "Creating source + cube…",
+        "apiSavedRetryHint": "The source was saved, but the cube could not be created. You can retry here or later via the source entry (settings, option \"Create a new cube\").",
+        "retryArea": "Try again",
+        "toSources": "Back to source list"
       },
       "created": "Data source \"{name}\" created.",
       "schedule": {

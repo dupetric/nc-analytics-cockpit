@@ -55,14 +55,51 @@ export function chartKindOf(attr: string | undefined, rowCount = 0): ChartKind {
   return rowCount > 3 ? "line" : "bar";
 }
 
+/**
+ * eazyBI-style "Axes options" for the first value axis of a chart: a title and
+ * the range (min/max/step). Stored as the flat tag attributes
+ * axisTitle/axisMin/axisMax/axisStep.
+ */
+export type AxisOptions = {
+  title?: string;
+  min?: number;
+  max?: number;
+  step?: number;
+};
+
+export function hasAxisOptions(axis: AxisOptions): boolean {
+  return axis.title !== undefined || axis.min !== undefined || axis.max !== undefined || axis.step !== undefined;
+}
+
+/** The flat axis attributes of a stored tag → options; unparseable numbers are dropped. */
+export function axisOptionsFrom(title: string | undefined, min: string | undefined, max: string | undefined, step: string | undefined): AxisOptions | undefined {
+  const num = (v: string | undefined): number | undefined => {
+    if (v === undefined) return undefined;
+    const n = Number(v);
+    return Number.isFinite(n) ? n : undefined;
+  };
+  const axis: AxisOptions = {};
+  const t = title?.trim();
+  if (t) axis.title = t;
+  const m = num(min);
+  if (m !== undefined) axis.min = m;
+  const x = num(max);
+  if (x !== undefined) axis.max = x;
+  const s = num(step);
+  if (s !== undefined) axis.step = s;
+  return hasAxisOptions(axis) ? axis : undefined;
+}
+
 export type Analysis = {
   cube: string;
   query: CubeQuery;
   chart: ChartKind;
-  /** Show the table below the chart as well. */
-  showTable: boolean;
   title?: string;
   description?: string;
+  /** eazyBI "Data labels": show the value on the bars or points. */
+  labels?: boolean;
+  /** eazyBI "Axes options" for the first value axis. */
+  axis?: AxisOptions;
 };
 
 /** German message when the analysis cannot be saved yet, or null. */
@@ -86,9 +123,15 @@ function attr(body: string, name: string): string | undefined {
 /** The stored form of an analysis: exactly one `<QueryCube … />` tag. */
 export function analysisToMdx(a: Analysis): string {
   const parts = [`cube="${a.cube}"`, `spec='${querySpec(a.query)}'`, `chart="${a.chart}"`];
-  if (a.chart !== "table" && a.showTable) parts.push(`table="on"`);
   if (a.title?.trim()) parts.push(`title="${attrText(a.title)}"`);
   if (a.description?.trim()) parts.push(`description="${attrText(a.description)}"`);
+  if (a.labels) parts.push(`labels="on"`);
+  if (a.axis) {
+    if (a.axis.title?.trim()) parts.push(`axisTitle="${attrText(a.axis.title)}"`);
+    if (a.axis.min !== undefined) parts.push(`axisMin="${a.axis.min}"`);
+    if (a.axis.max !== undefined) parts.push(`axisMax="${a.axis.max}"`);
+    if (a.axis.step !== undefined) parts.push(`axisStep="${a.axis.step}"`);
+  }
   return `<QueryCube ${parts.join(" ")} />`;
 }
 
@@ -133,13 +176,15 @@ export function analysisFromMdx(source: string): Analysis | null {
   const chart = chartKindOf(chartAttr === "auto" || chartAttr === undefined ? "off" : chartAttr);
   const title = attr(rest, "title");
   const description = attr(rest, "description");
+  const labels = attr(rest, "labels") === "on" ? true : undefined;
+  const axis = axisOptionsFrom(attr(rest, "axisTitle"), attr(rest, "axisMin"), attr(rest, "axisMax"), attr(rest, "axisStep"));
   return {
     cube: cubeId,
     query,
     chart,
-    // the first builder always showed the table below a chart
-    showTable: spec ? attr(rest, "table") === "on" : true,
     ...(title ? { title } : {}),
     ...(description ? { description } : {}),
+    ...(labels !== undefined ? { labels } : {}),
+    ...(axis ? { axis } : {}),
   };
 }

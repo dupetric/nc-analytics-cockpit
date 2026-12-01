@@ -10,7 +10,7 @@ export function DevSection() {
         <div className="card-title">{t("apiTitle")}</div>
         <p className="hint-text">{t("apiText")}</p>
         <div className="field-actions">
-          <a className="btn primary" href="/api/v1/docs" target="_blank" rel="noreferrer">
+          <a className="btn" href="/api/v1/docs" target="_blank" rel="noreferrer">
             {t("swagger")}
           </a>
           <a className="btn" href="/api/v1/openapi.json" target="_blank" rel="noreferrer">

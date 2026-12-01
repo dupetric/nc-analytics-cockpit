@@ -1,5 +1,5 @@
 /**
- * Cube definitions: a data area described as a mapping of source columns.
+ * Cube definitions: a cube described as a mapping of source columns.
  *
  * A source is a flat table (rows with named columns): the sample ticket table or
  * an uploaded CSV file. A definition says what every column is – a dimension, a
@@ -11,14 +11,16 @@
  *   row count (if the definition has one) and its measure values.
  * - A date column turns the cube into a time series. Every date in a row is an
  *   event on that day: the date's own count measure ("Eingang" for the date of
- *   arrival) and all measures booked by that date. The time dimensions (calendar
- *   week, month, weekday) come from the date of the event.
+ *   arrival) and all measures booked by that date. The time levels (year, month,
+ *   calendar week, day, weekday) come from the date of the event: they are one
+ *   dimension ("Zeit") in the report builder, but each level is its own queryable
+ *   dimension key (Jahr, Monat, Zeit, Tag, Wochentag).
  *
  * PURE module: importable from client components, server code and scripts.
  */
 
 import { z } from "zod";
-import { monthOf, weekdayOf, weekOf } from "./dataset";
+import { dayLabel, monthOf, weekdayOf, weekOf } from "./dataset";
 import type { CubeDef, CubeDimension, CubeFact, CubeMeasure } from "./schema";
 
 export type SourceRow = Record<string, unknown>;
@@ -42,7 +44,13 @@ export const ROLE_HELP: Record<ColumnRole, string> = {
   ignore: "Die Spalte wird nicht verwendet.",
 };
 
-export const TIME_PARTS = ["Zeit", "Monat", "Wochentag"] as const;
+/**
+ * The levels of the time dimension, in hierarchy order from coarsest to
+ * finest. They are ONE dimension in the builder ("Zeit", see `CubeDimension.levels`)
+ * but each level is its own queryable dimension key – old reports that query
+ * [Zeit], [Monat] or [Wochentag] keep working unchanged.
+ */
+export const TIME_PARTS = ["Jahr", "Monat", "Zeit", "Tag", "Wochentag"] as const;
 export type TimePart = (typeof TIME_PARTS)[number];
 
 const key = z.string().trim().regex(/^[A-Za-z0-9_-]{1,40}$/, "Schlüssel: nur Buchstaben, Ziffern, _ und -.");
@@ -101,16 +109,29 @@ export const cubeDefinitionSchema = z.object({
     )
     .max(30)
     .default([]),
-  /** Time dimensions derived from the date columns; default: all three. */
+  /** Time levels derived from the date columns; default: all five. */
   timeParts: z.array(z.enum(TIME_PARTS)).optional(),
 });
 export type CubeDefinition = z.infer<typeof cubeDefinitionSchema>;
 
 const TIME_DIMS: Record<TimePart, CubeDimension> = {
-  Zeit: { key: "Zeit", label: "Kalenderwoche", group: "Zeit", kind: "time", description: "Kalenderwoche (Montag bis Sonntag)." },
+  Jahr: { key: "Jahr", label: "Jahr", group: "Zeit", kind: "time", description: "Kalenderjahr." },
   Monat: { key: "Monat", label: "Monat", group: "Zeit", kind: "time", description: "Kalendermonat." },
+  Zeit: { key: "Zeit", label: "Kalenderwoche", group: "Zeit", kind: "time", description: "Kalenderwoche (Montag bis Sonntag)." },
+  Tag: { key: "Tag", label: "Tag", group: "Zeit", kind: "time", description: "Kalendertag." },
   Wochentag: { key: "Wochentag", label: "Wochentag", group: "Zeit", description: "Wochentag des Ereignisses.", members: ["Mo", "Di", "Mi", "Do", "Fr", "Sa", "So"] },
 };
+
+/** UI label of a time level (e.g. for "erzeugt …" in the data model). */
+export function timePartLabel(part: TimePart): string {
+  return TIME_DIMS[part].label;
+}
+
+/** The selected time levels in hierarchy order (coarsest first). */
+function canonicalParts(def: CubeDefinition): TimePart[] {
+  const parts = def.timeParts ?? TIME_PARTS;
+  return [...parts].sort((a, b) => TIME_PARTS.indexOf(a) - TIME_PARTS.indexOf(b));
+}
 
 /** Key of the dimension a team column becomes. */
 export const TEAM_KEY = "Team";
@@ -172,7 +193,12 @@ export function cubeFromDefinition(def: CubeDefinition, source?: { id: string; l
   const addTime = () => {
     if (timeAdded || !dates.length) return;
     timeAdded = true;
-    for (const part of def.timeParts ?? TIME_PARTS) dimensions.push({ ...TIME_DIMS[part], from: dates.map((d) => d.column).join(", ") });
+    const parts = canonicalParts(def);
+    const from = dates.map((d) => d.column).join(", ");
+    // the time levels are one dimension in the builder: the coarsest level
+    // (the hierarchy head) carries the levels, the rest only their own key
+    const levels = parts.map((p) => ({ key: p, label: TIME_DIMS[p].label }));
+    for (const [i, part] of parts.entries()) dimensions.push({ ...TIME_DIMS[part], from, ...(i === 0 ? { levels } : {}) });
   };
   if (def.rowCount) measures.push({ ...def.rowCount, aggregate: "sum", from: "Anzahl der Zeilen" });
   for (const c of def.columns) {
@@ -262,7 +288,7 @@ export function toDay(v: unknown): string | null {
 
 function timeDims(day: string, parts: readonly TimePart[]): Record<string, string> {
   const out: Record<string, string> = {};
-  for (const p of parts) out[p] = p === "Zeit" ? weekOf(day) : p === "Monat" ? monthOf(day) : weekdayOf(day);
+  for (const p of parts) out[p] = p === "Jahr" ? day.slice(0, 4) : p === "Monat" ? monthOf(day) : p === "Zeit" ? weekOf(day) : p === "Tag" ? dayLabel(day) : weekdayOf(day);
   return out;
 }
 
@@ -352,11 +378,17 @@ export function daysFromRows(def: CubeDefinition, rows: SourceRow[], teams?: rea
 export type HierNode = { key: string; label: string; children?: HierNode[] };
 
 /**
- * The hierarchies of the time dimensions, derived from the days of the data:
- * the months are grouped by year, the weeks by their month and year (a week is
- * placed under the month of its first day). The other time dimensions
- * (weekdays) and the category dimensions have no hierarchy. `days` may come
- * in any order.
+ * The hierarchies of the time levels, derived from the days of the data and
+ * keyed by the level's dimension key:
+ *
+ * - Jahr: the years, flat
+ * - Monat: years → months
+ * - Zeit:  years → months → weeks (a week is placed under the month of its
+ *          first day)
+ * - Tag:   years → months → weeks → days
+ * - Wochentag: no hierarchy (fixed flat members)
+ *
+ * `days` may come in any order.
  */
 export function timeHierarchies(days: string[], parts: readonly TimePart[]): Record<string, HierNode[]> {
   const sorted = [...new Set(days)].sort();
@@ -367,6 +399,7 @@ export function timeHierarchies(days: string[], parts: readonly TimePart[]): Rec
   const monthOrder: string[] = [];
   const seenMonths = new Set<string>();
   const weekAnchor = new Map<string, { month: string; year: string }>();
+  const daysByWeek = new Map<string, HierNode[]>();
 
   for (const day of sorted) {
     const year = day.slice(0, 4);
@@ -381,9 +414,17 @@ export function timeHierarchies(days: string[], parts: readonly TimePart[]): Rec
     }
     const week = weekOf(day);
     if (!weekAnchor.has(week)) weekAnchor.set(week, { month, year });
+    const dayNode = { key: dayLabel(day), label: dayLabel(day) };
+    const list = daysByWeek.get(week) ?? [];
+    list.push(dayNode);
+    daysByWeek.set(week, list);
   }
 
   const out: Record<string, HierNode[]> = {};
+
+  if (parts.includes("Jahr")) {
+    out.Jahr = yearOrder.map((y) => ({ key: y, label: y }));
+  }
 
   if (parts.includes("Monat")) {
     const byYear = new Map<string, HierNode[]>();
@@ -397,25 +438,39 @@ export function timeHierarchies(days: string[], parts: readonly TimePart[]): Rec
   }
 
   if (parts.includes("Zeit")) {
-    const weeksByMonth = new Map<string, HierNode[]>();
-    for (const [week, anchor] of weekAnchor) {
-      const list = weeksByMonth.get(anchor.month) ?? [];
-      list.push({ key: week, label: week });
-      weeksByMonth.set(anchor.month, list);
-    }
-    const monthsByYear = new Map<string, HierNode[]>();
-    for (const m of monthOrder) {
-      const weeks = weeksByMonth.get(m);
-      if (!weeks?.length) continue;
-      const y = m.slice(-4);
-      const list = monthsByYear.get(y) ?? [];
-      list.push({ key: m, label: m, children: weeks });
-      monthsByYear.set(y, list);
-    }
-    out.Zeit = yearOrder.map((y) => ({ key: y, label: y, children: monthsByYear.get(y) ?? [] }));
+    out.Zeit = monthsToYears(yearOrder, monthOrder, weeksByMonth(weekAnchor, (week) => ({ key: week, label: week })));
+  }
+
+  if (parts.includes("Tag")) {
+    out.Tag = monthsToYears(yearOrder, monthOrder, weeksByMonth(weekAnchor, (week) => ({ key: week, label: week, children: daysByWeek.get(week) ?? [] })));
   }
 
   return out;
+}
+
+/** The weeks of each month, in the order their first day occurs in the data. */
+function weeksByMonth(weekAnchor: Map<string, { month: string; year: string }>, weekNode: (week: string) => HierNode): Map<string, HierNode[]> {
+  const weeksByMonth = new Map<string, HierNode[]>();
+  for (const [week, anchor] of weekAnchor) {
+    const list = weeksByMonth.get(anchor.month) ?? [];
+    list.push(weekNode(week));
+    weeksByMonth.set(anchor.month, list);
+  }
+  return weeksByMonth;
+}
+
+/** Groups the weeks of each month under its year, in data order. */
+function monthsToYears(yearOrder: string[], monthOrder: string[], weeksByMonth: Map<string, HierNode[]>): HierNode[] {
+  const monthsByYear = new Map<string, HierNode[]>();
+  for (const m of monthOrder) {
+    const weeks = weeksByMonth.get(m);
+    if (!weeks?.length) continue;
+    const y = m.slice(-4);
+    const list = monthsByYear.get(y) ?? [];
+    list.push({ key: m, label: m, children: weeks });
+    monthsByYear.set(y, list);
+  }
+  return yearOrder.map((y) => ({ key: y, label: y, children: monthsByYear.get(y) ?? [] }));
 }
 
 // ── Suggesting a mapping for a new source ────────────────────────────────────

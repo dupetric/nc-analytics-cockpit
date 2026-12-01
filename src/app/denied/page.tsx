@@ -16,7 +16,7 @@ export default async function Denied({ searchParams }: { searchParams: Promise<{
         <h3>{title}</h3>
         <p>{text}</p>
         {reason && (
-          <a className="btn" href="/api/auth/login">
+          <a className="btn primary" href="/api/auth/login">
             {t("retry")}
           </a>
         )}
