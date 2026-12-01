@@ -5,6 +5,7 @@ import { runCubeForViewer } from "@/lib/cube/resolve";
 import { analysisFromMdx } from "@/lib/report/editor/builder/spec";
 import { listReportsFor, loadViewReport } from "@/lib/report/reader";
 import type { User } from "@/lib/session";
+import { widgetOf } from "./home-sections";
 import { placeTiles, type DashboardTile } from "./store";
 
 /**
@@ -17,6 +18,9 @@ export async function boardTilesFor(user: User, tiles: DashboardTile[]): Promise
   await ensureCubes();
   return Promise.all(
     placeTiles(tiles).map(async (tile): Promise<BoardTile> => {
+      // a widget of the start page: rendered on the page itself, nothing to run here
+      const widget = widgetOf(tile.report);
+      if (widget) return { ...tile, title: widget.label, widget: widget.key };
       const report = await loadViewReport(user, tile.report);
       if (!report) return { ...tile, title: null };
       const base = { ...tile, title: report.meta.title, description: report.meta.description };

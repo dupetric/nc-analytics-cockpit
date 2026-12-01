@@ -27,7 +27,7 @@ export default async function NewSourcePage({ searchParams }: { searchParams: Pr
   if (!kind) {
     return (
       <>
-        <PageHead back={back} title={t("wizard.titleCreate")} lede="Wähle, woher die Daten kommen. Verbindung, Test und Data Mapping richten sich nach dem Typ." />
+        <PageHead back={back} title={t("wizard.titleCreate")} />
         <div className="source-type-grid src-type-grid">
           {SOURCE_KINDS.map((k) => (
             <Link key={k} className="source-type-card" href={`/data/sources/new?kind=${k}`}>
@@ -43,7 +43,7 @@ export default async function NewSourcePage({ searchParams }: { searchParams: Pr
   const tab = (SOURCE_TABS as readonly string[]).includes(params.tab ?? "") ? (params.tab as SourceTab) : undefined;
   return (
     <>
-      <PageHead back={back} title={t("wizard.titleCreate")} lede="Verbinde die Quelle, teste sie und lege fest, in welchen Cube ihre Daten fließen." />
+      <PageHead back={back} title={t("wizard.titleCreate")} />
       <SourceSettings kind={kind} initialTab={tab} />
     </>
   );

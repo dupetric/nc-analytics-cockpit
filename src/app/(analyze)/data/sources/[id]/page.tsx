@@ -33,7 +33,7 @@ export default async function SourceSettingsPage({
 
   return (
     <>
-      <PageHead back={{ href: "/data", label: "Source Data" }} title={t("dialog.title", { name: source.name })} lede="Verbindung, JavaScript, Data Mapping und Zeitplan dieser Quelle. Gespeichert wird für alle Abschnitte zusammen." />
+      <PageHead back={{ href: "/data", label: "Source Data" }} title={t("dialog.title", { name: source.name })} />
       <SourceSettings kind={source.kind} source={source} linked={linked} initialTab={tab} />
     </>
   );

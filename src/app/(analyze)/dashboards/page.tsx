@@ -51,7 +51,6 @@ export default async function DashboardsPage() {
     <>
       <PageHead
         title="Dashboards"
-        lede="Mehrere veröffentlichte Reports auf einer Seite – zum Draufschauen statt Zusammensuchen."
         actions={canEdit ? <NewDashboardButton /> : undefined}
       />
 

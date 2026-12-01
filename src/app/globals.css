@@ -447,6 +447,8 @@ td.name button:hover { color: var(--link); }
 
 /* Section heading inside a page: title left, meta and actions right */
 .section-head { display: flex; align-items: center; justify-content: space-between; gap: 10px 16px; flex-wrap: wrap; margin: 0 0 12px; }
+/* in a settings section the flex gap already spaces the head from what follows */
+.settings-section > .section-head { margin-bottom: 0; }
 .section-head h2 { display: flex; align-items: center; gap: 10px; margin: 0; font-size: 18px; font-weight: 700; color: var(--heading); min-width: 0; }
 .section-head h2 svg { width: 20px; height: 20px; color: var(--title); flex: none; }
 .section-head .count { font-size: 13px; font-weight: 600; color: var(--ink-3); }

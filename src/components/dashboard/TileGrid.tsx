@@ -1,11 +1,12 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { ChartIcon } from "@/components/report/ChartIcon";
 import { CubeView } from "@/components/report/CubeView";
 import type { CubeResult } from "@/lib/cube/engine";
 import type { AxisOptions, ChartKind } from "@/lib/report/editor/builder/spec";
 import { renderMarkdown } from "@/lib/report/markdown";
+import { widgetOf, type HomeSectionKey } from "@/lib/dashboard/home-sections";
 
 /**
  * The tile grid of the dashboards and of the personal start page: saved reports
@@ -15,8 +16,9 @@ import { renderMarkdown } from "@/lib/report/markdown";
  * dragging its title bar and resized by dragging its lower right corner. While
  * dragged a tile is half-transparent and an outline shows where it will land;
  * tiles in the way move down. A report dragged in from outside (the start page
- * sidebar, `REPORT_DRAG`) lands on the cell under the pointer. Every change goes
- * to `onLayout` at once; the owner saves it.
+ * sidebar, `REPORT_DRAG`) lands on the cell under the pointer. On the start page
+ * a tile may also be a widget (`report: "@<key>"`, content from `widgets`).
+ * Every change goes to `onLayout` at once; the owner saves it.
  *
  * On narrow screens the tiles are stacked in reading order and cannot be arranged.
  */
@@ -40,13 +42,16 @@ export type BoardTile = {
   error?: string;
   /** Reports written as text cannot be shown as a tile; they are linked instead. */
   linkOnly?: boolean;
+  /** A widget of the start page (`report` is "@<key>"); its content comes from `widgets`. */
+  widget?: HomeSectionKey;
 };
 
 export type AvailableReport = { slug: string; title: string; chart?: ChartKind; cubeLabel?: string };
 
 export type Box = { x: number; y: number; w: number; h: number };
 export type Placed = Box & { id: string; report: string };
-type Drag = { id: string; mode: "move" | "resize"; startX: number; startY: number; from: Box; to: Box; dx: number; dy: number };
+/** `minH`: the rows the tile needs so its content does not scroll (resize only). */
+type Drag = { id: string; mode: "move" | "resize"; startX: number; startY: number; from: Box; to: Box; dx: number; dy: number; minH: number };
 
 /** The data type of a report dragged from a list onto the grid (its slug). */
 export const REPORT_DRAG = "application/x-cockpit-report";
@@ -57,6 +62,10 @@ const GAP = 12;
 const MIN_W = 3;
 const MIN_H = 2;
 const NARROW = 760;
+/** Charts that draw into any height still need this many rows to stay readable without scrolling. */
+const CHART_MIN_H = 3;
+/** Report views with their own, natural height (they would scroll in a smaller tile). */
+const NATURAL_KINDS: ChartKind[] = ["table", "kpi", "hbar"];
 /** Size of a newly added tile. */
 export const NEW_TILE = { w: 6, h: 4 };
 
@@ -107,6 +116,7 @@ export function TileGrid({
   busy,
   onLayout,
   emptyHint,
+  widgets,
 }: {
   /** What the server computed for each tile (title, result …), by id. */
   tiles: BoardTile[];
@@ -117,8 +127,67 @@ export function TileGrid({
   onLayout: (next: Placed[], refresh: boolean) => void;
   /** Shown while editing an empty board. */
   emptyHint: string;
+  /** The start page widgets, rendered by the page; a tile with `report: "@<key>"` shows one. */
+  widgets?: Partial<Record<HomeSectionKey, React.ReactNode>>;
 }) {
   const [drag, setDrag] = useState<Drag | null>(null);
+  /** The report tile shown in full screen (its id), or null. */
+  const [full, setFull] = useState<string | null>(null);
+  /** The full screen is shrinking back into its tile before it is removed. */
+  const [closing, setClosing] = useState(false);
+  const fullCard = useRef<HTMLElement>(null);
+
+  /**
+   * The full screen grows out of its tile and shrinks back into it (FLIP): the
+   * card is laid out at full size and animated, by transform only, from the
+   * tile's box to its own. Duration --slow, curve --ease (motion rules).
+   */
+  function morph(card: HTMLElement, tileId: string, direction: "open" | "close"): Animation | null {
+    const tileEl = tileEls.current.get(tileId);
+    if (!tileEl || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return null;
+    const from = tileEl.getBoundingClientRect();
+    const to = card.getBoundingClientRect();
+    const inTile = `translate(${from.left - to.left}px, ${from.top - to.top}px) scale(${from.width / to.width}, ${from.height / to.height})`;
+    const frames = [{ transform: inTile }, { transform: "none" }];
+    return card.animate(direction === "open" ? frames : frames.reverse(), { duration: 480, easing: "cubic-bezier(0.22, 1, 0.36, 1)", fill: "both" });
+  }
+
+  useLayoutEffect(() => {
+    if (full && fullCard.current) morph(fullCard.current, full, "open");
+  }, [full]);
+
+  const closeFull = () => {
+    if (!full || closing) return;
+    const animation = fullCard.current ? morph(fullCard.current, full, "close") : null;
+    if (!animation) {
+      setFull(null);
+      return;
+    }
+    setClosing(true);
+    animation.onfinish = () => {
+      setFull(null);
+      setClosing(false);
+    };
+  };
+  // the Escape handler always calls the current closeFull (it sees `closing`)
+  const closeRef = useRef(closeFull);
+  closeRef.current = closeFull;
+  const [fullH, setFullH] = useState(600);
+  useEffect(() => {
+    if (!full) return;
+    const fit = () => setFullH(Math.max(240, window.innerHeight - 170));
+    fit();
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && closeRef.current();
+    window.addEventListener("resize", fit);
+    window.addEventListener("keydown", onKey);
+    document.documentElement.classList.add("db-full-open");
+    return () => {
+      window.removeEventListener("resize", fit);
+      window.removeEventListener("keydown", onKey);
+      document.documentElement.classList.remove("db-full-open");
+    };
+  }, [full]);
+  const fullTile = full ? tiles.find((t) => t.id === full) : undefined;
   /** Where a report dragged in from outside would land. */
   const [incoming, setIncoming] = useState<Box | null>(null);
   const [width, setWidth] = useState(0);
@@ -149,13 +218,52 @@ export function TileGrid({
   const target = drag?.to ?? incoming;
   const rows = Math.max(bottomOf(layout), target ? target.y + target.h : 0) + (editing ? 3 : 0);
 
+  // ── The smallest height a tile may have: its content must never scroll ─────
+  // Charts that draw into the height they get need CHART_MIN_H rows; widgets,
+  // tables, KPI tiles and horizontal bars need their natural content height.
+  const tileEls = useRef(new Map<string, HTMLElement>());
+  const rowsFor = (px: number) => Math.max(MIN_H, Math.ceil((px + GAP) / (ROW + GAP)));
+  function minRows(place: Placed): number {
+    const el = tileEls.current.get(place.id);
+    const tile = byId.get(place.id);
+    const widget = widgetOf(place.report);
+    if (!widget && tile?.chart && !NATURAL_KINDS.includes(tile.chart)) return CHART_MIN_H;
+    const content = el?.querySelector<HTMLElement>(".db-content");
+    if (!el || !content) return MIN_H;
+    const chrome = el.offsetHeight - content.clientHeight;
+    let natural = 0;
+    for (const child of Array.from(content.children) as HTMLElement[]) {
+      const cs = getComputedStyle(child);
+      natural += child.offsetHeight + parseFloat(cs.marginTop) + parseFloat(cs.marginBottom);
+    }
+    // a horizontal bar chart is at least as tall as its bars need (see CubeView)
+    if (tile?.chart === "hbar" && tile.result) natural = Math.min(tile.result.rows.length, 30) * 30 + 60;
+    return rowsFor(chrome + natural);
+  }
+
   // ── Dragging a tile: move by the title bar, resize by the corner ──────────
   function begin(e: React.PointerEvent, tile: Placed, mode: Drag["mode"]) {
     if (!editing || narrow || e.button !== 0) return;
     e.preventDefault();
     const from = { x: tile.x, y: tile.y, w: tile.w, h: tile.h };
-    setDrag({ id: tile.id, mode, startX: e.clientX, startY: e.clientY, from, to: from, dx: 0, dy: 0 });
+    setDrag({ id: tile.id, mode, startX: e.clientX, startY: e.clientY, from, to: from, dx: 0, dy: 0, minH: mode === "resize" ? minRows(tile) : MIN_H });
   }
+
+  // While editing, a tile whose content got taller than the tile (e.g. after it
+  // was made narrower and its content wrapped) grows to fit instead of scrolling.
+  useEffect(() => {
+    if (!editing || narrow || drag || width === 0) return;
+    const frame = requestAnimationFrame(() => {
+      let next = layout;
+      for (const place of layout) {
+        const need = minRows(place);
+        if (place.h < need) next = settle(next, { ...next.find((t) => t.id === place.id)!, h: need });
+      }
+      if (next !== layout) onLayout(next, false);
+    });
+    return () => cancelAnimationFrame(frame);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- measured after each arrangement
+  }, [editing, narrow, drag, width, layout, tiles]);
 
   useEffect(() => {
     if (!drag) return;
@@ -171,7 +279,7 @@ export function TileGrid({
         const to =
           d.mode === "move"
             ? { ...d.from, x: Math.min(Math.max(0, d.from.x + cx), COLS - d.from.w), y: Math.max(0, d.from.y + cy) }
-            : { ...d.from, w: Math.min(Math.max(MIN_W, d.from.w + cx), COLS - d.from.x), h: Math.max(MIN_H, d.from.h + cy) };
+            : { ...d.from, w: Math.min(Math.max(MIN_W, d.from.w + cx), COLS - d.from.x), h: Math.max(d.minH, d.from.h + cy) };
         return { ...d, dx, dy, to };
       });
     };
@@ -195,13 +303,13 @@ export function TileGrid({
   }, [drag?.id, drag?.mode, col]);
 
   // ── A report dragged in from outside (the start page sidebar) ─────────────
-  function cellAt(e: React.DragEvent): Box | null {
+  function cellAt(e: React.DragEvent, size: { w: number; h: number } = NEW_TILE): Box | null {
     const node = grid.current;
     if (!node || col <= 0) return null;
     const r = node.getBoundingClientRect();
-    const x = Math.min(Math.max(0, Math.floor((e.clientX - r.left) / (col + GAP)) - Math.floor(NEW_TILE.w / 2) + 1), COLS - NEW_TILE.w);
+    const x = Math.min(Math.max(0, Math.floor((e.clientX - r.left) / (col + GAP)) - Math.floor(size.w / 2) + 1), COLS - size.w);
     const y = Math.max(0, Math.floor((e.clientY - r.top) / (ROW + GAP)));
-    return { x, y, ...NEW_TILE };
+    return { x, y, ...size };
   }
   const accepts = (e: React.DragEvent) => editing && !narrow && e.dataTransfer.types.includes(REPORT_DRAG);
   function onDragOver(e: React.DragEvent) {
@@ -215,7 +323,9 @@ export function TileGrid({
     if (!accepts(e)) return;
     e.preventDefault();
     const report = e.dataTransfer.getData(REPORT_DRAG);
-    const cell = cellAt(e);
+    // a widget lands in its own size (full width), a report in the default size
+    const widget = report ? widgetOf(report) : undefined;
+    const cell = cellAt(e, widget ? { w: COLS, h: widget.h } : NEW_TILE);
     setIncoming(null);
     if (!report || !cell) return;
     const tile = { id: newTileId(), report, ...cell };
@@ -252,24 +362,52 @@ export function TileGrid({
         const dragged = drag?.id === place.id ? drag : null;
         const box = px(dragged && dragged.mode === "resize" ? dragged.to : place);
         const style = narrow ? undefined : dragged && dragged.mode === "move" ? { ...box, transform: `translate(${dragged.dx}px, ${dragged.dy}px)` } : box;
+        const remove = (label: string) =>
+          editing && (
+            <button
+              type="button"
+              className="btn small db-remove"
+              aria-label={`${label} entfernen`}
+              disabled={busy}
+              onPointerDown={(e) => e.stopPropagation()}
+              onClick={() => onLayout(layout.filter((t) => t.id !== place.id), true)}
+            >
+              Entfernen
+            </button>
+          );
+
+        // A widget of the start page: its own section (which brings its cards and
+        // heading), no card around it; the title bar to drag it only while editing.
+        const widget = widgetOf(place.report);
+        if (widget) {
+          return (
+            <div key={place.id} ref={(el) => { if (el) tileEls.current.set(place.id, el); else tileEls.current.delete(place.id); }} className={`db-tile db-widget${editing ? " editing" : ""}${dragged ? " dragged" : ""}`} style={style}>
+              {editing && (
+                <header onPointerDown={(e) => begin(e, place, "move")}>
+                  <h3>{widget.label}</h3>
+                  {remove(widget.label)}
+                </header>
+              )}
+              <div className="db-content">{widgets?.[widget.key] ?? <p className="empty">Keine Daten.</p>}</div>
+              {editing && !narrow && <span className="db-resize" title="Größe ändern" onPointerDown={(e) => begin(e, place, "resize")} />}
+            </div>
+          );
+        }
+
         // room for the content inside the tile: its height minus title bar and padding
         const inner = Math.max(120, (narrow ? 320 : box.height) - (tile?.description ? 124 : 100));
         // a tile that was just dropped is computed by the server after the save
         const title = tile ? tile.title : "Wird geladen …";
         return (
-          <section key={place.id} className={`card db-tile${dragged ? " dragged" : ""}`} style={style}>
+          <section key={place.id} ref={(el) => { if (el) tileEls.current.set(place.id, el); else tileEls.current.delete(place.id); }} className={`card db-tile${dragged ? " dragged" : ""}${full === place.id ? " db-in-full" : ""}`} style={style}>
             <header onPointerDown={(e) => begin(e, place, "move")}>
               <h3>{title === null ? "Report nicht verfügbar" : editing || !tile ? title : <a href={`/reports/${place.report}`}>{title}</a>}</h3>
-              {editing && (
-                <button
-                  type="button"
-                  className="btn small db-remove"
-                  aria-label={`${title ?? "Kachel"} entfernen`}
-                  disabled={busy}
-                  onPointerDown={(e) => e.stopPropagation()}
-                  onClick={() => onLayout(layout.filter((t) => t.id !== place.id), true)}
-                >
-                  Entfernen
+              {remove(title ?? "Kachel")}
+              {!editing && tile?.result && tile.chart && (
+                <button type="button" className="db-full-btn" title="Vollbild" aria-label={`${title} im Vollbild anzeigen`} onClick={() => setFull(place.id)}>
+                  <svg viewBox="0 0 24 24" aria-hidden="true">
+                    <path d="M9 4H4v5M15 4h5v5M9 20H4v-5M15 20h5v-5" />
+                  </svg>
                 </button>
               )}
             </header>
@@ -293,6 +431,28 @@ export function TileGrid({
         );
       })}
       {editing && layout.length === 0 && <p className="empty db-hint">{emptyHint}</p>}
+
+      {/* Full screen of one report tile: overlay over the page, Escape or "×" closes it */}
+      {fullTile?.result && fullTile.chart && (
+        <div className={`db-full${closing ? " closing" : ""}`} role="dialog" aria-modal="true" aria-label={fullTile.title ?? "Report"} onClick={(e) => e.target === e.currentTarget && closeFull()}>
+          <section ref={fullCard} className="card db-full-card">
+            <header>
+              <h3>
+                <a href={`/reports/${fullTile.report}`}>{fullTile.title}</a>
+              </h3>
+              <button type="button" className="db-full-btn" title="Schließen (Esc)" aria-label="Vollbild schließen" autoFocus onClick={closeFull}>
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                  <path d="M6 6l12 12M18 6L6 18" />
+                </svg>
+              </button>
+            </header>
+            {fullTile.description && <div className="sub">{renderMarkdown(fullTile.description)}</div>}
+            <div className="db-content">
+              <CubeView result={fullTile.result} chart={fullTile.chart} height={fullH} labels={fullTile.labels} axis={fullTile.axis} />
+            </div>
+          </section>
+        </div>
+      )}
     </div>
   );
 }
