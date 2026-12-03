@@ -22,8 +22,11 @@
 import { calcRefs, evalCalcExpr, parseCalculatedMeasures, type ExprNode } from "./expr";
 import { MdxQueryError } from "./mdx";
 import { calcKey, cubeQueryError, extendCube, type CalcFn, type CubeQuery, type RowFilter } from "./query";
-import type { CubeDef, CubeDimension, CubeFact, CubeMeasure } from "./schema";
-import { cubeDimension, cubeMeasure } from "./schema";
+import type { CubeDef, CubeDimension, CubeFact, CubeField, CubeMeasure } from "./schema";
+import { cubeDimension, cubeField, cubeMeasure } from "./schema";
+
+/** A field on an axis of a result: its key, its label, its dimension and how headers call it. */
+export type CubeResultField = CubeField;
 
 export interface CubeResultColumn {
   /** Measure key of this column; for a calc column its key `${of}~${fn}` (`calcKey`). */
@@ -68,13 +71,14 @@ export interface CubeResult {
   /** Column labels, in order (same length as `columnMeta`). */
   columns: string[];
   columnMeta: CubeResultColumn[];
-  /** Labels of the row dimensions; empty for a single total row. */
-  rowDims: string[];
-  /** Keys of the row dimensions (for header menus). */
-  rowDimKeys: string[];
-  /** Label of the column dimension of a cross table. */
-  columnDim?: string;
-  columnDimKey?: string;
+  /**
+   * The fields on the rows, in order; empty for a single total row. Every field
+   * says what it is called (`caption`) and which dimension it belongs to, so a
+   * view never has to look into the cube to label an axis.
+   */
+  rowFields: CubeResultField[];
+  /** The field across the columns of a cross table: its members head the columns. */
+  columnField?: CubeResultField;
   rows: CubeResultRow[];
   /**
    * Totals per column over ALL matching facts (not the sum of the shown rows).
@@ -498,9 +502,8 @@ export function executeQuery(source: CubeDef, facts: CubeFact[], q: CubeQuery): 
     cubeLabel: cube.label,
     columns: columnMeta.map((c) => c.label),
     columnMeta,
-    rowDims: rowDims.map((d) => d.label),
-    rowDimKeys: rowDims.map((d) => d.key),
-    ...(colDim ? { columnDim: colDim.label, columnDimKey: colDim.key } : {}),
+    rowFields: rowDims.map((d) => cubeField(cube, d.key)!),
+    ...(colDim ? { columnField: cubeField(cube, colDim.key)! } : {}),
     rows,
     totals,
     ...(totalColumn ? { grandTotal: q.measures.map((mk) => shown(totalValue, "", "", mk)) } : {}),

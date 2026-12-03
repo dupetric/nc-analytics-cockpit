@@ -579,17 +579,32 @@
 
 /* Result views (builder and finished reports) */
 .cube-card .sub { margin-bottom: 10px; }
-.cube-table { margin-top: 10px; }
-.cube-table tfoot td { font-weight: 700; border-top: 2px solid var(--border-strong); }
-.cube-table td.cube-repeat { color: transparent; }
-/* a wide cross table squeezes its columns: never break between a number and its unit */
+/* The result table is a real grid: every cell has its lines. The header cells
+   (captions, members of the column dimension, measures) and the row headers
+   (members of the row dimensions) are shaded, the values stand on the card.
+   The table is as wide as its content; a wide cross table scrolls in its wrapper. */
+.cube-table { margin-top: 10px; --cube-line: var(--border-strong); --cube-head: color-mix(in srgb, var(--ink) 8%, transparent); --cube-sum: color-mix(in srgb, var(--ink) 3.5%, transparent); --cube-strong: color-mix(in srgb, var(--ink) 38%, transparent); }
+.cube-table table { width: auto; margin-top: 0; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+.cube-table th, .cube-table td { border: 1px solid var(--cube-line); padding: 7px 12px; }
+.cube-table th, .cube-table td.cube-corner { background: var(--cube-head); }
+/* Header: captions and measures are labels (quieter), the members of the column
+   dimension are values like the row headers (full ink). A caption that spans the
+   header rows stands at the bottom, directly above its column. */
+.cube-table thead th { color: var(--ink-2); font-size: 12.5px; font-weight: 600; white-space: normal; vertical-align: bottom; }
+.cube-table thead th.cube-across { text-align: center; vertical-align: middle; color: var(--ink); }
+.cube-table thead th.cube-across.cube-field { color: var(--ink-2); }
+/* Row headers: the member of an outer row dimension covers the rows it groups and stands at their top */
+.cube-table tbody th, .cube-table tfoot th { color: var(--ink); font-size: inherit; font-weight: 500; text-align: left; white-space: normal; vertical-align: top; }
+/* never break between a number and its unit; a value column is never narrower than a short number */
+.cube-table td.n, .cube-table th.n { min-width: 64px; }
 .cube-table td.n { white-space: nowrap; }
-/* Cross table: the members of the column dimension above the measures. A thin line
-   starts every member, a strong one the total column (like the total row). */
-.cube-table .cube-members th { text-align: center; color: var(--ink); }
-.cube-table .cube-group { border-left: 1px solid var(--line); }
-.cube-table .cube-total { font-weight: 700; }
-.cube-table .cube-edge { border-left: 2px solid var(--border-strong); }
+.cube-table tbody tr:hover { background: none; }
+.cube-table tbody tr:hover td { background: var(--hover); }
+/* Totals: bold, lightly shaded, set off by a strong line (the total row and the total column alike) */
+.cube-table tfoot th, .cube-table tfoot td, .cube-table .cube-total { font-weight: 700; }
+.cube-table tfoot td, .cube-table td.cube-total, .cube-table tbody tr:hover td.cube-total { background: var(--cube-sum); }
+.cube-table tfoot th, .cube-table tfoot td { border-top: 2px solid var(--cube-strong); }
+.cube-table .cube-edge { border-left: 2px solid var(--cube-strong); }
 /* columns derived from a measure (% of total, cumulative, previous period) step back a little */
 .cube-table td.calc { color: var(--ink-2); }
 .cube-table tfoot td.calc { color: inherit; }

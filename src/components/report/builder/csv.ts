@@ -5,6 +5,7 @@
  */
 
 import type { CubeResult } from "@/lib/cube/engine";
+import { cubeTable } from "@/lib/cube/table";
 
 const number = new Intl.NumberFormat("de-DE", { useGrouping: false, maximumFractionDigits: 6 });
 
@@ -21,26 +22,20 @@ function value(v: number | null | undefined): string {
   return v === null || v === undefined ? "" : number.format(v);
 }
 
-/** The table as shown in the editor: same columns, same total row and total column. */
+/**
+ * The table as shown in the editor – the same layout (`cubeTable`), written flat:
+ * one header line, the row headers repeated on every line, the same total row and
+ * total column. A column of a cross table names its dimension, its member and its
+ * measure ("Priorität: Hoch · Offene Tickets"), so a line of the file is complete
+ * without the header rows above it.
+ */
 export function resultCsv(result: CubeResult): string {
-  const cols = result.columnMeta;
-  const heads = result.rowDims.length ? result.rowDims : [""];
-  const cross = result.columnDim !== undefined;
-  // one total cell per selected measure, in the order of the query (as in `CubeTable`)
-  const totalCols = cross && result.show.totalColumn ? cols.filter((c) => !c.calc && c.member === cols[0]?.member) : [];
+  const table = cubeTable(result);
   const withUnit = (label: string, unit?: string) => (unit ? `${label} (${unit})` : label);
 
-  const lines: string[][] = [
-    [...heads, ...cols.map((c) => withUnit(c.label, c.unit)), ...totalCols.map((c) => withUnit(`Total · ${c.measureLabel}`, c.unit))],
-  ];
-  for (const row of result.rows) {
-    const labels = result.rowDims.length ? row.labels : ["Total"];
-    lines.push([...labels.map(text), ...row.values.map(value), ...totalCols.map((_, i) => value(row.total?.[i]))]);
-  }
-  if (result.show.totalRow && result.rowDims.length > 0 && result.rows.length > 1) {
-    lines.push([text("Total"), ...heads.slice(1).map(() => ""), ...result.totals.map(value), ...totalCols.map((_, i) => value(result.grandTotal?.[i]))]);
-  }
-  lines[0] = lines[0].map(text);
+  const lines: string[][] = [[...table.rowHeadLabels, ...table.leaves.map((l) => withUnit(l.label, result.columnMeta[l.column].unit))].map(text)];
+  for (const row of table.body) lines.push([...row.heads.map((h) => text(h.text)), ...row.cells.map(value)]);
+  if (table.foot) lines.push([text(table.foot.text), ...Array.from({ length: table.rowHeads - 1 }, () => ""), ...table.foot.cells.map(value)]);
   return lines.map((l) => l.join(";")).join("\r\n") + "\r\n";
 }
 

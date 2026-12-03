@@ -13,7 +13,7 @@ import { z } from "zod";
 import { parseCalcExpr, parseCalculatedMeasures } from "./expr";
 import { ALL_ROWS_DIM, MdxQueryError, type MdxQuery } from "./mdx";
 import type { CubeDef, CubeMeasure } from "./schema";
-import { cubeDimension, cubeMeasure } from "./schema";
+import { cubeDimension, cubeField, cubeMeasure } from "./schema";
 
 const key = z.string().trim().min(1).max(80);
 /** A member of the column dimension; "" is not a member (the engine uses it for "all columns"). */
@@ -268,7 +268,8 @@ export function pageFilterLine(cube: CubeDef, q: CubeQuery): string | undefined 
         : labels.length <= PAGE_LINE_MEMBERS
           ? labels.join(", ")
           : `${labels.slice(0, PAGE_LINE_MEMBERS - 1).join(", ")} und ${labels.length - (PAGE_LINE_MEMBERS - 1)} weitere`;
-    parts.push(`${dim.label}: ${selection}`);
+    // named like the header of the same field in the table (`cubeField`)
+    parts.push(`${cubeField(cube, k)?.caption ?? dim.label}: ${selection}`);
   }
   return parts.length ? parts.join(" · ") : undefined;
 }

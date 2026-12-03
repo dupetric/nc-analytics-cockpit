@@ -114,3 +114,46 @@ export function cubeMeasure(cube: CubeDef, key: string): CubeMeasure | undefined
 export function cubeDimension(cube: CubeDef, key: string): CubeDimension | undefined {
   return cube.dimensions.find((d) => d.key === key);
 }
+
+/**
+ * One field of a cube as a result names it: a plain dimension, or one level of a
+ * dimension with levels ("Zeit" → Jahr, Monat …; "Person" → First name, Last name).
+ */
+export interface CubeField {
+  /** The key a query names: the key of the dimension, or of the level. */
+  key: string;
+  /** Label of the field itself: the dimension, or the level ("Firstname", "Kalenderwoche"). */
+  label: string;
+  /** Name of the dimension the field belongs to ("Person", "Zeit"); for a plain dimension its own label. */
+  dimension: string;
+  /** What a table header, the page-filter line and an export call the field, see `cubeField`. */
+  caption: string;
+}
+
+/**
+ * The dimension with levels a key is a level of: its first level, which carries
+ * `levels` and the name of the dimension (`group`). Undefined for a plain dimension.
+ */
+export function levelsHead(cube: CubeDef, key: string): CubeDimension | undefined {
+  return cube.dimensions.find((d) => d.levels?.some((l) => l.key === key));
+}
+
+/**
+ * How a field on an axis or in a filter is named, wherever a result is shown.
+ * ONE rule, so the table header, the page-filter line and the CSV never differ:
+ *
+ * - a plain dimension is called by its label ("Queue");
+ * - a level of a dimension with several levels is called by the level
+ *   ("Firstname", "Monat") – the name of the dimension alone would not say
+ *   which of its levels a column lists;
+ * - the only level of a dimension IS the dimension, so it carries the name of
+ *   the dimension ("Deposit Paid"), the name the author gave it in the data model.
+ */
+export function cubeField(cube: CubeDef, key: string): CubeField | undefined {
+  const dim = cubeDimension(cube, key);
+  if (!dim) return undefined;
+  const head = levelsHead(cube, key);
+  if (!head?.levels) return { key, label: dim.label, dimension: dim.label, caption: dim.label };
+  const dimension = head.group ?? head.label;
+  return { key, label: dim.label, dimension, caption: head.levels.length === 1 ? dimension : dim.label };
+}
