@@ -73,7 +73,7 @@ export interface CubeResult {
   columnMeta: CubeResultColumn[];
   /**
    * The fields on the rows, in order; empty for a single total row. Every field
-   * says what it is called (`caption`) and which dimension it belongs to, so a
+   * says what it is called (`label`) and which dimension it belongs to, so a
    * view never has to look into the cube to label an axis.
    */
   rowFields: CubeResultField[];

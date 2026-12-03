@@ -551,7 +551,7 @@ export function ReportBuilder({
     onRowMember: (dimIndex: number, memberKey: string, memberLabel: string, anchor: DOMRect) => {
       const r = result?.result;
       if (!r) return;
-      setMenu({ kind: "member", dim: r.rowFields[dimIndex].key, dimLabel: r.rowFields[dimIndex].caption, member: memberKey, memberLabel, anchor });
+      setMenu({ kind: "member", dim: r.rowFields[dimIndex].key, dimLabel: r.rowFields[dimIndex].label, member: memberKey, memberLabel, anchor });
     },
     sortMark,
     marks: columnMarks(q),

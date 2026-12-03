@@ -74,11 +74,14 @@ Eine Abfrage ist ein kleines, geprüftes Objekt, kein Text:
 
 ### Ergebnis als Tabelle (`table.ts`)
 
-Das Ergebnis der Engine nennt die Felder auf seinen Achsen selbst (`rowFields`, `columnField`), mit Schlüssel, Feldname, Dimension und Beschriftung. Wie ein Feld heißt, legt genau eine Regel fest (`cubeField` in `schema.ts`):
+Das Ergebnis der Engine nennt die Felder auf seinen Achsen selbst (`rowFields`, `columnField`), mit Schlüssel, Name und Dimension. Wie ein Feld heißt, legt genau eine Regel fest, ohne Ausnahme: Es heißt wie das, was auf der Achse liegt.
 
 - eine Dimension ohne Stufen heißt wie sie selbst („Queue“)
-- eine Stufe einer Dimension mit mehreren Stufen heißt wie die Stufe („Firstname“, „Monat“)
-- die einzige Stufe einer Dimension heißt wie die Dimension („Deposit Paid“)
+- eine Stufe heißt wie die Stufe („Firstname“, „Monat“), auch als einzige Stufe ihrer Dimension („Depositpaid“, nicht „Deposit Paid“)
+
+Der Name der Dimension ist der Zusammenhang, nicht der Name des Felds: Er steht im Baukasten auf der Kachel und in der Tabelle als Tooltip der Kopfzelle („Deposit Paid · Depositpaid“). Tabellenkopf, Seitenfilter, Elementmenü und CSV zeigen denselben Namen.
+
+Zum Vergleich: eazyBI lässt die Kopfzelle über den Zeilenelementen standardmäßig leer und zeigt dort auf Wunsch den Namen der Dimension oder einen eigenen Text. Dort stehen in einer Spalte Elemente mehrerer Ebenen. Hier ist jede Stufe eine eigene Spalte, deshalb trägt sie den Namen der Stufe.
 
 Den Aufbau der Tabelle berechnet `cubeTable`: Kopfzeilen mit ihren Spannen, Zeilenköpfe, Summenzeile und Summenspalte. Eine Kreuztabelle hat drei Kopfzeilen: die Beschriftung der Spaltendimension, darunter ihre Elemente, darunter die Kennzahlen. Die Tabelle im Editor, im fertigen Report und im Dashboard sowie der CSV-Export zeichnen alle dieses eine Layout.
 

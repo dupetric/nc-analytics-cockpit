@@ -125,27 +125,45 @@ const kinds = (row: TableHeadCell[]) => row.map((c) => c.kind).join(",");
 
 // ── 1. Names of the fields ───────────────────────────────────────────────────
 console.log("Beschriftung der Felder (cubeField)");
-check("Dimension ohne Stufen: ihr Name", same(cubeField(cube, "Queue"), { key: "Queue", label: "Queue", dimension: "Queue", caption: "Queue" }));
-check("Stufe einer Dimension mit mehreren Stufen: der Name der Stufe", same(cubeField(cube, "lastname"), { key: "lastname", label: "Lastname", dimension: "Person", caption: "Lastname" }));
-check("einzige Stufe einer Dimension: der Name der Dimension", same(cubeField(cube, "depositpaid"), { key: "depositpaid", label: "Depositpaid", dimension: "Deposit Paid", caption: "Deposit Paid" }));
-check("Zeitstufe: Name der Stufe, Dimension „Zeit“", same(cubeField(cube, "Monat"), { key: "Monat", label: "Monat", dimension: "Zeit", caption: "Monat" }));
+check("Dimension ohne Stufen: ihr Name", same(cubeField(cube, "Queue"), { key: "Queue", label: "Queue", dimension: "Queue" }));
+check("Stufe einer Dimension mit mehreren Stufen: der Name der Stufe", same(cubeField(cube, "lastname"), { key: "lastname", label: "Lastname", dimension: "Person" }));
+check("einzige Stufe einer Dimension: ebenfalls der Name der Stufe, nicht der Dimension", same(cubeField(cube, "depositpaid"), { key: "depositpaid", label: "Depositpaid", dimension: "Deposit Paid" }));
+check("Zeitstufe: Name der Stufe, Dimension „Zeit“", same(cubeField(cube, "Monat"), { key: "Monat", label: "Monat", dimension: "Zeit" }));
 check("unbekanntes Feld: undefined", cubeField(cube, "gibtsnicht") === undefined);
+check("keine Ausnahme: jedes Feld heißt wie sein eigenes Label", cube.dimensions.every((d) => cubeField(cube, d.key)?.label === d.label));
+{
+  // every field under ONE name, wherever it stands: on the rows, across the columns, as a page filter, in the export
+  const bad: string[] = [];
+  for (const d of cube.dimensions) {
+    const onRows = run({ measures: ["totalprice"], rows: [d.key] });
+    const across = run({ measures: ["totalprice"], columns: [d.key] });
+    const names = {
+      Zeilenkopf: cubeTable(onRows).head[0][0].text,
+      Spaltenkopf: cubeTable(across).head[0].find((c) => c.kind === "columnField")?.text,
+      "CSV-Zeilenkopf": resultCsv(onRows).split(";")[0],
+      "CSV-Spaltenkopf": resultCsv(across).split("\r\n")[0].split(";")[1]?.split(": ")[0],
+      "Seitenfilter-Zeile": pageFilterLine(cube, q({ measures: ["totalprice"], pages: [d.key] }))?.split(": ")[0],
+    };
+    for (const [where, name] of Object.entries(names)) if (name !== d.label) bad.push(`${d.key}, ${where}: „${name}“ statt „${d.label}“`);
+  }
+  check("jedes Feld heißt überall gleich: Zeilenkopf, Spaltenkopf, Seitenfilter-Zeile, CSV", bad.length === 0, bad.join(" | "));
+}
 
 // ── 2. The report this was built for: one row dimension, one column dimension, one measure ──
-console.log("\nKreuztabelle mit einer Kennzahl (Firstname × Deposit Paid)");
+console.log("\nKreuztabelle mit einer Kennzahl (Firstname × Depositpaid)");
 {
   const r = run({ measures: ["totalprice"], rows: ["firstname"], columns: ["depositpaid"], filters: [{ dim: "firstname", members: ["Mary"] }, { dim: "lastname", members: ["Brown"] }, { dim: "depositpaid", members: ["true"] }], pages: ["lastname"] });
   const t = cubeTable(r);
-  check("Ergebnis nennt die Felder der Achsen", same(r.rowFields.map((f) => f.caption), ["Firstname"]) && r.columnField?.caption === "Deposit Paid" && r.columnField.key === "depositpaid");
+  check("Ergebnis nennt die Felder der Achsen: die Stufe, dazu ihre Dimension", same(r.rowFields.map((f) => [f.label, f.dimension]), [["Firstname", "Person"]]) && r.columnField?.label === "Depositpaid" && r.columnField.dimension === "Deposit Paid" && r.columnField.key === "depositpaid");
   check("drei Kopfzeilen: Beschriftung, Elemente, Kennzahlen", t.head.length === 3 && kinds(t.head[0]) === "rowField,columnField" && kinds(t.head[1]) === "member" && kinds(t.head[2]) === "measure");
-  check("die Spaltendimension ist beschriftet", t.head[0][1].text === "Deposit Paid" && t.head[0][1].colSpan === 1, JSON.stringify(t.head[0][1]));
-  check("über der Spalte steht: Deposit Paid, true, Totalprice", same(above(t), [["Deposit Paid", "true", "Totalprice"]]), JSON.stringify(above(t)));
+  check("die Spalten sind beschriftet: mit der ausgewählten Stufe, nicht mit dem Namen der Dimension", t.head[0][1].text === "Depositpaid" && t.head[0][1].colSpan === 1, JSON.stringify(t.head[0][1]));
+  check("über der Spalte steht: Depositpaid, true, Totalprice", same(above(t), [["Depositpaid", "true", "Totalprice"]]), JSON.stringify(above(t)));
   check("die Beschriftung der Zeilendimension überspannt alle Kopfzeilen", t.head[0][0].text === "Firstname" && t.head[0][0].rowSpan === 3);
-  check("Hinweis nennt Dimension und Stufe", t.head[0][0].hint === "Person · Firstname" && t.head[0][1].hint === "Deposit Paid · Depositpaid");
+  check("Tooltip der Kopfzellen nennt Dimension und Stufe", t.head[0][0].hint === "Person · Firstname" && t.head[0][1].hint === "Deposit Paid · Depositpaid");
   check("Zeile: Mary, 805", same(t.body.map((b) => [b.heads.map((h) => h.text), b.cells]), [[["Mary"], [805]]]));
   check("eine einzelne Zeile hat keine Summenzeile", t.foot === undefined);
   check("Raster ist vollständig", gridError(t) === null, gridError(t) ?? "");
-  check("Seitenfilter-Zeile nennt das Feld wie die Tabelle", pageFilterLine(cube, q({ measures: ["totalprice"], rows: ["firstname"], pages: ["lastname", "depositpaid"], filters: [{ dim: "lastname", members: ["Brown"] }] })) === "Lastname: Brown · Deposit Paid: alle");
+  check("Seitenfilter-Zeile nennt das Feld wie die Tabelle", pageFilterLine(cube, q({ measures: ["totalprice"], rows: ["firstname"], pages: ["lastname", "depositpaid"], filters: [{ dim: "lastname", members: ["Brown"] }] })) === "Lastname: Brown · Depositpaid: alle");
 }
 
 // ── 3. Without a column dimension ────────────────────────────────────────────
@@ -230,8 +248,8 @@ console.log("\nAlle Kombinationen");
               if (error) bad.push(`${name}: ${error}`);
               // the header names every axis field, and a member never stands without its dimension
               const head = t.head.flat();
-              if (!same(head.filter((c) => c.kind === "rowField").map((c) => c.text), r.rowFields.map((f) => f.caption))) bad.push(`${name}: Zeilenfelder nicht beschriftet`);
-              if (r.columnField && head.filter((c) => c.kind === "columnField").map((c) => c.text).join() !== r.columnField.caption) bad.push(`${name}: Spaltendimension nicht beschriftet`);
+              if (!same(head.filter((c) => c.kind === "rowField").map((c) => c.text), r.rowFields.map((f) => f.label))) bad.push(`${name}: Zeilenfelder nicht beschriftet`);
+              if (r.columnField && head.filter((c) => c.kind === "columnField").map((c) => c.text).join() !== r.columnField.label) bad.push(`${name}: Spaltendimension nicht beschriftet`);
               if (!r.columnField && head.some((c) => c.kind === "columnField" || c.kind === "member" || c.kind === "total")) bad.push(`${name}: Spaltenkopf ohne Spaltendimension`);
               if (head.some((c) => c.kind !== "corner" && c.text.trim() === "")) bad.push(`${name}: leere Kopfzelle`);
               if ((columns.length > 0 && totalColumn === true) !== t.leaves.some((l) => l.kind === "total")) bad.push(`${name}: Summenspalte falsch`);
@@ -264,8 +282,8 @@ console.log("\nCSV");
 {
   const cross = resultCsv(run({ measures: ["totalprice", "schnitt"], rows: ["Queue"], columns: ["depositpaid"], totalColumn: true })).split("\r\n");
   check(
-    "Kopfzeile nennt Dimension, Element, Kennzahl und Einheit",
-    cross[0] === "Queue;Deposit Paid: true · Totalprice;Deposit Paid: true · Preis je Buchung (€);Deposit Paid: false · Totalprice;Deposit Paid: false · Preis je Buchung (€);Total · Totalprice;Total · Preis je Buchung (€)",
+    "Kopfzeile nennt Stufe, Element, Kennzahl und Einheit",
+    cross[0] === "Queue;Depositpaid: true · Totalprice;Depositpaid: true · Preis je Buchung (€);Depositpaid: false · Totalprice;Depositpaid: false · Preis je Buchung (€);Total · Totalprice;Total · Preis je Buchung (€)",
     cross[0],
   );
   check("Zeile mit Dezimalkomma, Summenzeile am Ende", cross[1] === "Support;805;805;120;120;925;462,5" && cross[4] === "Total;1545;515;250;83,3;1795;299,2", `${cross[1]} | ${cross[4]}`);

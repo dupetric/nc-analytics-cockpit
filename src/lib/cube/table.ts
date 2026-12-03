@@ -7,7 +7,7 @@
  * they can never disagree about a header, a row header or a total.
  *
  * The header without a column dimension is one row; with one (a cross table) it
- * has three: the caption of the column dimension, its members, the measures.
+ * has three: the name of the field across the columns, its members, the measures.
  *
  *   ┌───────┬───────┬─────┬─────┐      ┌───────┬───────────────────────┬───────────┐
  *   │ Queue │ Alter │  A  │  B  │      │       │       Priorität       │           │
@@ -18,8 +18,9 @@
  *   │ Total         │   5 │   1 │      ├───────┼─────┼─────┼─────┼─────┼─────┼─────┤
  *   └───────────────┴─────┴─────┘      │ VPS   │   3 │   1 │   2 │   0 │   5 │   1 │
  *
- * Every field on an axis is named by its `caption` (see `cubeField`), also the
- * column dimension: its members never stand in the header without saying what
+ * Every field on an axis is named by its `label` (see `cubeField`): the level
+ * that stands there, not the dimension it is a level of. That includes the field
+ * across the columns – its members never stand in the header without saying what
  * they are members of.
  *
  * PURE module: no React, no DOM; importable from components, server code and scripts.
@@ -50,8 +51,8 @@ export interface TableLeaf {
 export interface TableHeadCell {
   /**
    * - "corner": the empty cell above the row headers of a result without a row dimension
-   * - "rowField": caption of a row dimension, above its members
-   * - "columnField": caption of the column dimension, above its members
+   * - "rowField": name of a field on the rows, above its members
+   * - "columnField": name of the field across the columns, above its members
    * - "member": a member of the column dimension, above its measures
    * - "total": the heading of the total column
    * - "measure": a measure or calc column – the last header row, one cell per leaf
@@ -64,7 +65,7 @@ export interface TableHeadCell {
   index?: number;
   /** The cell opens a block of columns: a member of the column dimension or the total column. */
   starts?: boolean;
-  /** Dimension and level in full ("Person · Firstname"), when the caption names only one of them. */
+  /** Dimension and level in full ("Person · Firstname") for a level: the cell itself names only the level. */
   hint?: string;
 }
 
@@ -94,7 +95,7 @@ export interface TableBodyRow {
 export interface CubeTableLayout {
   /** Number of row header columns: one per row dimension, at least one. */
   rowHeads: number;
-  /** One text per row header column for a flat export: the captions, "" above a single total row. */
+  /** One text per row header column for a flat export: the names of the row fields, "" above a single total row. */
   rowHeadLabels: string[];
   /** The header rows, top to bottom. Every row lists only the cells that start in it. */
   head: TableHeadCell[][];
@@ -120,7 +121,7 @@ export function cubeTable(result: CubeResult): CubeTableLayout {
     column: i,
     index: i,
     starts: !!column && (i === 0 || cols[i - 1].member !== c.member),
-    label: column ? `${column.caption}: ${c.memberLabel ?? c.member ?? ""} · ${c.measureLabel}` : c.label,
+    label: column ? `${column.label}: ${c.memberLabel ?? c.member ?? ""} · ${c.measureLabel}` : c.label,
   }));
   if (column && result.show.totalColumn) {
     // one cell per selected measure, in the order of the query: the base columns of any one member
@@ -133,7 +134,7 @@ export function cubeTable(result: CubeResult): CubeTableLayout {
   }
 
   const lead: TableHeadCell[] = fields.length
-    ? fields.map((f, i) => ({ kind: "rowField", text: f.caption, colSpan: 1, rowSpan: headRows, index: i, ...hint(f) }))
+    ? fields.map((f, i) => ({ kind: "rowField", text: f.label, colSpan: 1, rowSpan: headRows, index: i, ...hint(f) }))
     : [{ kind: "corner", text: "", colSpan: 1, rowSpan: headRows }];
   const measures: TableHeadCell[] = leaves.map((l, i) => ({
     kind: "measure",
@@ -161,7 +162,7 @@ export function cubeTable(result: CubeResult): CubeTableLayout {
     head = [
       [
         ...lead,
-        { kind: "columnField", text: column.caption, colSpan: values, rowSpan: 1, starts: true, ...hint(column) },
+        { kind: "columnField", text: column.label, colSpan: values, rowSpan: 1, starts: true, ...hint(column) },
         ...(totals ? [{ kind: "total" as const, text: TOTAL_LABEL, colSpan: totals, rowSpan: 2, starts: true }] : []),
       ],
       members,

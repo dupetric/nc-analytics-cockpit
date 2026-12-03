@@ -606,17 +606,21 @@ Read `docs/datenmodell.md` first. In short:
   `src/components/report/ReportBuilder.tsx`; CSS classes are prefixed `.rb-`,
   shared result views `.cube-`.
 - Result table (since 2026-12-03): the engine result names the fields on its axes
-  (`rowFields`, `columnField`: key, label, dimension, `caption`). `cubeField`
-  (`schema.ts`) is the ONE rule for what a field is called: a plain dimension by its
-  label, a level of a dimension with several levels by the level, the only level of
-  a dimension by the name of the dimension. Table header, page-filter line and CSV
-  use it. `cubeTable` (`src/lib/cube/table.ts`, pure) is the ONE layout of the grid:
-  header rows with spans (cross table: caption of the column dimension, its members,
-  the measures), row headers (an outer member covers the rows it groups), total row
-  and total column. `CubeTable` only draws that layout, `resultCsv` writes it flat.
-  Never build header rows, row headers or totals in a component. The table is a real
-  grid (`.cube-table`): shaded header cells and row headers, a line around every
-  cell, as wide as its content. Check: `npm run table:check`.
+  (`rowFields`, `columnField`: key, label, dimension). ONE rule for what a field is
+  called, without an exception: its own label. For a level that is the label of the
+  LEVEL ("Firstname", "Depositpaid"), also when it is the only level of its
+  dimension – never the name of the dimension ("Deposit Paid"), which is context
+  only (tooltip of the header cell, tile in the builder). Table header, page filter,
+  member menu and CSV all show that label; do not add a special case. (eazyBI
+  leaves the header above row members empty by default and can show the dimension
+  name there, because one column holds members of several levels; here every level
+  is its own column.) `cubeTable` (`src/lib/cube/table.ts`, pure) is the ONE layout
+  of the grid: header rows with spans (cross table: label of the column field, its
+  members, the measures), row headers (an outer member covers the rows it groups),
+  total row and total column. `CubeTable` only draws that layout, `resultCsv` writes
+  it flat. Never build header rows, row headers or totals in a component. The table
+  is a real grid (`.cube-table`): shaded header cells and row headers, a line around
+  every cell, as wide as its content. Check: `npm run table:check`.
 - The builder sections Dimensions, Page filters, Rows and Columns are cards with a
   title bar like the tables of the Reports page (`.rb-card`/`.rb-card-head` share their
   rules with `.rp-table`/`.rp-head`). Every dimension tile (unused, time group, page

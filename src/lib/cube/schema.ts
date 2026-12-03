@@ -122,12 +122,18 @@ export function cubeDimension(cube: CubeDef, key: string): CubeDimension | undef
 export interface CubeField {
   /** The key a query names: the key of the dimension, or of the level. */
   key: string;
-  /** Label of the field itself: the dimension, or the level ("Firstname", "Kalenderwoche"). */
+  /**
+   * What the field is called wherever a result is shown: its own label. On an axis
+   * stands a level, never a dimension as a whole, so for a level this is the label
+   * of the LEVEL ("Firstname", "Depositpaid", "Kalenderwoche").
+   */
   label: string;
-  /** Name of the dimension the field belongs to ("Person", "Zeit"); for a plain dimension its own label. */
+  /**
+   * Name of the dimension the field belongs to ("Person", "Deposit Paid", "Zeit");
+   * for a plain dimension its own label. Context for the reader (tooltip of a
+   * header cell), never the name of the field.
+   */
   dimension: string;
-  /** What a table header, the page-filter line and an export call the field, see `cubeField`. */
-  caption: string;
 }
 
 /**
@@ -139,21 +145,24 @@ export function levelsHead(cube: CubeDef, key: string): CubeDimension | undefine
 }
 
 /**
- * How a field on an axis or in a filter is named, wherever a result is shown.
- * ONE rule, so the table header, the page-filter line and the CSV never differ:
+ * How a field on an axis or in a filter is named, wherever a result is shown:
+ * table header, page filter, member menu, CSV. ONE rule without an exception –
+ * a field is called by its own label:
  *
- * - a plain dimension is called by its label ("Queue");
- * - a level of a dimension with several levels is called by the level
- *   ("Firstname", "Monat") – the name of the dimension alone would not say
- *   which of its levels a column lists;
- * - the only level of a dimension IS the dimension, so it carries the name of
- *   the dimension ("Deposit Paid"), the name the author gave it in the data model.
+ * - a plain dimension by its label ("Queue");
+ * - a level by the label of the level ("Firstname", "Monat"), also when it is the
+ *   only level of its dimension ("Depositpaid", not "Deposit Paid"). The level is
+ *   what the author put on the axis; the name of the dimension is its context
+ *   (`dimension`: tooltip of the header cell, tile in the builder).
+ *
+ * eazyBI heads the column of a row dimension with nothing by default and, as an
+ * option, with the name of the dimension: there one column holds members of
+ * several levels at once. Here every level is a column of its own, so the level
+ * names it.
  */
 export function cubeField(cube: CubeDef, key: string): CubeField | undefined {
   const dim = cubeDimension(cube, key);
   if (!dim) return undefined;
   const head = levelsHead(cube, key);
-  if (!head?.levels) return { key, label: dim.label, dimension: dim.label, caption: dim.label };
-  const dimension = head.group ?? head.label;
-  return { key, label: dim.label, dimension, caption: head.levels.length === 1 ? dimension : dim.label };
+  return { key, label: dim.label, dimension: head ? (head.group ?? head.label) : dim.label };
 }
