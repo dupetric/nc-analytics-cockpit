@@ -28,5 +28,5 @@ export function Nav({
     return () => ro.disconnect();
   }, []);
 
-  return <SideNav ref={navRef} brandName={brandName} brandLogo={brandLogo} active="home" />;
+  return <SideNav ref={navRef} brandName={brandName} brandLogo={brandLogo} />;
 }

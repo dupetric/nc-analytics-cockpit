@@ -18,7 +18,6 @@ import { HomeEditProvider } from "./dashboard/HomeEdit";
 import { FlowChart } from "./FlowChart";
 import { Kpis } from "./Kpis";
 import { pillStyle, useSlidingPill } from "./motion";
-import { Nav } from "./Nav";
 import { Queues } from "./Queues";
 import { TeamStats } from "./TeamStats";
 import { TeamTable } from "./TeamTable";
@@ -77,7 +76,7 @@ function Widget({ name, className, pending, children }: { name: HomeSectionKey; 
   );
 }
 
-export function Cockpit({ snapshot, live, scope, scopes, scopeLabel, canSeePerPerson = true, brandName, brandLogo, title, subtitle, homeTiles, available }: Props) {
+export function Cockpit({ snapshot, live, scope, scopes, scopeLabel, canSeePerPerson = true, title, subtitle, homeTiles, available }: Props) {
   const router = useRouter();
   const t = useTranslations("dashboard.cockpit");
   const tRange = useTranslations("dashboard.range");
@@ -230,9 +229,8 @@ export function Cockpit({ snapshot, live, scope, scopes, scopeLabel, canSeePerPe
       };
 
   return (
-    <div className="app">
-      <Nav brandName={brandName} brandLogo={brandLogo} />
-      <main className={entering ? "entering" : undefined}>
+    // the top bar comes from the root layout (AppFrame), it stays mounted across pages
+    <main className={entering ? "entering" : undefined}>
         <HomeEditProvider>
         <header className="top">
           <h1>
@@ -281,6 +279,5 @@ export function Cockpit({ snapshot, live, scope, scopes, scopeLabel, canSeePerPe
         <HomeBoard tiles={homeTiles} available={available} widgets={widgets} />
         </HomeEditProvider>
       </main>
-    </div>
   );
 }

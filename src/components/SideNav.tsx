@@ -90,7 +90,12 @@ export const SideNav = forwardRef<
   // Without an explicit prop (the Analyze areas) the highlight follows the
   // URL; the start page passes its section key explicitly and wins.
   const pathname = usePathname();
-  const activeKey = active ?? keyFromPathname(pathname) ?? null;
+  // The entry just clicked: the bubble glides there at once, while the next
+  // page is still loading, instead of waiting for the URL to change.
+  const [clicked, setClicked] = useState<{ key: NavKey; from: string } | null>(null);
+  const pendingKey = clicked && clicked.from === pathname ? clicked.key : null;
+  const activeKey = pendingKey ?? active ?? keyFromPathname(pathname) ?? null;
+  const onPick = (key: NavKey) => () => setClicked({ key, from: pathname });
 
   // The forwarded ref (bar-height measurement) and our own (bubble coordinates).
   const attachNav = (el: HTMLElement | null) => {
@@ -194,13 +199,11 @@ export const SideNav = forwardRef<
         <b>{brandName}</b>
       </Link>
       <div className="nav-group">
-        <Link ref={setItemRef("home")} className={`nav-item${activeKey === "home" ? " active" : ""}`} href="/" aria-current={activeKey === "home" ? "page" : undefined}>
+        <Link ref={setItemRef("home")} className={`nav-item${activeKey === "home" ? " active" : ""}`} href="/" onClick={onPick("home")} aria-current={activeKey === "home" ? "page" : undefined}>
           {t("home")}
         </Link>
-      </div>
-      <div className="nav-group">
         {ANALYZE.map((a) => (
-          <Link key={a.id} ref={setItemRef(a.id)} className={`nav-item${activeKey === a.id ? " active" : ""}`} href={a.href} aria-current={activeKey === a.id ? "page" : undefined}>
+          <Link key={a.id} ref={setItemRef(a.id)} className={`nav-item${activeKey === a.id ? " active" : ""}`} href={a.href} onClick={onPick(a.id)} aria-current={activeKey === a.id ? "page" : undefined}>
             {t(a.id)}
           </Link>
         ))}
