@@ -2,11 +2,12 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { ActionMenu, type ActionMenuItem } from "@/components/ActionMenu";
 import { DashboardThumb } from "@/components/dashboard/DashboardThumb";
 import { NameDialog } from "@/components/dashboard/NameDialog";
 import { NewDashboardButton } from "@/components/dashboard/NewDashboardButton";
+import { pillStyle, useSlidingPill } from "@/components/motion";
 import { ViewSwitch, type View } from "@/components/ViewSwitch";
 import { countLabel, matches, PREVIEW_COOKIE, VIEW_COOKIE } from "@/lib/dashboard/browse";
 import type { PlacedTile } from "@/lib/dashboard/store";
@@ -61,6 +62,47 @@ function DashboardIcon() {
     <svg viewBox="0 0 24 24" aria-hidden="true" className="rb-icon">
       <path d="M4 4h7v9H4zM13 4h7v5h-7zM13 11h7v9h-7zM4 15h7v5H4z" />
     </svg>
+  );
+}
+
+/**
+ * "Vorschau" on/off: the same control as the light/dark switch in the top bar (a
+ * segmented control with a sliding highlight), a little smaller. Left: tiles with
+ * the name only; right: tiles with the preview of the dashboard.
+ */
+function PreviewToggle({ preview, onChange }: { preview: boolean; onChange: (next: boolean) => void }) {
+  const segRef = useRef<HTMLDivElement>(null);
+  const pill = useSlidingPill(segRef, preview);
+  const options = [
+    {
+      on: false,
+      label: "Vorschau aus: nur die Namen",
+      icon: (
+        <svg viewBox="0 0 24 24" aria-hidden="true" className="rb-icon">
+          <path d="M3 3l18 18M10.6 5.2A9.7 9.7 0 0 1 12 5c6 0 9.5 7 9.5 7a15.6 15.6 0 0 1-3 3.8M6.5 6.6A15.4 15.4 0 0 0 2.5 12S6 19 12 19a9.4 9.4 0 0 0 4.3-1M9.9 9.9a3 3 0 0 0 4.2 4.2" />
+        </svg>
+      ),
+    },
+    {
+      on: true,
+      label: "Vorschau an: Kacheln zeigen das Dashboard",
+      icon: (
+        <svg viewBox="0 0 24 24" aria-hidden="true" className="rb-icon">
+          <path d="M2.5 12S6 5 12 5s9.5 7 9.5 7-3.5 7-9.5 7-9.5-7-9.5-7z" />
+          <circle cx="12" cy="12" r="3" />
+        </svg>
+      ),
+    },
+  ];
+  return (
+    <div className="seg theme-toggle dbb-preview" role="group" aria-label="Vorschau" ref={segRef}>
+      {pill && <span className="pill" aria-hidden="true" style={pillStyle(pill)} />}
+      {options.map((o) => (
+        <button key={String(o.on)} type="button" data-active={preview === o.on} aria-pressed={preview === o.on} aria-label={o.label} title={o.label} onClick={() => preview !== o.on && onChange(o.on)}>
+          {o.icon}
+        </button>
+      ))}
+    </div>
   );
 }
 
@@ -426,13 +468,7 @@ export function DashboardBrowser({
       <div className="rp-top">
         <input className="rb-search rl-search" type="search" value={text} placeholder="Dashboards durchsuchen …" aria-label="Dashboards durchsuchen" onChange={(e) => setText(e.target.value)} />
         <span className="db-spacer" />
-        {view === "grid" && (
-          <label className="dbb-toggle" title="Zeigt in den Kacheln die Vorschau des Dashboards">
-            <input type="checkbox" role="switch" checked={preview} onChange={(e) => choosePreview(e.target.checked)} />
-            <span className="dbb-toggle-track" aria-hidden="true" />
-            Vorschau
-          </label>
-        )}
+        {view === "grid" && <PreviewToggle preview={preview} onChange={choosePreview} />}
         <ViewSwitch view={view} onChange={chooseView} />
       </div>
       {errorNode}
