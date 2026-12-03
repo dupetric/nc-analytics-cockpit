@@ -72,6 +72,16 @@ Eine Abfrage ist ein kleines, geprüftes Objekt, kein Text:
 - die Abfrage läuft immer auf dem Server mit den Rechten der Person, die den Report ansieht (`resolve.ts`); in den Browser geht nur das Ergebnis
 - alte Reports mit MDX-Text (`SELECT … FROM [cube]`) laufen weiter: der Text wird in dieselbe Abfrage übersetzt
 
+### Ergebnis als Tabelle (`table.ts`)
+
+Das Ergebnis der Engine nennt die Felder auf seinen Achsen selbst (`rowFields`, `columnField`), mit Schlüssel, Feldname, Dimension und Beschriftung. Wie ein Feld heißt, legt genau eine Regel fest (`cubeField` in `schema.ts`):
+
+- eine Dimension ohne Stufen heißt wie sie selbst („Queue“)
+- eine Stufe einer Dimension mit mehreren Stufen heißt wie die Stufe („Firstname“, „Monat“)
+- die einzige Stufe einer Dimension heißt wie die Dimension („Deposit Paid“)
+
+Den Aufbau der Tabelle berechnet `cubeTable`: Kopfzeilen mit ihren Spannen, Zeilenköpfe, Summenzeile und Summenspalte. Eine Kreuztabelle hat drei Kopfzeilen: die Beschriftung der Spaltendimension, darunter ihre Elemente, darunter die Kennzahlen. Die Tabelle im Editor, im fertigen Report und im Dashboard sowie der CSV-Export zeichnen alle dieses eine Layout.
+
 ## 5. Report
 
 Ein Report aus dem Baukasten ist genau eine Auswertung, gespeichert als ein Baustein:
@@ -108,3 +118,4 @@ Der Server schränkt nur ein, was jemand überhaupt sehen darf: Personenbezogene
 
 - `npm run builder:check`: zählt Ergebnisse der Engine an der Ticket-Tabelle nach, prüft Zuordnung und Speicherformat
 - `npm run cube:check`, `npm run guard:check`: alte MDX-Abfragen und der Veröffentlichungs-Schutz
+- `npm run table:check`: Beschriftung der Felder und Aufbau der Ergebnistabelle in allen Kombinationen aus Zeilen, Spalten, Kennzahlen und Summen

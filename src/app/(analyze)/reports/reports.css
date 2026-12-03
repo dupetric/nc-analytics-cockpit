@@ -585,7 +585,8 @@
    The table is as wide as its content; a wide cross table scrolls in its wrapper. */
 .cube-table { margin-top: 10px; --cube-line: var(--border-strong); --cube-head: color-mix(in srgb, var(--ink) 8%, transparent); --cube-sum: color-mix(in srgb, var(--ink) 3.5%, transparent); --cube-strong: color-mix(in srgb, var(--ink) 38%, transparent); }
 .cube-table table { width: auto; margin-top: 0; border-collapse: collapse; font-variant-numeric: tabular-nums; }
-.cube-table th, .cube-table td { border: 1px solid var(--cube-line); padding: 7px 12px; }
+/* the shading belongs to the table: it is kept when the report is printed as PDF */
+.cube-table th, .cube-table td { border: 1px solid var(--cube-line); padding: 7px 12px; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 .cube-table th, .cube-table td.cube-corner { background: var(--cube-head); }
 /* Header: captions and measures are labels (quieter), the members of the column
    dimension are values like the row headers (full ink). A caption that spans the
@@ -594,7 +595,7 @@
 .cube-table thead th.cube-across { text-align: center; vertical-align: middle; color: var(--ink); }
 .cube-table thead th.cube-across.cube-field { color: var(--ink-2); }
 /* Row headers: the member of an outer row dimension covers the rows it groups and stands at their top */
-.cube-table tbody th, .cube-table tfoot th { color: var(--ink); font-size: inherit; font-weight: 500; text-align: left; white-space: normal; vertical-align: top; }
+.cube-table tbody th, .cube-table tfoot th { color: var(--ink); font-size: inherit; font-weight: 400; text-align: left; white-space: normal; vertical-align: top; }
 /* never break between a number and its unit; a value column is never narrower than a short number */
 .cube-table td.n, .cube-table th.n { min-width: 64px; }
 .cube-table td.n { white-space: nowrap; }
@@ -609,8 +610,9 @@
 .cube-table td.calc { color: var(--ink-2); }
 .cube-table tfoot td.calc { color: inherit; }
 /* Headers and row members as buttons: only in the report builder, where they open a menu.
-   The negative margin keeps the text where it is in the static table. */
-.cube-head, .cube-member { display: inline-flex; align-items: center; max-width: 100%; border: 0; background: none; color: inherit; font: inherit; padding: 2px 6px; margin: -2px -6px; border-radius: 6px; cursor: pointer; transition: background-color var(--fast) var(--ease), color var(--fast) var(--ease); }
+   The negative margin keeps the text where it is in the static table; the button may
+   be as wide as the cell plus that margin, or its text would wrap before the cell is full. */
+.cube-head, .cube-member { display: inline-flex; align-items: center; max-width: calc(100% + 12px); border: 0; background: none; color: inherit; font: inherit; padding: 2px 6px; margin: -2px -6px; border-radius: 6px; cursor: pointer; transition: background-color var(--fast) var(--ease), color var(--fast) var(--ease); }
 .cube-member { text-align: left; }
 .cube-head:hover, .cube-member:hover { background: var(--hover); color: var(--link); }
 .cube-sort { color: var(--link); font-weight: 700; margin-left: 5px; }

@@ -605,6 +605,18 @@ Read `docs/datenmodell.md` first. In short:
   (`src/lib/report/editor/builder/spec.ts`). The builder is
   `src/components/report/ReportBuilder.tsx`; CSS classes are prefixed `.rb-`,
   shared result views `.cube-`.
+- Result table (since 2026-12-03): the engine result names the fields on its axes
+  (`rowFields`, `columnField`: key, label, dimension, `caption`). `cubeField`
+  (`schema.ts`) is the ONE rule for what a field is called: a plain dimension by its
+  label, a level of a dimension with several levels by the level, the only level of
+  a dimension by the name of the dimension. Table header, page-filter line and CSV
+  use it. `cubeTable` (`src/lib/cube/table.ts`, pure) is the ONE layout of the grid:
+  header rows with spans (cross table: caption of the column dimension, its members,
+  the measures), row headers (an outer member covers the rows it groups), total row
+  and total column. `CubeTable` only draws that layout, `resultCsv` writes it flat.
+  Never build header rows, row headers or totals in a component. The table is a real
+  grid (`.cube-table`): shaded header cells and row headers, a line around every
+  cell, as wide as its content. Check: `npm run table:check`.
 - The builder sections Dimensions, Page filters, Rows and Columns are cards with a
   title bar like the tables of the Reports page (`.rb-card`/`.rb-card-head` share their
   rules with `.rp-table`/`.rp-head`). Every dimension tile (unused, time group, page
