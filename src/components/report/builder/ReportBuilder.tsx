@@ -11,7 +11,7 @@ import {
 } from "@dnd-kit/core";
 import { useEffect, useRef, useState } from "react";
 import { ChartIcon } from "@/components/report/ChartIcon";
-import { CubeView } from "@/components/report/CubeView";
+import { cubeColumnKey, CubeView } from "@/components/report/CubeView";
 import { fmt } from "@/components/format";
 import { getCube, registerCubes } from "@/lib/cube/cubes";
 import type { CubeResult, CubeResultColumn } from "@/lib/cube/engine";
@@ -23,9 +23,13 @@ import {
   analysisToMdx,
   CHART_KINDS,
   CHART_LABEL,
+  cleanSeriesStyles,
   hasAxisOptions,
+  SERIES_COLORS,
   type Analysis,
   type ChartKind,
+  type SeriesColor,
+  type SeriesStyle,
 } from "@/lib/report/editor/builder/spec";
 import type { EditorReportDef, ReportStatus } from "@/lib/report/editor/store";
 import type { Team } from "@/lib/teams";
@@ -165,6 +169,8 @@ export function ReportBuilder({
   const [formula, setFormula] = useState<{ editing?: CalculatedMeasure } | null>(null);
   /** The "Diagramm-Optionen" menu: data labels and the axes of the chart. */
   const chartOpts = useDropdown();
+  // eazyBI: a click on a legend entry opens the settings of that series
+  const [seriesMenu, setSeriesMenu] = useState<{ key: string; anchor: DOMRect } | null>(null);
   /** The "Weitere" dropdown: the chart kinds that are not shown as buttons. */
   const moreKinds = useDropdown();
   /** Focus mode: the result is maximized (icon button, Escape leaves it). Not saved. */
@@ -301,13 +307,21 @@ export function ReportBuilder({
   }
 
   /** A change of the analysis that is not the query (chart, title, description, chart options). */
-  function setPart(patch: Partial<Pick<Analysis, "chart" | "title" | "description" | "labels" | "axis">>) {
+  function setPart(patch: Partial<Pick<Analysis, "chart" | "title" | "description" | "labels" | "axis" | "series">>) {
     const a = hist.latest();
     if (!a) return;
     const next = { ...a, ...patch };
     // an axis with nothing set is the same as no axis at all
     if (next.axis !== undefined && !hasAxisOptions(next.axis)) delete next.axis;
+    if (next.series === undefined) delete next.series;
     hist.set(next);
+  }
+
+  /** Color or value axis of one series (legend entry), by column key. */
+  function setSeries(key: string, patch: SeriesStyle) {
+    const a = hist.latest();
+    if (!a) return;
+    setPart({ series: cleanSeriesStyles({ ...a.series, [key]: { ...a.series?.[key], ...patch } }) });
   }
 
   function applyTemplate(t: (typeof TEMPLATES)[number]) {
@@ -870,7 +884,26 @@ export function ReportBuilder({
                     </div>
                   ) : result ? (
                     <>
-                      <CubeView result={result.result} chart={analysis.chart} height={340} labels={analysis.labels} axis={analysis.axis} {...table} />
+                      <CubeView
+                        result={result.result}
+                        chart={analysis.chart}
+                        height={340}
+                        labels={analysis.labels}
+                        axis={analysis.axis}
+                        series={analysis.series}
+                        onSeriesClick={SERIES_KINDS.includes(analysis.chart) ? (key, x, y) => setSeriesMenu({ key, anchor: new DOMRect(x, y, 0, 0) }) : undefined}
+                        {...table}
+                      />
+                      {seriesMenu && (
+                        <SeriesMenu
+                          anchor={seriesMenu.anchor}
+                          label={result.result.columnMeta.find((c) => cubeColumnKey(c.measure, c.member) === seriesMenu.key)?.label ?? ""}
+                          style={analysis.series?.[seriesMenu.key] ?? {}}
+                          axes={AXIS_KINDS.includes(analysis.chart)}
+                          onChange={(patch) => setSeries(seriesMenu.key, patch)}
+                          onClose={() => setSeriesMenu(null)}
+                        />
+                      )}
                       <div className="src-note">
                         {fmt(result.result.rows.length)} {result.result.rows.length === 1 ? "row" : "rows"}
                         {result.sourceLabel ? ` · Source: ${result.sourceLabel}` : ""}
@@ -963,5 +996,88 @@ function AxisNum({ label, value, onCommit }: { label: string; value?: number; on
         aria-label={`Axis: ${label}`}
       />
     </label>
+  );
+}
+
+/** Chart kinds whose legend entries are series with a color of their own. */
+const SERIES_KINDS: ChartKind[] = ["bar", "hbar", "stacked", "line", "area", "timeline"];
+/** Chart kinds with a vertical value axis that can be split into left and right. */
+const AXIS_KINDS: ChartKind[] = ["bar", "line", "area", "timeline"];
+
+/** The CSS variable of a series color token (the chart reads the same one via `chartTheme()`). */
+const COLOR_VAR: Record<SeriesColor, string> = {
+  accent: "var(--accent)",
+  lime: "var(--lime)",
+  warn: "var(--warn)",
+  bad: "var(--bad)",
+  accent2: "var(--accent-2)",
+  good: "var(--good)",
+  nc: "var(--nc)",
+  ink3: "var(--ink-3)",
+};
+
+const COLOR_NAME: Record<SeriesColor, string> = {
+  accent: "Turquoise",
+  lime: "Lime",
+  warn: "Orange",
+  bad: "Red",
+  accent2: "Blue",
+  good: "Green",
+  nc: "netcup",
+  ink3: "Grey",
+};
+
+/** eazyBI-style series settings, opened from a legend entry: color and value axis. */
+function SeriesMenu({
+  anchor,
+  label,
+  style,
+  axes,
+  onChange,
+  onClose,
+}: {
+  anchor: DOMRect;
+  label: string;
+  style: SeriesStyle;
+  axes: boolean;
+  onChange: (patch: SeriesStyle) => void;
+  onClose: () => void;
+}) {
+  return (
+    <Popover anchor={anchor} onClose={onClose} label={`Series options: ${label}`} role="dialog" className="eb-seriesopts">
+      <div className="eb-opt-head">{label}</div>
+      <div className="eb-opt-sub">Color</div>
+      <div className="eb-swatches">
+        <button type="button" className="eb-swatch auto" aria-pressed={!style.color} title="Automatic" onClick={() => onChange({ color: undefined })}>
+          Auto
+        </button>
+        {SERIES_COLORS.map((c) => (
+          <button
+            key={c}
+            type="button"
+            className="eb-swatch"
+            aria-pressed={style.color === c}
+            aria-label={COLOR_NAME[c]}
+            title={COLOR_NAME[c]}
+            style={{ background: COLOR_VAR[c] }}
+            onClick={() => onChange({ color: c })}
+          />
+        ))}
+      </div>
+      {axes && (
+        <>
+          <div className="eb-divider" />
+          <div className="eb-opt-sub">Value axis</div>
+          <div className="eb-opt-row eb-axis-radios" role="radiogroup" aria-label="Value axis">
+            <label>
+              <input type="radio" name="series-axis" checked={style.axis !== "right"} onChange={() => onChange({ axis: undefined })} /> Left
+            </label>
+            <label>
+              <input type="radio" name="series-axis" checked={style.axis === "right"} onChange={() => onChange({ axis: "right" })} /> Right
+            </label>
+          </div>
+        </>
+      )}
+    </Popover>
   );
 }

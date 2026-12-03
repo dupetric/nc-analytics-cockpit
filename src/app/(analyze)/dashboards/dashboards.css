@@ -168,3 +168,7 @@ html.home-editing-min main { padding-right: calc(36px + 16px); }
   .hb-side.open { width: 100%; }
   html.home-editing main { padding-right: 16px; }
 }
+
+/* the bar of a widget while editing: moves and removes it, the widget shows its own heading */
+.db-widget-bar { justify-content: flex-end; min-height: 28px; }
+.sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }

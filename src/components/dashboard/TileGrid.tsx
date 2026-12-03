@@ -4,7 +4,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { ChartIcon } from "@/components/report/ChartIcon";
 import { CubeView } from "@/components/report/CubeView";
 import type { CubeResult } from "@/lib/cube/engine";
-import type { AxisOptions, ChartKind } from "@/lib/report/editor/builder/spec";
+import type { AxisOptions, ChartKind, SeriesStyles } from "@/lib/report/editor/builder/spec";
 import { renderMarkdown } from "@/lib/report/markdown";
 import { widgetOf, type HomeSectionKey } from "@/lib/dashboard/home-sections";
 
@@ -38,6 +38,7 @@ export type BoardTile = {
   /** the chart options of the report (eazyBI: data labels, axes) */
   labels?: boolean;
   axis?: AxisOptions;
+  series?: SeriesStyles;
   result?: CubeResult;
   error?: string;
   /** Reports written as text cannot be shown as a tile; they are linked instead. */
@@ -63,7 +64,7 @@ const MIN_W = 3;
 const MIN_H = 2;
 const NARROW = 760;
 /** Charts that draw into any height still need this many rows to stay readable without scrolling. */
-const CHART_MIN_H = 3;
+const CHART_MIN_H = 4;
 /** Report views with their own, natural height (they would scroll in a smaller tile). */
 const NATURAL_KINDS: ChartKind[] = ["table", "kpi", "hbar"];
 /** Size of a newly added tile. */
@@ -82,7 +83,48 @@ export function settle(tiles: Placed[], moved: Placed): Placed[] {
     while (done.some((d) => overlaps(d, next))) next.y++;
     done.push(next);
   }
-  return tiles.map((t) => done.find((d) => d.id === t.id)!);
+  return compact(tiles.map((t) => done.find((d) => d.id === t.id)!));
+}
+
+/**
+ * Lets every tile rise as far as it can without overlapping another (top to
+ * bottom), so the board never shows empty rows between tiles. Returns `tiles`
+ * itself when nothing moved.
+ */
+export function compact(tiles: Placed[]): Placed[] {
+  const done: Placed[] = [];
+  let moved = false;
+  for (const t of [...tiles].sort((a, b) => a.y - b.y || a.x - b.x)) {
+    const next = { ...t };
+    while (next.y > 0 && !done.some((d) => overlaps(d, { ...next, y: next.y - 1 }))) next.y--;
+    if (next.y !== t.y) moved = true;
+    done.push(next);
+  }
+  return moved ? tiles.map((t) => done.find((d) => d.id === t.id)!) : tiles;
+}
+
+/**
+ * Sizes the tiles to their content (`needs`: rows per tile id, measured):
+ * a widget gets exactly the rows it needs, a report at least that many (it may
+ * be larger, never so small that its content scrolls). Then closes the gaps.
+ */
+function fitLayout(layout: Placed[], needs: Record<string, number>): Placed[] {
+  let changed = false;
+  let next = layout;
+  for (const place of layout) {
+    const need = needs[place.id];
+    if (!need) continue;
+    const h = widgetOf(place.report) ? need : Math.max(place.h, need);
+    if (h === place.h) continue;
+    changed = true;
+    const current = next.find((t) => t.id === place.id)!;
+    // tiles below move by the same amount, so the arrangement keeps its shape
+    const bottom = current.y + current.h;
+    next = next.map((t) => (t.id === place.id ? { ...t, h } : t.y >= bottom ? { ...t, y: t.y + h - current.h } : t));
+    next = settle(next, next.find((t) => t.id === place.id)!);
+  }
+  const packed = compact(next);
+  return changed || packed !== layout ? packed : layout;
 }
 
 /** A new tile id (`dashboardTileSchema`: 4–16 lowercase letters and digits). */
@@ -216,7 +258,25 @@ export function TileGrid({
   const px = (b: Box) => ({ left: b.x * (col + GAP), top: b.y * (ROW + GAP), width: b.w * col + (b.w - 1) * GAP, height: b.h * ROW + (b.h - 1) * GAP });
   const byId = useMemo(() => new Map(tiles.map((t) => [t.id, t])), [tiles]);
   const target = drag?.to ?? incoming;
-  const rows = Math.max(bottomOf(layout), target ? target.y + target.h : 0) + (editing ? 3 : 0);
+  // the measured rows each tile needs for its content (see minRows)
+  const [needs, setNeeds] = useState<Record<string, number>>({});
+  // outside the edit mode the board is shown fitted to its content, without saving
+  const shown = editing || drag ? layout : fitLayout(layout, needs);
+  // Rows come in steps of ROW + GAP, so a widget is up to one step taller than its
+  // content. Outside the edit mode a full-width widget is drawn at its content
+  // height and everything below it moves up by the rest (`lift`), so no strip of
+  // empty space shows under it. Full width only: then nothing can overlap.
+  const [contentPx, setContentPx] = useState<Record<string, number>>({});
+  const lift = new Map<string, number>();
+  if (!editing && !drag) {
+    const slack = shown
+      .filter((t) => t.w === COLS && widgetOf(t.report) && contentPx[t.id])
+      .map((t) => ({ bottom: t.y + t.h, px: Math.max(0, t.h * ROW + (t.h - 1) * GAP - contentPx[t.id]) }));
+    for (const t of shown) lift.set(t.id, slack.filter((s) => s.bottom <= t.y).reduce((sum, s) => sum + s.px, 0));
+  }
+  const slackOf = (t: Placed) => (lift.size && t.w === COLS && widgetOf(t.report) && contentPx[t.id] ? Math.max(0, t.h * ROW + (t.h - 1) * GAP - contentPx[t.id]) : 0);
+  const totalLift = shown.reduce((m, t) => (t.y + t.h === bottomOf(shown) ? Math.max(m, (lift.get(t.id) ?? 0) + slackOf(t)) : m), 0);
+  const rows = Math.max(bottomOf(shown), target ? target.y + target.h : 0) + (editing ? 3 : 0);
 
   // ── The smallest height a tile may have: its content must never scroll ─────
   // Charts that draw into the height they get need CHART_MIN_H rows; widgets,
@@ -249,16 +309,24 @@ export function TileGrid({
     setDrag({ id: tile.id, mode, startX: e.clientX, startY: e.clientY, from, to: from, dx: 0, dy: 0, minH: mode === "resize" ? minRows(tile) : MIN_H });
   }
 
-  // While editing, a tile whose content got taller than the tile (e.g. after it
-  // was made narrower and its content wrapped) grows to fit instead of scrolling.
+  // Measures what each tile needs. A tile whose content got taller than the tile
+  // (e.g. after it was made narrower and its content wrapped) grows to fit
+  // instead of scrolling; a widget takes exactly the height of its content. While
+  // editing this is saved, otherwise only shown (see `shown`).
   useEffect(() => {
-    if (!editing || narrow || drag || width === 0) return;
+    if (narrow || drag || width === 0) return;
     const frame = requestAnimationFrame(() => {
-      let next = layout;
+      const measured: Record<string, number> = {};
+      const px: Record<string, number> = {};
       for (const place of layout) {
-        const need = minRows(place);
-        if (place.h < need) next = settle(next, { ...next.find((t) => t.id === place.id)!, h: need });
+        measured[place.id] = minRows(place);
+        const content = widgetOf(place.report) ? tileEls.current.get(place.id)?.querySelector<HTMLElement>(".db-content") : null;
+        if (content) px[place.id] = Array.from(content.children).reduce((sum, c) => sum + (c as HTMLElement).offsetHeight, 0);
       }
+      setContentPx((prev) => (Object.keys(px).every((k) => prev[k] === px[k]) && Object.keys(prev).length === Object.keys(px).length ? prev : px));
+      setNeeds((prev) => (layout.every((p) => prev[p.id] === measured[p.id]) && Object.keys(prev).length === layout.length ? prev : measured));
+      if (!editing) return;
+      const next = fitLayout(layout, measured);
       if (next !== layout) onLayout(next, false);
     });
     return () => cancelAnimationFrame(frame);
@@ -336,13 +404,13 @@ export function TileGrid({
     if (!grid.current?.contains(e.relatedTarget as Node | null)) setIncoming(null);
   }
 
-  const ordered = narrow ? [...layout].sort((a, b) => a.y - b.y || a.x - b.x) : layout;
+  const ordered = narrow ? [...shown].sort((a, b) => a.y - b.y || a.x - b.x) : shown;
 
   return (
     <div
       ref={grid}
       className={`db-grid${editing ? " editing" : ""}${narrow ? " narrow" : ""}${drag ? " dragging" : ""}${incoming ? " receiving" : ""}${ready ? " ready" : ""}`}
-      style={narrow ? undefined : { height: Math.max(rows, 1) * (ROW + GAP) - GAP }}
+      style={narrow ? undefined : { height: Math.max(rows, 1) * (ROW + GAP) - GAP - totalLift }}
       onDragOver={onDragOver}
       onDragLeave={onDragLeave}
       onDrop={onDrop}
@@ -360,7 +428,8 @@ export function TileGrid({
         // nothing can be placed before the width of the grid is known
         if (width === 0) return null;
         const dragged = drag?.id === place.id ? drag : null;
-        const box = px(dragged && dragged.mode === "resize" ? dragged.to : place);
+        const raw = px(dragged && dragged.mode === "resize" ? dragged.to : place);
+        const box = { ...raw, top: raw.top - (lift.get(place.id) ?? 0), height: raw.height - slackOf(place) };
         const style = narrow ? undefined : dragged && dragged.mode === "move" ? { ...box, transform: `translate(${dragged.dx}px, ${dragged.dy}px)` } : box;
         const remove = (label: string) =>
           editing && (
@@ -383,8 +452,9 @@ export function TileGrid({
           return (
             <div key={place.id} ref={(el) => { if (el) tileEls.current.set(place.id, el); else tileEls.current.delete(place.id); }} className={`db-tile db-widget${editing ? " editing" : ""}${dragged ? " dragged" : ""}`} style={style}>
               {editing && (
-                <header onPointerDown={(e) => begin(e, place, "move")}>
-                  <h3>{widget.label}</h3>
+                <header className="db-widget-bar" title={`${widget.label} verschieben`} onPointerDown={(e) => begin(e, place, "move")}>
+                  {/* the widget brings its own heading; this bar only moves and removes it */}
+                  <span className="sr-only">{widget.label}</span>
                   {remove(widget.label)}
                 </header>
               )}
@@ -395,7 +465,7 @@ export function TileGrid({
         }
 
         // room for the content inside the tile: its height minus title bar and padding
-        const inner = Math.max(120, (narrow ? 320 : box.height) - (tile?.description ? 124 : 100));
+        const inner = Math.max(120, (narrow ? 320 : box.height) - (tile?.description ? 130 : 104));
         // a tile that was just dropped is computed by the server after the save
         const title = tile ? tile.title : "Wird geladen …";
         return (
@@ -423,7 +493,7 @@ export function TileGrid({
               ) : tile.error ? (
                 <p className="empty">{tile.error}</p>
               ) : tile.result && tile.chart ? (
-                <CubeView result={tile.result} chart={tile.chart} height={inner} labels={tile.labels} axis={tile.axis} />
+                <CubeView result={tile.result} chart={tile.chart} height={inner} labels={tile.labels} axis={tile.axis} series={tile.series} />
               ) : null}
             </div>
             {editing && !narrow && <span className="db-resize" title="Größe ändern" onPointerDown={(e) => begin(e, place, "resize")} />}
@@ -448,7 +518,7 @@ export function TileGrid({
             </header>
             {fullTile.description && <div className="sub">{renderMarkdown(fullTile.description)}</div>}
             <div className="db-content">
-              <CubeView result={fullTile.result} chart={fullTile.chart} height={fullH} labels={fullTile.labels} axis={fullTile.axis} />
+              <CubeView result={fullTile.result} chart={fullTile.chart} height={fullH} labels={fullTile.labels} axis={fullTile.axis} series={fullTile.series} />
             </div>
           </section>
         </div>

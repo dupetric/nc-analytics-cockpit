@@ -3,7 +3,7 @@
 import { useMemo } from "react";
 import { CubeView } from "@/components/report/CubeView";
 import { resultKey } from "@/lib/cube/query";
-import { axisOptionsFrom, chartKindOf } from "@/lib/report/editor/builder/spec";
+import { axisOptionsFrom, chartKindOf, seriesStylesFrom } from "@/lib/report/editor/builder/spec";
 import { renderMarkdown } from "@/lib/report/markdown";
 import { useReportData } from "./context";
 
@@ -18,7 +18,8 @@ import { useReportData } from "./context";
  * component only shows the result. A broken or forbidden query is shown as a
  * message instead of crashing the report. The chart options of the builder are
  * flat attributes: `labels="on"` (eazyBI "Data labels") and
- * `axisTitle`/`axisMin`/`axisMax`/`axisStep` (eazyBI "Axes options").
+ * `axisTitle`/`axisMin`/`axisMax`/`axisStep` (eazyBI "Axes options"); `series`
+ * is JSON with the color and value axis per series (legend entry).
  */
 export function QueryCube({
   cube,
@@ -32,6 +33,7 @@ export function QueryCube({
   axisMin,
   axisMax,
   axisStep,
+  series,
 }: {
   cube: string;
   spec?: string;
@@ -45,11 +47,13 @@ export function QueryCube({
   axisMin?: string;
   axisMax?: string;
   axisStep?: string;
+  series?: string;
 }) {
   const data = useReportData();
   const run = data?.cubeResults[resultKey(cube, spec, query)] ?? (data && !spec && query ? data.runCube(cube, query) : null);
   // the string attributes of the tag, once – the widget re-renders on context changes
   const axis = useMemo(() => axisOptionsFrom(axisTitle, axisMin, axisMax, axisStep), [axisTitle, axisMin, axisMax, axisStep]);
+  const styles = useMemo(() => seriesStylesFrom(series), [series]);
 
   if (!run || !run.ok) {
     return (
@@ -78,7 +82,7 @@ export function QueryCube({
       {ownDescription && <div className="sub">{renderMarkdown(ownDescription)}</div>}
       {/* the page filters of the editor, read-only: a finished report is computed once per spec */}
       {origin.pageLine && <p className="cube-pages">{origin.pageLine}</p>}
-      <CubeView result={result} chart={kind} labels={labels === "on" ? true : undefined} axis={axis} />
+      <CubeView result={result} chart={kind} labels={labels === "on" ? true : undefined} axis={axis} series={styles} />
       {origin.sourceLabel && (
         <div className="src-note">
           Cube {result.cubeLabel} · Quelle: {origin.sourceLabel}

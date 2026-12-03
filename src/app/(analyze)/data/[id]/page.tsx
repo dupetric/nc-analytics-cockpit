@@ -2,57 +2,27 @@ import { notFound, redirect } from "next/navigation";
 import { PageHead } from "@/components/PageHead";
 import { MappingEditor } from "@/components/data/MappingEditor";
 import { getUser } from "@/lib/auth";
-import { loadDefinition, loadSourceTable } from "@/lib/cube/definition-store";
-import { canSeePerPersonIn, isAdmin } from "@/lib/roles";
+import { loadMappingData } from "@/lib/cube/mapping-data";
 
 export const dynamic = "force-dynamic";
 
-const PREVIEW_ROWS = 8;
-
 /**
- * The column mapping of one cube. Everyone who is logged in may read the
- * mapping; only admins change it. Raw rows of the source are shown to admins
- * only – and to people with the per-person right when the source holds names.
+ * The column mapping of one cube whose source has no settings page of its own
+ * (the built-in sample data, uploaded CSV files). Mappings of API sources are
+ * shown in the Data Mapping tab of the source (`/data/sources/[id]`).
  */
 export default async function DataAreaPage({ params }: { params: Promise<{ id: string }> }) {
   const user = await getUser();
   if (!user) redirect("/api/auth/login");
 
   const { id } = await params;
-  const def = await loadDefinition(id);
-  if (!def) notFound();
-  const table = await loadSourceTable(def.source);
-  if (!table) notFound();
-
-  const admin = isAdmin(user.role);
-  const personal = def.columns.some((c) => c.personal);
-  const mayPreview = admin || (!personal && user.teams.length > 0) || canSeePerPersonIn(user, user.teams);
-  // the stored definition carries bookkeeping fields the editor must not send back
-  const { builtin, updatedAt: _a, updatedBy: _b, ...definition } = def;
-  void _a;
-  void _b;
+  const data = await loadMappingData(user, id);
+  if (!data) notFound();
 
   return (
     <>
-      <PageHead
-        back={{ href: "/data", label: "Source Data" }}
-        title={def.label}
-      />
-      <MappingEditor
-        initial={definition}
-        source={{
-          label: table.info.label,
-          kind: table.info.kind,
-          rowCount: table.info.rowCount,
-          asOf: table.info.asOf,
-          columns: table.info.columns,
-          url: table.info.url,
-          fetchedBy: table.info.uploadedBy,
-        }}
-        preview={mayPreview ? table.rows.slice(0, PREVIEW_ROWS) : []}
-        readOnly={builtin || !admin}
-        builtin={builtin}
-      />
+      <PageHead back={{ href: "/data", label: "Source Data" }} title={data.source.label} />
+      <MappingEditor initial={data.definition} source={data.source} preview={data.preview} readOnly={data.readOnly} builtin={data.builtin} />
     </>
   );
 }

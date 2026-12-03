@@ -28,6 +28,7 @@
     "sections": {
       "lage": "Überblick",
       "handlung": "Handlungsbedarf",
+      "queues": "Offene Tickets nach Queue",
       "fluss": "Ticketfluss",
       "team": "Teamstatistik"
     },
@@ -443,7 +444,7 @@
       "dataAreaNone": "kein Cube",
       "linkedArea": "Verknüpfter Cube",
       "openMapping": "Mapping öffnen",
-      "openArea": "Cube öffnen",
+      "openArea": "Mapping öffnen",
       "refresh": "Aktualisieren",
       "refreshing": "Wird aktualisiert…",
       "refreshed": "Cube „{label}“ aktualisiert: {rows} Zeilen · Stand {asOf}.",

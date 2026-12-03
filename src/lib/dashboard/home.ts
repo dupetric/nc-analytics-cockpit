@@ -56,13 +56,27 @@ function widgetTiles(hidden: readonly string[], below: number): HomeTile[] {
   });
 }
 
+/**
+ * "Offene Tickets nach Queue" used to be part of the "Handlungsbedarf" widget
+ * (until 2026-12-02). A layout from before gets it as its own widget right
+ * below "Handlungsbedarf", full width; the tiles below move down.
+ */
+function withQueues(tiles: HomeTile[]): HomeTile[] {
+  const handlung = tiles.find((t) => t.report === widgetRef("handlung"));
+  if (!handlung || tiles.some((t) => t.report === widgetRef("queues"))) return tiles;
+  const h = HOME_SECTIONS.find((s) => s.key === "queues")!.h;
+  const y = (handlung.y ?? 0) + (handlung.h ?? 0);
+  const moved = tiles.map((t) => (t.y !== undefined && t.y >= y ? { ...t, y: t.y + h } : t));
+  return [...moved, { id: "wqueues", report: widgetRef("queues"), x: 0, y, w: GRID.columns, h }];
+}
+
 /** The person's start page layout; all widgets when they never arranged one. */
 export async function loadHome(sub: string): Promise<HomeState> {
   try {
     const parsed = homeSchema.safeParse(JSON.parse((await readFile(fileFor(sub), "utf8")).replace(/^﻿/, "")));
     if (!parsed.success) return { tiles: widgetTiles([], 0) };
     const { v, tiles, hidden } = parsed.data;
-    if (v === 2) return { tiles };
+    if (v === 2) return { tiles: withQueues(tiles) };
     // before v2: the reports keep their places, the shown sections go below them
     const placed = placeTiles(tiles as DashboardTile[]);
     const bottom = placed.reduce((m, t) => Math.max(m, t.y + t.h), 0);

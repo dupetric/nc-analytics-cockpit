@@ -27,7 +27,7 @@ export async function boardTilesFor(user: User, tiles: DashboardTile[]): Promise
       const analysis = analysisFromMdx(report.content);
       if (!analysis) return { ...base, linkOnly: true };
       const run = await runCubeForViewer(user, analysis.cube, analysis.query);
-      return run.ok ? { ...base, chart: analysis.chart, labels: analysis.labels, axis: analysis.axis, result: run.result } : { ...base, error: run.error };
+      return run.ok ? { ...base, chart: analysis.chart, labels: analysis.labels, axis: analysis.axis, series: analysis.series, result: run.result } : { ...base, error: run.error };
     }),
   );
 }

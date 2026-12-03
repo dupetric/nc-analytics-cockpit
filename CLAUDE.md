@@ -480,7 +480,10 @@ cockpit CSS variables (dark/light via `globals.css`, every new color in both blo
   their own grid (`HomeBoard.tsx`, CSS `.hb-`), the same grid as the dashboards
   (`TileGrid.tsx`). Since 2026-12-01 it holds **widgets and reports as equal tiles**:
   the former fixed sections (Aktuelle Lage, Handlungsbedarf, Ticketfluss,
-  Teamstatistik) are widgets, moved, resized and removed like report tiles. A widget
+  Teamstatistik) are widgets, moved, resized and removed like report tiles.
+  "Offene Tickets nach Queue und Alter" is its own widget (`queues`, split from
+  Handlungsbedarf on 2026-12-02; older layouts get it below Handlungsbedarf on load,
+  `withQueues` in `home.ts`). With live data it says "not available". A widget
   tile stores `report: "@<key>"` (keys and default heights in
   `src/lib/dashboard/home-sections.ts`; "@" never starts a report slug); its content
   is rendered by `Cockpit` with the live data and passed to the grid (`widgets`).
@@ -614,9 +617,32 @@ Read `docs/datenmodell.md` first. In short:
   until removed in the Source tab), and the widget does not
   repeat a tag title or description that equals the report's own (`report` in
   `ReportDataProvider`); a different one (Source tab, older reports) still shows.
-- Column mappings look the same everywhere: the transposed eazyBI table `.dm-map`
-  (one column per source field) in the cube (`MappingEditor`) and in the Data Mapping
-  tab of the source settings.
+- Series options (2026-12-02, like eazyBI): in the builder preview a click on a legend
+  entry opens color and value axis (left/right) of that series. Stored as the `series`
+  attribute (JSON by `cubeColumnKey`, `SeriesStyles` in `spec.ts`); colors are theme
+  tokens (`SERIES_COLORS`), never hex. Viewers keep the normal legend toggle.
+- Column mappings look the same everywhere (since 2026-12-02), like eazyBI:
+  one table column per source field, the rows Field name, Data type,
+  Dimension (role select: —, Dimension, Measures, Time, Team; a dimension's name
+  is stored as `group`, so fields with the same name are levels of one
+  dimension), Level or Measure (the label) and Advanced options ("edit" opens a
+  fixed popover: aggregation, unit, decimals, booked by, person flag, time
+  levels, hidden, description, and the value transforms below), then the first source rows; sticky label column
+  (`.dm-table` in a `.table-card` as wide as the table), no legend or
+  explanation texts. Above it the buttons Generate default names (labels only,
+  keys never change), Hide unmapped columns and Append row count measure (a
+  `rowCount` column; only without date columns). No name/description fields in
+  the embedded mapping: the cube picker names the cube. Value transforms
+  (2026-12-02) are declarative mapping fields, never code: `textPart` (dimension:
+  first/last n characters, text before/after a separator), `scale` (measure:
+  multiply/divide), `dateFormat` (date: DD.MM.YYYY, MM/DD/YYYY, YYYYMMDD, Unix s/ms
+  as Berlin day) and `memberLabels` ("Rename values", dimension and team). They are
+  applied only while reading rows (`readText`/`readNumber`/`readDay` in
+  `definition.ts`); the team filter and the row filter see the raw values. Per-field
+  custom JavaScript does not exist (it would run code on the server: ask first). The mapping belongs to the source: an API source shows its
+  cube's mapping in its Data Mapping tab (`MappingEditor` embedded, loaded by
+  `loadMappingData` in `src/lib/cube/mapping-data.ts`); `/data/[id]` is only for
+  sources without settings (sample data, CSV files) and is titled by the source.
 - After changes to the engine, cubes or the storage format run
   `npm run builder:check`, `npm run cube:check` and `npm run guard:check`.
 - **The whole report editor is English** (decided 2026-11-30, like eazyBI): builder,
@@ -686,6 +712,11 @@ Read `docs/datenmodell.md` first. In short:
   `/data/sources/new?kind=…` and `/data/sources/{id}` show the same tabs
   Verbindung (name, key, connection, test), JavaScript, Data Mapping, Zeitplan
   (`?tab=` opens one) and one save bar. The key is fixed after creation; an
-  empty key takes the suggestion from the URL. For API sources "Neuen Cube
-  anlegen" creates the cube on save and opens its mapping. Don't add a second
-  form or dialog for sources.
+  empty key takes the suggestion from the URL. The Data Mapping tab of an API
+  source starts with "Cube:" (`CubePicker`, a combobox, empty for a new source):
+  pick an existing cube or type a new name. Saving creates the new cube
+  (`/api/data/cubes/from-source`) or connects the picked one
+  (`POST /api/data/cubes/{id}/source`, `linkCubeToSource`: reloads the source,
+  drops mappings of columns it lacks). A source feeds one cube and a cube one
+  source: the cube it fed before is detached (keeps its rows), a cube fed by
+  another source cannot be picked. Don't add a second form or dialog for sources.

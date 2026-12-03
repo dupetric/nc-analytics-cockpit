@@ -56,6 +56,27 @@ export type TimePart = (typeof TIME_PARTS)[number];
 const key = z.string().trim().regex(/^[A-Za-z0-9_-]{1,40}$/, "Schlüssel: nur Buchstaben, Ziffern, _ und -.");
 const label = z.string().trim().min(1, "Name fehlt.").max(80);
 
+/** Date formats a date column can be read in; without one ISO and "TT.MM.JJJJ" are recognised. */
+export const DATE_FORMATS = ["dmy", "mdy", "ymd", "unix", "unixms"] as const;
+export type DateFormat = (typeof DATE_FORMATS)[number];
+
+/**
+ * Part of a text value (declarative, no code): the first / last n characters, or
+ * the text before / after the first occurrence of a separator.
+ */
+const textPartSchema = z
+  .object({ mode: z.enum(["first", "last", "before", "after"]), arg: z.string().min(1).max(20) })
+  .refine((p) => (p.mode === "first" || p.mode === "last" ? /^[1-9]\d{0,2}$/.test(p.arg) : true), {
+    message: "Anzahl Zeichen: 1 bis 999.",
+  });
+export type TextPart = z.infer<typeof textPartSchema>;
+
+const scaleSchema = z.object({
+  op: z.enum(["mul", "div"]),
+  by: z.number().finite().refine((n) => n !== 0, "Der Faktor darf nicht 0 sein."),
+});
+export type Scale = z.infer<typeof scaleSchema>;
+
 export const columnMappingSchema = z.object({
   /** Column of the source table. One column may be mapped more than once (e.g. Ø and maximum). */
   column: z.string().min(1).max(120),
@@ -78,6 +99,13 @@ export const columnMappingSchema = z.object({
   /** Date column whose day the value is booked on (time series only). */
   bookedBy: z.string().max(120).optional(),
   hidden: z.boolean().optional(),
+  // value transforms, applied while reading the rows (declarative only: never code)
+  /** dimension: use only a part of the text. */
+  textPart: textPartSchema.optional(),
+  /** measure: multiply or divide every value (e.g. seconds → minutes). */
+  scale: scaleSchema.optional(),
+  /** date: the format of the source values. */
+  dateFormat: z.enum(DATE_FORMATS).optional(),
 });
 export type ColumnMapping = z.infer<typeof columnMappingSchema>;
 
@@ -286,6 +314,57 @@ export function toDay(v: unknown): string | null {
   return Number.isNaN(Date.parse(`${day}T00:00:00Z`)) ? null : day;
 }
 
+const berlinDay = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Berlin", year: "numeric", month: "2-digit", day: "2-digit" });
+
+function validDay(y: string, m: string, d: string): string | null {
+  const day = `${y}-${m.padStart(2, "0")}-${d.padStart(2, "0")}`;
+  const t = Date.parse(`${day}T00:00:00Z`);
+  return Number.isNaN(t) || new Date(t).toISOString().slice(0, 10) !== day ? null : day;
+}
+
+/** The day of a cell in a given format (Unix timestamps as Berlin days); without a format `toDay`. */
+export function readDay(v: unknown, format?: DateFormat): string | null {
+  if (!format) return toDay(v);
+  if (format === "unix" || format === "unixms") {
+    const n = toNumber(v);
+    if (n === null) return null;
+    const date = new Date(format === "unix" ? n * 1000 : n);
+    return Number.isNaN(date.getTime()) ? null : berlinDay.format(date);
+  }
+  const s = typeof v === "number" ? String(v) : typeof v === "string" ? v.trim() : "";
+  if (format === "ymd") {
+    const m = /^(\d{4})(\d{2})(\d{2})/.exec(s);
+    return m ? validDay(m[1], m[2], m[3]) : null;
+  }
+  const m = /^(\d{1,2})[./-](\d{1,2})[./-](\d{4})/.exec(s);
+  if (!m) return null;
+  return format === "dmy" ? validDay(m[3], m[2], m[1]) : validDay(m[3], m[1], m[2]);
+}
+
+/** The text of a cell, cut to `part`; null when empty. A missing separator keeps the whole text. */
+export function readText(v: unknown, part?: TextPart): string | null {
+  if (isEmpty(v)) return null;
+  const s = String(v).trim();
+  if (!part) return s;
+  let out = s;
+  if (part.mode === "first") out = s.slice(0, Number(part.arg));
+  else if (part.mode === "last") out = s.slice(-Number(part.arg));
+  else {
+    const at = s.indexOf(part.arg);
+    if (at >= 0) out = part.mode === "before" ? s.slice(0, at) : s.slice(at + part.arg.length);
+  }
+  out = out.trim();
+  return out === "" ? null : out;
+}
+
+/** The number of a cell, multiplied or divided by its factor. */
+export function readNumber(v: unknown, scale?: Scale): number | null {
+  const n = toNumber(v);
+  if (n === null || !scale) return n;
+  const out = scale.op === "mul" ? n * scale.by : n / scale.by;
+  return Number.isFinite(out) ? out : null;
+}
+
 function timeDims(day: string, parts: readonly TimePart[]): Record<string, string> {
   const out: Record<string, string> = {};
   for (const p of parts) out[p] = p === "Jahr" ? day.slice(0, 4) : p === "Monat" ? monthOf(day) : p === "Zeit" ? weekOf(day) : p === "Tag" ? dayLabel(day) : weekdayOf(day);
@@ -327,25 +406,28 @@ export function factsFromRows(def: CubeDefinition, rows: SourceRow[], teams?: re
 
     const base: Record<string, string> = {};
     if (teamColumn && !isEmpty(row[teamColumn])) base[TEAM_KEY] = String(row[teamColumn]).trim();
-    for (const d of dims) if (!isEmpty(row[d.column])) base[d.key!] = String(row[d.column]).trim();
+    for (const d of dims) {
+      const v = readText(row[d.column], d.textPart);
+      if (v !== null) base[d.key!] = v;
+    }
 
     if (dates.length === 0) {
       if (def.rowCount) plain.push({ dims: base, measure: def.rowCount.key, value: 1 });
       for (const m of measures) {
-        const v = toNumber(row[m.column]);
+        const v = readNumber(row[m.column], m.scale);
         if (v !== null) plain.push({ dims: base, measure: m.key!, value: v });
       }
       continue;
     }
 
     for (const d of dates) {
-      const day = toDay(row[d.column]);
+      const day = readDay(row[d.column], d.dateFormat);
       if (!day) continue;
       const at = { ...base, ...timeDims(day, parts) };
       if (d.key) dated.push({ day, fact: { dims: at, measure: d.key, value: 1 } });
       for (const m of measures) {
         if (m.bookedBy !== d.column) continue;
-        const v = toNumber(row[m.column]);
+        const v = readNumber(row[m.column], m.scale);
         if (v !== null) dated.push({ day, fact: { dims: at, measure: m.key!, value: v } });
       }
     }
@@ -367,7 +449,7 @@ export function daysFromRows(def: CubeDefinition, rows: SourceRow[], teams?: rea
   for (const row of rows) {
     if (!ownsRow(def, row, teamColumn, teams)) continue;
     for (const d of dates) {
-      const day = toDay(row[d.column]);
+      const day = readDay(row[d.column], d.dateFormat);
       if (day) out.add(day);
     }
   }

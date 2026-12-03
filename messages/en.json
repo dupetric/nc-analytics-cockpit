@@ -28,6 +28,7 @@
     "sections": {
       "lage": "Overview",
       "handlung": "Needs attention",
+      "queues": "Open tickets by queue",
       "fluss": "Ticket flow",
       "team": "Team stats"
     },
@@ -443,7 +444,7 @@
       "dataAreaNone": "no cube",
       "linkedArea": "Linked cube",
       "openMapping": "Open mapping",
-      "openArea": "Open cube",
+      "openArea": "Open mapping",
       "refresh": "Refresh",
       "refreshing": "Refreshing…",
       "refreshed": "Cube \"{label}\" refreshed: {rows} rows · as of {asOf}.",

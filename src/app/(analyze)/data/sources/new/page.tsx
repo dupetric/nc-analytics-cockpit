@@ -5,6 +5,7 @@ import { PageHead } from "@/components/PageHead";
 import { SourceIcon } from "@/components/settings/SourceIcon";
 import { SourceSettings } from "@/components/settings/SourceSettings";
 import { getUser } from "@/lib/auth";
+import { cubePickerOptions } from "@/lib/cube/source-links";
 import { isAdmin } from "@/lib/roles";
 import { SOURCE_KINDS, SOURCE_TABS, type SourceKind, type SourceTab } from "@/lib/source-types";
 
@@ -44,7 +45,7 @@ export default async function NewSourcePage({ searchParams }: { searchParams: Pr
   return (
     <>
       <PageHead back={back} title={t("wizard.titleCreate")} />
-      <SourceSettings kind={kind} initialTab={tab} />
+      <SourceSettings kind={kind} cubes={kind === "api" ? await cubePickerOptions() : []} initialTab={tab} />
     </>
   );
 }
