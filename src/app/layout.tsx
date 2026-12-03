@@ -4,6 +4,7 @@ import { getLocale, getMessages } from "next-intl/server";
 import { Titillium_Web } from "next/font/google";
 import { THEME_INIT_SCRIPT } from "@/lib/theme";
 import { loadBrand } from "@/lib/brand";
+import { AppFrame } from "@/components/AppFrame";
 import { loadTheme, themeCss } from "@/lib/theme-config";
 import "./globals.css";
 
@@ -27,7 +28,7 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
-  const [theme, locale, messages] = await Promise.all([loadTheme(), getLocale(), getMessages()]);
+  const [theme, locale, messages, brand] = await Promise.all([loadTheme(), getLocale(), getMessages(), loadBrand()]);
   return (
     // data-theme is set by the init script before React hydrates, hence suppressHydrationWarning
     <html lang={locale} className={titillium.variable} suppressHydrationWarning>
@@ -38,7 +39,9 @@ export default async function RootLayout({ children }: { children: React.ReactNo
       </head>
       <body>
         <NextIntlClientProvider locale={locale} messages={messages}>
-          {children}
+          <AppFrame brandName={brand.name} brandLogo={brand.logo}>
+            {children}
+          </AppFrame>
         </NextIntlClientProvider>
       </body>
     </html>

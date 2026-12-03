@@ -1,17 +1,8 @@
-import { SideNav, type AnalyzeArea } from "@/components/SideNav";
-import { loadBrand } from "@/lib/brand";
-
 /**
- * Page frame of the Analyze areas: the shared side menu next to the content.
- * `active` may be omitted: the SideNav then derives the highlighted entry from
- * the URL (the route group keeps the shell mounted across all three areas).
+ * Content frame of the Analyze areas. The top bar is not part of it: it comes
+ * from the root layout (`AppFrame`) and stays mounted across Home and all
+ * Analyze areas, so only the content is swapped on navigation.
  */
-export async function AppShell({ active, children }: { active?: AnalyzeArea; children: React.ReactNode }) {
-  const brand = await loadBrand();
-  return (
-    <div className="app">
-      <SideNav brandName={brand.name} brandLogo={brand.logo} active={active} />
-      <main>{children}</main>
-    </div>
-  );
+export function AppShell({ children }: { children: React.ReactNode }) {
+  return <main>{children}</main>;
 }
