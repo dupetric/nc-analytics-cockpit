@@ -117,6 +117,7 @@ export function TimeLevelRow({
   onToggleMember,
   onToggleBranch,
   onAddToRows,
+  action,
 }: {
   dim: CubeDimension;
   /** The tree of this level; undefined while the members are being loaded. */
@@ -131,6 +132,8 @@ export function TimeLevelRow({
   onToggleMember: (key: string) => void;
   onToggleBranch: (node: HierNode) => void;
   onAddToRows: () => void;
+  /** Replaces "→ Rows": what the level's button does inside a zone tile (add to this zone, remove from it). */
+  action?: React.ReactNode;
 }) {
   const total = nodes ? nodes.reduce((n, c) => n + countSelected(c, selected).total, 0) : 0;
   const on = nodes ? nodes.reduce((n, c) => n + countSelected(c, selected).on, 0) : 0;
@@ -156,11 +159,12 @@ export function TimeLevelRow({
           </button>
           {total > 0 && <span className="eb-tree-count">{on}/{total}</span>}
         </div>
-        {!inZone && (
-          <button type="button" className="eb-level-add" title={`${dim.label} to rows`} onClick={onAddToRows}>
-            → Rows
-          </button>
-        )}
+        {action ??
+          (!inZone && (
+            <button type="button" className="eb-level-add" title={`${dim.label} to rows`} onClick={onAddToRows}>
+              → Rows
+            </button>
+          ))}
       </div>
       {open && nodes && (
         <div className="eb-tree eb-leveltree">

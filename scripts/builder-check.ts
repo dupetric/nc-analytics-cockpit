@@ -14,7 +14,7 @@ import { queryCubeErrors } from "../src/lib/cube/guard";
 import { CALC_FNS, calcKey, cubeQueryError, cubeQuerySchema, EMPTY_QUERY, extendCube, pageFilterLine, parseQuerySpec, querySpec, type CubeQuery } from "../src/lib/cube/query";
 import type { CubeDef } from "../src/lib/cube/schema";
 import { analysisError, analysisFromMdx, analysisToMdx, CHART_KINDS, CHART_LABEL, chartKindOf, isChartKind, type Analysis } from "../src/lib/report/editor/builder/spec";
-import { isRefusal, moveDimension, setMembers } from "../src/components/report/builder/model";
+import { dropTarget, isRefusal, moveDimension, moveDimensions, setMembers } from "../src/components/report/builder/model";
 
 let failed = 0;
 function check(name: string, ok: boolean, detail = ""): void {
@@ -727,6 +727,32 @@ console.log("\nFelder mit demselben Dimensionsnamen: eine Dimension mit Stufen")
   check("Stufe von den Zeilen nehmen: Seitenfilter und Auswahl bleiben, die andere Stufe auch", !isRefusal(offRows) && offRows.rows.join(",") === "firstname" && (offRows.pages ?? []).join(",") === "lastname" && offRows.filters.length === 1, JSON.stringify(offRows));
   const gone = !isRefusal(offRows) ? moveDimension(offRows, "lastname", "pages", "list") : offRows;
   check("letztes Kärtchen der Stufe entfernen: ihre Auswahl geht mit", !isRefusal(gone) && gone.rows.join(",") === "firstname" && gone.filters.length === 0 && !gone.pages, JSON.stringify(gone));
+
+  // In a zone a dimension with levels is ONE tile that stands for all its levels there:
+  // it moves completely or not at all, and never ends up between the levels of another tile.
+  const show = (x: CubeQuery | { refused: string }) => (isRefusal(x) ? "refused" : `rows=${x.rows.join(",")} cols=${x.columns.join(",")} pages=${(x.pages ?? []).join(",")}`);
+  const two = { ...EMPTY_QUERY, rows: ["firstname", "lastname"] };
+  check("Kärtchen mit einer Stufe verhält sich wie eine Dimension", show(moveDimensions({ ...EMPTY_QUERY, rows: ["firstname"] }, ["firstname"], "rows", "columns")) === "rows= cols=firstname pages=");
+  check("Kärtchen mit zwei Stufen: in die Spalten wird abgelehnt", isRefusal(moveDimensions(two, ["firstname", "lastname"], "rows", "columns")));
+  check("Kärtchen mit zwei Stufen: in die Seitenfilter, Reihenfolge bleibt", show(moveDimensions(two, ["firstname", "lastname"], "rows", "pages")) === "rows= cols= pages=firstname,lastname");
+  check("Kärtchen mit zwei Stufen: entfernen nimmt beide", show(moveDimensions(two, ["firstname", "lastname"], "rows", "list")) === "rows= cols= pages=");
+  const pagesTwo = { ...EMPTY_QUERY, rows: ["needs"], pages: ["firstname", "lastname"] };
+  check("zwei Stufen auf die Zeilen, wenn dort nur Platz für eine ist: nichts ändert sich", isRefusal(moveDimensions(pagesTwo, ["firstname", "lastname"], "pages", "rows")));
+  const three = { ...EMPTY_QUERY, pages: ["firstname", "lastname", "needs"] };
+  check("Block nach hinten: landet hinter dem Ziel", show(moveDimensions(three, ["firstname", "lastname"], "pages", "pages", "needs")) === "rows= cols= pages=needs,firstname,lastname");
+  const threeBack = { ...EMPTY_QUERY, pages: ["needs", "firstname", "lastname"] };
+  check("Block nach vorn: landet vor dem Ziel", show(moveDimensions(threeBack, ["firstname", "lastname"], "pages", "pages", "needs")) === "rows= cols= pages=firstname,lastname,needs");
+  check("Block auf sich selbst: keine Änderung", moveDimensions(three, ["firstname", "lastname"], "pages", "pages", "lastname") === three);
+  check("Block ohne Ziel: ans Ende", show(moveDimensions(three, ["firstname", "lastname"], "pages", "pages")) === "rows= cols= pages=needs,firstname,lastname");
+  // a single tile dropped on a tile with two levels never lands between them
+  const tile = ["firstname", "lastname"];
+  const t1 = dropTarget(threeBack.pages, ["needs"], "pages", "pages", tile);
+  check("einzelnes Kärtchen von vorn auf den Block: dahinter", show(moveDimension(threeBack, "needs", "pages", "pages", t1)) === "rows= cols= pages=firstname,lastname,needs", t1);
+  const t2 = dropTarget(three.pages, ["needs"], "pages", "pages", tile);
+  check("einzelnes Kärtchen von hinten auf den Block: davor", show(moveDimension(three, "needs", "pages", "pages", t2)) === "rows= cols= pages=needs,firstname,lastname", t2);
+  const fromRows = { ...EMPTY_QUERY, rows: ["needs"], pages: ["firstname", "lastname"] };
+  const t3 = dropTarget(fromRows.pages, ["needs"], "rows", "pages", tile);
+  check("Kärtchen aus einer anderen Zone auf den Block: davor", show(moveDimension(fromRows, "needs", "rows", "pages", t3)) === "rows= cols= pages=needs,firstname,lastname", t3);
 }
 
 console.log(failed ? `\n${failed} CHECK(S) FEHLGESCHLAGEN` : "\nALLE BUILDER-CHECKS OK");

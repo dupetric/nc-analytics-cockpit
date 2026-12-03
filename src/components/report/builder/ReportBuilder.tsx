@@ -56,7 +56,9 @@ import {
   TEMPLATES,
   isRefusal,
   isStarter,
+  dropTarget,
   moveDimension,
+  moveDimensions,
   pageDims,
   sameAnalysis,
   selection,
@@ -100,7 +102,7 @@ import { useHistory } from "./useHistory";
 
 type Meta = { title: string; description: string; team: Team; status: ReportStatus };
 /** The panel below the zones: the measures of the report or the members of a zone tile. */
-type Panel = { kind: "measures" } | { kind: "dim"; zone: Zone; key: string };
+type Panel = { kind: "measures" } | { kind: "dim"; zone: Zone; key: string } | { kind: "group"; zone: Zone; head: string };
 /** The chart kinds shown as buttons in the toolbar; the rest open behind "Weitere". */
 const MAIN_CHART_KINDS: ChartKind[] = ["table", "bar", "line", "pie"];
 
@@ -272,11 +274,13 @@ export function ReportBuilder({
       setPanel(null);
       return;
     }
-    if (panel.kind === "dim") {
+    if (panel.kind === "dim" || panel.kind === "group") {
       const inZone = panel.zone === "pages" ? analysis.query.pages ?? [] : analysis.query[panel.zone];
-      if (!inZone.includes(panel.key)) setPanel(null);
+      // the tile of a dimension with levels is there while one of its levels is
+      const keys = panel.kind === "dim" ? [panel.key] : (cube?.dimensions.find((d) => d.key === panel.head)?.levels ?? []).map((l) => l.key);
+      if (!keys.some((k) => inZone.includes(k))) setPanel(null);
     }
-  }, [panel, analysis]);
+  }, [panel, analysis, cube]);
 
   // Escape leaves the maximized result view
   useEffect(() => {
@@ -356,7 +360,18 @@ export function ReportBuilder({
       if (over?.type === "measure" && over.key !== data.key) apply(reorderMeasure(q, data.key, over.key));
       return;
     }
-    if (over?.type === "zone") apply(moveDimension(q, data.key, data.from, over.zone, over.target));
+    if (over?.type !== "zone") return;
+    // the tile of a dimension with levels moves with all its levels, and a drop
+    // on such a tile never lands between its levels
+    const keys = data.keys ?? [data.key];
+    let target = over.target;
+    if (target !== undefined && over.zone !== "list") {
+      const list = over.zone === "pages" ? q.pages ?? [] : q[over.zone];
+      const levelKeys = (cube?.dimensions.find((d) => d.levels?.some((l) => l.key === target))?.levels ?? []).map((l) => l.key);
+      const tileKeys = list.filter((k) => levelKeys.includes(k));
+      if (tileKeys.length > 1) target = dropTarget(list, keys, data.from, over.zone, tileKeys);
+    }
+    apply(moveDimensions(q, keys, data.from, over.zone, target));
   }
 
   // ── Rendering ─────────────────────────────────────────────────────────────
@@ -416,27 +431,31 @@ export function ReportBuilder({
       return { head, label, levels, first, shown };
     });
   const levelSet = new Set(groups.flatMap((g) => g.levels.map((d) => d.key)));
+  /** The dimension with levels a key is a level of, if any. */
+  const groupOfKey = (k: string) => groups.find((g) => g.levels.some((l) => l.key === k));
+  const zoneKeys = (zone: Zone): string[] => (zone === "pages" ? q.pages ?? [] : q[zone]);
   /**
-   * How a dimension is named on a tile. A level is a part of its dimension: the
-   * tile carries the name of the DIMENSION ("Person", "Zeit") and the level
-   * ("Lastname", "Kalenderwoche") next to it – wherever the tile is. Putting
-   * "Person" on the rows must not turn the tile into "Firstname".
+   * The tiles of a zone. A dimension with levels ("Person", "Zeit") is ONE tile
+   * per zone, wherever it is: it carries the name of the dimension and stands for
+   * all its levels in that zone. Putting "Person" on the rows must not turn the
+   * tile into "Firstname", and opening it shows its levels, not the members of one.
    */
-  const naming = (d: CubeDimension): { name: string; level?: string } => {
-    const g = groups.find((x) => x.levels.some((l) => l.key === d.key));
-    return g && g.label !== d.label ? { name: g.label, level: d.label } : { name: d.label };
+  const zoneItems = (zone: Zone): ({ kind: "dim"; key: string } | { kind: "group"; group: (typeof groups)[number]; keys: string[] })[] => {
+    const keys = zoneKeys(zone);
+    const done = new Set<string>();
+    const items: ReturnType<typeof zoneItems> = [];
+    for (const k of keys) {
+      const g = groupOfKey(k);
+      if (!g) items.push({ kind: "dim", key: k });
+      else if (!done.has(g.head.key)) {
+        done.add(g.head.key);
+        items.push({ kind: "group", group: g, keys: keys.filter((x) => g.levels.some((l) => l.key === x)) });
+      }
+    }
+    return items;
   };
-  const fullName = (d: CubeDimension): string => {
-    const n = naming(d);
-    return n.level ? `${n.name} · ${n.level}` : n.name;
-  };
-  /** The label under the pointer while a dimension tile is dragged. */
-  const dragLabel = (key: string, from: Place): string => {
-    const d = dimOf(key);
-    if (!d) return key;
-    // from the list a level is only ever dragged as its dimension's tile
-    return from === "list" ? naming(d).name : fullName(d);
-  };
+  /** The label under the pointer while a dimension tile is dragged: the name of the dimension, never of a level. */
+  const dragLabel = (key: string): string => groupOfKey(key)?.label ?? dimOf(key)?.label ?? key;
   const anyGroupShown = groups.some((g) => g.shown);
   const available = (cube?.dimensions ?? []).filter((d) => !usedDims.has(d.key) && !levelSet.has(d.key) && match(d));
 
@@ -487,7 +506,7 @@ export function ReportBuilder({
     return (
       <div className="rb-dimtree">
         <div className="rb-dimtree-head">
-          <b>{fullName(d)}</b>
+          <b>{d.label}</b>
           <span className="eb-muted">{selection(q, d.key).length === 0 ? "All members" : `${selection(q, d.key).length} selected`}</span>
           <button type="button" className="linkbtn" onClick={onClose}>
             Close
@@ -519,7 +538,7 @@ export function ReportBuilder({
   const closeDimPop = () => {
     setOpenDim(null);
     setGroupTree(null);
-    setPanel((p) => (p?.kind === "dim" ? null : p));
+    setPanel((p) => (p?.kind === "dim" || p?.kind === "group" ? null : p));
     setDimAnchor(null);
   };
   const openDimPop = (anchor: DOMRect, open: () => void) => {
@@ -540,7 +559,7 @@ export function ReportBuilder({
       closeDimPop,
       <>
         {moves.map((to) => (
-          <button key={to} type="button" className="linkbtn" title={`Move ${fullName(d)} from “${ZONE_NAME[zone]}” to “${ZONE_NAME[to]}”`} onClick={() => apply(moveDimension(q, d.key, zone, to))}>
+          <button key={to} type="button" className="linkbtn" title={`Move ${d.label} from “${ZONE_NAME[zone]}” to “${ZONE_NAME[to]}”`} onClick={() => apply(moveDimension(q, d.key, zone, to))}>
             Move to {ZONE_NAME[to]}
           </button>
         ))}
@@ -562,13 +581,108 @@ export function ReportBuilder({
         key={k}
         zone={zone}
         dim={d}
-        name={naming(d).name}
-        level={naming(d).level}
+        name={d.label}
         summary={summaryOf(k)}
         expanded={open}
         onToggle={(anchor) => (open ? closeDimPop() : openDimPop(anchor, () => setPanel({ kind: "dim", zone, key: k })))}
         onRemove={() => apply(moveDimension(q, k, zone, "list"))}
       />
+    );
+  };
+
+  /** The ONE tile of a dimension with levels in a zone: its name, the levels shown there, and all of them move with it. */
+  const zoneGroupTile = (zone: Zone, g: (typeof groups)[number], keys: string[]) => {
+    const first = dimOf(keys[0]);
+    if (!first) return null;
+    const open = panel?.kind === "group" && panel.zone === zone && panel.head === g.head.key;
+    const shown = keys.map((k) => dimOf(k)).filter((d): d is CubeDimension => !!d);
+    return (
+      <ZoneTile
+        key={`gruppe-${g.head.key}`}
+        zone={zone}
+        dim={first}
+        keys={keys}
+        name={g.label}
+        level={shown.map((d) => d.label).join(", ")}
+        summary={groupSummary(shown)}
+        expanded={open}
+        onToggle={(anchor) => (open ? closeDimPop() : openDimPop(anchor, () => setPanel({ kind: "group", zone, head: g.head.key })))}
+        onRemove={() => apply(moveDimensions(q, keys, zone, "list"))}
+      />
+    );
+  };
+  const zoneTiles = (zone: Zone) => zoneItems(zone).map((item) => (item.kind === "dim" ? zoneTile(zone, item.key) : zoneGroupTile(zone, item.group, item.keys)));
+
+  /**
+   * The opened tile of a dimension with levels in a zone: its LEVELS are the
+   * entries ("Firstname", "Lastname"), each with its own members below it. A level
+   * is added to the zone or taken out of it here; the last one takes the tile along.
+   */
+  const zoneGroupPanel = () => {
+    if (panel?.kind !== "group") return undefined;
+    const zone = panel.zone;
+    const g = groups.find((x) => x.head.key === panel.head);
+    if (!g) return undefined;
+    const list = zoneKeys(zone);
+    const here = list.filter((k) => g.levels.some((l) => l.key === k));
+    // a new level goes right behind the levels of its dimension that are already here
+    const behind = here.length ? list[list.indexOf(here[here.length - 1]) + 1] : undefined;
+    const add = (k: string) => {
+      // as a page filter it is added (it may stay on the rows or columns); otherwise it moves here
+      const from: Place = zone === "pages" ? "list" : q.rows.includes(k) ? "rows" : q.columns.includes(k) ? "columns" : "list";
+      apply(moveDimension(q, k, from, zone, behind));
+    };
+    const moves: Zone[] = zone === "rows" ? ["columns"] : zone === "columns" ? ["rows"] : ["rows", "columns"];
+    const single = here.length === 1 ? here[0] : undefined;
+    return (
+      <div className="rb-dimtree">
+        <div className="rb-dimtree-head">
+          <b>{g.label}</b>
+          <span className="eb-muted">Levels</span>
+          <button type="button" className="linkbtn" onClick={closeDimPop}>
+            Close
+          </button>
+        </div>
+        {g.levels.map((l) => (
+          <TimeLevelRow
+            key={l.key}
+            dim={l}
+            nodes={treeOf(l)}
+            selected={selection(q, l.key)}
+            inZone={usedDims.has(l.key)}
+            // a dimension with one level shows its members right away
+            open={openLevel === l.key || g.levels.length === 1}
+            onToggleOpen={() => setOpenLevel(openLevel === l.key ? null : l.key)}
+            onToggleAll={() => apply(toggleBranch(q, l.key, { key: l.key, label: l.label, children: treeOf(l) ?? [] }))}
+            onToggleMember={(k) => apply(toggleMember(q, l.key, k))}
+            onToggleBranch={(n) => apply(toggleBranch(q, l.key, n))}
+            onAddToRows={() => add(l.key)}
+            action={
+              here.includes(l.key) ? (
+                <button type="button" className="eb-level-add" title={`Remove ${l.label} from “${ZONE_NAME[zone]}”`} onClick={() => apply(moveDimension(q, l.key, zone, "list"))}>
+                  Remove
+                </button>
+              ) : (
+                <button type="button" className="eb-level-add" title={`${l.label} to “${ZONE_NAME[zone]}”`} onClick={() => add(l.key)}>
+                  → {ZONE_NAME[zone]}
+                </button>
+              )
+            }
+          />
+        ))}
+        <div className="rb-dimtree-foot">
+          {moves.map((to) => (
+            <button key={to} type="button" className="linkbtn" title={`Move ${g.label} from “${ZONE_NAME[zone]}” to “${ZONE_NAME[to]}”`} onClick={() => apply(moveDimensions(q, here, zone, to))}>
+              Move to {ZONE_NAME[to]}
+            </button>
+          ))}
+          {single !== undefined && zone !== "pages" && !(q.pages ?? []).includes(single) && (
+            <button type="button" className="linkbtn" title="Also show as a page filter above the result" onClick={() => apply(moveDimension(q, single, "list", "pages"))}>
+              Add to page filters
+            </button>
+          )}
+        </div>
+      </div>
     );
   };
 
@@ -679,6 +793,8 @@ export function ReportBuilder({
       </div>
     ) : panel?.kind === "dim" ? (
       zonePanel(panel.zone)
+    ) : panel?.kind === "group" ? (
+      zoneGroupPanel()
     ) : null;
 
   return (
@@ -697,7 +813,7 @@ export function ReportBuilder({
           {cube && (
             <aside className="rb-side" aria-label="Page filters and rows">
               <DropZone zone="pages" label="Page filters" accepts={dragDim}>
-                {(q.pages ?? []).map((k) => zoneTile("pages", k))}
+                {zoneTiles("pages")}
               </DropZone>
               <DropZone
                 zone="rows"
@@ -715,7 +831,7 @@ export function ReportBuilder({
                   ) : undefined
                 }
               >
-                {q.rows.map((k) => zoneTile("rows", k))}
+                {zoneTiles("rows")}
               </DropZone>
             </aside>
           )}
@@ -770,7 +886,7 @@ export function ReportBuilder({
                   }
                 >
                   <MeasuresTile count={q.measures.length} expanded={panel?.kind === "measures"} onToggle={() => setPanel(panel?.kind === "measures" ? null : { kind: "measures" })} />
-                  {q.columns.map((k) => zoneTile("columns", k))}
+                  {zoneTiles("columns")}
                 </DropZone>
 
                 {hint && (
@@ -956,7 +1072,7 @@ export function ReportBuilder({
       </div>
 
       <DragOverlay dropAnimation={null}>
-        {dragging && <TileGhost label={dragging.type === "measure" ? measureLabel(dragging.key) : dragLabel(dragging.key, dragging.from)} />}
+        {dragging && <TileGhost label={dragging.type === "measure" ? measureLabel(dragging.key) : dragLabel(dragging.key)} />}
       </DragOverlay>
 
       {menu &&

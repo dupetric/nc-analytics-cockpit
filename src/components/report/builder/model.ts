@@ -224,6 +224,57 @@ export function moveDimension(q0: CubeQuery, key: string, from: Place, to: Place
   return settle(q0, q);
 }
 
+/**
+ * Moves the tile of a dimension with levels: in a zone such a dimension is ONE
+ * tile that stands for all its levels there (`keys`, in zone order). The tile
+ * moves as a whole, and it moves completely or not at all:
+ *
+ * - one level behaves exactly like `moveDimension`;
+ * - the columns hold one level, so a tile with several levels is refused there;
+ * - inside its zone the block of levels takes the position of the tile it was
+ *   dropped on and keeps its inner order;
+ * - to another zone or back to the list the levels follow one another in order;
+ *   if one of them is refused (e.g. the row limit), nothing changes.
+ */
+export function moveDimensions(q0: CubeQuery, keys: string[], from: Place, to: Place, target?: string): CubeQuery | Refusal {
+  if (keys.length === 0) return q0;
+  if (keys.length === 1) return moveDimension(q0, keys[0], from, to, target);
+  if (target !== undefined && keys.includes(target)) return q0;
+  if (to === "columns") return { refused: "The columns hold one level of a dimension. Remove the other levels from the tile first." };
+  if (from === to && (to === "rows" || to === "pages")) {
+    let q = withPages(q0);
+    const list = to === "rows" ? q.rows : q.pages ?? [];
+    const rest = list.filter((k) => !keys.includes(k));
+    let at = rest.length;
+    if (target !== undefined && rest.includes(target)) {
+      // coming from the front the block lands behind the target, from behind in front of it
+      const fromFront = list.indexOf(keys[0]) < list.indexOf(target);
+      at = rest.indexOf(target) + (fromFront ? 1 : 0);
+    }
+    const next = [...rest.slice(0, at), ...keys, ...rest.slice(at)];
+    q = to === "rows" ? { ...q, rows: next } : { ...q, pages: next };
+    return settle(q0, q);
+  }
+  let q = q0;
+  for (const k of keys) {
+    const next = moveDimension(q, k, from, to, target);
+    if (isRefusal(next)) return next;
+    q = next;
+  }
+  return q;
+}
+
+/**
+ * The key a tile is really dropped on when the tile under the pointer stands for
+ * several levels (`tileKeys`, in zone order): a tile that comes from the front of
+ * the same zone goes behind the whole tile, every other one in front of it. So a
+ * drop never lands between the levels of one dimension.
+ */
+export function dropTarget(list: string[], moving: string[], from: Place, zone: Place, tileKeys: string[]): string {
+  const fromFront = from === zone && list.indexOf(moving[0]) >= 0 && list.indexOf(moving[0]) < list.indexOf(tileKeys[0]);
+  return fromFront ? tileKeys[tileKeys.length - 1] : tileKeys[0];
+}
+
 /** Sets the member selection of a dimension; an empty list means "all". */
 export function setMembers(q0: CubeQuery, dim: string, members: string[]): CubeQuery | Refusal {
   if (members.length > MAX_MEMBERS) return { refused: `A maximum of ${MAX_MEMBERS} members can be selected individually.` };
