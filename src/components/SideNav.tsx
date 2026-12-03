@@ -197,8 +197,6 @@ export const SideNav = forwardRef<
         <Link ref={setItemRef("home")} className={`nav-item${activeKey === "home" ? " active" : ""}`} href="/" aria-current={activeKey === "home" ? "page" : undefined}>
           {t("home")}
         </Link>
-      </div>
-      <div className="nav-group">
         {ANALYZE.map((a) => (
           <Link key={a.id} ref={setItemRef(a.id)} className={`nav-item${activeKey === a.id ? " active" : ""}`} href={a.href} aria-current={activeKey === a.id ? "page" : undefined}>
             {t(a.id)}
