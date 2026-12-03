@@ -213,7 +213,7 @@ export function definitionError(def: CubeDefinition, sourceColumns?: string[]): 
 }
 
 /** The cube schema the engine and the report builder work with. */
-export function cubeFromDefinition(def: CubeDefinition, source?: { id: string; label: string }): CubeDef {
+export function cubeFromDefinition(def: CubeDefinition, source?: { id: string; label: string }, opts: { groupsAreHeadings?: boolean } = {}): CubeDef {
   const dimensions: CubeDimension[] = [];
   const measures: CubeMeasure[] = [];
   const dates = dateColumns(def);
@@ -259,6 +259,22 @@ export function cubeFromDefinition(def: CubeDefinition, source?: { id: string; l
         ...(c.hidden ? { hidden: true } : {}),
       });
     }
+  }
+  // Fields with the same dimension name are the levels of ONE dimension in the
+  // report builder ("Person" → First name, Last name), like the time levels:
+  // the first field carries the levels, each level stays its own queryable key.
+  // A single field whose dimension name is just its own name is a plain dimension.
+  // The built-in cubes use `group` as a loose heading ("Ticket": Queue, Alter, …),
+  // not as a dimension name: they pass `groupsAreHeadings` and keep flat dimensions.
+  const byName = new Map<string, ColumnMapping[]>();
+  for (const c of def.columns) {
+    const name = c.group?.trim();
+    if (!opts.groupsAreHeadings && c.role === "dimension" && c.key && name) byName.set(name, [...(byName.get(name) ?? []), c]);
+  }
+  for (const [name, cols] of byName) {
+    if (cols.length === 1 && (cols[0].label ?? cols[0].key) === name) continue;
+    const head = dimensions.find((d) => d.key === cols[0].key);
+    if (head) head.levels = cols.map((c) => ({ key: c.key!, label: c.label ?? c.key! }));
   }
   for (const c of def.calculated) {
     measures.push({

@@ -39,7 +39,8 @@ function dimensionLine(d: CubeDimension): string {
   const head = `„${d.label}“ (${d.key})`;
   if (d.levels?.length) {
     const levels = d.levels.map((l) => `${l.label} (${l.key})`).join(" → ");
-    return `- ${head}: Zeit-Hierarchie mit den Stufen ${levels}; im query den Schlüssel der gewünschten Stufe verwenden.`;
+    if (d.kind === "time") return `- ${head}: Zeit-Hierarchie mit den Stufen ${levels}; im query den Schlüssel der gewünschten Stufe verwenden.`;
+    return `- ${head}: Stufe der Dimension „${d.group ?? d.label}“ mit den Stufen ${levels}; im query den Schlüssel der gewünschten Stufe verwenden. ${memberLine(d)}`;
   }
   const note = d.kind === "time" ? "Stufe der Zeit-Hierarchie" : memberLine(d);
   return `- ${head}: ${note}`;

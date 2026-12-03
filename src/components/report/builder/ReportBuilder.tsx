@@ -153,9 +153,9 @@ export function ReportBuilder({
   const [hierarchies, setHierarchies] = useState<Hierarchies>({});
   /** The dimension whose element tree is open in the list (null = none). */
   const [openDim, setOpenDim] = useState<string | null>(null);
-  /** The consolidated time levels tree is open in the list. */
-  const [timeTree, setTimeTree] = useState(false);
-  /** The time level whose own tree is open in the levels tree (null = none). */
+  /** The dimension with levels (key of its first level) whose levels tree is open in the list (null = none). */
+  const [groupTree, setGroupTree] = useState<string | null>(null);
+  /** The level whose own tree is open in the levels tree (null = none). */
   const [openLevel, setOpenLevel] = useState<string | null>(null);
   const [result, setResult] = useState<{ result: CubeResult; source?: string; sourceLabel?: string } | null>(null);
   const [queryError, setQueryError] = useState<string | null>(null);
@@ -398,19 +398,24 @@ export function ReportBuilder({
   const match = (f: { label: string; description?: string }) => !needle || f.label.toLowerCase().includes(needle) || (f.description ?? "").toLowerCase().includes(needle);
   // a dimension is "available" while it is in no zone at all
   const usedDims = new Set([...q.rows, ...q.columns, ...(q.pages ?? [])]);
-  // The time levels are ONE dimension in the list ("Zeit"): the group tile
-  // stands for them, the levels only appear in the zones (rows, columns,
-  // page filters) and in the consolidated levels tree below the row
-  const timeHead = (cube?.dimensions ?? []).find((d) => d.levels?.length);
-  const timeLevels: CubeDimension[] = timeHead
-    ? (timeHead.levels ?? []).map((l) => dimOf(l.key)).filter((d): d is CubeDimension => !!d)
-    : [];
-  const levelSet = new Set(timeLevels.map((d) => d.key));
-  const levelFree = timeLevels.filter((d) => !usedDims.has(d.key));
-  // a click or drag on the group tile puts the week on the rows, if the week is
-  // still free; otherwise the coarsest free level
-  const levelDefault = levelFree.find((d) => d.key === "Zeit") ?? levelFree[0];
-  const timeTileShown = !!timeHead && levelFree.length > 0 && (!needle || (timeHead.group ?? "Zeit").toLowerCase().includes(needle) || timeLevels.some(match));
+  // A dimension with levels is ONE entry in the list: the time levels ("Zeit")
+  // and the fields mapped under one dimension name ("Person" → First name,
+  // Last name). The group tile stands for them, the levels only appear in the
+  // zones (rows, columns, page filters) and in the levels tree below the row
+  const groups = (cube?.dimensions ?? [])
+    .filter((d) => d.levels?.length)
+    .map((head) => {
+      const levels = (head.levels ?? []).map((l) => dimOf(l.key)).filter((d): d is CubeDimension => !!d);
+      const free = levels.filter((d) => !usedDims.has(d.key));
+      const label = head.group ?? "Zeit";
+      // a click or drag on the group tile puts the week on the rows, if the week
+      // is still free; otherwise the first free level
+      const first = free.find((d) => d.key === "Zeit") ?? free[0];
+      const shown = free.length > 0 && (!needle || label.toLowerCase().includes(needle) || levels.some(match));
+      return { head, label, levels, first, shown };
+    });
+  const levelSet = new Set(groups.flatMap((g) => g.levels.map((d) => d.key)));
+  const anyGroupShown = groups.some((g) => g.shown);
   const available = (cube?.dimensions ?? []).filter((d) => !usedDims.has(d.key) && !levelSet.has(d.key) && match(d));
 
   /** The member selection in short ("A, B" or "A +2"), if there is one. */
@@ -422,22 +427,22 @@ export function ReportBuilder({
     return names.length <= 2 ? names.join(", ") : `${names[0]} +${names.length - 1}`;
   };
 
-  /** The member selection of the whole time group in short, if any level has one. */
-  const groupSummary = (() => {
+  /** The member selection of a whole dimension with levels in short, if any level has one. */
+  const groupSummary = (levels: CubeDimension[]) => {
     const names: string[] = [];
-    for (const l of timeLevels) {
+    for (const l of levels) {
       const all = members[l.key] ?? [];
       for (const m of selection(q, l.key)) names.push(all.find((x) => x.key === m)?.label ?? m);
     }
     if (names.length === 0) return undefined;
     return names.length <= 2 ? names.join(", ") : `${names[0]} +${names.length - 1}`;
-  })();
+  };
 
   // the open tree stays open only while its dimension is still in the list
   const openKey = openDim && available.some((d) => d.key === openDim) ? openDim : null;
   const openDef = openKey ? dimOf(openKey) : undefined;
-  // the consolidated levels tree stays open only while the group tile is shown
-  const timeTreeOpen = timeTree && timeTileShown;
+  // a levels tree stays open only while its group tile is shown
+  const openGroup = groups.find((g) => g.shown && g.head.key === groupTree);
 
   /**
    * The elements of a dimension as a tree: the hierarchy the cube provides
@@ -491,7 +496,7 @@ export function ReportBuilder({
    */
   const closeDimPop = () => {
     setOpenDim(null);
-    setTimeTree(false);
+    setGroupTree(null);
     setPanel((p) => (p?.kind === "dim" ? null : p));
     setDimAnchor(null);
   };
@@ -584,16 +589,20 @@ export function ReportBuilder({
         />
         <div className="rb-fieldlist">
           <ListDrop accepts={dragDim}>
-            {timeTileShown && timeHead && levelDefault && (
-              <TimeGroupTile
-                key="zeit-gruppe"
-                label={timeHead.group ?? "Zeit"}
-                summary={groupSummary}
-                defaultKey={levelDefault.key}
-                expanded={timeTreeOpen}
-                onAdd={() => apply(moveDimension(q, levelDefault.key, "list", "rows"))}
-                onToggle={(anchor) => (timeTreeOpen ? closeDimPop() : openDimPop(anchor, () => setTimeTree(true)))}
-              />
+            {groups.map(
+              (g) =>
+                g.shown &&
+                g.first && (
+                  <TimeGroupTile
+                    key={`gruppe-${g.head.key}`}
+                    label={g.label}
+                    summary={groupSummary(g.levels)}
+                    defaultKey={g.first.key}
+                    expanded={openGroup === g}
+                    onAdd={() => apply(moveDimension(q, g.first.key, "list", "rows"))}
+                    onToggle={(anchor) => (openGroup === g ? closeDimPop() : openDimPop(anchor, () => setGroupTree(g.head.key)))}
+                  />
+                ),
             )}
             {available.map((d) => (
               <AvailableTile
@@ -605,7 +614,7 @@ export function ReportBuilder({
                 onToggle={(anchor) => (openKey === d.key ? closeDimPop() : openDimPop(anchor, () => setOpenDim(d.key)))}
               />
             ))}
-            {available.length === 0 && !timeTileShown && (
+            {available.length === 0 && !anyGroupShown && (
               <span className="eb-muted">{cube ? "All dimensions are already in a zone." : "No cube is selected for this report yet."}</span>
             )}
           </ListDrop>
@@ -619,16 +628,16 @@ export function ReportBuilder({
   const dimPopContent =
     openKey && openDef ? (
       memberTree(openDef, closeDimPop)
-    ) : timeTreeOpen && timeHead ? (
+    ) : openGroup ? (
       <div className="rb-dimtree">
         <div className="rb-dimtree-head">
-          <b>{timeHead.group ?? "Zeit"}</b>
+          <b>{openGroup.label}</b>
           <span className="eb-muted">Levels</span>
           <button type="button" className="linkbtn" onClick={closeDimPop}>
             Close
           </button>
         </div>
-        {timeLevels.map((l) => (
+        {openGroup.levels.map((l) => (
           <TimeLevelRow
             key={l.key}
             dim={l}

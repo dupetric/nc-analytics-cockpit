@@ -660,5 +660,37 @@ console.log("\nZuordnung einer eigenen Quelle");
   check("fehlendes Buchungsdatum wird gemeldet", definitionError({ ...def, columns: def.columns.map((m) => (m.column === "anrufe" ? { ...m, bookedBy: undefined } : m)) }) !== null);
 }
 
+console.log("\nFelder mit demselben Dimensionsnamen: eine Dimension mit Stufen");
+{
+  const rows = [
+    { firstname: "Mary", lastname: "Brown", needs: "Breakfast", paid: "true", price: "805" },
+    { firstname: "James", lastname: "Brown", needs: "Lunch", paid: "false", price: "200" },
+  ];
+  const def = cubeDefinitionSchema.parse({
+    id: "bookings",
+    label: "Bookings",
+    source: "x",
+    rowCount: { key: "anzahl", label: "Anzahl" },
+    columns: [
+      { column: "firstname", role: "dimension", key: "firstname", label: "Firstname", group: "Person" },
+      { column: "lastname", role: "dimension", key: "lastname", label: "Lastname", group: "Person" },
+      { column: "needs", role: "dimension", key: "needs", label: "Additional Needs", group: "Additional Needs" },
+      { column: "paid", role: "dimension", key: "paid", label: "Paid", group: "Deposit" },
+      { column: "price", role: "measure", key: "price", label: "Total Price", aggregate: "sum" },
+    ],
+    calculated: [],
+  });
+  check("Zuordnung ist gültig", definitionError(def, Object.keys(rows[0])) === null, definitionError(def, Object.keys(rows[0])) ?? "");
+  const cube = cubeFromDefinition(def);
+  const dim = (k: string) => cube.dimensions.find((d) => d.key === k);
+  const levels = (k: string) => (dim(k)?.levels ?? []).map((l) => `${l.key}=${l.label}`).join(",");
+  check("zwei Felder „Person“: das erste trägt beide Stufen", levels("firstname") === "firstname=Firstname,lastname=Lastname", levels("firstname"));
+  check("die zweite Stufe trägt keine eigene Liste", dim("lastname")?.levels === undefined && dim("lastname")?.group === "Person");
+  check("ein Feld, Dimensionsname = eigener Name: einfache Dimension", dim("needs")?.levels === undefined);
+  check("ein Feld mit anderem Dimensionsnamen: Dimension mit einer Stufe", levels("paid") === "paid=Paid" && dim("paid")?.group === "Deposit", levels("paid"));
+  const byLast = executeQuery(cube, factsFromRows(def, rows), q({ measures: ["price"], rows: ["lastname"] }));
+  check("jede Stufe bleibt für sich abfragbar", byLast.rows.map((r) => r.label + "=" + r.values[0]).join(",") === "Brown=1005", byLast.rows.map((r) => r.label + "=" + r.values[0]).join(","));
+}
+
 console.log(failed ? `\n${failed} CHECK(S) FEHLGESCHLAGEN` : "\nALLE BUILDER-CHECKS OK");
 process.exit(failed ? 1 : 0);

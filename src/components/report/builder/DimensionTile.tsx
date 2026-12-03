@@ -91,7 +91,7 @@ export function TimeGroupTile({
   onAdd,
   onToggle,
 }: {
-  /** The group label of the time levels ("Zeit"). */
+  /** The name of the dimension the levels belong to ("Zeit", "Person"). */
   label: string;
   /** The levels, in hierarchy order, as small subtext on the tile (only shown when set). */
   sub?: string;
@@ -114,7 +114,7 @@ export function TimeGroupTile({
         type="button"
         className="eb-tile-caret"
         aria-expanded={expanded}
-        title={expanded ? "Collapse levels" : "Show levels of the time dimension"}
+        title={expanded ? "Collapse levels" : "Show levels"}
         onClick={(e) => onToggle(tileRect(e))}
       >
         <Icon name={expanded ? "caret" : "chevron"} />
