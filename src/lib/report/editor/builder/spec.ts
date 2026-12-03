@@ -13,6 +13,7 @@
  * PURE module: importable from client components, server code and scripts.
  */
 
+import { z } from "zod";
 import { getCube } from "../../../cube/cubes";
 import { parseMdx } from "../../../cube/mdx";
 import { cubeQueryError, fromMdx, parseQuerySpec, querySpec, type CubeQuery } from "../../../cube/query";
@@ -90,6 +91,59 @@ export function axisOptionsFrom(title: string | undefined, min: string | undefin
   return hasAxisOptions(axis) ? axis : undefined;
 }
 
+/**
+ * The colors a series may get (eazyBI: click a legend entry → color). Theme
+ * tokens, never hex values: each one has a dark and a light value
+ * (`chartTheme()`), so a picked color follows the theme and the branding.
+ */
+export const SERIES_COLORS = ["accent", "lime", "warn", "bad", "accent2", "good", "nc", "ink3"] as const;
+export type SeriesColor = (typeof SERIES_COLORS)[number];
+
+/** Settings of one series, by column key (`cubeColumnKey`: measure, in a cross table with its member). */
+export type SeriesStyle = {
+  color?: SeriesColor;
+  /** eazyBI "Show on right axis": the value axis the series is read against. */
+  axis?: "left" | "right";
+};
+export type SeriesStyles = Record<string, SeriesStyle>;
+
+const seriesStylesSchema = z.record(
+  z.string().max(200),
+  z.object({ color: z.enum(SERIES_COLORS).optional(), axis: z.enum(["left", "right"]).optional() }).strict(),
+);
+
+/** Drops empty entries; undefined when nothing is left. */
+export function cleanSeriesStyles(styles: SeriesStyles | undefined): SeriesStyles | undefined {
+  if (!styles) return undefined;
+  const out: SeriesStyles = {};
+  for (const [key, st] of Object.entries(styles)) {
+    const clean: SeriesStyle = {};
+    if (st.color) clean.color = st.color;
+    if (st.axis === "right") clean.axis = "right";
+    if (Object.keys(clean).length) out[key] = clean;
+  }
+  return Object.keys(out).length ? out : undefined;
+}
+
+/**
+ * The `series` attribute → styles. It is JSON in single quotes like `spec`; keys
+ * with a quote or angle bracket cannot be written and are never read.
+ */
+export function seriesStylesFrom(raw: string | undefined): SeriesStyles | undefined {
+  if (!raw) return undefined;
+  try {
+    const parsed = seriesStylesSchema.safeParse(JSON.parse(raw));
+    return parsed.success ? cleanSeriesStyles(parsed.data) : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+function seriesAttr(styles: SeriesStyles): string | null {
+  const safe = Object.fromEntries(Object.entries(styles).filter(([k]) => !/['"<>{}]/.test(k)));
+  return Object.keys(safe).length ? JSON.stringify(safe) : null;
+}
+
 export type Analysis = {
   cube: string;
   query: CubeQuery;
@@ -100,6 +154,8 @@ export type Analysis = {
   labels?: boolean;
   /** eazyBI "Axes options" for the first value axis. */
   axis?: AxisOptions;
+  /** Color and value axis per series (legend entry). */
+  series?: SeriesStyles;
 };
 
 /** German message when the analysis cannot be saved yet, or null. */
@@ -132,6 +188,8 @@ export function analysisToMdx(a: Analysis): string {
     if (a.axis.max !== undefined) parts.push(`axisMax="${a.axis.max}"`);
     if (a.axis.step !== undefined) parts.push(`axisStep="${a.axis.step}"`);
   }
+  const series = a.series && seriesAttr(a.series);
+  if (series) parts.push(`series='${series}'`);
   return `<QueryCube ${parts.join(" ")} />`;
 }
 
@@ -171,7 +229,10 @@ export function analysisFromMdx(source: string): Analysis | null {
   // The spec holds free text (names of report-specific measures, filter members).
   // The attributes written after it are read from the tag without the spec, so a
   // name like "chart=" inside the JSON can never be taken for an attribute.
-  const rest = spec ? body.replace(/\bspec\s*=\s*'[^']*'/, " ") : body;
+  const withoutSpec = spec ? body.replace(/\bspec\s*=\s*'[^']*'/, " ") : body;
+  // `series` is JSON too (member names as keys): read it, then leave it out like the spec
+  const series = seriesStylesFrom(attr(withoutSpec, "series"));
+  const rest = withoutSpec.replace(/\bseries\s*=\s*'[^']*'/, " ");
   const chartAttr = attr(rest, "chart");
   const chart = chartKindOf(chartAttr === "auto" || chartAttr === undefined ? "off" : chartAttr);
   const title = attr(rest, "title");
@@ -186,5 +247,6 @@ export function analysisFromMdx(source: string): Analysis | null {
     ...(description ? { description } : {}),
     ...(labels !== undefined ? { labels } : {}),
     ...(axis ? { axis } : {}),
+    ...(series ? { series } : {}),
   };
 }

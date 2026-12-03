@@ -141,13 +141,22 @@ type Props = {
   build: (theme: ChartTheme) => ChartOption;
   height: number;
   ariaLabel: string;
+  /**
+   * Called when a legend entry is clicked, with the series name and the click
+   * position in the viewport. The entry then stays visible (no toggling):
+   * the report editor opens the series settings instead.
+   */
+  onLegendClick?: (name: string, x: number, y: number) => void;
 };
 
 /** Thin React wrapper around an ECharts instance (SVG renderer, resizes with its container). */
-export function EChart({ build, height, ariaLabel }: Props) {
+export function EChart({ build, height, ariaLabel, onLegendClick }: Props) {
   const el = useRef<HTMLDivElement>(null);
   const chart = useRef<echarts.ECharts | null>(null);
   const themeVersion = useThemeVersion();
+  // the latest callback, so the chart is not set up again when it changes
+  const legendClick = useRef(onLegendClick);
+  legendClick.current = onLegendClick;
 
   useEffect(() => {
     const node = el.current;
@@ -156,7 +165,21 @@ export function EChart({ build, height, ariaLabel }: Props) {
     chart.current = c;
     const ro = new ResizeObserver(() => c.resize());
     ro.observe(node);
+    // where the last click was: the legend event itself carries no position
+    let at = { x: 0, y: 0 };
+    const down = (e: PointerEvent) => {
+      at = { x: e.clientX, y: e.clientY };
+    };
+    node.addEventListener("pointerdown", down, true);
+    c.on("legendselectchanged", (raw) => {
+      const handler = legendClick.current;
+      if (!handler) return;
+      const p = raw as { name: string };
+      c.dispatchAction({ type: "legendSelect", name: p.name });
+      handler(p.name, at.x, at.y);
+    });
     return () => {
+      node.removeEventListener("pointerdown", down, true);
       ro.disconnect();
       c.dispose();
       chart.current = null;

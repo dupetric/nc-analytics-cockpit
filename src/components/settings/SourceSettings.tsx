@@ -1,11 +1,11 @@
 "use client";
 
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
-import { fmt } from "@/components/format";
-import { ROLE_HELP, ROLE_LABEL } from "@/lib/cube/definition";
+import { MappingEditor } from "@/components/data/MappingEditor";
+import type { MappingData } from "@/lib/cube/mapping-data";
 import type { SourceCubeLink } from "@/lib/cube/source-links";
 import {
   DEFAULT_SOURCE_SCHEDULE,
@@ -19,13 +19,16 @@ import {
   type SourceTab,
 } from "@/lib/source-types";
 import { SourceConnectionForm } from "./SourceConnectionForm";
-import { ApiAreaChoice, LinkedDataArea, type ApiAreaMode } from "./SourceDataAreaPanel";
+import { CubePicker, type CubeOption } from "./CubePicker";
 import { SourceIcon } from "./SourceIcon";
 import { SourceScheduleEditor } from "./SourceScheduleEditor";
 import { SourceTestPanel } from "./SourceTestPanel";
 
 async function fetchJson<T>(url: string, init?: RequestInit): Promise<T> {
-  const res = await fetch(url, { headers: { "Content-Type": "application/json" }, ...init });
+  const res = await fetch(url, {
+    headers: { "Content-Type": "application/json" },
+    ...init,
+  });
   if (!res.ok) {
     let msg = `HTTP ${res.status}`;
     try {
@@ -42,29 +45,30 @@ async function fetchJson<T>(url: string, init?: RequestInit): Promise<T> {
 /** Same rule as the server (src/lib/sources.ts); checked here to point at the field before saving. */
 const SOURCE_KEY_RE = /^[a-z0-9][a-z0-9_-]{0,63}$/;
 
-const WHEN = new Intl.DateTimeFormat("de-DE", {
-  day: "2-digit",
-  month: "2-digit",
-  year: "numeric",
-  hour: "2-digit",
-  minute: "2-digit",
-  timeZone: "Europe/Berlin",
-});
-
 function norm(c: Partial<SourceConfig> | undefined): SourceConfig {
   return {
     connection: { auth: { type: "none" }, ...(c?.connection ?? {}) },
     script: c?.script ?? "",
     cube: c?.cube ?? "",
     mapping: Array.isArray(c?.mapping) ? c.mapping : [],
-    schedule: c?.schedule ? { ...DEFAULT_SOURCE_SCHEDULE, ...c.schedule } : { ...DEFAULT_SOURCE_SCHEDULE },
+    schedule: c?.schedule
+      ? { ...DEFAULT_SOURCE_SCHEDULE, ...c.schedule }
+      : { ...DEFAULT_SOURCE_SCHEDULE },
   };
 }
 
 /** Key suggestion from the host of the connection (api.example.com → api-example-com). */
 function keyFromUrl(raw: string): string {
-  const host = raw.trim().replace(/^https?:\/\//i, "").split(/[/?#]/)[0].split(":")[0].toLowerCase();
-  return host.replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 63);
+  const host = raw
+    .trim()
+    .replace(/^https?:\/\//i, "")
+    .split(/[/?#]/)[0]
+    .split(":")[0]
+    .toLowerCase();
+  return host
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "")
+    .slice(0, 63);
 }
 
 /**
@@ -73,8 +77,11 @@ function keyFromUrl(raw: string): string {
  * Verbindung (name, key, connection, test), JavaScript, Data Mapping and
  * Zeitplan as tabs, and one save bar at the bottom.
  *
- * Saving a new source creates it; for an API source with "Neuen Cube anlegen"
- * and a cube name, saving also creates the cube and opens its column mapping.
+ * The Data Mapping tab of an API source starts with "Cube:" (`CubePicker`):
+ * pick an existing cube or type the name of a new one. Saving creates the new
+ * cube (`/api/data/cubes/from-source`) or makes the picked cube one fed by this
+ * source (`/api/data/cubes/{id}/source`), then shows its column mapping in the
+ * tab (`MappingEditor`, with its own save row).
  * If the cube fails after the source was created, the page turns into the
  * settings of the saved source, so saving again only retries the cube.
  * Admin only; every route checks it again.
@@ -83,6 +90,8 @@ export function SourceSettings({
   kind,
   source: initialSource,
   linked,
+  mapping,
+  cubes = [],
   initialTab = "connection",
 }: {
   kind: SourceKind;
@@ -90,6 +99,10 @@ export function SourceSettings({
   source?: DataSource;
   /** The cube this source feeds (API sources only). */
   linked?: SourceCubeLink | null;
+  /** The column mapping of the linked cube, shown in the Data Mapping tab. */
+  mapping?: MappingData | null;
+  /** The cubes the picker offers (API sources only). */
+  cubes?: CubeOption[];
   initialTab?: SourceTab;
 }) {
   const t = useTranslations("settings.sources");
@@ -101,38 +114,69 @@ export function SourceSettings({
   const [tab, setTab] = useState<SourceTab>(initialTab);
   const [name, setName] = useState(initialSource?.name ?? "");
   const [key, setKey] = useState(initialSource?.key ?? "");
-  const [config, setConfig] = useState<SourceConfig>(norm(initialSource?.config));
+  const [config, setConfig] = useState<SourceConfig>(
+    norm(initialSource?.config),
+  );
   const [lastTest, setLastTest] = useState<SourceFetchResult | null>(null);
-  const [apiMode, setApiMode] = useState<ApiAreaMode>("A");
-  const [areaName, setAreaName] = useState("");
+  // the cube picker: its text and the existing cube it names (null = a new cube of that name)
+  const [cubeText, setCubeText] = useState(linked?.cubeLabel ?? "");
+  const [cubeId, setCubeId] = useState<string | null>(linked?.cubeId ?? null);
   const [busy, setBusy] = useState(false);
   // after the first save attempt the missing fields are shown live, so the message goes away once fixed
   const [tried, setTried] = useState(false);
   /** An error from the server (save, cube, import). */
   const [error, setError] = useState<string | null>(null);
-  const [importing, setImporting] = useState(false);
-  const [imported, setImported] = useState<string | null>(null);
+  // the stored name and settings, to tell whether the source itself has unsaved changes
+  const initialState = useMemo(
+    () =>
+      JSON.stringify({
+        name: initialSource?.name ?? "",
+        config: norm(initialSource?.config),
+      }),
+    [initialSource],
+  );
 
   const creating = !source;
   const isApi = kind === "api";
-  const url = (config.connection?.url ?? config.connection?.baseUrl ?? "").trim();
-  const wantsCube = isApi && !linked && apiMode === "A" && areaName.trim().length > 0;
+  const url = (
+    config.connection?.url ??
+    config.connection?.baseUrl ??
+    ""
+  ).trim();
+  /** What saving does with the cube picker: nothing, create a new cube, or connect an existing one. */
+  const cubePlan: { create: string } | { link: string; label: string } | null =
+    !isApi || !cubeText.trim() || (cubeId !== null && cubeId === linked?.cubeId)
+      ? null
+      : cubeId !== null
+        ? { link: cubeId, label: cubeText.trim() }
+        : { create: cubeText.trim() };
+  const wantsCube = cubePlan !== null;
   const tabIdx = SOURCE_TABS.indexOf(tab);
   // an empty key takes the suggestion shown as its placeholder
   const suggestedKey = creating && !key.trim() ? keyFromUrl(url) : "";
   const effectiveKey = key.trim() || suggestedKey;
 
-  const patchConfig = (patch: Partial<SourceConfig>) => setConfig((c) => ({ ...c, ...patch }));
+  const patchConfig = (patch: Partial<SourceConfig>) =>
+    setConfig((c) => ({ ...c, ...patch }));
   const setMapping = (i: number, patch: Partial<SourceMapping>) =>
-    setConfig((c) => ({ ...c, mapping: (c.mapping ?? []).map((m, j) => (j === i ? { ...m, ...patch } : m)) }));
+    setConfig((c) => ({
+      ...c,
+      mapping: (c.mapping ?? []).map((m, j) =>
+        j === i ? { ...m, ...patch } : m,
+      ),
+    }));
 
   /** The first thing that blocks saving, and the tab where it is fixed. */
   function problem(): { tab: SourceTab; text: string } | null {
-    if (!name.trim()) return { tab: "connection", text: "Gib der Datenquelle einen Namen." };
+    if (!name.trim())
+      return { tab: "connection", text: "Gib der Datenquelle einen Namen." };
     if (creating && !SOURCE_KEY_RE.test(effectiveKey))
-      return { tab: "connection", text: "Der Key braucht 1–64 Zeichen aus a–z, 0–9, _ und -, beginnend mit einem Buchstaben oder einer Ziffer." };
-    if (!url) return { tab: "connection", text: "Gib die URL der Verbindung an." };
-    if (creating && isApi && apiMode === "A" && !areaName.trim()) return { tab: "mapping", text: "Gib dem neuen Cube einen Namen." };
+      return {
+        tab: "connection",
+        text: "Der Key braucht 1–64 Zeichen aus a–z, 0–9, _ und -, beginnend mit einem Buchstaben oder einer Ziffer.",
+      };
+    if (!url)
+      return { tab: "connection", text: "Gib die URL der Verbindung an." };
     return null;
   }
 
@@ -142,7 +186,8 @@ export function SourceSettings({
     const sample = lastTest.sample ?? [];
     const rows = lastTest.fields.map((f) => {
       const vals = sample.map((r) => r[f]).filter((v) => v !== "");
-      const numeric = vals.length > 0 && vals.every((v) => Number.isFinite(Number(v)));
+      const numeric =
+        vals.length > 0 && vals.every((v) => Number.isFinite(Number(v)));
       return { from: f, to: f, type: numeric ? "measure" : "dims" };
     });
     patchConfig({ mapping: rows });
@@ -162,7 +207,13 @@ export function SourceSettings({
       if (!saved) {
         saved = await fetchJson<DataSource>("/api/admin/sources", {
           method: "POST",
-          body: JSON.stringify({ key: effectiveKey, name: name.trim(), kind, config, enabled: true }),
+          body: JSON.stringify({
+            key: effectiveKey,
+            name: name.trim(),
+            kind,
+            config,
+            enabled: true,
+          }),
         });
         // from here on this page edits the saved source (a failed cube is retried by saving again)
         setSource(saved);
@@ -179,55 +230,75 @@ export function SourceSettings({
       return;
     }
 
-    if (wantsCube) {
+    if (cubePlan) {
       try {
-        const { id } = await fetchJson<{ id: string }>("/api/data/cubes/from-source", {
-          method: "POST",
-          body: JSON.stringify({ sourceKey: saved.key, label: areaName.trim() }),
-        });
-        router.push(`/data/${id}`);
+        if ("create" in cubePlan) {
+          await fetchJson<{ id: string }>("/api/data/cubes/from-source", {
+            method: "POST",
+            body: JSON.stringify({
+              sourceKey: saved.key,
+              label: cubePlan.create,
+            }),
+          });
+        } else {
+          await fetchJson<{ ok: true; removed: string[] }>(
+            `/api/data/cubes/${encodeURIComponent(cubePlan.link)}/source`,
+            {
+              method: "POST",
+              body: JSON.stringify({ sourceKey: saved.key }),
+            },
+          );
+        }
+        router.push(`/data/sources/${saved.id}?tab=mapping`);
+        router.refresh();
       } catch (e) {
         setTab("mapping");
-        setError(`Die Datenquelle ist gespeichert, der Cube konnte aber nicht angelegt werden: ${e instanceof Error ? e.message : String(e)} Speichern versucht es erneut.`);
+        const what = "create" in cubePlan ? "angelegt" : "verbunden";
+        setError(
+          `Die Datenquelle ist gespeichert, der Cube konnte aber nicht ${what} werden: ${e instanceof Error ? e.message : String(e)} Speichern versucht es erneut.`,
+        );
         setBusy(false);
       }
       return;
     }
-    router.push(`/data?${creating ? "created" : "saved"}=${encodeURIComponent(saved.key)}`);
-  }
-
-  /** Reloads the linked cube from this source (the Import button of the Source Data table). */
-  async function runImport() {
-    if (!linked) return;
-    setError(null);
-    setImported(null);
-    setImporting(true);
-    try {
-      const res = await fetchJson<{ rowCount: number; asOf: string }>(`/api/data/cubes/${linked.cubeId}/refresh`, { method: "POST" });
-      setImported(t("refreshed", { label: linked.cubeLabel, rows: fmt(res.rowCount), asOf: WHEN.format(new Date(res.asOf)) }));
-    } catch (e) {
-      setError(e instanceof Error ? e.message : String(e));
-    } finally {
-      setImporting(false);
-    }
+    router.push(
+      `/data?${creating ? "created" : "saved"}=${encodeURIComponent(saved.key)}`,
+    );
   }
 
   const message = error ?? (tried ? problem()?.text : null) ?? null;
+  const sourceDirty =
+    creating || wantsCube || JSON.stringify({ name, config }) !== initialState;
+  // the mapping of the linked cube has its own save row; the source's bar only shows when the source changed
+  const showSaveBar =
+    !(tab === "mapping" && isApi && linked && mapping) ||
+    sourceDirty ||
+    !!message;
 
-  /** Target cube plus source field rows: every type except API, and API under "Vorhandenen Cube beliefern". */
+  /** Target cube plus source field rows: every type except API. */
   const legacyMapping = (
     <>
-      {lastTest?.ok && (lastTest.fields?.length ?? 0) > 0 && (config.mapping ?? []).length === 0 && (
-        <div className="adopt-banner">
-          <span>{t("wizard.mappingAdoptHint", { fields: lastTest.fields?.length ?? 0 })}</span>
-          <button type="button" className="btn small" onClick={adoptMapping}>
-            {wiz("mappingAdopt")}
-          </button>
-        </div>
-      )}
+      {lastTest?.ok &&
+        (lastTest.fields?.length ?? 0) > 0 &&
+        (config.mapping ?? []).length === 0 && (
+          <div className="adopt-banner">
+            <span>
+              {t("wizard.mappingAdoptHint", {
+                fields: lastTest.fields?.length ?? 0,
+              })}
+            </span>
+            <button type="button" className="btn small" onClick={adoptMapping}>
+              {wiz("mappingAdopt")}
+            </button>
+          </div>
+        )}
       <label className="field-row">
         <span className="field-label">{t("mapping.cube")}</span>
-        <select className="field-input" value={config.cube ?? ""} onChange={(e) => patchConfig({ cube: e.target.value })}>
+        <select
+          className="field-input"
+          value={config.cube ?? ""}
+          onChange={(e) => patchConfig({ cube: e.target.value })}
+        >
           <option value="">{t("mapping.noCube")}</option>
           {SOURCE_CUBE_IDS.map((c) => (
             <option key={c} value={c}>
@@ -235,72 +306,93 @@ export function SourceSettings({
             </option>
           ))}
         </select>
-        <span className="hint-text">{t("mapping.cubeHint")}</span>
       </label>
       {(config.mapping ?? []).length === 0 ? (
         <p className="empty-text">{t("mapping.empty")}</p>
       ) : (
         <>
-          {/* the same transposed table as the column mapping of a cube (MappingEditor, .dm-map):
-              one column per source field, the properties as rows */}
-          <div className="dm-legend">
-            {(["dimension", "measure"] as const).map((r) => (
-              <span key={r} title={ROLE_HELP[r]}>
-                <i className={`dm-dot ${r}`} />
-                <b>{ROLE_LABEL[r]}</b> {ROLE_HELP[r]}
-              </span>
-            ))}
-          </div>
-          <div className="tablewrap">
-            <table className="dm-map">
+          <div className="table-card">
+            {/* rotated like the cube mapping (MappingEditor): one column per field, the properties as rows */}
+            <table className="dm-table">
+              <thead>
+                <tr>
+                  <th scope="col" className="dm-corner">
+                    Feld
+                  </th>
+                  {(config.mapping ?? []).map((m, i) => (
+                    <th key={i} scope="col">
+                      <span className="dm-col-head">
+                        <input
+                          className="dm-input mono"
+                          aria-label={`${t("mapping.from")} ${i + 1}`}
+                          value={m.from}
+                          onChange={(e) =>
+                            setMapping(i, { from: e.target.value })
+                          }
+                        />
+                        <button
+                          type="button"
+                          className="dm-icon-btn"
+                          title={tc("remove")}
+                          aria-label={`${tc("remove")}: ${m.from || `Feld ${i + 1}`}`}
+                          onClick={() =>
+                            patchConfig({
+                              mapping: (config.mapping ?? []).filter(
+                                (_, j) => j !== i,
+                              ),
+                            })
+                          }
+                        >
+                          ×
+                        </button>
+                      </span>
+                    </th>
+                  ))}
+                </tr>
+              </thead>
               <tbody>
                 <tr>
-                  <th scope="row">Feldname:</th>
+                  <th scope="row">Datentyp</th>
                   {(config.mapping ?? []).map((m, i) => (
-                    <td key={i}>
-                      <input className="dm-input mono" aria-label={`${t("mapping.from")} ${i + 1}`} value={m.from} onChange={(e) => setMapping(i, { from: e.target.value })} />
+                    <td key={i} className="dm-type">
+                      {m.type === "measure" ? "Zahl" : "Text"}
                     </td>
                   ))}
                 </tr>
                 <tr>
-                  <th scope="row">Datentyp:</th>
+                  <th scope="row">Rolle</th>
                   {(config.mapping ?? []).map((m, i) => (
-                    <td key={i}>
-                      <span className="dm-type" title="Wird aus der Rolle abgeleitet.">
-                        {m.type === "measure" ? "Zahl" : "Zeichenkette"}
-                      </span>
-                    </td>
-                  ))}
-                </tr>
-                <tr>
-                  <th scope="row">Dimension:</th>
-                  {(config.mapping ?? []).map((m, i) => (
-                    <td key={i}>
+                    <td key={i} className="dm-role-cell">
                       <span className="dm-role">
-                        <i className={`dm-dot ${m.type === "measure" ? "measure" : "dimension"}`} />
-                        <select className="dm-input" aria-label={`Rolle von ${m.from || `Feld ${i + 1}`}`} value={m.type === "measure" ? "measure" : "dims"} onChange={(e) => setMapping(i, { type: e.target.value })}>
-                          <option value="measure">(Kennzahl)</option>
+                        <i
+                          className={`dm-dot ${m.type === "measure" ? "measure" : "dimension"}`}
+                          aria-hidden="true"
+                        />
+                        <select
+                          className="dm-input"
+                          aria-label={`Rolle von ${m.from || `Feld ${i + 1}`}`}
+                          value={m.type === "measure" ? "measure" : "dims"}
+                          onChange={(e) =>
+                            setMapping(i, { type: e.target.value })
+                          }
+                        >
                           <option value="dims">Dimension</option>
+                          <option value="measure">Kennzahl</option>
                         </select>
                       </span>
                     </td>
                   ))}
                 </tr>
                 <tr>
-                  <th scope="row">Level oder Kennzahl:</th>
+                  <th scope="row">Name</th>
                   {(config.mapping ?? []).map((m, i) => (
-                    <td key={i}>
-                      <input className="dm-input" aria-label={`${t("mapping.to")} ${i + 1}`} value={m.to} onChange={(e) => setMapping(i, { to: e.target.value })} />
-                    </td>
-                  ))}
-                </tr>
-                <tr>
-                  <th scope="row" aria-label="Aktionen" />
-                  {(config.mapping ?? []).map((m, i) => (
-                    <td key={i}>
-                      <button type="button" className="btn small danger" onClick={() => patchConfig({ mapping: (config.mapping ?? []).filter((_, j) => j !== i) })}>
-                        {tc("remove")}
-                      </button>
+                    <td key={i} className="dm-name">
+                      <input
+                        className="dm-input"
+                        aria-label={`${t("mapping.to")} ${i + 1}`}
+                        value={m.to}
+                        onChange={(e) => setMapping(i, { to: e.target.value })}
+                      />
                     </td>
                   ))}
                 </tr>
@@ -309,7 +401,18 @@ export function SourceSettings({
           </div>
         </>
       )}
-      <button type="button" className="btn small src-add" onClick={() => patchConfig({ mapping: [...(config.mapping ?? []), { from: "", to: "", type: "dims" }] })}>
+      <button
+        type="button"
+        className="btn small src-add"
+        onClick={() =>
+          patchConfig({
+            mapping: [
+              ...(config.mapping ?? []),
+              { from: "", to: "", type: "dims" },
+            ],
+          })
+        }
+      >
         Feld hinzufügen
       </button>
     </>
@@ -317,9 +420,19 @@ export function SourceSettings({
 
   return (
     <div className="src-settings">
-      <div className="tabs" role="tablist" aria-label="Einstellungen der Datenquelle">
+      <div
+        className="tabs"
+        role="tablist"
+        aria-label="Einstellungen der Datenquelle"
+      >
         {SOURCE_TABS.map((s) => (
-          <button key={s} type="button" role="tab" aria-selected={tab === s} onClick={() => setTab(s)}>
+          <button
+            key={s}
+            type="button"
+            role="tab"
+            aria-selected={tab === s}
+            onClick={() => setTab(s)}
+          >
             {wiz(`steps.${s}`)}
           </button>
         ))}
@@ -347,8 +460,15 @@ export function SourceSettings({
               <div className="conn-grid">
                 <label className="field-row">
                   <span className="field-label">{t("col.name")}</span>
-                  <input className="field-input" value={name} placeholder={t(`types.${kind}`)} onChange={(e) => setName(e.target.value)} />
-                  <span className="hint-text">So erscheint die Quelle in der Liste.</span>
+                  <input
+                    className="field-input"
+                    value={name}
+                    placeholder={t(`types.${kind}`)}
+                    onChange={(e) => setName(e.target.value)}
+                  />
+                  <span className="hint-text">
+                    So erscheint die Quelle in der Liste.
+                  </span>
                 </label>
                 <label className="field-row">
                   <span className="field-label">{t("col.key")}</span>
@@ -357,24 +477,41 @@ export function SourceSettings({
                     value={key}
                     placeholder={suggestedKey || kind}
                     disabled={!creating}
-                    onChange={(e) => setKey(e.target.value.replace(/\s/g, "").toLowerCase())}
+                    onChange={(e) =>
+                      setKey(e.target.value.replace(/\s/g, "").toLowerCase())
+                    }
                   />
                   {creating ? (
                     suggestedKey ? (
-                      <span className="hint-text">Leer lassen übernimmt den Vorschlag aus der URL. Lässt sich später nicht mehr ändern.</span>
+                      <span className="hint-text">
+                        Leer lassen übernimmt den Vorschlag aus der URL. Lässt
+                        sich später nicht mehr ändern.
+                      </span>
                     ) : (
-                      <span className="hint-text">Eindeutige Kennung aus a–z, 0–9, _ und -. Lässt sich später nicht mehr ändern.</span>
+                      <span className="hint-text">
+                        Eindeutige Kennung aus a–z, 0–9, _ und -. Lässt sich
+                        später nicht mehr ändern.
+                      </span>
                     )
                   ) : (
-                    <span className="hint-text">Der Key lässt sich nach dem Anlegen nicht mehr ändern.</span>
+                    <span className="hint-text">
+                      Der Key lässt sich nach dem Anlegen nicht mehr ändern.
+                    </span>
                   )}
                 </label>
               </div>
             </section>
             <section className="src-block">
               <h2>{wiz("connectionTitle")}</h2>
-              <SourceConnectionForm kind={kind} value={config.connection ?? {}} onChange={(connection) => patchConfig({ connection })} />
-              <SourceTestPanel connection={config.connection ?? {}} onResult={setLastTest} />
+              <SourceConnectionForm
+                kind={kind}
+                value={config.connection ?? {}}
+                onChange={(connection) => patchConfig({ connection })}
+              />
+              <SourceTestPanel
+                connection={config.connection ?? {}}
+                onResult={setLastTest}
+              />
             </section>
           </>
         )}
@@ -384,35 +521,59 @@ export function SourceSettings({
             <h2>{wiz("scriptTitle")}</h2>
             <label className="field-row">
               <span className="field-label">{t("script.label")}</span>
-              <textarea className="field-input mono src-script" rows={10} value={config.script ?? ""} onChange={(e) => patchConfig({ script: e.target.value })} />
+              <textarea
+                className="field-input mono src-script"
+                rows={10}
+                value={config.script ?? ""}
+                onChange={(e) => patchConfig({ script: e.target.value })}
+              />
               <span className="hint-text">{t("script.hint")}</span>
             </label>
           </section>
         )}
 
-        {tab === "mapping" && (
+        {tab === "mapping" && isApi && (
+          <section className="src-block">
+            <CubePicker
+              options={cubes}
+              text={cubeText}
+              restore={
+                linked
+                  ? { text: linked.cubeLabel, id: linked.cubeId }
+                  : undefined
+              }
+              onChange={(text, id) => {
+                setCubeText(text);
+                setCubeId(id);
+              }}
+            />
+            {linked && !cubePlan ? (
+              mapping ? (
+                <MappingEditor
+                  key={linked.cubeId}
+                  initial={mapping.definition}
+                  source={mapping.source}
+                  preview={mapping.preview}
+                  readOnly={mapping.readOnly}
+                  builtin={mapping.builtin}
+                  embedded={{
+                    afterDelete: `/data/sources/${source?.id}?tab=mapping`,
+                  }}
+                />
+              ) : (
+                <p className="error-text" role="alert">
+                  Das Mapping des Cubes „{linked.cubeLabel}“ konnte nicht
+                  geladen werden.
+                </p>
+              )
+            ) : null}
+          </section>
+        )}
+
+        {tab === "mapping" && !isApi && (
           <section className="src-block">
             <h2>{wiz("mappingTitle")}</h2>
-            {isApi && linked ? (
-              <>
-                <LinkedDataArea cubeId={linked.cubeId} cubeLabel={linked.cubeLabel} refreshing={importing} onRefresh={runImport} />
-                {imported && (
-                  <p className="success-text" role="status">
-                    {imported}
-                  </p>
-                )}
-                {/* the source already feeds a cube: its columns are mapped in the cube, not here */}
-                <p className="hint-text">Die Spalten dieser Quelle ordnest du im Cube zu – ein Klick auf den Namen öffnet das Mapping.</p>
-              </>
-            ) : isApi ? (
-              <>
-                <ApiAreaChoice mode={apiMode} onMode={setApiMode} areaName={areaName} onAreaName={setAreaName} />
-                {!creating && apiMode === "A" && <p className="hint-text">Ohne Namen speichert „Speichern“ nur die Einstellungen und legt keinen Cube an.</p>}
-                {apiMode === "B" && legacyMapping}
-              </>
-            ) : (
-              legacyMapping
-            )}
+            {legacyMapping}
           </section>
         )}
 
@@ -420,27 +581,55 @@ export function SourceSettings({
           <section className="src-block">
             <h2>{wiz("scheduleTitle")}</h2>
             <p className="hint-text">{wiz("scheduleHint")}</p>
-            <SourceScheduleEditor value={config.schedule ?? { ...DEFAULT_SOURCE_SCHEDULE }} onChange={(schedule) => patchConfig({ schedule })} />
+            <SourceScheduleEditor
+              value={config.schedule ?? { ...DEFAULT_SOURCE_SCHEDULE }}
+              onChange={(schedule) => patchConfig({ schedule })}
+            />
           </section>
         )}
       </div>
 
-      <div className="dm-savebar src-savebar">
-        <span className={message ? "err" : undefined} role={message ? "alert" : undefined}>
-          {message ?? (wantsCube ? `Beim Speichern wird zusätzlich der Cube „${areaName.trim()}“ angelegt.` : "")}
-        </span>
-        <Link className="btn quiet" href="/data">
-          Abbrechen
-        </Link>
-        {creating && tabIdx < SOURCE_TABS.length - 1 && (
-          <button type="button" className="btn" onClick={() => setTab(SOURCE_TABS[tabIdx + 1])}>
-            {t("dialog.next")}
+      {showSaveBar && (
+        <div className="dm-savebar src-savebar">
+          <span
+            className={message ? "err" : undefined}
+            role={message ? "alert" : undefined}
+          >
+            {message ??
+              (cubePlan
+                ? "create" in cubePlan
+                  ? `Beim Speichern wird der Cube „${cubePlan.create}“ angelegt und mit dieser Quelle beliefert.`
+                  : `Beim Speichern wird der Cube „${cubePlan.label}“ mit dieser Quelle beliefert${linked ? ` (statt „${linked.cubeLabel}“)` : ""}.`
+                : "")}
+          </span>
+          <Link className="btn quiet" href="/data">
+            Abbrechen
+          </Link>
+          {creating && tabIdx < SOURCE_TABS.length - 1 && (
+            <button
+              type="button"
+              className="btn"
+              onClick={() => setTab(SOURCE_TABS[tabIdx + 1])}
+            >
+              {t("dialog.next")}
+            </button>
+          )}
+          <button
+            type="button"
+            className="btn primary"
+            disabled={busy}
+            onClick={() => void save()}
+          >
+            {busy
+              ? creating
+                ? wiz("creating")
+                : "Wird gespeichert …"
+              : creating
+                ? wiz("create")
+                : t("dialog.save")}
           </button>
-        )}
-        <button type="button" className="btn primary" disabled={busy} onClick={() => void save()}>
-          {busy ? (creating ? wiz("creating") : "Wird gespeichert …") : creating ? wiz("create") : t("dialog.save")}
-        </button>
-      </div>
+        </div>
+      )}
     </div>
   );
 }

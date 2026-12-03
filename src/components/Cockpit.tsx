@@ -164,6 +164,11 @@ export function Cockpit({ snapshot, live, scope, scopes, scopeLabel, canSeePerPe
                   <Unavailable title={td("actions.title")} />
                 </Widget>
               ),
+              queues: (
+                <Widget name="queues">
+                  <Unavailable title={td("queues.title")} />
+                </Widget>
+              ),
               fluss: (
                 <Widget name="fluss">
                   <Unavailable title={td("weekly.title")} />
@@ -182,6 +187,12 @@ export function Cockpit({ snapshot, live, scope, scopes, scopeLabel, canSeePerPe
                     <Actions actions={live.situation.actions} />
                   </Widget>
                 ),
+                // TiDi delivers no queue breakdown for the live view (see CLAUDE.md, TiDi access)
+                queues: (
+                  <Widget name="queues">
+                    <Unavailable title={td("queues.title")} />
+                  </Widget>
+                ),
                 fluss: (
                   <Widget name="fluss" pending={pending}>
                     <WeeklyFlow weekly={live.situation.weekly} scopeLabel={scopeLabel} />
@@ -195,8 +206,12 @@ export function Cockpit({ snapshot, live, scope, scopes, scopeLabel, canSeePerPe
               }
             : {
                 handlung: (
-                  <Widget name="handlung" className="grid">
+                  <Widget name="handlung">
                     <Actions actions={snapshot.actions} />
+                  </Widget>
+                ),
+                queues: (
+                  <Widget name="queues">
                     <Queues queues={snapshot.openByQueue} filter={queue} channels={snapshot.channels} />
                   </Widget>
                 ),

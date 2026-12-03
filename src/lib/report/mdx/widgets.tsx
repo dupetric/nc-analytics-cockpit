@@ -6,6 +6,7 @@ import { EChart, type ChartOption, type ChartTheme } from "@/components/EChart";
 import { FlowChart } from "@/components/FlowChart";
 import { Kpis } from "@/components/Kpis";
 import { TeamTable } from "@/components/TeamTable";
+import { barData } from "@/components/bars";
 import { fmt } from "@/components/format";
 import type { Kpi, QueueLoad } from "@/lib/report/schema";
 import { TEAM_LABEL } from "@/lib/teams";
@@ -202,7 +203,7 @@ export function Chart({
         },
         series:
           kind === "bar"
-            ? [{ type: "bar", data, itemStyle: { color: t.accent, borderRadius: [4, 4, 0, 0] }, barMaxWidth: 34 }]
+            ? [{ type: "bar", data: barData(data, false), itemStyle: { color: t.accent }, barMaxWidth: 34 }]
             : [
                 {
                   type: "line",

@@ -3,7 +3,11 @@ import { getTranslations } from "next-intl/server";
 import { PageHead } from "@/components/PageHead";
 import { SourceSettings } from "@/components/settings/SourceSettings";
 import { getUser } from "@/lib/auth";
-import { listSourceCubeLinks } from "@/lib/cube/source-links";
+import { loadMappingData } from "@/lib/cube/mapping-data";
+import {
+  cubePickerOptions,
+  listSourceCubeLinks,
+} from "@/lib/cube/source-links";
 import { isAdmin } from "@/lib/roles";
 import { SOURCE_TABS, type SourceTab } from "@/lib/source-types";
 import { listSources } from "@/lib/sources";
@@ -27,14 +31,33 @@ export default async function SourceSettingsPage({
   const source = (await listSources()).find((s) => s.id === id);
   if (!source) notFound();
 
-  const [links, t, query] = await Promise.all([listSourceCubeLinks(), getTranslations("settings.sources"), searchParams]);
+  const [links, t, query] = await Promise.all([
+    listSourceCubeLinks(),
+    getTranslations("settings.sources"),
+    searchParams,
+  ]);
   const linked = links.find((l) => l.sourceKey === source.key) ?? null;
-  const tab = (SOURCE_TABS as readonly string[]).includes(query.tab ?? "") ? (query.tab as SourceTab) : undefined;
+  const mapping = linked ? await loadMappingData(user, linked.cubeId) : null;
+  const cubes =
+    source.kind === "api" ? await cubePickerOptions(source.key, links) : [];
+  const tab = (SOURCE_TABS as readonly string[]).includes(query.tab ?? "")
+    ? (query.tab as SourceTab)
+    : undefined;
 
   return (
     <>
-      <PageHead back={{ href: "/data", label: "Source Data" }} title={t("dialog.title", { name: source.name })} />
-      <SourceSettings kind={source.kind} source={source} linked={linked} initialTab={tab} />
+      <PageHead
+        back={{ href: "/data", label: "Source Data" }}
+        title={t("dialog.title", { name: source.name })}
+      />
+      <SourceSettings
+        kind={source.kind}
+        source={source}
+        linked={linked}
+        mapping={mapping}
+        cubes={cubes}
+        initialTab={tab}
+      />
     </>
   );
 }

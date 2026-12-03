@@ -3,6 +3,7 @@
 import { useCallback } from "react";
 import type { AnswerChart as Chart } from "@/lib/ask";
 import { EChart, type ChartOption, type ChartTheme } from "./EChart";
+import { barData } from "./bars";
 import { fmt } from "./format";
 
 /** Text from the model goes into an HTML tooltip – escape it. */
@@ -76,9 +77,8 @@ export function AnswerChart({ chart }: { chart: Chart }) {
           ...chart.series.map((s) => ({
             name: s.name,
             type: chart.type === "line" ? ("line" as const) : ("bar" as const),
-            data: s.values.map((v) => (v == null ? "-" : v)),
+            data: chart.type === "line" ? s.values.map((v) => (v == null ? "-" : v)) : barData(s.values.map((v) => (v == null ? ("-" as const) : v)), horizontal, horizontal && chart.series.length === 1),
             barMaxWidth: 18,
-            itemStyle: { borderRadius: horizontal ? [0, 4, 4, 0] : [4, 4, 0, 0] },
             lineStyle: { width: 2.2, type: s.style === "dashed" ? ([6, 4] as number[]) : ("solid" as const) },
             symbolSize: 6,
             label:
