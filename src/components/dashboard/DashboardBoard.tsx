@@ -20,6 +20,7 @@ export function DashboardBoard({
   tiles,
   available,
   canEdit,
+  back = { href: "/dashboards", label: "Alle Dashboards" },
 }: {
   slug: string;
   title: string;
@@ -27,6 +28,8 @@ export function DashboardBoard({
   tiles: BoardTile[];
   available: AvailableReport[];
   canEdit: boolean;
+  /** Where "back" leads: the space the dashboard is in, or the overview. */
+  back?: { href: string; label: string };
 }) {
   const router = useRouter();
   const [editing, setEditing] = useState(canEdit && tiles.length === 0);
@@ -69,13 +72,13 @@ export function DashboardBoard({
   async function remove() {
     if (!window.confirm(`Dashboard „${title}“ löschen? Die Reports bleiben erhalten.`)) return;
     const res = await fetch(`/api/dashboards/${slug}`, { method: "DELETE" });
-    if (res.ok) window.location.href = "/dashboards";
+    if (res.ok) window.location.href = back.href;
     else setError((((await res.json().catch(() => null)) as { error?: string } | null)?.error) ?? "Löschen fehlgeschlagen.");
   }
 
   const head = editing ? (
     <PageHead
-      back={{ href: "/dashboards", label: "Alle Dashboards" }}
+      back={back}
       title="Dashboard bearbeiten"
       actions={
         <>
@@ -90,7 +93,7 @@ export function DashboardBoard({
     />
   ) : (
     <PageHead
-      back={{ href: "/dashboards", label: "Alle Dashboards" }}
+      back={back}
       title={title}
       lede={description || undefined}
       actions={

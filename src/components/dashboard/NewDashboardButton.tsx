@@ -2,8 +2,8 @@
 
 import { useState } from "react";
 
-/** Creates an empty dashboard and opens it, ready for adding reports. */
-export function NewDashboardButton() {
+/** Creates an empty dashboard and opens it, ready for adding reports. With `space` it is created inside that space. */
+export function NewDashboardButton({ space }: { space?: string }) {
   const [busy, setBusy] = useState(false);
 
   async function create() {
@@ -11,7 +11,7 @@ export function NewDashboardButton() {
     if (!title) return;
     setBusy(true);
     try {
-      const res = await fetch("/api/dashboards", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ title }) });
+      const res = await fetch("/api/dashboards", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ title, space }) });
       const data = (await res.json().catch(() => null)) as { slug?: string; error?: string } | null;
       if (res.ok && data?.slug) window.location.href = `/dashboards/${data.slug}`;
       else window.alert(data?.error ?? "Das Dashboard konnte nicht angelegt werden.");

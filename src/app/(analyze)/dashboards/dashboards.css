@@ -75,9 +75,16 @@ html.db-full-open { overflow: hidden; }
 
 .db-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 16px; }
 
-.db-card { display: flex; flex-direction: column; background: var(--panel); border: 1px solid var(--line); border-radius: var(--r-card); box-shadow: var(--shadow); overflow: hidden; color: inherit; text-decoration: none; transition: border-color var(--fast) var(--ease); }
+/* The card is a box with the link in it (thumbnail and text) and, for editors,
+   the ⋯ menu on top of the thumbnail – a button must not sit inside a link. */
+.db-card { position: relative; display: flex; flex-direction: column; background: var(--panel); border: 1px solid var(--line); border-radius: var(--r-card); box-shadow: var(--shadow); overflow: hidden; transition: border-color var(--fast) var(--ease); }
 .db-card:hover { border-color: var(--border-hover); }
-.db-card:focus-visible { outline: 2px solid var(--link); outline-offset: 2px; }
+.db-card:has(.db-card-link:focus-visible) { outline: 2px solid var(--link); outline-offset: 2px; }
+.db-card[draggable="true"] { cursor: grab; }
+.db-card-link { flex: 1; display: flex; flex-direction: column; color: inherit; text-decoration: none; outline: none; }
+.db-card-menu { position: absolute; top: 8px; right: 8px; border-radius: var(--r-ctl); background: var(--panel); box-shadow: var(--shadow); opacity: 0; transition: opacity var(--fast) var(--ease); }
+.db-card:hover .db-card-menu, .db-card-menu:focus-within, .db-card-menu:has(.row-menu.open) { opacity: 1; }
+@media (hover: none) { .db-card-menu { opacity: 1; } }
 
 .db-thumb { display: grid; grid-template-columns: repeat(12, 1fr); gap: 4px; aspect-ratio: 16 / 9; padding: 12px; background: var(--bg); border-bottom: 1px solid var(--line); }
 .db-thumb > span { display: grid; place-items: center; min-width: 0; min-height: 0; overflow: hidden; padding: 3px; border-radius: 4px; background: var(--panel); border: 1px solid var(--line); transition: border-color var(--fast) var(--ease); }
@@ -113,6 +120,21 @@ html.db-full-open { overflow: hidden; }
 
 /* empty list: no dashboards at all */
 .db-empty { max-width: 640px; }
+
+/* --- Spaces and the list view (`DashboardBrowser`, prefixed `.dbb-`) ----------
+ * The page reuses the pieces of the Reports page (reports.css): the view switch
+ * (.rl-view), the path (.rp-crumbs), the folder tiles (.rp-tile.rp-folder) and
+ * the table (.rp-table, .rp-row). Only what differs is defined here. */
+.dbb { gap: 16px; }
+.dbb .rp-top { align-items: center; }
+.dbb-sum { font-size: 13px; font-weight: 600; color: var(--ink-3); }
+.dbb-count { margin-left: auto; padding-left: 8px; font-size: 12.5px; font-weight: 400; color: var(--ink-3); white-space: nowrap; flex: none; }
+.rp-crumbs .dbb-count { margin-left: 0; }
+.dbb a.rp-crumb, .dbb a.rp-folder-name { text-decoration: none; }
+.dbb a.rp-folder-name { font-weight: 700; }
+.dbb .rp-folder .rp-name { flex: 1; }
+.dbb-table .rp-row { grid-template-columns: minmax(260px, 2.4fr) 80px 140px minmax(110px, 1fr) 140px 70px; min-width: 860px; }
+.dbb-table .rp-folder { grid-template-columns: minmax(0, 1fr); }
 
 /* ── Personal start page (HomeBoard.tsx, prefix .hb-) ───────────────────────
    The grid is the dashboard grid (TileGrid). While editing, a sidebar on the

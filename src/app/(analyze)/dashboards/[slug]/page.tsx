@@ -1,6 +1,7 @@
 import { notFound, redirect } from "next/navigation";
 import { DashboardBoard } from "@/components/dashboard/DashboardBoard";
 import { getUser } from "@/lib/auth";
+import { loadSpace } from "@/lib/dashboard/spaces";
 import { loadDashboard } from "@/lib/dashboard/store";
 import { availableReportsFor, boardTilesFor } from "@/lib/dashboard/tiles";
 import { canEditReportsInAny } from "@/lib/roles";
@@ -20,10 +21,22 @@ export default async function DashboardPage({ params }: { params: Promise<{ slug
   const dashboard = await loadDashboard(slug);
   if (!dashboard) notFound();
   const canEdit = canEditReportsInAny(user, user.teams);
-  const [tiles, available] = await Promise.all([boardTilesFor(user, dashboard.tiles), canEdit ? availableReportsFor(user) : Promise.resolve([])]);
+  const [tiles, available, space] = await Promise.all([
+    boardTilesFor(user, dashboard.tiles),
+    canEdit ? availableReportsFor(user) : Promise.resolve([]),
+    dashboard.space ? loadSpace(dashboard.space) : Promise.resolve(null),
+  ]);
 
   return (
     // the board renders the page head itself: its actions depend on the edit mode
-    <DashboardBoard slug={dashboard.slug} title={dashboard.title} description={dashboard.description} tiles={tiles} available={available} canEdit={canEdit} />
+    <DashboardBoard
+      slug={dashboard.slug}
+      title={dashboard.title}
+      description={dashboard.description}
+      tiles={tiles}
+      available={available}
+      canEdit={canEdit}
+      back={space ? { href: `/dashboards?space=${space.id}`, label: space.name } : undefined}
+    />
   );
 }
