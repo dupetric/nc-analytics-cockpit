@@ -8,7 +8,7 @@ import { MiniChart } from "@/components/dashboard/MiniChart";
 import { NewDashboardButton } from "@/components/dashboard/NewDashboardButton";
 import { NewSpaceButton } from "@/components/dashboard/NewSpaceButton";
 import { getUser } from "@/lib/auth";
-import { browse, VIEW_COOKIE } from "@/lib/dashboard/browse";
+import { browse, PREVIEW_COOKIE, spaceOf, VIEW_COOKIE } from "@/lib/dashboard/browse";
 import { tilePreview } from "@/lib/dashboard/previews";
 import { listSpaces } from "@/lib/dashboard/spaces";
 import { listDashboards, placeTiles, type PlacedTile } from "@/lib/dashboard/store";
@@ -33,7 +33,7 @@ async function PreviewThumb({ user, placed }: { user: User; placed: PlacedTile[]
  * a folder for dashboards. `?space=<id>` opens a space.
  *
  * Previews are only computed for what is on screen: the dashboards of the open
- * level, and only when they are shown as tiles (the list has no previews).
+ * level, and only when they are shown as tiles with "Vorschau" switched on.
  */
 export default async function DashboardsPage({ searchParams }: { searchParams: Promise<{ space?: string | string[] }> }) {
   const user = await getUser();
@@ -47,6 +47,7 @@ export default async function DashboardsPage({ searchParams }: { searchParams: P
 
   const canEdit = canEditReportsInAny(user, user.teams);
   const view = jar.get(VIEW_COOKIE)?.value === "list" ? "list" : "grid";
+  const preview = jar.get(PREVIEW_COOKIE)?.value !== "off";
   const shown = browse(all, spaces, current?.id ?? null).dashboards.map((d) => ({
     slug: d.slug,
     title: d.title,
@@ -57,7 +58,7 @@ export default async function DashboardsPage({ searchParams }: { searchParams: P
     placed: placeTiles(d.tiles),
   }));
   const thumbs =
-    view === "grid"
+    view === "grid" && preview
       ? Object.fromEntries(
           shown
             .filter((d) => d.placed.length > 0)
@@ -86,9 +87,10 @@ export default async function DashboardsPage({ searchParams }: { searchParams: P
 
       <DashboardBrowser
         dashboards={shown}
-        spaces={browse(all, spaces, null).spaces}
+        spaces={browse(all, spaces, null).spaces.map((s) => ({ ...s, titles: all.filter((d) => spaceOf(d, spaces) === s.id).map((d) => d.title) }))}
         current={current ? { id: current.id, name: current.name } : null}
         view={view}
+        preview={preview}
         thumbs={thumbs}
         canEdit={canEdit}
       />

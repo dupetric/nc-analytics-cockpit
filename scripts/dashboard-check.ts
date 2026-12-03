@@ -1,4 +1,4 @@
-import { browse, countLabel, spaceNameError, spaceOf } from "../src/lib/dashboard/browse";
+import { browse, countLabel, matches, spaceNameError, spaceOf } from "../src/lib/dashboard/browse";
 
 /**
  * `npm run dashboard:check` – what the Dashboards page shows where: spaces
@@ -69,6 +69,15 @@ console.log("\nSpaces: Namen");
   check("umbenennen auf den Namen eines anderen Space wird abgelehnt", spaceNameError("Abrechnung", spaces, "support1") !== null);
   check("neuer Name ist erlaubt", spaceNameError("Vertrieb", spaces) === null);
   check("Anzahl: Einzahl und Mehrzahl", countLabel(1, "Dashboard", "Dashboards") === "1 Dashboard" && countLabel(0, "Dashboard", "Dashboards") === "0 Dashboards" && countLabel(3, "Space", "Spaces") === "3 Spaces");
+}
+
+console.log("\nSuche");
+{
+  check("nichts eingegeben: alles passt", matches("", "Support") && matches("   ", undefined));
+  check("Groß-/Kleinschreibung egal", matches("supp", "Wochenstart Support"));
+  check("einer von mehreren Texten reicht", matches("user", "Test", "", "User") && matches("woche", undefined, "Wochenstart"));
+  check("kein Treffer", !matches("xyz", "Test", "Support", undefined));
+  check("Umlaute", matches("ÜBER", "Überblick"));
 }
 
 console.log(failed ? `\n${failed} CHECK(S) FEHLGESCHLAGEN` : "\nAlle Checks bestanden.");

@@ -681,7 +681,8 @@ Read `docs/datenmodell.md` first. In short:
   the path) or with "Move to space …"; deleting a space keeps its dashboards.
 - The Dashboards page (`DashboardBrowser.tsx`, CSS prefix `.dbb-`, reuses the
   `.rp-` pieces of the Reports page) has the same list/tiles switch as Reports
-  (`src/components/ViewSwitch.tsx`). Its view is kept in the cookie
+  (`src/components/ViewSwitch.tsx`), a search field and the switch "Vorschau"
+  (tiles with or without preview). View and preview are kept in cookies, the view in
   `cockpit-dashboards-view` so the server knows it: previews are only computed for
   the dashboards of the open level, and only for tiles. Labels and menu items
   (Name, Reports, Created, Owner, Updated, Actions; Rename, Move to space …,

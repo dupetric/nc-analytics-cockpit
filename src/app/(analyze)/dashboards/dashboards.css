@@ -127,9 +127,16 @@ html.db-full-open { overflow: hidden; }
  * the table (.rp-table, .rp-row). Only what differs is defined here. */
 .dbb { gap: 16px; }
 .dbb .rp-top { align-items: center; }
-.dbb-sum { font-size: 13px; font-weight: 600; color: var(--ink-3); }
+.dbb .rp-top .rl-view { margin-left: 0; }
+/* "Vorschau": a small switch (a checkbox with role="switch") left of the view switch */
+.dbb-toggle { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 600; color: var(--ink-2); cursor: pointer; user-select: none; }
+.dbb-toggle input { position: absolute; opacity: 0; width: 0; height: 0; }
+.dbb-toggle-track { position: relative; width: 34px; height: 20px; border-radius: 999px; background: var(--track); border: 1px solid var(--border-strong); transition: background-color var(--fast) var(--ease), border-color var(--fast) var(--ease); }
+.dbb-toggle-track::after { content: ""; position: absolute; top: 2px; left: 2px; width: 14px; height: 14px; border-radius: 50%; background: var(--ink-3); transition: transform var(--fast) var(--ease), background-color var(--fast) var(--ease); }
+.dbb-toggle input:checked + .dbb-toggle-track { background: color-mix(in srgb, var(--link) 22%, transparent); border-color: var(--link); }
+.dbb-toggle input:checked + .dbb-toggle-track::after { transform: translateX(14px); background: var(--link); }
+.dbb-toggle input:focus-visible + .dbb-toggle-track { box-shadow: var(--ring); }
 .dbb-count { margin-left: auto; padding-left: 8px; font-size: 12.5px; font-weight: 400; color: var(--ink-3); white-space: nowrap; flex: none; }
-.rp-crumbs .dbb-count { margin-left: 0; }
 .dbb a.rp-crumb, .dbb a.rp-folder-name { text-decoration: none; }
 .dbb a.rp-folder-name { font-weight: 700; }
 .dbb .rp-folder .rp-name { flex: 1; }

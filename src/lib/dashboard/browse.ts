@@ -10,6 +10,14 @@ export type SpaceRef = { id: string; name: string };
 
 /** Cookie that remembers "list" or "grid" on the Dashboards page (read by the server: the list needs no previews). */
 export const VIEW_COOKIE = "cockpit-dashboards-view";
+/** Cookie that remembers whether the tiles show the preview of the dashboard ("off" = names only). */
+export const PREVIEW_COOKIE = "cockpit-dashboards-preview";
+
+/** Whether `text` contains what was typed into the search field (case does not matter; nothing typed = everything matches). */
+export function matches(needle: string, ...text: (string | undefined)[]): boolean {
+  const n = needle.trim().toLocaleLowerCase("de");
+  return !n || text.some((t) => t?.toLocaleLowerCase("de").includes(n));
+}
 
 /** The space a dashboard is shown in; null = top level (no space, or its space is gone). */
 export function spaceOf(d: { space?: string }, spaces: SpaceRef[]): string | null {

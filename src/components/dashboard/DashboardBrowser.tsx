@@ -8,7 +8,7 @@ import { DashboardThumb } from "@/components/dashboard/DashboardThumb";
 import { NameDialog } from "@/components/dashboard/NameDialog";
 import { NewDashboardButton } from "@/components/dashboard/NewDashboardButton";
 import { ViewSwitch, type View } from "@/components/ViewSwitch";
-import { countLabel, VIEW_COOKIE } from "@/lib/dashboard/browse";
+import { countLabel, matches, PREVIEW_COOKIE, VIEW_COOKIE } from "@/lib/dashboard/browse";
 import type { PlacedTile } from "@/lib/dashboard/store";
 
 /**
@@ -21,9 +21,14 @@ import type { PlacedTile } from "@/lib/dashboard/store";
  *   "Move to space …" in its ⋯ menu; dragging it onto "Dashboards" in the path
  *   takes it out again.
  *
+ * - "Vorschau" switches the preview of the tiles on and off; without it a tile
+ *   shows the name only, like a report tile.
+ * - The search field filters what is on this level; in the overview a space also
+ *   stays when one of its dashboards matches.
+ *
  * The page (server) decides what is shown; this component draws it and sends the
- * changes. The view is kept in a cookie so the server knows it: in the list no
- * previews are computed.
+ * changes. View and preview are kept in cookies so the server knows them:
+ * previews are only computed when they are shown.
  */
 
 export type BrowserDashboard = {
@@ -35,7 +40,8 @@ export type BrowserDashboard = {
   updatedAt: string;
   placed: PlacedTile[];
 };
-export type BrowserSpace = { id: string; name: string; count: number };
+/** `titles`: the titles of the dashboards in the space, for the search. */
+export type BrowserSpace = { id: string; name: string; count: number; titles?: string[] };
 
 const DAY = new Intl.DateTimeFormat("de-DE", { day: "2-digit", month: "2-digit", year: "numeric", timeZone: "Europe/Berlin" });
 const WHEN = new Intl.DateTimeFormat("de-DE", { day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit", timeZone: "Europe/Berlin" });
@@ -129,6 +135,7 @@ export function DashboardBrowser({
   spaces,
   current,
   view: initialView,
+  preview: initialPreview,
   thumbs,
   canEdit,
 }: {
@@ -139,12 +146,16 @@ export function DashboardBrowser({
   /** The space that is open; null = the overview. */
   current: { id: string; name: string } | null;
   view: View;
+  /** Whether the tiles show the preview of the dashboard. */
+  preview: boolean;
   /** The previews of the dashboards, rendered by the server (only for the tiles). */
   thumbs?: Record<string, React.ReactNode>;
   canEdit: boolean;
 }) {
   const router = useRouter();
   const [view, setView] = useState<View>(initialView);
+  const [preview, setPreview] = useState(initialPreview);
+  const [text, setText] = useState("");
   const [dialog, setDialog] = useState<Dialog | null>(null);
   const [dragging, setDragging] = useState<string | null>(null);
   const [over, setOver] = useState<string | null>(null);
@@ -152,16 +163,26 @@ export function DashboardBrowser({
 
   // another tab may have changed the view: the server's answer wins
   useEffect(() => setView(initialView), [initialView]);
+  useEffect(() => setPreview(initialPreview), [initialPreview]);
+
+  function remember(cookie: string, value: string) {
+    try {
+      document.cookie = `${cookie}=${value}; path=/; max-age=31536000; samesite=lax`;
+    } catch {
+      // blocked cookies: the choice just isn't remembered
+    }
+    // let the server send what is shown now (previews only when they are visible)
+    router.refresh();
+  }
 
   function chooseView(next: View) {
     setView(next);
-    try {
-      document.cookie = `${VIEW_COOKIE}=${next}; path=/; max-age=31536000; samesite=lax`;
-    } catch {
-      // blocked cookies: the view just isn't remembered
-    }
-    // the list needs no previews, the tiles do: let the server send what this view shows
-    router.refresh();
+    remember(VIEW_COOKIE, next);
+  }
+
+  function choosePreview(next: boolean) {
+    setPreview(next);
+    remember(PREVIEW_COOKIE, next ? "on" : "off");
   }
 
   async function call(url: string, method: "PUT" | "DELETE", body?: unknown): Promise<string | null> {
@@ -311,6 +332,18 @@ export function DashboardBrowser({
     </div>
   );
 
+  // without the preview: the name only, like a report tile
+  const tile = (d: BrowserDashboard) => (
+    <div key={d.slug} className="rp-tile" {...drag(d)}>
+      <ActionMenu items={dashboardMenu(d)} label={`Aktionen für ${d.title}`} icon={<DashboardIcon />} />
+      <span className="rp-name">
+        <Link href={`/dashboards/${d.slug}`} title={d.description || undefined} draggable={false}>
+          {d.title}
+        </Link>
+      </span>
+    </div>
+  );
+
   const tableHead = (
     <div className="rp-row rp-head" role="row">
       <span role="columnheader">Name</span>
@@ -322,8 +355,10 @@ export function DashboardBrowser({
     </div>
   );
 
-  const shownSpaces = current ? [] : spaces;
-  const nothing = shownSpaces.length === 0 && dashboards.length === 0;
+  const nothing = (current ? 0 : spaces.length) === 0 && dashboards.length === 0;
+  const shownSpaces = current ? [] : spaces.filter((s) => matches(text, s.name, ...(s.titles ?? [])));
+  const list = dashboards.filter((d) => matches(text, d.title, d.description, d.ownerName));
+  const noMatch = !nothing && shownSpaces.length === 0 && list.length === 0;
 
   const dialogNode =
     dialog?.kind === "rename-dashboard" ? (
@@ -375,7 +410,7 @@ export function DashboardBrowser({
 
   return (
     <div className="rp dbb">
-      {current ? (
+      {current && (
         <nav className="rp-crumbs" aria-label="Pfad">
           {/* dropping a dashboard here takes it out of the space */}
           <Link className="rp-crumb" href="/dashboards" draggable={false} title={canEdit ? "Zur Übersicht. Ein Dashboard hierher ziehen nimmt es aus dem Space." : "Zur Übersicht"} {...drop(null)}>
@@ -386,38 +421,44 @@ export function DashboardBrowser({
             <ActionMenu items={spaceMenu(current)} label={`Aktionen für Space ${current.name}`} icon={<FolderIcon />} />
             {current.name}
           </b>
-          <span className="dbb-count">{countLabel(dashboards.length, "Dashboard", "Dashboards")}</span>
-          <span className="db-spacer" />
-          <ViewSwitch view={view} onChange={chooseView} />
         </nav>
-      ) : (
-        <div className="rp-top">
-          <span className="dbb-sum">
-            {/* "2 Spaces · 3 Dashboards"; a part that counts nothing is left out */}
-            {[shownSpaces.length > 0 ? countLabel(shownSpaces.length, "Space", "Spaces") : null, dashboards.length > 0 ? countLabel(dashboards.length, "Dashboard", "Dashboards") : null]
-              .filter(Boolean)
-              .join(" · ")}
-          </span>
-          <ViewSwitch view={view} onChange={chooseView} />
-        </div>
       )}
+      <div className="rp-top">
+        <input className="rb-search rl-search" type="search" value={text} placeholder="Dashboards durchsuchen …" aria-label="Dashboards durchsuchen" onChange={(e) => setText(e.target.value)} />
+        <span className="db-spacer" />
+        {view === "grid" && (
+          <label className="dbb-toggle" title="Zeigt in den Kacheln die Vorschau des Dashboards">
+            <input type="checkbox" role="switch" checked={preview} onChange={(e) => choosePreview(e.target.checked)} />
+            <span className="dbb-toggle-track" aria-hidden="true" />
+            Vorschau
+          </label>
+        )}
+        <ViewSwitch view={view} onChange={chooseView} />
+      </div>
       {errorNode}
 
       {current && nothing ? (
         <p className="empty rp-none">
           Dieser Space ist leer. {canEdit ? "Lege hier ein Dashboard an, oder ziehe in der Übersicht ein Dashboard auf den Space." : "Sobald jemand ein Dashboard hineinlegt, erscheint es hier."}
         </p>
+      ) : noMatch ? (
+        <p className="empty rp-none">Kein Dashboard passt zur Suche.</p>
       ) : view === "list" ? (
         <div className="rp-table dbb-table" role="table" aria-label={current ? `Dashboards im Space ${current.name}` : "Spaces und Dashboards"}>
           {tableHead}
           {shownSpaces.map(spaceEntry)}
-          {dashboards.map(row)}
+          {list.map(row)}
         </div>
-      ) : (
+      ) : preview ? (
         <>
           {shownSpaces.length > 0 && <div className="rp-tiles">{shownSpaces.map(spaceEntry)}</div>}
-          {dashboards.length > 0 && <div className="db-list">{dashboards.map(card)}</div>}
+          {list.length > 0 && <div className="db-list">{list.map(card)}</div>}
         </>
+      ) : (
+        <div className="rp-tiles">
+          {shownSpaces.map(spaceEntry)}
+          {list.map(tile)}
+        </div>
       )}
 
       {dialogNode}
