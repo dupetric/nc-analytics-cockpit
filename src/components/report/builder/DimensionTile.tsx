@@ -122,7 +122,7 @@ export function TimeGroupTile({
       <button
         type="button"
         className="eb-tile-main"
-        title={sub ? `Time dimension with levels ${sub}. Click: a level to rows.` : "Time dimension. Click: a level to rows."}
+        title={sub ? `Dimension with the levels ${sub}. Click: a level to rows.` : "Dimension with levels. Click: a level to rows."}
         {...listeners}
         {...attributes}
         onClick={onAdd}
@@ -135,10 +135,16 @@ export function TimeGroupTile({
   );
 }
 
-/** A dimension in a zone: opens its members (popover below the tile) on click, can be dragged on and dropped on. */
+/**
+ * A dimension in a zone: opens its members (popover below the tile) on click, can
+ * be dragged on and dropped on. The tile shows the name of the dimension; for a
+ * level of a dimension with levels ("Person" → Lastname) the level stands next to it.
+ */
 export function ZoneTile({
   zone,
   dim,
+  name,
+  level,
   summary,
   expanded,
   onToggle,
@@ -146,6 +152,10 @@ export function ZoneTile({
 }: {
   zone: Zone;
   dim: CubeDimension;
+  /** The name of the dimension ("Person"); for a plain dimension its own label. */
+  name: string;
+  /** The level of the dimension this tile stands for ("Lastname"), if it has levels. */
+  level?: string;
   /** The member selection in short ("3 selected"), if there is one. */
   summary?: string;
   expanded: boolean;
@@ -176,10 +186,11 @@ export function ZoneTile({
         <Icon name={expanded ? "caret" : "chevron"} />
       </button>
       <button type="button" className="eb-tile-main" title={dim.description} {...drag.listeners} {...drag.attributes} onClick={(e) => onToggle(tileRect(e))}>
-        <b>{dim.label}</b>
+        <b>{name}</b>
+        {level && <span className="eb-tile-levels">{level}</span>}
         {summary && <span className="eb-tile-sum">{summary}</span>}
       </button>
-      <button type="button" className="eb-tile-x" aria-label={`Remove ${dim.label}`} title="Remove" onClick={onRemove}>
+      <button type="button" className="eb-tile-x" aria-label={`Remove ${level ? `${name} · ${level}` : name}`} title="Remove" onClick={onRemove}>
         <Icon name="close" />
       </button>
     </span>

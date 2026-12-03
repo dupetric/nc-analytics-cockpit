@@ -67,6 +67,7 @@ import {
   type HierNode,
   type Members,
   type Refusal,
+  type Place,
   type Zone,
 } from "./model";
 import { MeasuresPanel } from "./MeasuresPanel";
@@ -415,6 +416,27 @@ export function ReportBuilder({
       return { head, label, levels, first, shown };
     });
   const levelSet = new Set(groups.flatMap((g) => g.levels.map((d) => d.key)));
+  /**
+   * How a dimension is named on a tile. A level is a part of its dimension: the
+   * tile carries the name of the DIMENSION ("Person", "Zeit") and the level
+   * ("Lastname", "Kalenderwoche") next to it – wherever the tile is. Putting
+   * "Person" on the rows must not turn the tile into "Firstname".
+   */
+  const naming = (d: CubeDimension): { name: string; level?: string } => {
+    const g = groups.find((x) => x.levels.some((l) => l.key === d.key));
+    return g && g.label !== d.label ? { name: g.label, level: d.label } : { name: d.label };
+  };
+  const fullName = (d: CubeDimension): string => {
+    const n = naming(d);
+    return n.level ? `${n.name} · ${n.level}` : n.name;
+  };
+  /** The label under the pointer while a dimension tile is dragged. */
+  const dragLabel = (key: string, from: Place): string => {
+    const d = dimOf(key);
+    if (!d) return key;
+    // from the list a level is only ever dragged as its dimension's tile
+    return from === "list" ? naming(d).name : fullName(d);
+  };
   const anyGroupShown = groups.some((g) => g.shown);
   const available = (cube?.dimensions ?? []).filter((d) => !usedDims.has(d.key) && !levelSet.has(d.key) && match(d));
 
@@ -465,7 +487,7 @@ export function ReportBuilder({
     return (
       <div className="rb-dimtree">
         <div className="rb-dimtree-head">
-          <b>{d.label}</b>
+          <b>{fullName(d)}</b>
           <span className="eb-muted">{selection(q, d.key).length === 0 ? "All members" : `${selection(q, d.key).length} selected`}</span>
           <button type="button" className="linkbtn" onClick={onClose}>
             Close
@@ -518,7 +540,7 @@ export function ReportBuilder({
       closeDimPop,
       <>
         {moves.map((to) => (
-          <button key={to} type="button" className="linkbtn" title={`Move ${d.label} from “${ZONE_NAME[zone]}” to “${ZONE_NAME[to]}”`} onClick={() => apply(moveDimension(q, d.key, zone, to))}>
+          <button key={to} type="button" className="linkbtn" title={`Move ${fullName(d)} from “${ZONE_NAME[zone]}” to “${ZONE_NAME[to]}”`} onClick={() => apply(moveDimension(q, d.key, zone, to))}>
             Move to {ZONE_NAME[to]}
           </button>
         ))}
@@ -540,6 +562,8 @@ export function ReportBuilder({
         key={k}
         zone={zone}
         dim={d}
+        name={naming(d).name}
+        level={naming(d).level}
         summary={summaryOf(k)}
         expanded={open}
         onToggle={(anchor) => (open ? closeDimPop() : openDimPop(anchor, () => setPanel({ kind: "dim", zone, key: k })))}
@@ -932,7 +956,7 @@ export function ReportBuilder({
       </div>
 
       <DragOverlay dropAnimation={null}>
-        {dragging && <TileGhost label={dragging.type === "measure" ? measureLabel(dragging.key) : dimOf(dragging.key)?.label ?? dragging.key} />}
+        {dragging && <TileGhost label={dragging.type === "measure" ? measureLabel(dragging.key) : dragLabel(dragging.key, dragging.from)} />}
       </DragOverlay>
 
       {menu &&
