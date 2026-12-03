@@ -2,9 +2,10 @@
 
 import { useCallback } from "react";
 import { EChart, type ChartOption, type ChartTheme } from "@/components/EChart";
+import { barData } from "@/components/bars";
 import { fmt } from "@/components/format";
 import type { CubeResult, CubeResultColumn, CubeResultRow } from "@/lib/cube/engine";
-import type { AxisOptions, ChartKind } from "@/lib/report/editor/builder/spec";
+import type { AxisOptions, ChartKind, SeriesStyles } from "@/lib/report/editor/builder/spec";
 
 /**
  * Renders the result of a cube query as a table, a chart or number tiles.
@@ -105,6 +106,8 @@ export type ChartOptions = {
   labels?: boolean;
   /** Title and range of the first value axis. */
   axis?: AxisOptions;
+  /** Color and value axis per series, by `cubeColumnKey`. */
+  series?: SeriesStyles;
 };
 
 /**
@@ -262,6 +265,17 @@ export function cubeChartOption(result: CubeResult, chart: ChartKind, t: ChartTh
   // measures with another unit (e.g. % next to counts) get the second value axis
   const units = [...new Set(cols.map((c) => c.unit ?? ""))];
   const twoAxes = units.length === 2 && !horizontal && chart !== "stacked";
+  const styleOf = (c: Plotted) => opts?.series?.[cubeColumnKey(c.measure, c.member)];
+  // eazyBI "Show on right axis": once the author puts a series on the right, the
+  // axes follow that choice instead of the units
+  const manual = !horizontal && chart !== "stacked" && cols.some((c) => styleOf(c)?.axis === "right");
+  const dual = manual || twoAxes;
+  const axisOf = (c: Plotted) => (manual ? (styleOf(c)?.axis === "right" ? 1 : 0) : twoAxes ? units.indexOf(c.unit ?? "") : 0);
+  // the unit an axis shows: the one unit of its series, else none
+  const axisUnit = (i: number) => {
+    const on = [...new Set(cols.filter((c) => axisOf(c) === i).map((c) => c.unit ?? ""))];
+    return on.length === 1 ? on[0] : "";
+  };
   const type = chart === "line" || chart === "area" || zoom ? "line" : "bar";
 
   const valueAxis = (unit: string, second: boolean) => ({
@@ -291,7 +305,7 @@ export function cubeChartOption(result: CubeResult, chart: ChartKind, t: ChartTh
     color: colors,
     // a vertical value axis carries its title above the top of the axis and
     // needs its own room (horizontal bars read it at the right end, no room)
-    grid: { left: 8, right: twoAxes ? 8 : 16, top: Math.max(cols.length > 1 ? 36 : 14, opts?.axis?.title && !horizontal ? 44 : 0), bottom: zoom ? 44 : 4, containLabel: true },
+    grid: { left: 8, right: dual ? 8 : 16, top: Math.max(cols.length > 1 ? 36 : 14, opts?.axis?.title && !horizontal ? 44 : 0), bottom: zoom ? 44 : 4, containLabel: true },
     legend: cols.length > 1 ? legend(t) : undefined,
     tooltip: {
       trigger: "axis",
@@ -307,7 +321,7 @@ export function cubeChartOption(result: CubeResult, chart: ChartKind, t: ChartTh
       },
     },
     xAxis: horizontal ? valueAxis(units[0] ?? "", false) : categoryAxis,
-    yAxis: horizontal ? categoryAxis : twoAxes ? [valueAxis(units[0], false), valueAxis(units[1], true)] : valueAxis(units.length === 1 ? units[0] : "", false),
+    yAxis: horizontal ? categoryAxis : dual ? [valueAxis(axisUnit(0), false), valueAxis(axisUnit(1), true)] : valueAxis(units.length === 1 ? units[0] : "", false),
     ...(zoom
       ? {
           dataZoom: [
@@ -334,9 +348,11 @@ export function cubeChartOption(result: CubeResult, chart: ChartKind, t: ChartTh
     series: cols.map((c) => ({
       name: c.label,
       type,
-      ...(twoAxes ? { yAxisIndex: units.indexOf(c.unit ?? "") } : {}),
+      ...(dual ? { yAxisIndex: axisOf(c) } : {}),
+      // a color the author picked for this series (a theme token, see SERIES_COLORS)
+      ...(styleOf(c)?.color ? { color: t[styleOf(c)!.color!] } : {}),
       ...(chart === "stacked" ? { stack: "total" } : {}),
-      data: rows.map((r) => r.values[c.index]),
+      data: type === "bar" && chart !== "stacked" ? barData(rows.map((r) => r.values[c.index]), horizontal, !!opts?.labels) : rows.map((r) => r.values[c.index]),
       // eazyBI "Data labels": the value on the bar or point, in the unit of the measure
       ...(opts?.labels
         ? {
@@ -355,7 +371,7 @@ export function cubeChartOption(result: CubeResult, chart: ChartKind, t: ChartTh
           }
         : {}),
       ...(type === "bar"
-        ? { barMaxWidth: 28, itemStyle: { borderRadius: chart === "stacked" ? 0 : horizontal ? [0, 4, 4, 0] : [4, 4, 0, 0] } }
+        ? { barMaxWidth: 28, itemStyle: { borderRadius: 0 } }
         : { symbol: "circle", symbolSize: 6, lineStyle: { width: 2.4 }, ...(chart === "area" ? { areaStyle: { opacity: 0.14 } } : {}) }),
     })),
   } as ChartOption;
@@ -444,14 +460,32 @@ export function CubeView({
   height = 320,
   labels,
   axis,
+  series,
+  onSeriesClick,
   ...table
-}: { result: CubeResult; chart: ChartKind; height?: number; labels?: boolean; axis?: AxisOptions } & CubeTableInteraction) {
-  // `labels` and `axis` are stable values of the analysis: a new function only
-  // when one of them really changes, so ECharts does not re-render for nothing
+}: {
+  result: CubeResult;
+  chart: ChartKind;
+  height?: number;
+  labels?: boolean;
+  axis?: AxisOptions;
+  series?: SeriesStyles;
+  /** Report editor: a legend entry was clicked (column key, click position in the viewport). */
+  onSeriesClick?: (key: string, x: number, y: number) => void;
+} & CubeTableInteraction) {
+  // `labels`, `axis` and `series` are stable values of the analysis: a new function
+  // only when one of them really changes, so ECharts does not re-render for nothing
   const build = useCallback(
-    (t: ChartTheme) => cubeChartOption(result, chart, t, labels || axis ? { labels, axis } : undefined),
-    [result, chart, labels, axis],
+    (t: ChartTheme) => cubeChartOption(result, chart, t, labels || axis || series ? { labels, axis, series } : undefined),
+    [result, chart, labels, axis, series],
   );
+  // legend entries are named by the column label
+  const legendClick = onSeriesClick
+    ? (name: string, x: number, y: number) => {
+        const c = result.columnMeta.find((m) => m.label === name);
+        if (c) onSeriesClick(cubeColumnKey(c.measure, c.member), x, y);
+      }
+    : undefined;
 
   if (result.rows.length === 0) {
     return <p className="empty cube-empty">Für diese Auswahl gibt es keine Daten. Prüfe die Filter oder wähle andere Felder.</p>;
@@ -499,6 +533,7 @@ export function CubeView({
       build={build}
       height={chart === "hbar" ? Math.max(height, Math.min(result.rows.length, 30) * 30 + 60) : height}
       ariaLabel={`${result.cubeLabel}: ${result.columns.join(", ")}`}
+      onLegendClick={legendClick}
     />
   );
 }

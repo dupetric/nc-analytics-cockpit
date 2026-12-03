@@ -253,6 +253,16 @@ export async function saveApiSource(input: {
   await writeJson("sources", value.id, value);
 }
 
+/** Drops the saved-source reference of an API source table: it keeps its rows but no longer counts as fed by that source. */
+export async function detachApiSource(id: string): Promise<void> {
+  const parsed = storedApiSourceSchema.safeParse(await readJson("sources", id));
+  if (!parsed.success) return;
+  const { sourceKey: _k, sourceName: _n, ...rest } = parsed.data;
+  void _k;
+  void _n;
+  await writeJson("sources", id, rest);
+}
+
 /**
  * Reloads an API source table from its stored connection. On any error the
  * stored rows stay intact (no partial update). Returns the new rows plus the

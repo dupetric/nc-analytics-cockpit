@@ -714,3 +714,12 @@
 .rp-role button { border: 0; background: none; color: var(--ink-2); font-size: 15px; line-height: 1; padding: 2px 5px; cursor: pointer; border-radius: 6px; }
 .rp-role button:hover { color: var(--bad); }
 .rp-dialog-actions { display: flex; justify-content: flex-end; gap: 8px; }
+
+/* series options (click on a legend entry): color swatches and value axis */
+.eb-seriesopts { min-width: 220px; }
+.eb-swatches { display: flex; flex-wrap: wrap; gap: 6px; padding: 0 8px 8px; }
+.eb-swatch { width: 24px; height: 24px; border-radius: 999px; border: 2px solid transparent; outline: 1px solid var(--line); cursor: pointer; padding: 0; }
+.eb-swatch[aria-pressed="true"] { border-color: var(--panel); outline: 2px solid var(--link); }
+.eb-swatch.auto { width: auto; padding: 0 8px; background: var(--surface-2); color: var(--ink-2); font: inherit; font-size: 11.5px; }
+.eb-axis-radios { gap: 16px; }
+.eb-axis-radios label { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; }

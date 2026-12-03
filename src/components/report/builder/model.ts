@@ -92,7 +92,7 @@ export function isEmptyAnalysis(a: Analysis): boolean {
 /** Two states of the editor are the same when they would be stored as the same text. */
 export function sameAnalysis(a: Analysis | null, b: Analysis | null): boolean {
   if (a === null || b === null) return a === b;
-  const text = (x: Analysis) => JSON.stringify([x.cube, x.chart, x.title ?? "", x.description ?? "", x.labels ? 1 : 0, x.axis ?? null, querySpec(x.query)]);
+  const text = (x: Analysis) => JSON.stringify([x.cube, x.chart, x.title ?? "", x.description ?? "", x.labels ? 1 : 0, x.axis ?? null, x.series ?? null, querySpec(x.query)]);
   return a === b || text(a) === text(b);
 }
 

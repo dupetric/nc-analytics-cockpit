@@ -1,6 +1,6 @@
 /**
  * The widgets of the start page: the fixed sections (Aktuelle Lage,
- * Handlungsbedarf, Ticketfluss, Teamstatistik). They are building blocks like
+ * Handlungsbedarf, Offene Tickets nach Queue, Ticketfluss, Teamstatistik). They are building blocks like
  * reports: placed, moved, resized and removed on the same grid (HomeBoard,
  * TileGrid). A widget tile stores `report: "@<key>"` – the "@" can never start a
  * report slug, so widgets and reports never collide. Shared by the server
@@ -8,7 +8,8 @@
  */
 export const HOME_SECTIONS = [
   { key: "lage", label: "Aktuelle Lage", h: 4 },
-  { key: "handlung", label: "Handlungsbedarf", h: 6 },
+  { key: "handlung", label: "Handlungsbedarf", h: 4 },
+  { key: "queues", label: "Offene Tickets nach Queue und Alter", h: 4 },
   { key: "fluss", label: "Ticketfluss", h: 5 },
   { key: "team", label: "Teamstatistik", h: 7 },
 ] as const;

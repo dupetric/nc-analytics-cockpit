@@ -76,7 +76,7 @@ export function SourcesSection({ notice }: { notice?: { kind: "created" | "saved
   const [links, setLinks] = useState<CubeLink[]>([]);
   const [loaded, setLoaded] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [flash, setFlash] = useState<{ text: string; cubeId?: string } | null>(null);
+  const [flash, setFlash] = useState<{ text: string; href?: string } | null>(null);
   const [importing, setImporting] = useState<string | null>(null);
   // the last failed import per source key, shown in its status cell
   const [failed, setFailed] = useState<Record<string, string>>({});
@@ -146,7 +146,7 @@ export function SourcesSection({ notice }: { notice?: { kind: "created" | "saved
       for (const cube of cubesOf(s)) res = await fetchJson<RefreshResult>(`/api/data/cubes/${cube.cubeId}/refresh`, { method: "POST" });
       if (res) {
         const label = cubesOf(s).map((c) => c.cubeLabel).join(", ");
-        setFlash({ text: t("refreshed", { label, rows: fmt(res.rowCount), asOf: WHEN.format(new Date(res.asOf)) }), cubeId: link.cubeId });
+        setFlash({ text: t("refreshed", { label, rows: fmt(res.rowCount), asOf: WHEN.format(new Date(res.asOf)) }), href: `/data/sources/${s.id}?tab=mapping` });
       }
       await load();
     } catch (e) {
@@ -226,10 +226,10 @@ export function SourcesSection({ notice }: { notice?: { kind: "created" | "saved
       {shown && (
         <p className="success-text" role="status">
           {shown.text}
-          {shown.cubeId && (
+          {"href" in shown && shown.href && (
             <>
               {" "}
-              <Link href={`/data/${shown.cubeId}`}>{t("openArea")}</Link>
+              <Link href={shown.href}>{t("openArea")}</Link>
             </>
           )}
         </p>
@@ -282,7 +282,7 @@ export function SourcesSection({ notice }: { notice?: { kind: "created" | "saved
                         {link ? (
                           <span className="sd-cube-list">
                             {cubesOf(s).map((c) => (
-                              <Link key={c.cubeId} href={`/data/${c.cubeId}`}>
+                              <Link key={c.cubeId} href={`/data/sources/${s.id}?tab=mapping`}>
                                 {c.cubeLabel}
                               </Link>
                             ))}

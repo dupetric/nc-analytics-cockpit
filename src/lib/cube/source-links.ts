@@ -1,4 +1,8 @@
-import { listDefinitions, loadApiSourceMeta, loadSourceTable } from "./definition-store";
+import {
+  listDefinitions,
+  loadApiSourceMeta,
+  loadSourceTable,
+} from "./definition-store";
 
 /** The cube fed by a saved API source and the state of its last import. */
 export type SourceCubeLink = {
@@ -40,4 +44,31 @@ export async function listSourceCubeLinks(): Promise<SourceCubeLink[]> {
     });
   }
   return links;
+}
+
+/**
+ * The cubes the cube picker of a source's Data Mapping tab offers: every own
+ * (non-bundled) cube by name; one fed by another source carries a `note` and
+ * cannot be picked. Callers check admin.
+ */
+export async function cubePickerOptions(
+  sourceKey?: string,
+  links?: SourceCubeLink[],
+): Promise<{ id: string; label: string; note?: string }[]> {
+  const fedBy = new Map(
+    (links ?? (await listSourceCubeLinks())).map((l) => [l.cubeId, l]),
+  );
+  return (await listDefinitions())
+    .filter((d) => !d.builtin)
+    .map((d) => {
+      const other = fedBy.get(d.id);
+      return {
+        id: d.id,
+        label: d.label,
+        ...(other && other.sourceKey !== sourceKey
+          ? { note: `fed by ${other.sourceName ?? other.sourceKey}` }
+          : {}),
+      };
+    })
+    .sort((a, b) => a.label.localeCompare(b.label, "de"));
 }
