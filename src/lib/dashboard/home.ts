@@ -1,6 +1,7 @@
 import "server-only";
 import { createHash } from "node:crypto";
-import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
+import { mkdir, readFile } from "node:fs/promises";
+import { writeFileAtomic } from "@/lib/atomic-write";
 import path from "node:path";
 import { z } from "zod";
 import { getConfig } from "@/lib/config";
@@ -90,7 +91,5 @@ export async function loadHome(sub: string): Promise<HomeState> {
 export async function saveHome(sub: string, { tiles }: HomeState): Promise<void> {
   const file = fileFor(sub);
   await mkdir(path.dirname(file), { recursive: true });
-  const tmp = `${file}.tmp`;
-  await writeFile(tmp, JSON.stringify({ v: 2, tiles, hidden: [], updatedAt: new Date().toISOString() } satisfies HomeLayout, null, 2), "utf8");
-  await rename(tmp, file);
+  await writeFileAtomic(file, JSON.stringify({ v: 2, tiles, hidden: [], updatedAt: new Date().toISOString() } satisfies HomeLayout, null, 2));
 }

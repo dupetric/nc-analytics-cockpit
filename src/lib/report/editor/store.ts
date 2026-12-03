@@ -1,4 +1,5 @@
-import { mkdir, readdir, readFile, rename, unlink, writeFile } from "node:fs/promises";
+import { mkdir, readdir, readFile, unlink } from "node:fs/promises";
+import { writeFileAtomic } from "@/lib/atomic-write";
 import path from "node:path";
 import { z } from "zod";
 import { getConfig } from "@/lib/config";
@@ -189,9 +190,7 @@ async function writeFileDef(def: EditorReportDefParsed): Promise<void> {
   await mkdir(dir, { recursive: true });
   const json = JSON.stringify(def, null, 2);
   // Atomic replace so the reader never sees a half-written file.
-  const tmp = path.join(dir, `${def.slug}.json.tmp`);
-  await writeFile(tmp, json, "utf8");
-  await rename(tmp, file);
+  await writeFileAtomic(file, json);
 }
 
 async function deleteFileDef(slug: string): Promise<void> {
