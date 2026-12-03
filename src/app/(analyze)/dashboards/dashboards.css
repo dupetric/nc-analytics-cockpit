@@ -128,9 +128,15 @@ html.db-full-open { overflow: hidden; }
 .dbb { gap: 16px; }
 .dbb .rp-top { align-items: center; }
 .dbb .rp-top .rl-view { margin-left: 0; }
-/* "Vorschau": the light/dark switch of the top bar (.seg.theme-toggle), a little smaller */
-.dbb-preview button { padding: 4px 9px; }
-.dbb-preview .rb-icon { width: 15px; height: 15px; }
+/* "Vorschau": a switch (checkbox with role="switch") drawn like the light/dark
+   switch of the top bar: the track of .seg, the knob is its highlight (.pill). */
+.dbb-toggle { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 600; color: var(--ink-2); cursor: pointer; user-select: none; }
+.dbb-toggle:hover { color: var(--ink); }
+.dbb-toggle input { position: absolute; opacity: 0; width: 0; height: 0; }
+.dbb-toggle-track { position: relative; flex: none; box-sizing: border-box; width: 44px; height: 26px; border: 1px solid var(--line); border-radius: 999px; background: var(--panel); }
+.dbb-toggle-track::after { content: ""; position: absolute; top: 3px; left: 3px; width: 18px; height: 18px; border-radius: 999px; background: var(--ink-3); opacity: 0.55; transition: transform var(--slow) var(--ease), background-color var(--fast) var(--ease), opacity var(--fast) var(--ease); }
+.dbb-toggle input:checked + .dbb-toggle-track::after { transform: translateX(18px); background: var(--link); opacity: 1; }
+.dbb-toggle input:focus-visible + .dbb-toggle-track { box-shadow: var(--ring); }
 .dbb-count { margin-left: auto; padding-left: 8px; font-size: 12.5px; font-weight: 400; color: var(--ink-3); white-space: nowrap; flex: none; }
 .dbb a.rp-crumb, .dbb a.rp-folder-name { text-decoration: none; }
 .dbb a.rp-folder-name { font-weight: 700; }
