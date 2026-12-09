@@ -4,6 +4,7 @@ import { forwardRef, useLayoutEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useTranslations } from "next-intl";
+import { GlobalSearch } from "@/components/GlobalSearch";
 import { ThemeToggle } from "@/components/ThemeToggle";
 
 /** The start page ("Home") and the three Analyze areas. */
@@ -57,8 +58,8 @@ function measure(items: Map<string, HTMLAnchorElement>, nav: HTMLElement | null,
 
 /**
  * The one menu of the app, the same on every page: a sticky, horizontal top
- * bar (brand on the left, the groups in the middle, settings/logout on the
- * right).
+ * bar (brand and the groups on the left, the search in the middle,
+ * settings/logout on the right).
  *
  * - "Home": the start page (the brand links there too).
  * - "Analyze": Source Data (sources and cubes), Reports (analyses built on a
@@ -208,6 +209,7 @@ export const SideNav = forwardRef<
           </Link>
         ))}
       </div>
+      <GlobalSearch />
       <div className="navfoot">
         <ThemeToggle />
         <a className="navfoot-item" href="/settings" title={t("settings")}>

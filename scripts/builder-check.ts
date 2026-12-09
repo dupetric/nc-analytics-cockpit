@@ -7,7 +7,7 @@
  */
 import { CUBES, getCube, registerCubes } from "../src/lib/cube/cubes";
 import { sampleTickets, weekOf } from "../src/lib/cube/dataset";
-import { cubeDefinitionSchema, cubeFromDefinition, definitionError, factsFromRows, suggestMapping } from "../src/lib/cube/definition";
+import { cleanDefinitionInput, cubeDefinitionSchema, cubeFromDefinition, definitionError, definitionIssueText, factsFromRows, suggestMapping } from "../src/lib/cube/definition";
 import { executeQuery } from "../src/lib/cube/engine";
 import { sampleFacts } from "../src/lib/cube/facts";
 import { queryCubeErrors } from "../src/lib/cube/guard";
@@ -61,7 +61,7 @@ for (const team of ["technical", "basic"] as const) {
   check(`${team}: Kalenderwochen chronologisch`, weeks.every((w, i) => i === 0 || w > weeks[i - 1]));
 
   const two = run("tickets", q({ measures: ["offene", "alter_max"], rows: ["Queue", "Prioritaet"] }), team);
-  check(`${team}: zwei Zeilen-Dimensionen`, two.rowDims.length === 2 && two.rows.every((r) => r.labels.length === 2));
+  check(`${team}: zwei Zeilen-Dimensionen`, two.rowFields.length === 2 && two.rows.every((r) => r.labels.length === 2));
 }
 
 // Everything below is counted from the ticket table with plain array code and
@@ -84,7 +84,7 @@ for (const team of ["technical", "basic"] as const) {
   // the engine's own row order of the queues; every later result must keep it
   const plain = run("eingang", q({ measures: ["eingang"], rows: ["Queue"] }), team);
   const order = plain.rows.map((r) => r.label);
-  check(`${team}: Zeilen tragen die Schlüssel der Dimensionswerte`, same([...order].sort(), [...count.keys()].sort()) && plain.rows.every((r) => same(r.keys, [r.label])) && same(plain.rowDimKeys, ["Queue"]));
+  check(`${team}: Zeilen tragen die Schlüssel der Dimensionswerte`, same([...order].sort(), [...count.keys()].sort()) && plain.rows.every((r) => same(r.keys, [r.label])) && same(plain.rowFields.map((f) => f.key), ["Queue"]));
   const expectRows = (keep: (queue: string) => boolean): string[] => order.filter(keep);
 
   // row filters
@@ -108,7 +108,7 @@ for (const team of ["technical", "basic"] as const) {
   const highSorted = order.map(high).sort((a, b) => a - b);
   const cross = run("eingang", q({ measures: ["eingang"], rows: ["Queue"], columns: ["Prioritaet"] }), team);
   const highCol = cross.columnMeta.findIndex((c) => c.member === "Hoch");
-  check(`${team}: Kreuztabelle, Spalte „Hoch“ = Tickets mit Priorität Hoch`, highCol >= 0 && cross.columnDimKey === "Prioritaet" && cross.rows.every((r) => r.values[highCol] === high(r.label)));
+  check(`${team}: Kreuztabelle, Spalte „Hoch“ = Tickets mit Priorität Hoch`, highCol >= 0 && cross.columnField?.key === "Prioritaet" && cross.rows.every((r) => r.values[highCol] === high(r.label)));
   const crossMember = run(
     "eingang",
     q({ measures: ["eingang"], rows: ["Queue"], columns: ["Prioritaet"], rowFilters: [{ measure: "eingang", member: "Hoch", op: "gte", value: highSorted[2] }] }),
@@ -753,6 +753,27 @@ console.log("\nFelder mit demselben Dimensionsnamen: eine Dimension mit Stufen")
   const fromRows = { ...EMPTY_QUERY, rows: ["needs"], pages: ["firstname", "lastname"] };
   const t3 = dropTarget(fromRows.pages, ["needs"], "rows", "pages", tile);
   check("Kärtchen aus einer anderen Zone auf den Block: davor", show(moveDimension(fromRows, "needs", "rows", "pages", t3)) === "rows= cols= pages=needs,firstname,lastname", t3);
+}
+
+console.log("\nSpeichern einer Zuordnung: leere Namen");
+{
+  const base = { id: "t", label: "T", source: "x", rowCount: { key: "anzahl", label: "Anzahl" }, calculated: [] as unknown[] };
+  const issueText = (raw: unknown): string | null => {
+    const body = cleanDefinitionInput(raw);
+    const parsed = cubeDefinitionSchema.safeParse(body);
+    return parsed.success ? null : definitionIssueText(parsed.error.issues[0], body);
+  };
+  check("nicht zugeordnete Spalte mit leerem Namen wird gespeichert", issueText({ ...base, columns: [{ column: "bookingdates", role: "ignore", label: "", key: "" }] }) === null);
+  const mapped = issueText({ ...base, columns: [{ column: "a", role: "ignore" }, { column: "totalprice", role: "measure", key: "totalprice", label: " " }] });
+  check("zugeordnete Spalte ohne Namen: Meldung nennt die Spalte", mapped === "Der Name für die Spalte „totalprice“ fehlt.", mapped ?? "");
+  const calc = issueText({ ...base, columns: [], calculated: [{ key: "calc_a", label: "A", formula: "anzahl*2" }, { key: "calc_b", label: "", formula: "anzahl*2" }] });
+  check("berechnete Kennzahl ohne Namen: Meldung nennt sie", calc === "Der Name der berechneten Kennzahl Nr. 2 fehlt.", calc ?? "");
+  const cubeName = issueText({ ...base, label: "", columns: [] });
+  check("Cube ohne Namen", cubeName === "Der Name des Cubes fehlt.", cubeName ?? "");
+  const counter = issueText({ ...base, rowCount: { key: "anzahl", label: "" }, columns: [] });
+  check("Zeilenzähler ohne Namen", counter === "Der Name des Zeilenzählers fehlt.", counter ?? "");
+  const badKey = issueText({ ...base, columns: [{ column: "preis", role: "measure", key: "pr eis", label: "Preis" }] });
+  check("anderer Fehler einer Spalte nennt die Spalte", badKey?.startsWith("Spalte „preis“: ") === true, badKey ?? "");
 }
 
 console.log(failed ? `\n${failed} CHECK(S) FEHLGESCHLAGEN` : "\nALLE BUILDER-CHECKS OK");

@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ActionMenu, type ActionMenuItem } from "@/components/ActionMenu";
 import { NewReportButton } from "@/components/report/NewReportButton";
+import { ViewSwitch, type View } from "@/components/ViewSwitch";
 import type { ReportCard as Report } from "@/lib/report/reader";
 import { ROLE_LABEL, ROLES, type Role } from "@/lib/roles";
 
@@ -24,8 +25,6 @@ import { ROLE_LABEL, ROLES, type Role } from "@/lib/roles";
 
 export type BrowserCube = { id: string; label: string };
 export type BrowserFolder = { id: string; cube: string; name: string; roles: Role[] };
-
-type View = "list" | "grid";
 
 const VIEW_KEY = "cockpit-reports-view";
 const OTHER = "";
@@ -424,20 +423,7 @@ export function ReportBrowser({
     </div>
   );
 
-  const viewSwitch = (
-    <div className="rl-tabs rl-view" role="radiogroup" aria-label="Ansicht">
-      <button type="button" role="radio" aria-checked={view === "list"} title="Liste" aria-label="Liste" onClick={() => chooseView("list")}>
-        <svg viewBox="0 0 24 24" className="rb-icon" aria-hidden="true">
-          <path d="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01" />
-        </svg>
-      </button>
-      <button type="button" role="radio" aria-checked={view === "grid"} title="Kacheln" aria-label="Kacheln" onClick={() => chooseView("grid")}>
-        <svg viewBox="0 0 24 24" className="rb-icon" aria-hidden="true">
-          <path d="M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z" />
-        </svg>
-      </button>
-    </div>
-  );
+  const viewSwitch = <ViewSwitch view={view} onChange={chooseView} />;
 
   const tableHead = (
     <div className="rp-row rp-head" role="row">

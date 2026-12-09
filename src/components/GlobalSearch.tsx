@@ -1,0 +1,198 @@
+"use client";
+
+import { useRouter } from "next/navigation";
+import { useEffect, useId, useRef, useState } from "react";
+import { SEARCH_MIN, type SearchHit, type SearchResult } from "@/lib/search";
+
+/**
+ * The search field in the middle of the top bar. It searches reports and
+ * dashboards (`/api/search`) while typing; the hits open below the field,
+ * split into "Reports" and "Dashboards" – a group only appears when it has hits.
+ *
+ * Keys: Ctrl+K (⌘K) focuses the field, ↑/↓ choose a hit, Enter opens it,
+ * Escape closes the list (a second Escape empties the field).
+ */
+export function GlobalSearch() {
+  const router = useRouter();
+  const listId = useId();
+  const inputRef = useRef<HTMLInputElement>(null);
+  const boxRef = useRef<HTMLDivElement>(null);
+  const [text, setText] = useState("");
+  const [result, setResult] = useState<SearchResult | null>(null);
+  const [loading, setLoading] = useState(false);
+  const [open, setOpen] = useState(false);
+  const [active, setActive] = useState(0);
+
+  const query = text.trim();
+  const hits: (SearchHit & { group: "reports" | "dashboards" })[] = result
+    ? [...result.reports.map((h) => ({ ...h, group: "reports" as const })), ...result.dashboards.map((h) => ({ ...h, group: "dashboards" as const }))]
+    : [];
+
+  // search while typing, a moment after the last key; an older answer never overwrites a newer one
+  useEffect(() => {
+    if (query.length < SEARCH_MIN) {
+      setResult(null);
+      setLoading(false);
+      return;
+    }
+    const ctrl = new AbortController();
+    setLoading(true);
+    const timer = window.setTimeout(() => {
+      fetch(`/api/search?q=${encodeURIComponent(query)}`, { signal: ctrl.signal })
+        .then((r) => (r.ok ? (r.json() as Promise<SearchResult>) : { reports: [], dashboards: [] }))
+        .then((data) => {
+          setResult(data);
+          setActive(0);
+          setLoading(false);
+        })
+        .catch(() => {
+          if (!ctrl.signal.aborted) setLoading(false);
+        });
+    }, 150);
+    return () => {
+      ctrl.abort();
+      window.clearTimeout(timer);
+    };
+  }, [query]);
+
+  // Ctrl+K / ⌘K from anywhere
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
+        e.preventDefault();
+        inputRef.current?.focus();
+        inputRef.current?.select();
+        setOpen(true);
+      }
+    };
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, []);
+
+  // a click outside closes the list
+  useEffect(() => {
+    if (!open) return;
+    const onDown = (e: MouseEvent) => {
+      if (!boxRef.current?.contains(e.target as Node)) setOpen(false);
+    };
+    document.addEventListener("mousedown", onDown);
+    return () => document.removeEventListener("mousedown", onDown);
+  }, [open]);
+
+  function go(hit: SearchHit) {
+    setOpen(false);
+    setText("");
+    inputRef.current?.blur();
+    router.push(hit.href);
+  }
+
+  function onKeyDown(e: React.KeyboardEvent<HTMLInputElement>) {
+    if (e.key === "Escape") {
+      if (open && query) setOpen(false);
+      else {
+        setText("");
+        inputRef.current?.blur();
+      }
+      return;
+    }
+    if (!hits.length) return;
+    if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+      e.preventDefault();
+      setOpen(true);
+      setActive((i) => (i + (e.key === "ArrowDown" ? 1 : hits.length - 1)) % hits.length);
+    } else if (e.key === "Enter") {
+      e.preventDefault();
+      go(hits[Math.min(active, hits.length - 1)]);
+    }
+  }
+
+  const showList = open && query.length >= SEARCH_MIN;
+  const group = (key: "reports" | "dashboards", label: string) => {
+    const items = hits.map((h, i) => ({ h, i })).filter((x) => x.h.group === key);
+    if (!items.length) return null;
+    return (
+      <div className="gs-group" role="group" aria-label={label}>
+        <div className="gs-group-label" aria-hidden="true">
+          {label}
+        </div>
+        {items.map(({ h, i }) => (
+          <a
+            key={h.href}
+            id={`${listId}-${i}`}
+            role="option"
+            aria-selected={i === active}
+            className={`gs-hit${i === active ? " active" : ""}`}
+            href={h.href}
+            onMouseEnter={() => setActive(i)}
+            onClick={(e) => {
+              if (e.ctrlKey || e.metaKey || e.shiftKey || e.button !== 0) return;
+              e.preventDefault();
+              go(h);
+            }}
+          >
+            <span className="gs-icon" aria-hidden="true">
+              {key === "reports" ? (
+                <svg viewBox="0 0 24 24">
+                  <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8zM14 2v6h6M8 17v-3M12 17v-7M16 17v-5" />
+                </svg>
+              ) : (
+                <svg viewBox="0 0 24 24">
+                  <path d="M4 4h7v9H4zM13 4h7v5h-7zM13 11h7v9h-7zM4 15h7v5H4z" />
+                </svg>
+              )}
+            </span>
+            <span className="gs-text">
+              <b>{h.title}</b>
+              {h.meta && <small>{h.meta}</small>}
+            </span>
+          </a>
+        ))}
+      </div>
+    );
+  };
+
+  return (
+    <div className="gs" ref={boxRef}>
+      <svg className="gs-lens" viewBox="0 0 24 24" aria-hidden="true">
+        <circle cx="11" cy="11" r="7" />
+        <path d="m20 20-3.5-3.5" />
+      </svg>
+      <input
+        ref={inputRef}
+        className="gs-input"
+        type="search"
+        value={text}
+        placeholder="Reports und Dashboards suchen …"
+        aria-label="Reports und Dashboards suchen"
+        role="combobox"
+        aria-expanded={showList}
+        aria-controls={listId}
+        aria-autocomplete="list"
+        aria-activedescendant={showList && hits.length ? `${listId}-${active}` : undefined}
+        autoComplete="off"
+        spellCheck={false}
+        onChange={(e) => {
+          setText(e.target.value);
+          setOpen(true);
+        }}
+        onFocus={() => setOpen(true)}
+        onKeyDown={onKeyDown}
+      />
+      <kbd className="gs-kbd" aria-hidden="true">
+        Ctrl K
+      </kbd>
+      {showList && (
+        <div className="gs-list" id={listId} role="listbox" aria-label="Suchergebnisse">
+          {hits.length > 0 ? (
+            <>
+              {group("reports", "Reports")}
+              {group("dashboards", "Dashboards")}
+            </>
+          ) : (
+            <p className="gs-empty">{loading || !result ? "Suche …" : `Nichts gefunden für „${query}“.`}</p>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}

@@ -605,6 +605,22 @@ Read `docs/datenmodell.md` first. In short:
   (`src/lib/report/editor/builder/spec.ts`). The builder is
   `src/components/report/ReportBuilder.tsx`; CSS classes are prefixed `.rb-`,
   shared result views `.cube-`.
+- Result table (since 2026-12-03): the engine result names the fields on its axes
+  (`rowFields`, `columnField`: key, label, dimension). ONE rule for what a field is
+  called, without an exception: its own label. For a level that is the label of the
+  LEVEL ("Firstname", "Depositpaid"), also when it is the only level of its
+  dimension – never the name of the dimension ("Deposit Paid"), which is context
+  only (tooltip of the header cell, tile in the builder). Table header, page filter,
+  member menu and CSV all show that label; do not add a special case. (eazyBI
+  leaves the header above row members empty by default and can show the dimension
+  name there, because one column holds members of several levels; here every level
+  is its own column.) `cubeTable` (`src/lib/cube/table.ts`, pure) is the ONE layout
+  of the grid: header rows with spans (cross table: label of the column field, its
+  members, the measures), row headers (an outer member covers the rows it groups),
+  total row and total column. `CubeTable` only draws that layout, `resultCsv` writes
+  it flat. Never build header rows, row headers or totals in a component. The table
+  is a real grid (`.cube-table`): shaded header cells and row headers, a line around
+  every cell, as wide as its content. Check: `npm run table:check`.
 - The builder sections Dimensions, Page filters, Rows and Columns are cards with a
   title bar like the tables of the Reports page (`.rb-card`/`.rb-card-head` share their
   rules with `.rp-table`/`.rp-head`). Every dimension tile (unused, time group, page
@@ -672,6 +688,22 @@ Read `docs/datenmodell.md` first. In short:
   library on that page; numbers only, no labels). `tilePreview` in
   `src/lib/dashboard/previews.ts` runs the report with the viewer rights like the
   dashboard page, once per request (`cache`); the thumbnails stream in via Suspense.
+- Spaces (since 2026-12-03, `src/lib/dashboard/spaces.ts`, pure rules in
+  `src/lib/dashboard/browse.ts`): folders for dashboards. A dashboard is at the top
+  level or in exactly one space (`space` in its file); spaces are not nested and
+  carry no access roles yet (report folders do). All spaces live in
+  `dashboard-spaces.json` next to `DASHBOARDS_DIR`. `/dashboards?space=<id>` opens a
+  space. A dashboard is moved by dragging it onto a space (or onto "Dashboards" in
+  the path) or with "Move to space …"; deleting a space keeps its dashboards.
+- The Dashboards page (`DashboardBrowser.tsx`, CSS prefix `.dbb-`, reuses the
+  `.rp-` pieces of the Reports page) has the same list/tiles switch as Reports
+  (`src/components/ViewSwitch.tsx`), a search field and the switch "Vorschau"
+  (tiles with or without preview). View and preview are kept in cookies, the view in
+  `cockpit-dashboards-view` so the server knows it: previews are only computed for
+  the dashboards of the open level, and only for tiles. Labels and menu items
+  (Name, Reports, Created, Owner, Updated, Actions; Rename, Move to space …,
+  Delete; "New space") are English like on the Reports page, other texts German.
+  After changes run `npm run dashboard:check`.
 
 ## Reports page (since 2026-11-23)
 
