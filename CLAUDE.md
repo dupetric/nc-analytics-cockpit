@@ -470,7 +470,7 @@ cockpit CSS variables (dark/light via `globals.css`, every new color in both blo
   Look der Controls nicht gescoped umdefinieren – nur Abstand/Größe über die globale Klasse.
 - Konsistente `:focus-visible`-Ringe; `prefers-reduced-motion` respektieren (global).
 - Every screen must work on a phone (16px side gutter, no horizontal page scroll) and on
-  a desktop. Below 760px the side nav becomes a wrapping top bar.
+  a desktop. Below 760px the top bar has three lines (brand and icons, menu, search).
 - Page order: greeting with filters, question field with suggestion chips, then the
   sections Überblick (`#lage`), Handlungsbedarf (`#handlung`), Ticketfluss (`#fluss`),
   Teamstatistik (`#team`). The menu has one entry for the start page, "Home" (since
@@ -613,6 +613,24 @@ Read `docs/datenmodell.md` first. In short:
   light), fonts (Anexia: DM Sans text, Geist headlines, `src/fonts/anexia`, OFL)
   and the brand mark (cube vs. Anexia symbol). Components never branch on the
   design; new colors go into BOTH design blocks. Chosen in Settings → Design.
+  The Anexia design follows the Brand Hub AND the live site anexia.com (tokens
+  read from its stylesheets): frosted top bar (`--frost` plus
+  `backdrop-filter: blur(76px)`, a soft shadow once scrolled), a blurred
+  blue/lavender wash behind the page head (`--wash-*` on body), controls with
+  14px and cards with 20px corners (`--r-ctl`, `--r-card`; card-like surfaces
+  must use `var(--r-card)`, never a fixed radius), big figures in Geist and the
+  brand color. The filled main action (`.btn.primary`, selected segment, ask
+  button) reads `--cta` / `--on-cta`: the brand color in the netcup design, ink
+  in the Anexia design (as on the site) – use these two for a new filled main
+  action, not `--link`. Tokens stand at the top of globals.css, the Anexia
+  component rules in the section at its end.
+- Top bar (since 2026-12-09): ONE line above 760px, it never wraps and nothing
+  lies over the menu. Order: brand, menu, then the search and the icons on the
+  right. The search stands in the flow (never absolutely centered): it shrinks to
+  200px before anything else gives way, widens while focused, folds to its lens
+  below 1180px (focus opens the field over the menu, the icons stay put), and
+  the brand keeps only its mark below 900px. Phones: three lines (brand and
+  icons, menu, search). Do not size anything in the bar with `vw`.
 - Result table (since 2026-12-03): the engine result names the fields on its axes
   (`rowFields`, `columnField`: key, label, dimension). ONE rule for what a field is
   called, without an exception: its own label. For a level that is the label of the

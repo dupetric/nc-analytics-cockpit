@@ -13,7 +13,7 @@
 
 .db-grid { position: relative; }
 .db-cell { position: absolute; border-radius: 8px; background: var(--surface-2); border: 1px dashed var(--line); pointer-events: none; }
-.db-target { position: absolute; border-radius: 14px; border: 2px dashed var(--link); background: color-mix(in srgb, var(--link) 12%, transparent); pointer-events: none; z-index: 1; transition: left var(--fast) var(--ease), top var(--fast) var(--ease), width var(--fast) var(--ease), height var(--fast) var(--ease); }
+.db-target { position: absolute; border-radius: var(--r-card); border: 2px dashed var(--link); background: color-mix(in srgb, var(--link) 12%, transparent); pointer-events: none; z-index: 1; transition: left var(--fast) var(--ease), top var(--fast) var(--ease), width var(--fast) var(--ease), height var(--fast) var(--ease); }
 
 .db-tile { position: absolute; box-sizing: border-box; display: flex; flex-direction: column; overflow: hidden; z-index: 2; }
 .db-grid.ready .db-tile { transition: left var(--slow) var(--ease), top var(--slow) var(--ease), width var(--slow) var(--ease), height var(--slow) var(--ease), opacity var(--fast) var(--ease); }

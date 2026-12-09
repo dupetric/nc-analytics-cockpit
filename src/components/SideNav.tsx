@@ -59,7 +59,7 @@ function measure(items: Map<string, HTMLAnchorElement>, nav: HTMLElement | null,
 
 /**
  * The one menu of the app, the same on every page: a sticky, horizontal top
- * bar (brand and the groups on the left, the search in the middle,
+ * bar (brand and the groups on the left, the search and
  * settings/logout on the right).
  *
  * - "Home": the start page (the brand links there too).

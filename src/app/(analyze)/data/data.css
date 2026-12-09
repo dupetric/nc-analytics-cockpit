@@ -96,7 +96,7 @@
 .dm-adv-key code { font-size: 12px; background: var(--surface-2); border: 1px solid var(--line); border-radius: 5px; padding: 0 5px; }
 .dm-editor .card > h3 { margin-top: 0; }
 
-.dm-savebar { position: sticky; bottom: 14px; display: flex; align-items: center; justify-content: flex-end; gap: 10px; background: var(--panel); border: 1px solid var(--border-strong); border-radius: 14px; padding: 10px 14px; box-shadow: var(--shadow); }
+.dm-savebar { position: sticky; bottom: 14px; display: flex; align-items: center; justify-content: flex-end; gap: 10px; background: var(--panel); border: 1px solid var(--border-strong); border-radius: var(--r-card); padding: 10px 14px; box-shadow: var(--shadow); }
 .dm-savebar span { margin-right: auto; font-size: 13px; color: var(--ink-2); }
 .dm-savebar span.err { color: var(--bad); }
 

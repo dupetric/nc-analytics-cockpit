@@ -35,6 +35,10 @@
   --ring: 0 0 0 3px color-mix(in srgb, var(--link) 22%, transparent);
   /* text on a --link / --accent background */
   --on-link: #1e2855;
+  /* the filled main action (.btn.primary, the selected segment, the ask button):
+     the brand color here; the Anexia design uses ink, like anexia.com */
+  --cta: var(--link);
+  --on-cta: var(--on-link);
   --border-strong: rgba(255, 255, 255, 0.16);
   --border-hover: rgba(255, 255, 255, 0.26);
   /* empty part of bars, subtle surfaces and hover backgrounds */
@@ -90,18 +94,25 @@
 
 /* ── Anexia corporate design (Brand Relaunch 06.10.2026) ──────────────────────
    Active when <html data-design="anexia"> (Settings → Design, or BRAND_DESIGN).
-   Source: Anexia Brand Hub – Logo Kit, Schriften, Master-Präsentation:
+   Sources: the Anexia Brand Hub (Logo Kit, Schriften, Background Kit, Icon
+   Kit, Master-Präsentation) and the live site anexia.com, whose design tokens
+   and components were read from its stylesheets:
    Palatinate Blue #4733F6 · Jet-set Black #212836 · Anti-flash White #F1F1F1 ·
-   Lavender #AFA7F5 · Deep Blue #191257 · Grey #D3D4D7 · Highlight Lime #B0FF58.
-   Headlines in Geist (Medium), text in DM Sans; flat surfaces, almost square
-   corners, headlines dark (not colored), color only as accent. */
+   Lavender #AFA7F5 · Deep Blue #191257 · Grey #D3D4D7 · Highlight Lime #B0FF58;
+   neutrals, status colors and the focus color follow the scale of the site.
+   Headlines in Geist, text in DM Sans. Like the site: a frosted ("milky") top
+   bar, the main action in ink instead of the brand color, controls with 14px
+   and cards with 20px corners, flat surfaces with a very soft shadow, and a
+   blurred blue/lavender wash (Background Kit "Gradient Blur") behind the page
+   head. Color stays an accent: links, the active entry, the big figures.
+   The tokens stand here; the components follow at the end of this file. */
 :root[data-design="anexia"] {
   --bg: #212836;
   --nav: #2a3142;
   --panel: #2a3142;
   --ink: #f1f1f1;
-  --ink-2: #c3c6ce;
-  --ink-3: #8f95a3;
+  --ink-2: #bcbfc3;
+  --ink-3: #90949b;
   --line: rgba(241, 241, 241, 0.1);
   --nav-ink: #f1f1f1;
   --nc-dark: #191257;
@@ -111,19 +122,30 @@
   --lime: #b0ff58;
   --accent: #6c5cf8;
   --accent-2: #afa7f5;
-  --bad: #ee5555;
+  --bad: #fb5b50;
   --bad-soft: #3d2a33;
-  --good: #5fc493;
-  --warn: #e5b053;
+  --good: #6be192;
+  --warn: #fdc04e;
   --warn-soft: #3b3529;
-  --shadow: 0 10px 30px rgba(10, 12, 20, 0.4);
+  /* the soft, layered shadow of the site (shadow-sm), stronger on the dark ground */
+  --shadow: 1px 5px 10px rgba(0, 0, 0, 0.14), 2px 18px 19px rgba(0, 0, 0, 0.1), 5px 42px 25px rgba(0, 0, 0, 0.05);
   --nav-shadow: 6px 0 24px rgba(10, 12, 20, 0.3);
   --lift-shadow: 0 26px 50px rgba(10, 12, 20, 0.5), 0 0 0 1px rgba(175, 167, 245, 0.2);
   --heading: #f1f1f1;
   --title: #f1f1f1;
   --subhead: rgba(241, 241, 241, 0.8);
-  --r-ctl: 3px;
-  --r-card: 4px;
+  --r-ctl: 14px;
+  --r-card: 20px;
+  --ring: 0 0 0 3px rgba(145, 133, 250, 0.4);
+  --focus: #9185fa;
+  --cta: var(--ink);
+  --on-cta: var(--bg);
+  /* the frosted top bar: a translucent ground under a light sheen, blurred behind */
+  --frost: linear-gradient(175deg, rgb(255 255 255 / 0.08) 7%, rgb(255 255 255 / 0) 83%), color-mix(in srgb, var(--bg) 56%, transparent);
+  /* the blurred wash behind the page head (blue, sky, lavender) */
+  --wash-a: rgb(71 51 246 / 0.42);
+  --wash-b: rgb(51 155 245 / 0.2);
+  --wash-c: rgb(175 167 245 / 0.24);
   --on-link: #212836;
   --border-strong: rgba(241, 241, 241, 0.17);
   --border-hover: rgba(241, 241, 241, 0.28);
@@ -139,8 +161,8 @@
   --nav: #ffffff;
   --panel: #ffffff;
   --ink: #212836;
-  --ink-2: #4c5262;
-  --ink-3: #7b8090;
+  --ink-2: #4d535e;
+  --ink-3: #646972;
   --line: rgba(33, 40, 54, 0.1);
   --nav-ink: #212836;
   --nc-dark: #212836;
@@ -149,20 +171,25 @@
   --link: #4733f6;
   --lime: #5e9e14;
   --accent: #4733f6;
-  --accent-2: #8a7ff2;
+  --accent-2: #8072f8;
   --bad: #d51d10;
-  --bad-soft: #fbe6e4;
-  --good: #2b9a68;
-  --warn: #c48a12;
-  --warn-soft: #fbf0d9;
-  --shadow: 0 6px 20px rgba(33, 40, 54, 0.07);
+  --bad-soft: #ffe7e5;
+  --good: #1e9446;
+  --warn: #e26b03;
+  --warn-soft: #fff7e6;
+  --shadow: 1px 5px 10px rgba(0, 0, 0, 0.03), 2px 18px 19px rgba(0, 0, 0, 0.03), 5px 42px 25px rgba(0, 0, 0, 0.02);
   --nav-shadow: 6px 0 24px rgba(33, 40, 54, 0.05);
   --lift-shadow: 0 20px 42px rgba(33, 40, 54, 0.14), 0 0 0 1px rgba(71, 51, 246, 0.16);
   --heading: #212836;
   --title: #212836;
-  --subhead: #4c5262;
+  --subhead: #4d535e;
   --on-link: #ffffff;
-  --border-strong: rgba(33, 40, 54, 0.15);
+  --on-cta: #ffffff;
+  --frost: linear-gradient(175deg, rgb(255 255 255 / 0.32) 7%, rgb(255 255 255 / 0) 83%), color-mix(in srgb, var(--nav) 56%, transparent);
+  --wash-a: rgb(71 51 246 / 0.3);
+  --wash-b: rgb(51 155 245 / 0.22);
+  --wash-c: rgb(175 167 245 / 0.5);
+  --border-strong: rgba(33, 40, 54, 0.18);
   --border-hover: rgba(33, 40, 54, 0.3);
   --track: rgba(33, 40, 54, 0.08);
   --surface-2: rgba(33, 40, 54, 0.02);
@@ -173,11 +200,10 @@
 /* Typography: DM Sans for text, Geist (Medium) for headlines and the brand name */
 :root[data-design="anexia"] body { font-family: var(--font-body), -apple-system, "Segoe UI", Roboto, sans-serif; }
 :root[data-design="anexia"] :is(h1, h2, h3, .brand b) { font-family: var(--font-head), var(--font-body), sans-serif; font-weight: 500; letter-spacing: -0.01em; }
-/* Brand mark: the Anexia symbol in Palatinate Blue (light) / Lavender (dark) instead of the cube */
+/* Brand mark: the Anexia symbol instead of the cube, in ink like the logo in the header of the site */
 .brand-mark-anexia { display: none; }
 :root[data-design="anexia"] .brand-mark-cube { display: none; }
-:root[data-design="anexia"] .brand-mark-anexia { display: block; color: var(--accent); }
-:root[data-design="anexia"][data-theme="light"] .brand-mark-anexia { color: #4733f6; }
+:root[data-design="anexia"] .brand-mark-anexia { display: block; color: var(--ink); }
 
 /* Short cross-fade while switching the theme (class set by ThemeToggle for 600 ms) */
 .theme-anim *:not(.theme-toggle, .theme-toggle *),
@@ -207,7 +233,7 @@ a { color: var(--link); }
 /* Tastatur-Fokus (Tab) für Links und Buttons. Eingabefelder und Selects sind
    ausgelassen: :focus-visible matcht bei ihnen auch beim Mausklick, und der
    farbige Highlight soll beim Klick nicht erscheinen. */
-a:focus-visible, button:focus-visible { outline: 2px solid var(--link); outline-offset: 2px; }
+a:focus-visible, button:focus-visible { outline: 2px solid var(--focus, var(--link)); outline-offset: 2px; }
 
 /* Layout: horizontale Top-Navigation (sticky, volle Breite) über dem Inhalt. */
 .app { display: flex; flex-direction: column; min-height: 100vh; box-sizing: border-box; }
@@ -217,12 +243,12 @@ nav.side {
   padding: 10px 24px;
   background: var(--panel); border-bottom: 1px solid var(--line);
 }
-.brand { color: var(--heading); display: flex; align-items: center; gap: 10px; padding: 2px 4px; position: relative; z-index: 1; text-decoration: none; border-radius: var(--r-ctl); }
+.brand { color: var(--heading); display: flex; align-items: center; gap: 10px; min-width: 0; padding: 2px 4px; position: relative; z-index: 1; text-decoration: none; border-radius: var(--r-ctl); }
 .brand:hover b { color: var(--link); }
 /* the default brand mark: the cube of the Reports page in the title color */
 .brand-mark { width: 30px; height: 30px; flex: none; color: var(--title); }
 .brand img { width: 30px; height: 30px; border-radius: 8px; display: block; }
-.brand b { display: block; font-weight: 700; font-size: 16px; line-height: 1.1; white-space: nowrap; }
+.brand b { display: block; font-weight: 700; font-size: 16px; line-height: 1.1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .brand small { display: block; font-size: 11.5px; opacity: 0.85; }
 /* Die Dashboard-Nav nutzt dasselbe nav-item-Design wie die Einstellungen (Shiryo). */
 /* Eine durchgehende Reihe ohne Trennlinien: Home und die Analyze-Bereiche gleichwertig nebeneinander. */
@@ -250,9 +276,9 @@ nav.side {
   font-weight: 600; padding: 4px 10px; border-radius: 999px; cursor: pointer;
   transition: background var(--fast) var(--ease), color var(--fast) var(--ease);
 }
-.locale-switch button.on { background: var(--link); color: var(--on-link); }
+.locale-switch button.on { background: var(--cta); color: var(--on-cta); }
 /* Settings/Logout ragen in der Top-Bar nach rechts. */
-.navfoot { margin-left: auto; display: flex; flex-direction: row; align-items: center; gap: 4px; position: relative; z-index: 1; }
+.navfoot { display: flex; flex-direction: row; align-items: center; gap: 4px; position: relative; z-index: 1; }
 .navfoot-item {
   display: flex; align-items: center; gap: 8px; width: auto; text-align: left;
   padding: 7px 12px; border-radius: 10px; border: 0; background: none;
@@ -271,14 +297,46 @@ nav.side {
   nav.side { gap: 6px 14px; }
   .side .nav-group { margin-left: 6px; }
 }
-/* The search in the middle of the top bar (GlobalSearch.tsx): on wide screens
-   centered on the bar, on narrow ones in the flow between the menu and the
-   icons; below 760px it takes a line of its own. */
-.gs { position: relative; z-index: 2; flex: 1 1 220px; max-width: 440px; margin: 0 auto; }
-@media (min-width: 1180px) {
-  .gs { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(440px, 32vw); margin: 0; }
+/* The search of the top bar (GlobalSearch.tsx) stands in the flow, right
+   before the icons, and so never lies over the menu. It gives way before the
+   menu does (it shrinks to 200px) and widens while in use. Where the bar gets
+   tight it folds to its lens: a click or Ctrl+K opens the field over the
+   menu, the icons stay where they are. On phones the bar has three lines:
+   brand and icons, the menu, the search. */
+.gs { position: relative; z-index: 2; flex: 0 1 320px; min-width: 200px; margin-left: auto; transition: flex-basis var(--slow) var(--ease); }
+.gs:focus-within { flex-basis: 460px; }
+@media (min-width: 761px) and (max-width: 1179px) {
+  .gs, .gs:focus-within { flex: none; width: 36px; min-width: 0; height: 36px; transition: none; }
+  .gs .gs-input { position: absolute; right: 0; top: 0; width: 36px; height: 36px; padding: 0; color: transparent; cursor: pointer; }
+  .gs .gs-input::placeholder { color: transparent; }
+  .gs .gs-lens { left: auto; right: 10.5px; }
+  .gs .gs-kbd { display: none; }
+  .gs:focus-within .gs-input { width: 440px; padding: 7px 14px 7px 33px; background: var(--panel); color: var(--ink); cursor: text; }
+  .gs:focus-within .gs-input::placeholder { color: var(--ink-3); }
+  .gs:focus-within .gs-lens { right: 414px; }
+  .gs .gs-list { left: auto; right: 0; width: 440px; }
 }
-@media (max-width: 760px) { .gs { order: 3; flex-basis: 100%; max-width: none; } }
+/* Above phone width the bar is ONE line and never wraps: the search gives way
+   first, then a long brand name is cut with an ellipsis; on tablets the brand
+   keeps its mark only. */
+@media (min-width: 761px) {
+  nav.side { flex-wrap: nowrap; }
+  .side .nav-group { flex: none; flex-wrap: nowrap; }
+  .navfoot { flex: none; }
+}
+@media (min-width: 761px) and (max-width: 900px) { .brand b { display: none; } }
+@media (max-width: 760px) {
+  .navfoot { order: 1; margin-left: auto; }
+  .side .nav-group { order: 2; flex-basis: 100%; margin-left: 0; }
+  .side .nav-item { padding: 7px 9px; }
+  .gs, .gs:focus-within { order: 3; flex: 1 1 100%; margin-left: 0; }
+}
+@media (max-width: 480px) {
+  .brand { gap: 8px; }
+  .brand-mark, .brand img { width: 24px; height: 24px; }
+  .brand b { font-size: 15px; }
+}
+@media (prefers-reduced-motion: reduce) { .gs { transition: none; } }
 .gs-lens { position: absolute; left: 11px; top: 50%; transform: translateY(-50%); width: 15px; height: 15px; fill: none; stroke: var(--ink-3); stroke-width: 2; stroke-linecap: round; pointer-events: none; }
 .gs-input { width: 100%; box-sizing: border-box; padding: 7px 56px 7px 33px; border: 1px solid var(--border-strong); border-radius: 999px; background: var(--bg); color: var(--ink); font: inherit; font-size: 13.5px; outline: none; transition: border-color var(--fast) var(--ease), box-shadow var(--fast) var(--ease); }
 .gs-input::placeholder { color: var(--ink-3); }
@@ -306,8 +364,8 @@ nav.side {
 .linkbtn:hover { opacity: 0.75; }
 /* Sliding highlight for the segmented controls (team/time-range/theme switch).
    The dashboard section nav uses .nav-item.active and does not need this. */
-.pill { position: absolute; left: 0; top: 0; z-index: 0; border-radius: 999px; background: var(--link); pointer-events: none;
-  box-shadow: 0 4px 14px color-mix(in srgb, var(--link) 25%, transparent);
+.pill { position: absolute; left: 0; top: 0; z-index: 0; border-radius: 999px; background: var(--cta); pointer-events: none;
+  box-shadow: 0 4px 14px color-mix(in srgb, var(--cta) 25%, transparent);
   transition: transform var(--slow) var(--ease), width var(--slow) var(--ease), height var(--slow) var(--ease); }
 /* Rule: the content always uses 100% of the available width – never cap <main> with max-width. */
 main { padding: 26px 32px 48px; width: 100%; min-width: 0; }
@@ -327,7 +385,7 @@ h1 small { display: block; font-size: 13px; font-weight: 400; color: var(--subhe
 .seg .pill { box-shadow: none; }
 .seg button { position: relative; z-index: 1; border: 0; background: transparent; font-size: 13px; font-weight: 600; color: var(--ink-2); padding: 5px 12px; border-radius: 999px; cursor: pointer; transition: color var(--fast) var(--ease); }
 .seg button:hover { color: var(--ink); }
-.seg button[data-active="true"] { color: var(--on-link); }
+.seg button[data-active="true"] { color: var(--on-cta); }
 .select { border: 1px solid var(--line); border-radius: 999px; background: var(--panel); font: inherit; font-size: 13px; font-weight: 600; color: var(--ink-2); padding: 8px 14px; max-width: 100%; cursor: pointer; transition: border-color var(--fast) var(--ease), color var(--fast) var(--ease); }
 .select:hover { border-color: var(--border-hover); color: var(--ink); }
 
@@ -337,7 +395,7 @@ h1 small { display: block; font-size: 13px; font-weight: 400; color: var(--subhe
 .ask:focus-within { border-color: var(--link); box-shadow: var(--shadow), var(--ring); }
 .ask input { flex: 1; border: 0; background: transparent; font: inherit; font-size: 16px; color: var(--ink); outline: none; min-width: 0; }
 .ask input::placeholder { color: var(--ink-3); }
-.ask button { border: 0; background: var(--link); color: var(--on-link); width: 38px; height: 38px; border-radius: 50%; cursor: pointer; display: grid; place-items: center; flex: none; padding: 0;
+.ask button { border: 0; background: var(--cta); color: var(--on-cta); width: 38px; height: 38px; border-radius: 50%; cursor: pointer; display: grid; place-items: center; flex: none; padding: 0;
   transition: transform var(--fast) var(--ease), filter var(--fast) var(--ease), opacity var(--fast) var(--ease); }
 .ask button:hover { filter: brightness(1.08); transform: translateY(-1px); }
 .ask button:active { transform: scale(0.94); }
@@ -353,7 +411,7 @@ button.chip { cursor: pointer; }
 button.chip:hover { border-color: var(--link); background: var(--link); color: var(--on-link); transform: translateY(-1px); }
 button.chip:active { transform: scale(0.97); }
 .chip.on { border-color: var(--link); color: var(--link); font-weight: 600; }
-.answer { margin-top: 14px; background: var(--panel); border: 1px solid var(--line); box-shadow: var(--shadow); border-left: 4px solid var(--link); border-radius: 14px; padding: 16px 18px; }
+.answer { margin-top: 14px; background: var(--panel); border: 1px solid var(--line); box-shadow: var(--shadow); border-left: 4px solid var(--link); border-radius: var(--r-card); padding: 16px 18px; }
 .answer.error { border-left-color: var(--bad); }
 .answer .q { color: var(--ink-3); font-size: 12.5px; margin-bottom: 6px; }
 .answer h3 { margin: 0 0 10px; font-size: 16px; font-weight: 700; }
@@ -384,7 +442,7 @@ button.chip:active { transform: scale(0.97); }
 /* While the team switch loads new data on the server */
 .zone { transition: opacity var(--slow) var(--ease); }
 .zone[data-pending] { opacity: 0.45; pointer-events: none; }
-.kpi { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 18px 20px; position: relative; box-shadow: var(--shadow); }
+.kpi { background: var(--panel); border: 1px solid var(--line); border-radius: var(--r-card); padding: 18px 20px; position: relative; box-shadow: var(--shadow); }
 .kpi::before { content: ""; position: absolute; left: 16px; right: 16px; top: 0; height: 3px; border-radius: 0 0 3px 3px; background: var(--track); transition: background-color var(--slow) var(--ease); }
 .kpi.ok::before { background: var(--good); } .kpi.warn::before { background: var(--warn); } .kpi.bad::before { background: var(--bad); }
 .kpi .l { color: var(--ink-2); font-size: 12.5px; margin-top: 2px; }
@@ -396,7 +454,7 @@ button.chip:active { transform: scale(0.97); }
 
 /* Cards */
 .grid { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); gap: 16px; }
-.card { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 18px 20px; box-shadow: var(--shadow); min-width: 0; }
+.card { background: var(--panel); border: 1px solid var(--line); border-radius: var(--r-card); padding: 18px 20px; box-shadow: var(--shadow); min-width: 0; }
 .card h3 { font-size: 16px; font-weight: 700; margin: 0 0 2px; }
 .card .sub { color: var(--ink-2); font-size: 12.5px; margin-bottom: 14px; }
 
@@ -520,8 +578,8 @@ td.name button:hover { color: var(--link); }
 }
 .btn:hover { background: var(--hover); border-color: var(--border-hover); color: var(--ink); }
 .btn:active { background: var(--track); }
-.btn.primary { background: var(--link); border-color: var(--link); color: var(--on-link); }
-.btn.primary:hover { background: color-mix(in srgb, var(--link) 86%, var(--heading)); border-color: transparent; color: var(--on-link); }
+.btn.primary { background: var(--cta); border-color: var(--cta); color: var(--on-cta); }
+.btn.primary:hover { background: color-mix(in srgb, var(--cta) 86%, var(--heading)); border-color: transparent; color: var(--on-cta); }
 .btn.danger { color: var(--bad); border-color: color-mix(in srgb, var(--bad) 45%, transparent); }
 .btn.danger:hover { background: color-mix(in srgb, var(--bad) 12%, transparent); border-color: var(--bad); color: var(--bad); }
 .btn.primary.danger { background: var(--bad); border-color: var(--bad); color: var(--bg); }
@@ -532,7 +590,7 @@ td.name button:hover { color: var(--link); }
 /* disabled buttons keep pointer events so their title (the reason) still shows */
 .btn:disabled { opacity: 0.5; cursor: not-allowed; }
 .btn:disabled:hover { background: transparent; border-color: var(--border-strong); color: var(--ink); }
-.btn.primary:disabled:hover { background: var(--link); border-color: var(--link); color: var(--on-link); }
+.btn.primary:disabled:hover { background: var(--cta); border-color: var(--cta); color: var(--on-cta); }
 .btn.danger:disabled:hover { background: transparent; border-color: color-mix(in srgb, var(--bad) 45%, transparent); color: var(--bad); }
 .btn.quiet:disabled:hover { border-color: transparent; color: var(--ink-2); }
 .btn[aria-disabled="true"] { opacity: 0.5; cursor: not-allowed; pointer-events: none; }
@@ -604,7 +662,7 @@ td.name button:hover { color: var(--link); }
 .login-form label { display: flex; flex-direction: column; gap: 4px; font-size: 0.875rem; font-weight: 500; color: var(--ink-2); }
 .login-form input { padding: 10px 12px; border: 1px solid var(--border-strong); border-radius: var(--r-ctl); background: var(--surface-2); color: var(--ink); font-size: 1rem; outline: none; transition: border-color var(--fast) var(--ease), box-shadow var(--fast) var(--ease); }
 .login-form input:focus { border-color: var(--link); box-shadow: var(--ring); }
-.login-form .primary { margin-top: 8px; padding: 12px 24px; background: var(--link); color: var(--on-link); border: none; border-radius: 10px; font-size: 1rem; font-weight: 600; cursor: pointer; transition: opacity var(--fast) var(--ease); }
+.login-form .primary { margin-top: 8px; padding: 12px 24px; background: var(--cta); color: var(--on-cta); border: none; border-radius: 10px; font-size: 1rem; font-weight: 600; cursor: pointer; transition: opacity var(--fast) var(--ease); }
 .login-form .primary:hover { opacity: 0.9; }
 .login-form .error { color: var(--bad); font-size: 0.875rem; text-align: center; margin: 0; }
 
@@ -624,7 +682,7 @@ td.name button:hover { color: var(--link); }
 .settings-page { display: flex; align-items: flex-start; gap: 20px; }
 .settings-nav {
   flex: 0 0 240px; position: sticky; top: 20px;
-  background: var(--panel); border: 1px solid var(--line); border-radius: 14px;
+  background: var(--panel); border: 1px solid var(--line); border-radius: var(--r-card);
   padding: 12px; display: flex; flex-direction: column; gap: 16px;
 }
 .nav-group { display: flex; flex-direction: column; gap: 3px; }
@@ -652,7 +710,7 @@ td.name button:hover { color: var(--link); }
 .section-head h2 { margin: 0; font-size: 17px; color: var(--heading); }
 .admin-card {
   display: flex; flex-direction: column; gap: 12px;
-  background: var(--panel); border: 1px solid var(--line); border-radius: 14px;
+  background: var(--panel); border: 1px solid var(--line); border-radius: var(--r-card);
   padding: 16px 20px; box-shadow: var(--shadow); min-width: 0;
 }
 .card-title { font-weight: 600; font-size: 14px; color: var(--heading); }
@@ -822,7 +880,7 @@ td.name button:hover { color: var(--link); }
 /* ── Übersicht (Issue #7) – nach Shiryo OverviewSection ─────────────────── */.stat-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; }
 .stat-card {
   display: flex; flex-direction: column; gap: 4px;
-  background: var(--panel); border: 1px solid var(--line); border-radius: 14px;
+  background: var(--panel); border: 1px solid var(--line); border-radius: var(--r-card);
   padding: 16px 18px; box-shadow: var(--shadow);
 }
 .stat-value { font-size: 26px; font-weight: 700; color: var(--heading); }
@@ -898,3 +956,120 @@ main.entering > :nth-child(n + 6) { animation-delay: 300ms; }
 .design-choice-anexia .design-swatches i:nth-child(1) { background: #212836; }
 .design-choice-anexia .design-swatches i:nth-child(2) { background: #4733f6; }
 .design-choice-anexia .design-swatches i:nth-child(3) { background: #f1f1f1; }
+
+/* ── Anexia design: components ───────────────────────────────────────────────
+   Tokens and sources: see the block at the top of this file. Everything here
+   hangs off [data-design="anexia"]; no component knows the design. */
+
+/* The page ground: a blurred blue/lavender wash behind the page head, as on the
+   cover slides and the "Gradient Blur" backgrounds. It scrolls away with the
+   page and gives the frosted bar something to show through. */
+:root[data-design="anexia"] body {
+  background:
+    radial-gradient(ellipse 46% 360px at 6% -50px, var(--wash-a), transparent 72%),
+    radial-gradient(ellipse 40% 300px at 48% -100px, var(--wash-b), transparent 72%),
+    radial-gradient(ellipse 44% 380px at 94% -60px, var(--wash-c), transparent 72%),
+    var(--bg);
+  background-repeat: no-repeat;
+}
+:root[data-design="anexia"] ::selection { background: color-mix(in srgb, var(--accent) 30%, transparent); }
+
+/* The top bar, like the header of anexia.com: not transparent but milky – a
+   translucent ground with a light sheen and a strong blur of what lies behind.
+   It lifts off with a soft shadow once the page is scrolled. */
+:root[data-design="anexia"] nav.side {
+  min-height: 64px; padding: 12px 32px; gap: 8px 20px;
+  background: var(--frost);
+  -webkit-backdrop-filter: blur(76px); backdrop-filter: blur(76px);
+  border-bottom-color: transparent;
+}
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  :root[data-design="anexia"] nav.side { background: var(--nav); border-bottom-color: var(--line); }
+}
+@keyframes anexia-nav-lift {
+  to { border-bottom-color: var(--line); box-shadow: var(--shadow); }
+}
+@supports (animation-timeline: scroll()) {
+  :root[data-design="anexia"] nav.side { animation: anexia-nav-lift linear both; animation-timeline: scroll(root); animation-range: 0 56px; }
+}
+@supports not (animation-timeline: scroll()) {
+  :root[data-design="anexia"] nav.side { border-bottom-color: var(--line); }
+}
+:root[data-design="anexia"] .brand { gap: 11px; }
+:root[data-design="anexia"] .brand-mark { width: 28px; height: 28px; }
+:root[data-design="anexia"] .brand b { font-size: 17px; letter-spacing: -0.02em; }
+:root[data-design="anexia"] .brand:hover b { color: var(--heading); opacity: 0.75; }
+:root[data-design="anexia"] .side .nav-group { gap: 2px; margin-left: 16px; }
+:root[data-design="anexia"] .side .nav-item { padding: 8px 14px; border-radius: 12px; font-size: 14px; font-weight: 500; letter-spacing: 0.2px; }
+:root[data-design="anexia"] .side .nav-item:hover { background: color-mix(in srgb, var(--ink) 8%, transparent); }
+:root[data-design="anexia"] .side .nav-item.active { font-weight: 600; }
+:root[data-design="anexia"] .side .nav-glow { border-radius: 12px; background: color-mix(in srgb, var(--link) 13%, transparent); }
+:root[data-design="anexia"] .side.glow-ready .nav-item.active:hover { background: none; }
+:root[data-design="anexia"] .navfoot-item { border-radius: 12px; }
+:root[data-design="anexia"] .navfoot-item:hover { background: color-mix(in srgb, var(--ink) 8%, transparent); }
+@media (max-width: 1440px) {
+  :root[data-design="anexia"] nav.side { gap: 8px 16px; }
+  :root[data-design="anexia"] .side .nav-group { margin-left: 8px; }
+}
+@media (max-width: 760px) {
+  :root[data-design="anexia"] nav.side { padding: 10px 16px; gap: 6px 12px; }
+  :root[data-design="anexia"] .side .nav-group { margin-left: 0; }
+  :root[data-design="anexia"] .side .nav-item { padding: 8px 9px; font-size: 13.5px; }
+}
+@media (max-width: 480px) {
+  :root[data-design="anexia"] .brand-mark { width: 24px; height: 24px; }
+  :root[data-design="anexia"] .brand b { font-size: 15px; }
+}
+
+/* The search: a translucent field on the frosted bar, with the lens of the Icon Kit */
+:root[data-design="anexia"] .gs-input { padding-top: 8px; padding-bottom: 8px; border-radius: var(--r-ctl); border-color: var(--border-strong); background: color-mix(in srgb, var(--panel) 55%, transparent); font-size: 14px; }
+:root[data-design="anexia"] .gs-input:hover { border-color: var(--border-hover); }
+:root[data-design="anexia"] .gs-input:focus { border-color: var(--focus); background: var(--panel); }
+:root[data-design="anexia"] .gs-kbd { border-radius: 7px; font-weight: 500; letter-spacing: 0.2px; }
+:root[data-design="anexia"] .gs-list { border-radius: 16px; padding: 8px; }
+:root[data-design="anexia"] .gs-hit { border-radius: 10px; }
+:root[data-design="anexia"] .gs-group-label { font-weight: 500; letter-spacing: 0.4px; text-transform: none; font-size: 12px; }
+.gs-lens-anexia { display: none; }
+:root[data-design="anexia"] .gs-lens-default { display: none; }
+:root[data-design="anexia"] .gs-lens-anexia { display: block; width: 17px; height: 17px; stroke-width: 6.5; stroke-linecap: butt; color: var(--ink-3); }
+
+/* Type: Geist for headlines and figures, tighter the larger it gets */
+:root[data-design="anexia"] h1 { font-size: 30px; letter-spacing: -0.025em; }
+:root[data-design="anexia"] h1 small { font-family: var(--font-body), sans-serif; letter-spacing: 0.2px; margin-top: 4px; }
+@media (max-width: 760px) { :root[data-design="anexia"] h1 { font-size: 25px; } }
+:root[data-design="anexia"] .section-head h2 { font-weight: 500; letter-spacing: -0.015em; }
+:root[data-design="anexia"] .card h3 { font-weight: 500; letter-spacing: -0.01em; }
+/* big figures in the brand color (brand rule: emphasis by color in large type) */
+:root[data-design="anexia"] .kpi .v { font-family: var(--font-head), var(--font-body), sans-serif; font-weight: 500; letter-spacing: -0.03em; color: var(--link); }
+:root[data-design="anexia"] .kpi .v em { font-family: var(--font-body), sans-serif; font-weight: 500; letter-spacing: 0; }
+:root[data-design="anexia"] .kpi::before { left: 24px; right: 24px; }
+/* tables: thin rules, quiet small column heads */
+:root[data-design="anexia"] th { font-size: 12px; font-weight: 500; letter-spacing: 0.4px; color: var(--ink-3); }
+
+/* Buttons as on the site: 14px corners, the main action filled in ink, the
+   others outlined in ink; hover tints with 8% ink. */
+:root[data-design="anexia"] .btn { padding: 9px 16px; font-size: 14px; letter-spacing: 0.2px; }
+:root[data-design="anexia"] .btn.small { padding: 5px 12px; font-size: 12.5px; border-radius: 10px; }
+:root[data-design="anexia"] .btn:not(.primary, .danger, .quiet) { border-color: color-mix(in srgb, var(--ink) 42%, transparent); }
+:root[data-design="anexia"] .btn:not(.primary, .danger, .quiet):hover { background: color-mix(in srgb, var(--ink) 8%, transparent); border-color: var(--ink); }
+:root[data-design="anexia"] .btn:not(.primary, .danger, .quiet):disabled:hover { background: transparent; border-color: color-mix(in srgb, var(--ink) 42%, transparent); }
+:root[data-design="anexia"] .btn.primary:not(.danger):hover { background: color-mix(in srgb, var(--cta) 80%, var(--bg)); }
+:root[data-design="anexia"] .btn.primary:not(.danger):disabled:hover { background: var(--cta); }
+:root[data-design="anexia"] .btn.quiet:hover { background: color-mix(in srgb, var(--ink) 8%, transparent); }
+:root[data-design="anexia"] .login-form .primary { border-radius: var(--r-ctl); }
+
+/* Chips and segments: pills as on the site, the selected segment in ink */
+:root[data-design="anexia"] .chip { letter-spacing: 0.2px; }
+:root[data-design="anexia"] button.chip:hover { border-color: var(--cta); background: var(--cta); color: var(--on-cta); }
+:root[data-design="anexia"] .pill { box-shadow: none; }
+:root[data-design="anexia"] .seg button { font-weight: 500; letter-spacing: 0.2px; }
+:root[data-design="anexia"] .seg button[data-active="true"] { font-weight: 600; }
+
+/* Ask box: a large soft field with the round arrow button of the site */
+:root[data-design="anexia"] .ask { border-radius: var(--r-card); border-color: var(--line); }
+:root[data-design="anexia"] .ask:focus-within { border-color: var(--focus); }
+:root[data-design="anexia"] .ask button:hover { filter: none; background: color-mix(in srgb, var(--cta) 80%, var(--bg)); }
+
+/* Inputs: the focus color of the site */
+:root[data-design="anexia"] :is(.field-input, .dm-input, .rb-search, .rl-search, .login-form input):focus,
+:root[data-design="anexia"] .select:focus-visible { border-color: var(--focus); }
