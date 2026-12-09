@@ -1,8 +1,10 @@
 import { getTranslations } from "next-intl/server";
+import { CockpitMark } from "@/components/CockpitMark";
+import { loadBrand } from "@/lib/brand";
 
 export default async function Denied({ searchParams }: { searchParams: Promise<{ reason?: string }> }) {
   const { reason } = await searchParams;
-  const t = await getTranslations("auth");
+  const [t, brand] = await Promise.all([getTranslations("auth"), loadBrand()]);
   const { title, text } =
     reason === "logout"
       ? { title: t("logoutTitle"), text: t("logoutText") }
@@ -13,6 +15,16 @@ export default async function Denied({ searchParams }: { searchParams: Promise<{
   return (
     <div className="center">
       <div className="card">
+        {/* Shown only by designs that display the brand mark on standalone auth pages (globals.css) */}
+        <div className="login-brand">
+          {brand.logo === "/logo.svg" ? (
+            <CockpitMark className="brand-mark brand-mark-anexia" />
+          ) : (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img src={brand.logo} alt="" className="login-brand-logo" />
+          )}
+          <span>{brand.name}</span>
+        </div>
         <h3>{title}</h3>
         <p>{text}</p>
         {reason && (

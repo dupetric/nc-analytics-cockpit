@@ -28,6 +28,7 @@ import type {
 } from "echarts/components";
 import * as echarts from "echarts/core";
 import type { ComposeOption } from "echarts/core";
+import { LabelLayout } from "echarts/features";
 import { SVGRenderer } from "echarts/renderers";
 import { prefersReducedMotion } from "./motion";
 
@@ -47,6 +48,8 @@ echarts.use([
   DataZoomComponent,
   // coordinate system of the radar chart
   RadarComponent,
+  // overlap avoidance for series value labels (`labelLayout: { hideOverlap: true }`)
+  LabelLayout,
   SVGRenderer,
 ]);
 
@@ -84,33 +87,59 @@ export type ChartTheme = {
   hover: string;
   borderStrong: string;
   font: string;
+  /** headline/figure font (Geist in Anexia, same as body font in netcup) */
+  headFont: string;
+  headWeight: number;
+  /** big gauge detail figure color */
+  chartDetail: string;
+  /** calmer series color for reopened / negative count bars (falls back to bad) */
+  chartReopen: string;
+  /** ordered series palette (reads --chart-1 .. --chart-8) */
+  series: string[];
 };
 
 /** Charts use the same CSS custom properties as the rest of the page – no second color list. */
 export function chartTheme(): ChartTheme {
   const css = getComputedStyle(document.documentElement);
   const v = (name: string) => css.getPropertyValue(name).trim();
+  const bodyFont = getComputedStyle(document.body).fontFamily;
+  const accent = v("--accent");
+  const accent2 = v("--accent-2");
+  const nc = v("--nc");
+  const bad = v("--bad");
+  const warn = v("--warn");
+  const good = v("--good");
+  const lime = v("--lime");
+  const ink = v("--ink");
+  const ink3 = v("--ink-3");
+  const fallback = [accent, lime, warn, bad, accent2, good, ink3, nc];
+  const series = fallback.map((fb, i) => v(`--chart-${i + 1}`) || fb);
   return {
-    ink: v("--ink"),
+    ink,
     ink2: v("--ink-2"),
-    ink3: v("--ink-3"),
+    ink3,
     line: v("--line"),
     panel: v("--panel"),
-    accent: v("--accent"),
-    accent2: v("--accent-2"),
-    nc: v("--nc"),
-    bad: v("--bad"),
-    warn: v("--warn"),
-    good: v("--good"),
-    lime: v("--lime"),
+    accent,
+    accent2,
+    nc,
+    bad,
+    warn,
+    good,
+    lime,
     track: v("--track"),
     hover: v("--hover"),
     borderStrong: v("--border-strong"),
-    font: getComputedStyle(document.body).fontFamily,
+    font: bodyFont,
+    headFont: v("--font-head") || bodyFont,
+    headWeight: Number(v("--font-head-weight")) || 700,
+    chartDetail: v("--chart-detail") || ink,
+    chartReopen: v("--chart-reopen") || bad,
+    series,
   };
 }
 
-/** Shared look: transparent background, page font, tooltip in the panel color of the current theme. */
+/** Shared look: transparent background, page font, tooltip in the floating surface of the current design. */
 export function baseOption(t: ChartTheme): ChartOption {
   return {
     backgroundColor: "transparent",
@@ -119,18 +148,19 @@ export function baseOption(t: ChartTheme): ChartOption {
       backgroundColor: t.panel,
       borderColor: t.borderStrong,
       textStyle: { color: t.ink, fontFamily: t.font, fontSize: 12.5 },
-      // the tooltip is a normal HTML element, so it can use the CSS variable directly
-      extraCssText: "border-radius: 10px; box-shadow: var(--shadow);",
+      // the tooltip is a normal HTML element, so it can use the glass tokens directly
+      extraCssText:
+        "background: var(--glass); border-color: var(--glass-border); border-radius: var(--r-tip, 10px); box-shadow: var(--glass-shadow); -webkit-backdrop-filter: var(--glass-filter); backdrop-filter: var(--glass-filter);",
     },
   };
 }
 
-/** Re-renders when the light/dark theme changes (data-theme on <html>). */
+/** Re-renders when the light/dark theme or corporate design changes on <html>. */
 function useThemeVersion(): number {
   const [version, setVersion] = useState(0);
   useEffect(() => {
     const mo = new MutationObserver(() => setVersion((v) => v + 1));
-    mo.observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
+    mo.observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme", "data-design"] });
     return () => mo.disconnect();
   }, []);
   return version;

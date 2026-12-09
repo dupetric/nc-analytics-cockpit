@@ -39,7 +39,7 @@ function Members({ rows, scopeLabel, translate: t }: { rows: MemberRow[]; scopeL
         {scopeLabel}: {t("membersHint")}
       </div>
       <div className="tablewrap">
-        <table>
+        <table className="home-table">
           <thead>
             <tr>
               <th>{t("column.member")}</th>
@@ -62,11 +62,11 @@ function Members({ rows, scopeLabel, translate: t }: { rows: MemberRow[]; scopeL
                       {m.name}
                     </button>
                   </td>
-                  {showTeam && <td>{m.team}</td>}
-                  <td>
+                  {showTeam && <td data-label={t("column.team")}>{m.team}</td>}
+                  <td className="home-status" data-label={t("column.status")}>
                     <span className={`avail ${m.availability}`}>{t(`status.${m.availability}`) ?? m.availability}</span>
                   </td>
-                  <td>
+                  <td className="home-wide" data-label={t("column.open")}>
                     <div className="loadcell" title={`${m.open} von maximal ${m.maxActive} aktiven Tickets`}>
                       <div className={full ? "bar low" : "bar"}>
                         <b style={{ width: `${m.maxActive ? Math.min(100, (m.open / m.maxActive) * 100) : 0}%` }} />
@@ -77,10 +77,10 @@ function Members({ rows, scopeLabel, translate: t }: { rows: MemberRow[]; scopeL
                       </span>
                     </div>
                   </td>
-                  <td className="n">{fmt(m.waiting)}</td>
-                  <td className="n">{fmt(m.answered)}</td>
-                  <td className="n">{fmt(m.closed)}</td>
-                  <td className="n">{m.reopenRatePct == null ? "–" : `${fmt(m.reopenRatePct)} %`}</td>
+                  <td className="n" data-label={t("column.waiting")}>{fmt(m.waiting)}</td>
+                  <td className="n" data-label={t("column.answered")}>{fmt(m.answered)}</td>
+                  <td className="n" data-label={t("column.closed")}>{fmt(m.closed)}</td>
+                  <td className="n" data-label={t("column.reopen")}>{m.reopenRatePct == null ? "–" : `${fmt(m.reopenRatePct)}\u00A0%`}</td>
                 </tr>
               );
             })}
@@ -108,18 +108,18 @@ function Teams({ rows, range, translate: t }: { rows: TeamRow[]; range: Range; t
           ].join("<br>");
         },
       },
-      xAxis: { type: "value", splitLine: { lineStyle: { color: th.line } }, axisLabel: { color: th.ink2, formatter: (v: number) => fmt(v) } },
+      xAxis: { type: "value", splitLine: { lineStyle: { color: th.line } }, axisLabel: { color: th.ink2, hideOverlap: true, formatter: (v: number) => fmt(v) } },
       yAxis: {
         type: "category",
         inverse: true,
         data: rows.map((r) => `${r.name} (${r.members})`),
         axisLine: { show: false },
         axisTick: { show: false },
-        axisLabel: { color: th.ink2, fontSize: 12.5 },
+        axisLabel: { color: th.ink2, fontSize: 12.5, hideOverlap: true },
       },
       series: [
-        { key: "closed" as const, label: t("column.closed"), color: th.accent },
-        { key: "answered" as const, label: t("column.answered"), color: th.lime },
+        { key: "closed" as const, label: t("column.closed"), color: th.series[0] },
+        { key: "answered" as const, label: t("column.answered"), color: th.series[1] },
       ].map((s) => ({
         name: s.label,
         type: "bar" as const,
@@ -127,6 +127,7 @@ function Teams({ rows, range, translate: t }: { rows: TeamRow[]; range: Range; t
         barGap: "20%",
         itemStyle: { color: s.color, borderRadius: [0, 4, 4, 0] },
         label: { show: true, position: "right" as const, color: th.ink2, fontSize: 11.5, formatter: (p: unknown) => fmt((p as { value: number }).value) },
+        labelLayout: { hideOverlap: true },
         data: rows.map((r) => r[s.key]),
       })),
     }),
@@ -138,15 +139,15 @@ function Teams({ rows, range, translate: t }: { rows: TeamRow[]; range: Range; t
       <div className="sub">{t("teamsHint")}</div>
       <div className="legend">
         <span>
-          <i style={{ background: "var(--accent)", height: 8 }} />
+          <i style={{ background: "var(--chart-1)", height: 8 }} />
           {t("column.closed")}
         </span>
         <span>
-          <i style={{ background: "var(--lime)", height: 8 }} />
+          <i style={{ background: "var(--chart-2)", height: 8 }} />
           {t("column.answered")}
         </span>
       </div>
-      <EChart build={build} height={Math.max(160, rows.length * 44)} ariaLabel={`${t("column.closed")} und ${t("column.answered")} je Team, ${RANGE_LABEL[range]}`} />
+      <EChart build={build} height={Math.max(220, rows.length * 44)} ariaLabel={`${t("column.closed")} und ${t("column.answered")} je Team, ${RANGE_LABEL[range]}`} />
     </>
   );
 }

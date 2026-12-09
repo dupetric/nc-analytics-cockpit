@@ -445,9 +445,11 @@ cockpit CSS variables (dark/light via `globals.css`, every new color in both blo
   status flags use `.pill-tag`. No card inside a card.
 - Logo: a cube, the same as the cube sections of the Reports page. The menu draws it
   inline in `--title` (`CubeMark` in `SideNav.tsx`); `public/logo.svg` is the same cube
-  (About). The favicon is always the cube too: `src/app/icon.svg` (Next's icon file
-  convention, served with a content hash). A custom logo from the branding settings is
-  shown as an image in the menu, never as favicon.
+  as an image (About, settings preview). Favicon: in the netcup design `src/app/icon.svg`
+  via Next's icon file convention (with content hash); in the Anexia design
+  `public/brand/cockpit-mark.svg` via `generateMetadata` (replaces the file-based
+  favicon). A custom logo from the branding settings is shown as an image in the menu,
+  never as favicon.
 
 **Harte Bedien-Regeln (Hard control rules, wie shiryo)**
 - Booleans in **Settings**-Oberflächen sind immer ein **Switch** (an/aus), nie eine
@@ -611,7 +613,7 @@ Read `docs/datenmodell.md` first. In short:
   `SETTINGS_DIR/design.json` without one, over `BRAND_DESIGN`). Everything the
   design changes hangs off that attribute in globals.css: color tokens (dark and
   light), fonts (Anexia: DM Sans text, Geist headlines, `src/fonts/anexia`, OFL)
-  and the brand mark (cube vs. Anexia symbol). Components never branch on the
+  and the brand mark (netcup wireframe cube vs. Cockpit cube mark). Components never branch on the
   design; new colors go into BOTH design blocks. Chosen in Settings → Design.
   The Anexia design follows the Brand Hub AND the live site anexia.com (tokens
   read from its stylesheets): frosted top bar (`--frost` plus
@@ -623,14 +625,24 @@ Read `docs/datenmodell.md` first. In short:
   button) reads `--cta` / `--on-cta`: the brand color in the netcup design, ink
   in the Anexia design (as on the site) – use these two for a new filled main
   action, not `--link`. Tokens stand at the top of globals.css, the Anexia
-  component rules in the section at its end.
-- Top bar (since 2026-12-09): ONE line above 760px, it never wraps and nothing
-  lies over the menu. Order: brand, menu, then the search and the icons on the
-  right. The search stands in the flow (never absolutely centered): it shrinks to
+  component rules in the section at its end. The Anexia design uses its own
+  three-face cube mark (`CockpitMark.tsx` inline in menu, login, denied, About
+  and the logo preview; `public/brand/cockpit-mark.svg` as favicon via
+  `generateMetadata`, replacing the file-based favicon), while netcup keeps its
+  wireframe cube (`public/logo.svg` as image in About and the logo preview, and
+  `src/app/icon.svg` as favicon via Next's file convention). Its three faces read
+  the `--mark-top`, `--mark-left` and `--mark-right` tokens from the Anexia dark
+  and light blocks in `globals.css`.
+- Top bar (updated): ONE line above 760px, it never wraps and nothing
+  lies over the menu. Order: brand, menu, then the search and the user menu
+  button (36px circle icon, `UserMenu.tsx`) on the right. Clicking the user
+  icon opens a right-aligned menu (milky glass `--glass` in Anexia, opaque in
+  netcup) with Appearance (`ThemeToggle`), divider, Settings and Sign out.
+  The search stands in the flow (never absolutely centered): it shrinks to
   200px before anything else gives way, widens while focused, folds to its lens
-  below 1180px (focus opens the field over the menu, the icons stay put), and
-  the brand keeps only its mark below 900px. Phones: three lines (brand and
-  icons, menu, search). Do not size anything in the bar with `vw`.
+  below 1180px (focus opens the field over the menu, the user button stays put),
+  and the brand keeps only its mark below 900px. Phones: three lines (brand and
+  user icon, menu, search). Do not size anything in the bar with `vw`.
 - Result table (since 2026-12-03): the engine result names the fields on its axes
   (`rowFields`, `columnField`: key, label, dimension). ONE rule for what a field is
   called, without an exception: its own label. For a level that is the label of the

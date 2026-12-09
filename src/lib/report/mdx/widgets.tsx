@@ -7,7 +7,7 @@ import { FlowChart } from "@/components/FlowChart";
 import { Kpis } from "@/components/Kpis";
 import { TeamTable } from "@/components/TeamTable";
 import { barData } from "@/components/bars";
-import { fmt } from "@/components/format";
+import { fmt, keepUnits } from "@/components/format";
 import type { Kpi, QueueLoad } from "@/lib/report/schema";
 import { TEAM_LABEL } from "@/lib/teams";
 import { useReportData } from "./context";
@@ -68,9 +68,9 @@ export function OpenByQueueTable() {
             <tr>
               <th>Queue</th>
               <th className="n">Offen</th>
-              <th className="n">&lt; 24 h</th>
-              <th className="n">24–48 h</th>
-              <th className="n">&gt; 48 h</th>
+              <th className="n">&lt;{"\u00A0"}24{"\u00A0"}h</th>
+              <th className="n">24–48{"\u00A0"}h</th>
+              <th className="n">&gt;{"\u00A0"}48{"\u00A0"}h</th>
             </tr>
           </thead>
           <tbody>
@@ -105,12 +105,12 @@ export function Stat({ label, value, suffix, hint, status = "neutral" }: { label
   const n = Number((value ?? "").trim().replace(",", "."));
   return (
     <div className={`kpi ${STATUS.includes(status as (typeof STATUS)[number]) ? status : "neutral"}`}>
-      <div className="l">{label}</div>
+      <div className="l">{keepUnits(label)}</div>
       <div className="v">
         {Number.isFinite(n) ? fmt(n) : "–"}
-        {suffix && <em> {suffix}</em>}
+        {suffix && <em>{"\u00A0"}{keepUnits(suffix)}</em>}
       </div>
-      {hint && <div className="t">{hint}</div>}
+      {hint && <div className="t">{keepUnits(hint)}</div>}
     </div>
   );
 }
@@ -194,25 +194,25 @@ export function Chart({
           data: labels,
           axisLine: { lineStyle: { color: t.line } },
           axisTick: { show: false },
-          axisLabel: { color: t.ink2, margin: 12 },
+          axisLabel: { color: t.ink2, hideOverlap: true, margin: 12 },
         },
         yAxis: {
           type: "value",
           splitLine: { lineStyle: { color: t.line } },
-          axisLabel: { color: t.ink2, formatter: (v: number) => fmt(v) },
+          axisLabel: { color: t.ink2, hideOverlap: true, formatter: (v: number) => fmt(v) },
         },
         series:
           kind === "bar"
-            ? [{ type: "bar", data: barData(data, false), itemStyle: { color: t.accent }, barMaxWidth: 34 }]
+            ? [{ type: "bar", data: barData(data, false), itemStyle: { color: t.series[0] }, barMaxWidth: 34 }]
             : [
                 {
                   type: "line",
                   data,
-                  color: t.accent,
+                  color: t.series[0],
                   lineStyle: { width: 2.2 },
                   symbol: "circle",
                   symbolSize: 6,
-                  areaStyle: { color: t.accent, opacity: 0.08 },
+                  areaStyle: { color: t.series[0], opacity: 0.08 },
                 },
               ],
       };

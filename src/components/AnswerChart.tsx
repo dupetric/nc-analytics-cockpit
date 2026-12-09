@@ -11,12 +11,12 @@ function esc(s: string): string {
   return s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
 }
 
-const palette = (t: ChartTheme) => [t.accent, t.lime, t.bad, t.accent2];
+const palette = (t: ChartTheme) => [t.series[0], t.series[1], t.series[3], t.series[4]];
 
 /** Chart the cockpit's AI added to an answer, drawn from the validated chart format. */
 export function AnswerChart({ chart }: { chart: Chart }) {
   const horizontal = chart.type === "hbar";
-  const unit = chart.unit ? ` ${chart.unit}` : "";
+  const unit = chart.unit ? `\u00A0${chart.unit}` : "";
   // A band only makes sense on a line chart; it takes the color of the dashed (forecast) series
   const band = chart.type === "line" ? chart.band : undefined;
   const dashed = chart.series.findIndex((s) => s.style === "dashed");
@@ -31,12 +31,12 @@ export function AnswerChart({ chart }: { chart: Chart }) {
         inverse: horizontal,
         axisLine: { lineStyle: { color: t.line } },
         axisTick: { show: false },
-        axisLabel: { color: t.ink2, interval: 0, rotate: !horizontal && chart.categories.length > 8 ? 35 : 0 },
+        axisLabel: { color: t.ink2, hideOverlap: true, rotate: !horizontal && chart.categories.length > 8 ? 35 : 0 },
       };
       const valueAxis = {
         type: "value" as const,
         splitLine: { lineStyle: { color: t.line } },
-        axisLabel: { color: t.ink2, formatter: (v: number) => fmt(v) },
+        axisLabel: { color: t.ink2, hideOverlap: true, formatter: (v: number) => fmt(v) },
       };
       return {
         color: colors,
@@ -85,6 +85,7 @@ export function AnswerChart({ chart }: { chart: Chart }) {
               horizontal && chart.series.length === 1
                 ? { show: true, position: "right" as const, color: t.ink2, fontSize: 11.5, formatter: (p: unknown) => fmt((p as { value: number }).value) }
                 : undefined,
+            labelLayout: horizontal && chart.series.length === 1 ? { hideOverlap: true } : undefined,
           })),
           // Band: an invisible base at "low", then the width stacked on top as a shaded area
           ...(band

@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { useTranslations } from "next-intl";
 import { THEME_KEY, type Theme } from "@/lib/theme";
 import { pillStyle, prefersReducedMotion, useSlidingPill } from "./motion";
 
@@ -8,10 +9,10 @@ function currentTheme(): Theme {
   return document.documentElement.dataset.theme === "light" ? "light" : "dark";
 }
 
-const OPTIONS: { id: Theme; label: string; icon: React.ReactNode }[] = [
+const OPTIONS: { id: Theme; labelKey: "lightMode" | "darkMode"; icon: React.ReactNode }[] = [
   {
     id: "light",
-    label: "Heller Modus",
+    labelKey: "lightMode",
     icon: (
       <svg viewBox="0 0 24 24" aria-hidden="true" className="tt-icon tt-sun">
         <circle cx="12" cy="12" r="4.2" />
@@ -23,7 +24,7 @@ const OPTIONS: { id: Theme; label: string; icon: React.ReactNode }[] = [
   },
   {
     id: "dark",
-    label: "Dunkler Modus",
+    labelKey: "darkMode",
     icon: (
       <svg viewBox="0 0 24 24" aria-hidden="true" className="tt-icon tt-moon">
         <path d="M20 14.2A8.2 8.2 0 0 1 9.8 4a8.2 8.2 0 1 0 10.2 10.2Z" />
@@ -33,10 +34,11 @@ const OPTIONS: { id: Theme; label: string; icon: React.ReactNode }[] = [
 ];
 
 /**
- * Light/dark switch, built like the team and time-range switches: a segmented control
+ * Light/dark switch, built like the time-range switch: a segmented control
  * with a sliding highlight. The active icon turns in briefly when it is selected.
  */
 export function ThemeToggle() {
+  const t = useTranslations("nav");
   // null until mounted: the stored theme is only known in the browser, and starting
   // with "dark" would make the highlight slide over on every page load in light mode
   const [theme, setTheme] = useState<Theme | null>(null);
@@ -63,21 +65,24 @@ export function ThemeToggle() {
   }
 
   return (
-    <div className="seg theme-toggle" role="group" aria-label="Darstellung" ref={segRef}>
+    <div className="seg theme-toggle" role="group" aria-label={t("appearance")} ref={segRef}>
       {pill && <span className="pill" aria-hidden="true" style={pillStyle(pill)} />}
-      {OPTIONS.map((o) => (
-        <button
-          key={o.id}
-          type="button"
-          data-active={theme === o.id}
-          aria-pressed={theme === o.id}
-          aria-label={o.label}
-          title={o.label}
-          onClick={() => choose(o.id)}
-        >
-          {o.icon}
-        </button>
-      ))}
+      {OPTIONS.map((o) => {
+        const label = t(o.labelKey);
+        return (
+          <button
+            key={o.id}
+            type="button"
+            data-active={theme === o.id}
+            aria-pressed={theme === o.id}
+            aria-label={label}
+            title={label}
+            onClick={() => choose(o.id)}
+          >
+            {o.icon}
+          </button>
+        );
+      })}
     </div>
   );
 }

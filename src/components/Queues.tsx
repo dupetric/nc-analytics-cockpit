@@ -2,6 +2,7 @@
 
 import { useTranslations } from "next-intl";
 import type { QueueLoad } from "@/lib/report/schema";
+import { keepUnits } from "./format";
 
 type Props = { queues: QueueLoad[]; filter: string; channels?: string };
 
@@ -26,7 +27,7 @@ export function Queues({ queues, filter, channels }: Props) {
               <b className="b" style={{ width: pct(q.from24to48h) }} />
               <b className="c" style={{ width: pct(q.over48h) }} />
             </div>
-            <span className="c2">{t("rowSummary", { open: q.open, over: q.over48h })}</span>
+            <span className="c2">{keepUnits(t("rowSummary", { open: q.open, over: q.over48h }))}</span>
           </div>
         ))}
         {shown.length === 0 && <p className="empty">{t("empty")}</p>}
@@ -34,15 +35,15 @@ export function Queues({ queues, filter, channels }: Props) {
       <div className="qlegend">
         <span>
           <i className="a" />
-          {t("legend.under24")}
+          {keepUnits(t("legend.under24"))}
         </span>
         <span>
           <i className="b" />
-          {t("legend.24to48")}
+          {keepUnits(t("legend.24to48"))}
         </span>
         <span>
           <i className="c" />
-          {t("legend.over48")}
+          {keepUnits(t("legend.over48"))}
         </span>
       </div>
       {channels && (

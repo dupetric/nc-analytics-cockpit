@@ -51,7 +51,7 @@ export function FlowChart({ flow }: { flow: Flow }) {
           boundaryGap: false,
           axisLine: { lineStyle: { color: t.line } },
           axisTick: { show: false },
-          axisLabel: { color: t.ink2, interval: 1, margin: 12 },
+          axisLabel: { color: t.ink2, hideOverlap: true, margin: 12 },
         },
         yAxis: {
           type: "value",
@@ -59,16 +59,15 @@ export function FlowChart({ flow }: { flow: Flow }) {
           max: (v: { max: number }) => Math.ceil((v.max + 10) / 50) * 50,
           splitNumber: 3,
           splitLine: { lineStyle: { color: t.line } },
-          axisLabel: { color: t.ink2, formatter: (v: number) => fmt(v) },
+          axisLabel: { color: t.ink2, hideOverlap: true, formatter: (v: number) => fmt(v) },
         },
         series: [
           {
             name: "Eingang",
             type: "line",
             data: [...flow.incoming.slice(0, history), ...pad(n - history)],
-            // Eingang and its forecast in the accent, Geschlossen in lime: the two lines must
-            // not look alike (they were two shades of teal)
-            color: t.accent,
+            // Eingang and its forecast in series 1, Geschlossen in series 2
+            color: t.series[0],
             lineStyle: { width: 2.2 },
             symbol: "circle",
             symbolSize: 5,
@@ -95,7 +94,7 @@ export function FlowChart({ flow }: { flow: Flow }) {
             name: "Geschlossen",
             type: "line",
             data: [...flow.closed.slice(0, history), ...pad(n - history)],
-            color: t.lime,
+            color: t.series[1],
             lineStyle: { width: 2 },
             symbol: "circle",
             symbolSize: 5,
@@ -117,7 +116,7 @@ export function FlowChart({ flow }: { flow: Flow }) {
             stack: "band",
             data: width,
             lineStyle: { opacity: 0 },
-            areaStyle: { color: t.accent, opacity: 0.16 },
+            areaStyle: { color: t.series[0], opacity: 0.16 },
             symbol: "none",
             silent: true,
           },
@@ -125,7 +124,7 @@ export function FlowChart({ flow }: { flow: Flow }) {
             name: "Prognose",
             type: "line",
             data: fc((f) => f.mid),
-            color: t.accent,
+            color: t.series[0],
             lineStyle: { width: 2, type: [5, 4] },
             symbol: "circle",
             symbolSize: 5,
@@ -144,9 +143,9 @@ export function FlowChart({ flow }: { flow: Flow }) {
         Eingehende und geschlossene Tickets pro Woche, mit Vorhersage für die nächsten {forecast.length} Wochen
       </div>
       <div className="legend">
-        <span><i style={{ background: "var(--accent)" }} />Eingang</span>
-        <span><i style={{ background: "var(--lime)" }} />Geschlossen</span>
-        <span><i style={{ background: "var(--accent)", opacity: 0.35, height: 8 }} />Prognose Eingang (80 %-Band)</span>
+        <span><i style={{ background: "var(--chart-1)" }} />Eingang</span>
+        <span><i style={{ background: "var(--chart-2)" }} />Geschlossen</span>
+        <span><i style={{ background: "var(--chart-1)", opacity: 0.35, height: 8 }} />Prognose Eingang (80{"\u00A0"}%-Band)</span>
         <span><i style={{ background: "var(--bad)" }} />Kapazität bei aktueller Besetzung</span>
       </div>
       <EChart

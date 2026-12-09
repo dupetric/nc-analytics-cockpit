@@ -33,6 +33,10 @@
       "team": "Team stats"
     },
     "reports": "Reports",
+    "userMenu": "User menu",
+    "appearance": "Appearance",
+    "lightMode": "Light mode",
+    "darkMode": "Dark mode",
     "settings": "Settings",
     "logout": "Sign out",
     "language": "Language",
@@ -152,7 +156,10 @@
       "sample": "sample data",
       "dataAsOf": "Data as of {data} · generated {generated}",
       "aiNote": "Counts the answers of the current members of {scopeLabel}. People who left the team are not included.",
-      "aiNoteAll": "Counts the answers of all teams – same numbers as the dashboard."
+      "aiNoteAll": "Counts the answers of all teams – same numbers as the dashboard.",
+      "unavailable": "Live data is currently not available for this view.",
+      "customizeHome": "Customize start page",
+      "customizeHomeDone": "Finish customizing"
     }
   },
   "ask": {

@@ -24,13 +24,15 @@ const dmSans = localFont({ src: "../fonts/anexia/DMSans-Variable.ttf", variable:
 const geist = localFont({ src: "../fonts/anexia/Geist-Variable.ttf", variable: "--font-geist", weight: "100 900", display: "swap" });
 
 export async function generateMetadata(): Promise<Metadata> {
-  const brand = await loadBrand();
+  const [brand, design] = await Promise.all([loadBrand(), loadDesign()]);
+  // Favicon: netcup uses src/app/icon.svg via Next's file convention (with content hash);
+  // Anexia sets `icons`, which replaces the file-based favicon. A custom logo from the
+  // branding settings never becomes the favicon.
   return {
     title: brand.name,
     description: brand.description,
     robots: { index: false, follow: false },
-    // The favicon is always the cube (src/app/icon.svg, Next's icon convention);
-    // a custom brand logo is shown in the menu, not as favicon.
+    ...(design === "anexia" ? { icons: { icon: [{ url: "/brand/cockpit-mark.svg", type: "image/svg+xml" }] } } : {}),
   };
 }
 

@@ -48,6 +48,28 @@
   /* dims the page behind a dialog; shadow of a switch knob */
   --overlay: rgba(3, 6, 20, 0.55);
   --knob-shadow: 0 1px 3px rgba(3, 6, 20, 0.35);
+  --card-border: var(--line);
+  --shadow-hover: var(--shadow);
+  --r-tip: 10px;
+  --font-head-weight: 700;
+  --chart-detail: var(--ink);
+  --switch-knob: var(--heading);
+  /* chart series palette: matches the netcup CubeView order */
+  --chart-1: var(--accent);
+  --chart-2: var(--lime);
+  --chart-3: var(--warn);
+  --chart-4: var(--bad);
+  --chart-5: var(--accent-2);
+  --chart-6: var(--good);
+  --chart-7: var(--ink-3);
+  --chart-8: var(--nc);
+  --chart-reopen: var(--bad);
+  /* Floating surfaces (menus, popovers, search hits, chart tooltips): opaque in netcup */
+  --glass: var(--panel);
+  --glass-border: var(--border-strong);
+  --glass-shadow: var(--shadow);
+  --glass-filter: none;
+  --r-glass: 12px;
   /* Motion: one soft, decelerating curve everywhere */
   --ease: cubic-bezier(0.22, 1, 0.36, 1);
   --fast: 180ms;
@@ -89,6 +111,22 @@
   --hover: rgba(10, 20, 45, 0.04);
   --overlay: rgba(10, 20, 45, 0.4);
   --knob-shadow: 0 1px 3px rgba(10, 20, 45, 0.25);
+  --card-border: var(--line);
+  --shadow-hover: var(--shadow);
+  --switch-knob: var(--heading);
+  --chart-1: var(--accent);
+  --chart-2: var(--lime);
+  --chart-3: var(--warn);
+  --chart-4: var(--bad);
+  --chart-5: var(--accent-2);
+  --chart-6: var(--good);
+  --chart-7: var(--ink-3);
+  --chart-8: var(--nc);
+  --chart-reopen: var(--bad);
+  --glass: var(--panel);
+  --glass-border: var(--border-strong);
+  --glass-shadow: var(--shadow);
+  --glass-filter: none;
   color-scheme: light;
 }
 
@@ -112,7 +150,7 @@
   --panel: #2a3142;
   --ink: #f1f1f1;
   --ink-2: #bcbfc3;
-  --ink-3: #90949b;
+  --ink-3: #9ca1aa;
   --line: rgba(241, 241, 241, 0.1);
   --nav-ink: #f1f1f1;
   --nc-dark: #191257;
@@ -122,13 +160,14 @@
   --lime: #b0ff58;
   --accent: #6c5cf8;
   --accent-2: #afa7f5;
-  --bad: #fb5b50;
+  --bad: #ff786e;
   --bad-soft: #3d2a33;
   --good: #6be192;
   --warn: #fdc04e;
   --warn-soft: #3b3529;
   /* the soft, layered shadow of the site (shadow-sm), stronger on the dark ground */
   --shadow: 1px 5px 10px rgba(0, 0, 0, 0.14), 2px 18px 19px rgba(0, 0, 0, 0.1), 5px 42px 25px rgba(0, 0, 0, 0.05);
+  --shadow-hover: 1px 8px 16px rgba(0, 0, 0, 0.22), 3px 22px 28px rgba(0, 0, 0, 0.14);
   --nav-shadow: 6px 0 24px rgba(10, 12, 20, 0.3);
   --lift-shadow: 0 26px 50px rgba(10, 12, 20, 0.5), 0 0 0 1px rgba(175, 167, 245, 0.2);
   --heading: #f1f1f1;
@@ -136,16 +175,43 @@
   --subhead: rgba(241, 241, 241, 0.8);
   --r-ctl: 14px;
   --r-card: 20px;
+  --r-tip: 16px;
+  --r-glass: var(--r-card);
   --ring: 0 0 0 3px rgba(145, 133, 250, 0.4);
   --focus: #9185fa;
   --cta: var(--ink);
   --on-cta: var(--bg);
+  --card-border: rgba(241, 241, 241, 0.08);
+  --font-head-weight: 500;
+  --chart-detail: var(--link);
+  --switch-knob: #f1f1f1;
+  /* chart series palette (Anexia brand scale: calmer indigo, sky, soft lavender, cool neutrals;
+     stepped in luminance and chroma for >= 3:1 contrast on #2a3142 and CVD legibility) */
+  --chart-1: #7b72e8;
+  --chart-2: #5ba4e5;
+  --chart-3: #b4aef2;
+  --chart-4: #8d96a8;
+  --chart-5: #7cc4ea;
+  --chart-6: #5e7ce2;
+  --chart-7: #c5c9d1;
+  --chart-8: #6d788f;
+  --chart-reopen: #d98982;
+  /* brand cube mark faces (CockpitMark.tsx, Anexia dark palette) */
+  --mark-top: #c6c0fc;
+  --mark-left: #afa7f5;
+  --mark-right: #8072f8;
   /* the frosted top bar: a translucent ground under a light sheen, blurred behind */
   --frost: linear-gradient(175deg, rgb(255 255 255 / 0.08) 7%, rgb(255 255 255 / 0) 83%), color-mix(in srgb, var(--bg) 56%, transparent);
-  /* the blurred wash behind the page head (blue, sky, lavender) */
-  --wash-a: rgb(71 51 246 / 0.42);
-  --wash-b: rgb(51 155 245 / 0.2);
-  --wash-c: rgb(175 167 245 / 0.24);
+  /* milky glass for floating menus, popovers, search hits and chart tooltips (84% opaque) */
+  --glass: linear-gradient(180deg, rgb(255 255 255 / 0.08) 0%, rgb(255 255 255 / 0) 44%), color-mix(in srgb, var(--panel) 84%, transparent);
+  --glass-border: rgba(241, 241, 241, 0.14);
+  --glass-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14), var(--shadow);
+  --glass-filter: blur(28px);
+  /* ambient diagonal Gradient Blur backdrop (Palatinate Blue, Sky, Lavender into Jet Set Black) */
+  --wash-a: rgb(71 51 246 / 0.28);
+  --wash-b: rgb(51 155 245 / 0.14);
+  --wash-c: rgb(128 114 248 / 0.16);
+  --wash-d: rgb(51 155 245 / 0.08);
   --on-link: #212836;
   --border-strong: rgba(241, 241, 241, 0.17);
   --border-hover: rgba(241, 241, 241, 0.28);
@@ -174,10 +240,11 @@
   --accent-2: #8072f8;
   --bad: #d51d10;
   --bad-soft: #ffe7e5;
-  --good: #1e9446;
-  --warn: #e26b03;
+  --good: #167938;
+  --warn: #b45309;
   --warn-soft: #fff7e6;
   --shadow: 1px 5px 10px rgba(0, 0, 0, 0.03), 2px 18px 19px rgba(0, 0, 0, 0.03), 5px 42px 25px rgba(0, 0, 0, 0.02);
+  --shadow-hover: 1px 8px 16px rgba(33, 40, 54, 0.06), 3px 22px 28px rgba(33, 40, 54, 0.05);
   --nav-shadow: 6px 0 24px rgba(33, 40, 54, 0.05);
   --lift-shadow: 0 20px 42px rgba(33, 40, 54, 0.14), 0 0 0 1px rgba(71, 51, 246, 0.16);
   --heading: #212836;
@@ -185,10 +252,32 @@
   --subhead: #4d535e;
   --on-link: #ffffff;
   --on-cta: #ffffff;
+  --card-border: rgba(33, 40, 54, 0.06);
+  --switch-knob: #ffffff;
+  /* chart series palette (Anexia brand triad on #ffffff: Palatinate Blue, Sky Blue,
+     Lavender-Blue, cool neutrals, Deep Blue; >= 3:1 graphical contrast and CVD-safe) */
+  --chart-1: #4733f6;
+  --chart-2: #2b86d6;
+  --chart-3: #7568f0;
+  --chart-4: #525866;
+  --chart-5: #191257;
+  --chart-6: #1d64a8;
+  --chart-7: #858c97;
+  --chart-8: #212836;
+  --chart-reopen: #c96057;
+  /* brand cube mark faces (CockpitMark.tsx, Anexia light palette) */
+  --mark-top: #8072f8;
+  --mark-left: #6c5cf8;
+  --mark-right: #4733f6;
   --frost: linear-gradient(175deg, rgb(255 255 255 / 0.32) 7%, rgb(255 255 255 / 0) 83%), color-mix(in srgb, var(--nav) 56%, transparent);
-  --wash-a: rgb(71 51 246 / 0.3);
-  --wash-b: rgb(51 155 245 / 0.22);
-  --wash-c: rgb(175 167 245 / 0.5);
+  --glass: linear-gradient(180deg, rgb(255 255 255 / 0.52) 0%, rgb(255 255 255 / 0) 48%), color-mix(in srgb, var(--panel) 92%, transparent);
+  --glass-border: rgba(33, 40, 54, 0.1);
+  --glass-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.88), var(--shadow);
+  --glass-filter: blur(36px);
+  --wash-a: rgb(71 51 246 / 0.18);
+  --wash-b: rgb(51 155 245 / 0.14);
+  --wash-c: rgb(128 114 248 / 0.16);
+  --wash-d: rgb(51 155 245 / 0.09);
   --border-strong: rgba(33, 40, 54, 0.18);
   --border-hover: rgba(33, 40, 54, 0.3);
   --track: rgba(33, 40, 54, 0.08);
@@ -200,10 +289,10 @@
 /* Typography: DM Sans for text, Geist (Medium) for headlines and the brand name */
 :root[data-design="anexia"] body { font-family: var(--font-body), -apple-system, "Segoe UI", Roboto, sans-serif; }
 :root[data-design="anexia"] :is(h1, h2, h3, .brand b) { font-family: var(--font-head), var(--font-body), sans-serif; font-weight: 500; letter-spacing: -0.01em; }
-/* Brand mark: the Anexia symbol instead of the cube, in ink like the logo in the header of the site */
+/* Brand mark: the three-face Cockpit cube mark instead of the netcup wireframe cube (colored via --mark-*) */
 .brand-mark-anexia { display: none; }
 :root[data-design="anexia"] .brand-mark-cube { display: none; }
-:root[data-design="anexia"] .brand-mark-anexia { display: block; color: var(--ink); }
+:root[data-design="anexia"] .brand-mark-anexia { display: block; }
 
 /* Short cross-fade while switching the theme (class set by ThemeToggle for 600 ms) */
 .theme-anim *:not(.theme-toggle, .theme-toggle *),
@@ -277,23 +366,41 @@ nav.side {
   transition: background var(--fast) var(--ease), color var(--fast) var(--ease);
 }
 .locale-switch button.on { background: var(--cta); color: var(--on-cta); }
-/* Settings/Logout ragen in der Top-Bar nach rechts. */
+/* User menu trigger at the right end of the top bar (UserMenu.tsx). */
 .navfoot { display: flex; flex-direction: row; align-items: center; gap: 4px; position: relative; z-index: 1; }
-.navfoot-item {
-  display: flex; align-items: center; gap: 8px; width: auto; text-align: left;
-  padding: 7px 12px; border-radius: 10px; border: 0; background: none;
-  font: inherit; font-size: 13.5px; font-weight: 600; color: var(--ink-2);
-  text-decoration: none; cursor: pointer;
-  transition: background var(--fast) var(--ease), color var(--fast) var(--ease);
+.user-menu { position: relative; display: inline-flex; }
+.user-menu-btn {
+  display: inline-grid; place-items: center; width: 36px; height: 36px; padding: 0;
+  border: 1px solid transparent; border-radius: 50%; background: transparent; color: var(--ink-2);
+  cursor: pointer; transition: background-color var(--fast) var(--ease), border-color var(--fast) var(--ease), color var(--fast) var(--ease);
 }
-.navfoot-item svg { width: 16px; height: 16px; flex: none; }
-.navfoot-item:hover { background: var(--surface-2); color: var(--ink); }
-.navfoot-form { margin: 0; display: contents; }
-/* Keep the bar on one line on laptop widths: settings and logout become icon
-   buttons (their names stay in title and in the accessible name). */
+.user-menu-btn svg { width: 22px; height: 22px; display: block; }
+.user-menu-btn:hover, .user-menu-btn.open { background: var(--hover); border-color: var(--border-strong); color: var(--ink); }
+.user-menu-panel {
+  position: fixed; z-index: 70; min-width: 232px;
+  display: flex; flex-direction: column; gap: 2px; padding: 8px;
+  background: var(--glass); border: 1px solid var(--glass-border);
+  border-radius: var(--r-glass); box-shadow: var(--glass-shadow);
+  -webkit-backdrop-filter: var(--glass-filter); backdrop-filter: var(--glass-filter);
+  outline: none; animation: fade var(--fast) var(--ease) both;
+}
+.user-menu-row { display: flex; align-items: center; justify-content: space-between; gap: 14px; padding: 6px 10px; border-radius: 10px; }
+.user-menu-label { display: inline-flex; align-items: center; gap: 10px; font-size: 13.5px; font-weight: 600; color: var(--ink); white-space: nowrap; }
+.user-menu-label svg { width: 16px; height: 16px; color: var(--ink-2); flex: none; }
+.user-menu-panel .theme-toggle button { padding: 4px 9px; }
+.user-menu-sep { height: 1px; background: var(--line); margin: 4px 8px; }
+.user-menu-form { margin: 0; display: contents; }
+.user-menu-item {
+  display: flex; align-items: center; gap: 10px; width: 100%; text-align: left;
+  padding: 8px 10px; border: 0; border-radius: 10px; background: none;
+  font: inherit; font-size: 13.5px; font-weight: 600; color: var(--ink);
+  text-decoration: none; cursor: pointer; white-space: nowrap;
+  transition: background-color var(--fast) var(--ease), color var(--fast) var(--ease);
+}
+.user-menu-item svg { width: 16px; height: 16px; color: var(--ink-2); flex: none; transition: color var(--fast) var(--ease); }
+.user-menu-item:hover { background: var(--hover); color: var(--ink); }
+.user-menu-item:hover svg { color: var(--ink); }
 @media (max-width: 1440px) {
-  .navfoot-item { padding: 8px; }
-  .navfoot-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
   nav.side { gap: 6px 14px; }
   .side .nav-group { margin-left: 6px; }
 }
@@ -374,13 +481,26 @@ main { padding: 26px 32px 48px; width: 100%; min-width: 0; }
   main { padding: 20px 16px 40px; }
   nav.side { padding: 10px 16px; }
   h1 { font-size: 24px; }
+  header.top { flex-direction: column; align-items: flex-start; gap: 12px; }
+  .filters { width: 100%; justify-content: flex-start; }
+  .filters .seg button { padding: 5px 10px; font-size: 12.5px; white-space: nowrap; }
 }
 
 /* Header + filters */
 header.top { display: flex; justify-content: space-between; align-items: center; gap: 16px; flex-wrap: wrap; margin-bottom: 18px; }
 h1 { font-size: 28px; font-weight: 700; margin: 0; line-height: 1.15; color: var(--title); }
 h1 small { display: block; font-size: 13px; font-weight: 400; color: var(--subhead); margin-top: 2px; }
-.filters { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+.filters { display: flex; gap: 8px; flex-wrap: nowrap; align-items: stretch; }
+.home-edit-btn {
+  flex: none; align-self: stretch; aspect-ratio: 1; min-width: 38px; min-height: 38px;
+  display: inline-grid; place-items: center; padding: 0;
+  border: 1px solid var(--line); border-radius: 50%;
+  background: var(--panel); color: var(--ink-2); cursor: pointer;
+  transition: background-color var(--fast) var(--ease), border-color var(--fast) var(--ease), color var(--fast) var(--ease);
+}
+.home-edit-btn svg { width: 16px; height: 16px; display: block; }
+.home-edit-btn:hover { border-color: var(--border-hover); color: var(--ink); background: var(--hover); }
+.home-edit-btn.active { background: var(--cta); border-color: var(--cta); color: var(--on-cta); }
 .seg { position: relative; display: inline-flex; border: 1px solid var(--line); border-radius: 999px; background: var(--panel); padding: 3px; }
 .seg .pill { box-shadow: none; }
 .seg button { position: relative; z-index: 1; border: 0; background: transparent; font-size: 13px; font-weight: 600; color: var(--ink-2); padding: 5px 12px; border-radius: 999px; cursor: pointer; transition: color var(--fast) var(--ease); }
@@ -433,11 +553,15 @@ button.chip:active { transform: scale(0.97); }
 .zone-h h2 { font-size: 17px; font-weight: 700; color: var(--heading); margin: 0; }
 .zone-h span { font-size: 12.5px; color: var(--ink-3); }
 
-/* KPIs */
-.kpis { display: grid; grid-template-columns: repeat(var(--kpi-cols, 3), minmax(0, 1fr)); gap: 14px; }
+/* KPIs: balanced flex rows so every row fills full width without narrow orphans */
+.kpis { --kpi-gap: 14px; display: flex; flex-wrap: wrap; gap: var(--kpi-gap); }
+.kpis > .kpi { flex: 1 0 max(0px, calc((100% - (var(--kpi-span, var(--kpi-cols, 3)) - 1) * var(--kpi-gap)) / var(--kpi-span, var(--kpi-cols, 3)) - 0.5px)); min-width: 0; }
 @media (max-width: 1100px) {
-  .kpis[data-n="4"] { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .kpis[data-n="5"] { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .kpis[data-n="4"] { --kpi-cols: 2; }
+  .kpis[data-n="5"] { --kpi-cols: 3; }
+}
+@media (max-width: 600px) {
+  .kpis { --kpi-cols: 2; }
 }
 /* While the team switch loads new data on the server */
 .zone { transition: opacity var(--slow) var(--ease); }
@@ -446,10 +570,10 @@ button.chip:active { transform: scale(0.97); }
 .kpi::before { content: ""; position: absolute; left: 16px; right: 16px; top: 0; height: 3px; border-radius: 0 0 3px 3px; background: var(--track); transition: background-color var(--slow) var(--ease); }
 .kpi.ok::before { background: var(--good); } .kpi.warn::before { background: var(--warn); } .kpi.bad::before { background: var(--bad); }
 .kpi .l { color: var(--ink-2); font-size: 12.5px; margin-top: 2px; }
-.kpi .v { font-size: 34px; font-weight: 700; letter-spacing: -0.02em; margin: 2px 0 0; line-height: 1.1; color: var(--heading); }
+.kpi .v { font-size: 34px; font-weight: 700; letter-spacing: -0.02em; margin: 2px 0 0; line-height: 1.1; color: var(--heading); white-space: nowrap; }
 .kpi .v em { font-style: normal; font-size: 15px; color: var(--ink-3); font-weight: 600; }
 .kpi .t { font-size: 12px; color: var(--ink-3); margin-top: 4px; }
-.kpi .t b { font-weight: 600; transition: color var(--slow) var(--ease); }
+.kpi .t b { font-weight: 600; white-space: nowrap; transition: color var(--slow) var(--ease); }
 .kpi.bad .t b { color: var(--bad); } .kpi.ok .t b { color: var(--good); } .kpi.warn .t b { color: var(--warn); }
 
 /* Cards */
@@ -657,6 +781,7 @@ td.name button:hover { color: var(--link); }
 
 /* Local login (AUTH_MODE=local, Issue #2) – Design angelehnt an Shiryo */
 .login-page { min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 1.5rem; }
+.login-brand { display: none; }
 .login-form { width: 100%; max-width: 360px; display: flex; flex-direction: column; gap: 16px; }
 .login-form h1 { font-size: 1.75rem; font-weight: 700; text-align: center; margin: 0 0 8px; color: var(--heading); }
 .login-form label { display: flex; flex-direction: column; gap: 4px; font-size: 0.875rem; font-weight: 500; color: var(--ink-2); }
@@ -721,6 +846,7 @@ td.name button:hover { color: var(--link); }
   border: 1px solid var(--border-strong); border-radius: var(--r-ctl); background: var(--surface-2);
   color: var(--ink); font: inherit; font-size: 13.5px;
 }
+.logo-preview { width: 36px; height: 36px; border-radius: 8px; object-fit: contain; }
 /* Switch für Booleans in Settings (Design-Guidelines: nie einfache Checkbox) */
 .switch { position: relative; display: inline-block; width: 40px; height: 22px; flex: none; cursor: pointer; vertical-align: middle; }
 .switch input { position: absolute; opacity: 0; width: 100%; height: 100%; margin: 0; cursor: pointer; z-index: 1; }
@@ -961,30 +1087,80 @@ main.entering > :nth-child(n + 6) { animation-delay: 300ms; }
    Tokens and sources: see the block at the top of this file. Everything here
    hangs off [data-design="anexia"]; no component knows the design. */
 
-/* The page ground: a blurred blue/lavender wash behind the page head, as on the
-   cover slides and the "Gradient Blur" backgrounds. It scrolls away with the
-   page and gives the frosted bar something to show through. */
-:root[data-design="anexia"] body {
+/* The page ground: an ambient, viewport-fixed "Gradient Blur" backdrop on
+   body::before (zero scroll repaint on a composited layer). Diagonal, off-center
+   elliptical fields with multi-stop Gaussian-eased falloffs avoid hard edges and
+   banding while giving the frosted bar and glass menus subtle color to blur. */
+:root[data-design="anexia"] { background: var(--bg); }
+:root[data-design="anexia"] body { background: transparent; }
+:root[data-design="anexia"] body::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
   background:
-    radial-gradient(ellipse 46% 360px at 6% -50px, var(--wash-a), transparent 72%),
-    radial-gradient(ellipse 40% 300px at 48% -100px, var(--wash-b), transparent 72%),
-    radial-gradient(ellipse 44% 380px at 94% -60px, var(--wash-c), transparent 72%),
+    radial-gradient(
+      ellipse 68% 58% at 84% -6%,
+      var(--wash-a) 0%,
+      color-mix(in srgb, var(--wash-a) 68%, transparent) 22%,
+      color-mix(in srgb, var(--wash-a) 32%, transparent) 46%,
+      color-mix(in srgb, var(--wash-a) 8%, transparent) 72%,
+      transparent 100%
+    ),
+    radial-gradient(
+      ellipse 58% 52% at 24% 6%,
+      var(--wash-b) 0%,
+      color-mix(in srgb, var(--wash-b) 66%, transparent) 24%,
+      color-mix(in srgb, var(--wash-b) 28%, transparent) 50%,
+      color-mix(in srgb, var(--wash-b) 6%, transparent) 74%,
+      transparent 100%
+    ),
+    radial-gradient(
+      ellipse 56% 62% at 94% 52%,
+      var(--wash-c) 0%,
+      color-mix(in srgb, var(--wash-c) 62%, transparent) 24%,
+      color-mix(in srgb, var(--wash-c) 24%, transparent) 52%,
+      transparent 84%
+    ),
+    radial-gradient(
+      ellipse 54% 48% at 8% 92%,
+      var(--wash-d) 0%,
+      color-mix(in srgb, var(--wash-d) 58%, transparent) 28%,
+      color-mix(in srgb, var(--wash-d) 20%, transparent) 56%,
+      transparent 86%
+    ),
     var(--bg);
   background-repeat: no-repeat;
 }
 :root[data-design="anexia"] ::selection { background: color-mix(in srgb, var(--accent) 30%, transparent); }
 
-/* The top bar, like the header of anexia.com: not transparent but milky – a
-   translucent ground with a light sheen and a strong blur of what lies behind.
-   It lifts off with a soft shadow once the page is scrolled. */
+/* The top bar, like the header of anexia.com: milky frosted glass on ::before
+   (so child dropdowns like .gs-list stay outside the nav's backdrop-filter root
+   and blur the real page behind them). Lifts off with a shadow on scroll. */
 :root[data-design="anexia"] nav.side {
   min-height: 64px; padding: 12px 32px; gap: 8px 20px;
-  background: var(--frost);
-  -webkit-backdrop-filter: blur(76px); backdrop-filter: blur(76px);
+  background: transparent;
   border-bottom-color: transparent;
 }
+:root[data-design="anexia"] nav.side::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background: var(--frost);
+  -webkit-backdrop-filter: blur(76px);
+  backdrop-filter: blur(76px);
+}
 @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
-  :root[data-design="anexia"] nav.side { background: var(--nav); border-bottom-color: var(--line); }
+  :root[data-design="anexia"],
+  :root[data-design="anexia"][data-theme="light"] {
+    --glass: var(--panel);
+    --glass-filter: none;
+  }
+  :root[data-design="anexia"] nav.side::before { background: var(--nav); }
+  :root[data-design="anexia"] nav.side { border-bottom-color: var(--line); }
 }
 @keyframes anexia-nav-lift {
   to { border-bottom-color: var(--line); box-shadow: var(--shadow); }
@@ -1005,8 +1181,12 @@ main.entering > :nth-child(n + 6) { animation-delay: 300ms; }
 :root[data-design="anexia"] .side .nav-item.active { font-weight: 600; }
 :root[data-design="anexia"] .side .nav-glow { border-radius: 12px; background: color-mix(in srgb, var(--link) 13%, transparent); }
 :root[data-design="anexia"] .side.glow-ready .nav-item.active:hover { background: none; }
-:root[data-design="anexia"] .navfoot-item { border-radius: 12px; }
-:root[data-design="anexia"] .navfoot-item:hover { background: color-mix(in srgb, var(--ink) 8%, transparent); }
+:root[data-design="anexia"] .user-menu-btn:hover,
+:root[data-design="anexia"] .user-menu-btn.open { background: color-mix(in srgb, var(--ink) 8%, transparent); border-color: transparent; }
+:root[data-design="anexia"] .user-menu-row { padding: 6px 12px; }
+:root[data-design="anexia"] .user-menu-label { font-size: 14px; font-weight: 500; }
+:root[data-design="anexia"] .user-menu-item { padding: 9px 12px; border-radius: 12px; font-size: 14px; font-weight: 500; }
+:root[data-design="anexia"] .user-menu-item:hover { background: color-mix(in srgb, var(--ink) 8%, transparent); }
 @media (max-width: 1440px) {
   :root[data-design="anexia"] nav.side { gap: 8px 16px; }
   :root[data-design="anexia"] .side .nav-group { margin-left: 8px; }
@@ -1026,50 +1206,752 @@ main.entering > :nth-child(n + 6) { animation-delay: 300ms; }
 :root[data-design="anexia"] .gs-input:hover { border-color: var(--border-hover); }
 :root[data-design="anexia"] .gs-input:focus { border-color: var(--focus); background: var(--panel); }
 :root[data-design="anexia"] .gs-kbd { border-radius: 7px; font-weight: 500; letter-spacing: 0.2px; }
-:root[data-design="anexia"] .gs-list { border-radius: 16px; padding: 8px; }
-:root[data-design="anexia"] .gs-hit { border-radius: 10px; }
+:root[data-design="anexia"] .gs-list { padding: 8px; }
+:root[data-design="anexia"] .gs-hit { border-radius: 12px; }
 :root[data-design="anexia"] .gs-group-label { font-weight: 500; letter-spacing: 0.4px; text-transform: none; font-size: 12px; }
 .gs-lens-anexia { display: none; }
 :root[data-design="anexia"] .gs-lens-default { display: none; }
 :root[data-design="anexia"] .gs-lens-anexia { display: block; width: 17px; height: 17px; stroke-width: 6.5; stroke-linecap: butt; color: var(--ink-3); }
 
-/* Type: Geist for headlines and figures, tighter the larger it gets */
-:root[data-design="anexia"] h1 { font-size: 30px; letter-spacing: -0.025em; }
-:root[data-design="anexia"] h1 small { font-family: var(--font-body), sans-serif; letter-spacing: 0.2px; margin-top: 4px; }
-@media (max-width: 760px) { :root[data-design="anexia"] h1 { font-size: 25px; } }
-:root[data-design="anexia"] .section-head h2 { font-weight: 500; letter-spacing: -0.015em; }
-:root[data-design="anexia"] .card h3 { font-weight: 500; letter-spacing: -0.01em; }
-/* big figures in the brand color (brand rule: emphasis by color in large type) */
-:root[data-design="anexia"] .kpi .v { font-family: var(--font-head), var(--font-body), sans-serif; font-weight: 500; letter-spacing: -0.03em; color: var(--link); }
-:root[data-design="anexia"] .kpi .v em { font-family: var(--font-body), sans-serif; font-weight: 500; letter-spacing: 0; }
-:root[data-design="anexia"] .kpi::before { left: 24px; right: 24px; }
-/* tables: thin rules, quiet small column heads */
-:root[data-design="anexia"] th { font-size: 12px; font-weight: 500; letter-spacing: 0.4px; color: var(--ink-3); }
+/* Unified floating glass surface (one material for every floating menu, list and popover;
+   chart tooltips read the same --glass tokens in EChart.tsx; content dialogs stay opaque). */
+:root[data-design="anexia"] :is(.user-menu-panel, .gs-list, .row-menu-list, .eb-pop, .cube-combo-list, .dm-adv-pop) {
+  background: var(--glass);
+  border-color: var(--glass-border);
+  border-radius: var(--r-glass);
+  box-shadow: var(--glass-shadow);
+  -webkit-backdrop-filter: var(--glass-filter);
+  backdrop-filter: var(--glass-filter);
+}
 
-/* Buttons as on the site: 14px corners, the main action filled in ink, the
-   others outlined in ink; hover tints with 8% ink. */
-:root[data-design="anexia"] .btn { padding: 9px 16px; font-size: 14px; letter-spacing: 0.2px; }
-:root[data-design="anexia"] .btn.small { padding: 5px 12px; font-size: 12.5px; border-radius: 10px; }
-:root[data-design="anexia"] .btn:not(.primary, .danger, .quiet) { border-color: color-mix(in srgb, var(--ink) 42%, transparent); }
+/* ── 1. Typography scale (Geist Medium headlines & figures, DM Sans body & meta) ──
+   Page title 30px · Section title 24px · Card title 20px · Body 14-16px · Meta 12-13px.
+   Hierarchy: Title -> Subline -> Text -> Meta. All text left-aligned. */
+:root[data-design="anexia"] body { font-size: 15px; line-height: 1.55; }
+:root[data-design="anexia"] main { padding: 28px 32px 56px; }
+@media (max-width: 760px) {
+  :root[data-design="anexia"] main { padding: 20px 16px 40px; }
+}
+
+/* Page titles (30px desktop, 25px mobile) */
+:root[data-design="anexia"] h1,
+:root[data-design="anexia"] .settings-title {
+  font-family: var(--font-head), var(--font-body), sans-serif;
+  font-size: 30px; font-weight: 500; line-height: 1.15; letter-spacing: -0.025em;
+  color: var(--title);
+}
+:root[data-design="anexia"] h1 small {
+  font-family: var(--font-body), sans-serif;
+  font-size: 14px; font-weight: 400; line-height: 1.45; letter-spacing: 0;
+  color: var(--ink-2); margin-top: 4px;
+}
+:root[data-design="anexia"] .page-head { margin: 0 0 24px; }
+:root[data-design="anexia"] .page-lede { margin-top: 8px; font-size: 15px; line-height: 1.55; color: var(--ink-2); }
+
+/* Section titles (24px desktop, 20px mobile) */
+:root[data-design="anexia"] .zone-h h2,
+:root[data-design="anexia"] .section-head h2,
+:root[data-design="anexia"] .report-section > h2,
+:root[data-design="anexia"] .mdx h1,
+:root[data-design="anexia"] .mdx h2 {
+  font-family: var(--font-head), var(--font-body), sans-serif;
+  font-size: 24px; font-weight: 500; line-height: 1.2; letter-spacing: -0.02em;
+  color: var(--heading);
+}
+:root[data-design="anexia"] .section-head h2 svg,
+:root[data-design="anexia"] .rp-cube > .section-head h2 .rb-icon { width: 22px; height: 22px; color: var(--link); }
+:root[data-design="anexia"] .section-head .count {
+  font-family: var(--font-body), sans-serif;
+  font-size: 13px; font-weight: 500; letter-spacing: 0; color: var(--ink-3);
+}
+@media (max-width: 760px) {
+  :root[data-design="anexia"] h1,
+  :root[data-design="anexia"] .settings-title { font-size: 25px; }
+  :root[data-design="anexia"] .zone-h h2,
+  :root[data-design="anexia"] .section-head h2,
+  :root[data-design="anexia"] .report-section > h2,
+  :root[data-design="anexia"] .mdx h1,
+  :root[data-design="anexia"] .mdx h2 { font-size: 20px; }
+}
+
+/* Card titles (20px) */
+:root[data-design="anexia"] .card h3,
+:root[data-design="anexia"] .answer h3,
+:root[data-design="anexia"] .db-tile h3,
+:root[data-design="anexia"] .db-full-card h3,
+:root[data-design="anexia"] .db-card-body h3,
+:root[data-design="anexia"] .rb-start h3,
+:root[data-design="anexia"] .eb-dialog h3,
+:root[data-design="anexia"] .rp-dialog h3,
+:root[data-design="anexia"] .mdx h3,
+:root[data-design="anexia"] .admin-card .card-title,
+:root[data-design="anexia"] .src-block h2,
+:root[data-design="anexia"] .hb-side-title h2,
+:root[data-design="anexia"] .about-name {
+  font-family: var(--font-head), var(--font-body), sans-serif;
+  font-size: 20px; font-weight: 500; line-height: 1.25; letter-spacing: -0.015em;
+  color: var(--heading);
+}
+:root[data-design="anexia"] .card h3 { margin: 0 0 4px; }
+:root[data-design="anexia"] .card .sub { font-size: 14px; line-height: 1.5; color: var(--ink-2); margin-bottom: 16px; }
+/* Small sub-headings stay in DM Sans (brand rule: small headlines in DM Sans, bold for emphasis) */
+:root[data-design="anexia"] .mdx h4,
+:root[data-design="anexia"] .hb-side-head h3,
+:root[data-design="anexia"] .hb-side-group h3 {
+  font-family: var(--font-body), sans-serif;
+  font-size: 15px; font-weight: 600; line-height: 1.35; letter-spacing: 0;
+}
+
+/* Meta & notes (12-13px) */
+:root[data-design="anexia"] .zone-h span,
+:root[data-design="anexia"] .crumbs,
+:root[data-design="anexia"] .report-asof,
+:root[data-design="anexia"] .hint-text,
+:root[data-design="anexia"] .dm-muted,
+:root[data-design="anexia"] .eb-muted,
+:root[data-design="anexia"] .rb-state,
+:root[data-design="anexia"] .db-card-meta,
+:root[data-design="anexia"] .dbb-count,
+:root[data-design="anexia"] .about-copyright,
+:root[data-design="anexia"] .answer .q,
+:root[data-design="anexia"] .cube-pages,
+:root[data-design="anexia"] .cube-note { font-size: 12.5px; line-height: 1.45; }
+:root[data-design="anexia"] .src-note,
+:root[data-design="anexia"] .answer .src,
+:root[data-design="anexia"] .sd-status-meta { font-size: 12px; line-height: 1.45; }
+:root[data-design="anexia"] .empty,
+:root[data-design="anexia"] .empty-text { font-size: 14px; line-height: 1.55; color: var(--ink-3); text-align: left; }
+
+/* ── 2. Shared controls: buttons, chips, segments, tabs, menus ─────────────────── */
+:root[data-design="anexia"] .btn {
+  padding: 9px 16px; font-size: 14px; font-weight: 500; letter-spacing: 0.01em;
+  transition: background-color var(--fast) var(--ease), border-color var(--fast) var(--ease), color var(--fast) var(--ease), opacity var(--fast) var(--ease);
+}
+:root[data-design="anexia"] .btn.primary { font-weight: 600; }
+:root[data-design="anexia"] .btn.small { padding: 6px 12px; font-size: 13px; border-radius: 10px; }
+:root[data-design="anexia"] .btn:not(.primary, .danger, .quiet) { border-color: color-mix(in srgb, var(--ink) 38%, transparent); }
 :root[data-design="anexia"] .btn:not(.primary, .danger, .quiet):hover { background: color-mix(in srgb, var(--ink) 8%, transparent); border-color: var(--ink); }
-:root[data-design="anexia"] .btn:not(.primary, .danger, .quiet):disabled:hover { background: transparent; border-color: color-mix(in srgb, var(--ink) 42%, transparent); }
-:root[data-design="anexia"] .btn.primary:not(.danger):hover { background: color-mix(in srgb, var(--cta) 80%, var(--bg)); }
+:root[data-design="anexia"] .btn:not(.primary, .danger, .quiet):active { background: color-mix(in srgb, var(--ink) 14%, transparent); }
+:root[data-design="anexia"] .btn:not(.primary, .danger, .quiet):disabled:hover { background: transparent; border-color: color-mix(in srgb, var(--ink) 38%, transparent); }
+:root[data-design="anexia"] .btn.primary:not(.danger):hover { background: color-mix(in srgb, var(--cta) 82%, var(--bg)); }
+:root[data-design="anexia"] .btn.primary:not(.danger):active { background: color-mix(in srgb, var(--cta) 72%, var(--bg)); }
 :root[data-design="anexia"] .btn.primary:not(.danger):disabled:hover { background: var(--cta); }
 :root[data-design="anexia"] .btn.quiet:hover { background: color-mix(in srgb, var(--ink) 8%, transparent); }
-:root[data-design="anexia"] .login-form .primary { border-radius: var(--r-ctl); }
+:root[data-design="anexia"] .btn:disabled,
+:root[data-design="anexia"] .btn[aria-disabled="true"] { opacity: 0.45; }
+:root[data-design="anexia"] .linkbtn { font-size: 13px; font-weight: 500; }
+:root[data-design="anexia"] .linkbtn:hover { opacity: 1; text-decoration: underline; text-underline-offset: 3px; }
+:root[data-design="anexia"] .back-link { font-size: 13.5px; font-weight: 500; margin-bottom: 8px; }
+:root[data-design="anexia"] .back-link:hover { color: var(--link); }
 
-/* Chips and segments: pills as on the site, the selected segment in ink */
-:root[data-design="anexia"] .chip { letter-spacing: 0.2px; }
-:root[data-design="anexia"] button.chip:hover { border-color: var(--cta); background: var(--cta); color: var(--on-cta); }
+/* Chips, segmented controls, pills */
+:root[data-design="anexia"] .chip { padding: 6px 14px; font-size: 13px; font-weight: 500; letter-spacing: 0.01em; border-color: var(--border-strong); }
+:root[data-design="anexia"] button.chip:hover { border-color: var(--cta); background: var(--cta); color: var(--on-cta); transform: none; }
+:root[data-design="anexia"] .chip.on { border-color: var(--link); background: color-mix(in srgb, var(--link) 10%, var(--panel)); color: var(--link); font-weight: 600; }
 :root[data-design="anexia"] .pill { box-shadow: none; }
-:root[data-design="anexia"] .seg button { font-weight: 500; letter-spacing: 0.2px; }
+:root[data-design="anexia"] .seg { border-color: var(--border-strong); padding: 3px; }
+:root[data-design="anexia"] .seg button { font-size: 13px; font-weight: 500; letter-spacing: 0.01em; padding: 6px 14px; }
 :root[data-design="anexia"] .seg button[data-active="true"] { font-weight: 600; }
+:root[data-design="anexia"] .select { border-radius: var(--r-ctl); border-color: var(--border-strong); font-size: 13.5px; font-weight: 500; padding: 8px 14px; }
+:root[data-design="anexia"] .locale-switch { border-color: var(--border-strong); }
+:root[data-design="anexia"] .locale-switch button { font-weight: 500; }
+:root[data-design="anexia"] .pill-tag,
+:root[data-design="anexia"] .badge { padding: 2px 10px; font-size: 12px; font-weight: 600; line-height: 1.45; }
+:root[data-design="anexia"] .tag { padding: 2px 10px; font-size: 12px; font-weight: 600; line-height: 1.45; }
+:root[data-design="anexia"] .tag.good { background: color-mix(in srgb, var(--good) 16%, transparent); color: var(--good); }
 
-/* Ask box: a large soft field with the round arrow button of the site */
-:root[data-design="anexia"] .ask { border-radius: var(--r-card); border-color: var(--line); }
-:root[data-design="anexia"] .ask:focus-within { border-color: var(--focus); }
-:root[data-design="anexia"] .ask button:hover { filter: none; background: color-mix(in srgb, var(--cta) 80%, var(--bg)); }
+/* Tabs and row action menus */
+:root[data-design="anexia"] .tabs { gap: 8px; margin: 0 0 24px; }
+:root[data-design="anexia"] .tabs a,
+:root[data-design="anexia"] .tabs button { padding: 12px 16px; font-size: 14.5px; font-weight: 500; border-radius: 10px 10px 0 0; }
+:root[data-design="anexia"] .tabs [aria-selected="true"],
+:root[data-design="anexia"] .tabs [aria-selected="true"]:hover { color: var(--link); font-weight: 600; box-shadow: inset 0 -2px 0 var(--link); }
+:root[data-design="anexia"] .row-menu-btn { border-radius: 10px; }
+:root[data-design="anexia"] .row-menu-list { padding: 8px; }
+:root[data-design="anexia"] .row-menu-list button { border-radius: 12px; padding: 8px 12px; font-size: 13.5px; }
 
-/* Inputs: the focus color of the site */
-:root[data-design="anexia"] :is(.field-input, .dm-input, .rb-search, .rl-search, .login-form input):focus,
-:root[data-design="anexia"] .select:focus-visible { border-color: var(--focus); }
+/* ── 3. Start page & KPI "Fact Boxes" (8px spacing grid) ──────────────────────── */
+:root[data-design="anexia"] header.top { margin-bottom: 20px; gap: 16px; }
+@media (max-width: 760px) {
+  :root[data-design="anexia"] header.top { align-items: flex-start; text-align: left; }
+  :root[data-design="anexia"] header.top h1 { text-align: left; }
+}
+:root[data-design="anexia"] .home-edit-btn { min-width: 40px; min-height: 40px; border-color: var(--border-strong); }
+:root[data-design="anexia"] .home-edit-btn:hover { background: color-mix(in srgb, var(--ink) 8%, var(--panel)); border-color: var(--border-hover); }
+:root[data-design="anexia"] .home-edit-btn.active:hover { background: color-mix(in srgb, var(--cta) 82%, var(--bg)); border-color: transparent; color: var(--on-cta); }
+:root[data-design="anexia"] .zone { margin-top: 28px; }
+:root[data-design="anexia"] .zone.hb { margin-top: 24px; }
+:root[data-design="anexia"] .zone-h { margin-bottom: 12px; gap: 16px; }
+:root[data-design="anexia"] .kpis { --kpi-gap: 16px; }
+:root[data-design="anexia"] .grid { gap: 16px; }
+:root[data-design="anexia"] .stack { margin-top: 16px; }
+:root[data-design="anexia"] .card { padding: 24px; border-color: var(--card-border); }
+
+/* Fact Boxes: big figure in Geist & brand color first, short DM Sans explanation below, small meta last */
+:root[data-design="anexia"] .kpi {
+  display: flex; flex-direction: column; gap: 8px;
+  padding: 24px; border-color: var(--card-border);
+}
+:root[data-design="anexia"] .kpi::before { left: 24px; right: 24px; height: 3px; background: transparent; }
+:root[data-design="anexia"] .kpi.ok::before { background: var(--good); }
+:root[data-design="anexia"] .kpi.warn::before { background: var(--warn); }
+:root[data-design="anexia"] .kpi.bad::before { background: var(--bad); }
+:root[data-design="anexia"] .kpi .v {
+  order: 1; margin: 0;
+  font-family: var(--font-head), var(--font-body), sans-serif;
+  font-size: 38px; font-weight: 500; line-height: 1.05; letter-spacing: -0.03em;
+  font-variant-numeric: tabular-nums; color: var(--link);
+}
+:root[data-design="anexia"] .kpi .v em {
+  font-family: var(--font-body), sans-serif;
+  font-size: 15px; font-weight: 500; letter-spacing: 0; color: var(--ink-3);
+}
+:root[data-design="anexia"] .kpi .l {
+  order: 2; margin: 0;
+  font-size: 15px; font-weight: 500; line-height: 1.4; color: var(--ink);
+}
+:root[data-design="anexia"] .kpi .t {
+  order: 3; margin: 0;
+  font-size: 12.5px; line-height: 1.45; color: var(--ink-3);
+}
+:root[data-design="anexia"] .kpi .t b { font-weight: 600; }
+
+/* Ask box, suggestions & answer card */
+:root[data-design="anexia"] .ask {
+  padding: 8px 8px 8px 20px; border-radius: var(--r-card);
+  border-color: var(--card-border); min-height: 56px;
+}
+:root[data-design="anexia"] .ask:focus-within { border-color: var(--focus); box-shadow: var(--shadow), var(--ring); }
+:root[data-design="anexia"] .ask input { font-size: 15.5px; }
+:root[data-design="anexia"] .ask button { width: 40px; height: 40px; }
+:root[data-design="anexia"] .ask button:hover { filter: none; background: color-mix(in srgb, var(--cta) 82%, var(--bg)); transform: none; }
+:root[data-design="anexia"] .chips { gap: 8px; margin-top: 12px; }
+:root[data-design="anexia"] .answer {
+  margin-top: 16px; padding: 24px;
+  border-color: var(--card-border); border-left: 3px solid var(--link);
+}
+:root[data-design="anexia"] .answer.error { border-left-color: var(--bad); }
+:root[data-design="anexia"] .answer p,
+:root[data-design="anexia"] .answer li { font-size: 15px; line-height: 1.6; }
+:root[data-design="anexia"] .answer-chart { margin-top: 16px; padding-top: 16px; }
+:root[data-design="anexia"] .answer-chart-title { font-size: 14px; font-weight: 600; margin-bottom: 8px; }
+
+/* Action list & queues */
+:root[data-design="anexia"] .acts { gap: 8px; }
+:root[data-design="anexia"] .act {
+  padding: 12px 16px; gap: 16px; border-radius: var(--r-ctl);
+  border-color: var(--card-border); background: var(--surface-2);
+}
+:root[data-design="anexia"] .act:hover { background: var(--hover); border-color: var(--border-strong); }
+:root[data-design="anexia"] .act b { font-size: 14.5px; font-weight: 600; color: var(--heading); }
+:root[data-design="anexia"] .act small { font-size: 13px; line-height: 1.45; margin-top: 2px; }
+:root[data-design="anexia"] .act .cta {
+  padding: 7px 14px; font-size: 13px; font-weight: 500;
+  border-color: color-mix(in srgb, var(--ink) 35%, transparent); color: var(--ink);
+}
+:root[data-design="anexia"] .act .cta:hover { background: var(--cta); border-color: var(--cta); color: var(--on-cta); }
+:root[data-design="anexia"] .queues { gap: 16px; }
+:root[data-design="anexia"] .qrow { font-size: 14px; }
+:root[data-design="anexia"] .qbar { height: 10px; border-radius: 999px; }
+:root[data-design="anexia"] .qlegend { gap: 16px; margin-top: 16px; font-size: 12.5px; }
+:root[data-design="anexia"] .legend { gap: 16px; margin-bottom: 12px; font-size: 12.5px; }
+
+/* ── 4. Dashboards (overview, single view, editing, home sidebar) ─────────────── */
+:root[data-design="anexia"] .db { gap: 16px; }
+:root[data-design="anexia"] .db-list { grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 24px; }
+:root[data-design="anexia"] .db-card {
+  border-color: var(--card-border); border-radius: var(--r-card);
+  transition: border-color var(--fast) var(--ease), box-shadow var(--fast) var(--ease), transform var(--fast) var(--ease);
+}
+:root[data-design="anexia"] .db-card:hover {
+  border-color: color-mix(in srgb, var(--link) 35%, var(--card-border));
+  box-shadow: var(--shadow-hover); transform: translateY(-2px);
+}
+:root[data-design="anexia"] .db-card:has(.db-card-link:focus-visible) { outline: 2px solid var(--focus); outline-offset: 2px; }
+:root[data-design="anexia"] .db-card-menu {
+  top: 10px; right: 10px; border-radius: 12px;
+  background: var(--glass); border: 1px solid var(--glass-border); box-shadow: var(--glass-shadow);
+  -webkit-backdrop-filter: var(--glass-filter); backdrop-filter: var(--glass-filter);
+}
+:root[data-design="anexia"] .db-thumb {
+  padding: 16px; gap: 6px;
+  background: color-mix(in srgb, var(--bg) 72%, var(--panel));
+  border-bottom-color: var(--line);
+}
+:root[data-design="anexia"] .db-thumb > span { border-radius: 8px; padding: 4px; border-color: var(--card-border); }
+:root[data-design="anexia"] .db-card:hover .db-thumb > span { border-color: color-mix(in srgb, var(--link) 35%, var(--card-border)); }
+:root[data-design="anexia"] .db-thumb.empty { place-items: start; padding: 24px; text-align: left; outline: 1px dashed var(--border-strong); outline-offset: -14px; background: var(--surface-2); }
+:root[data-design="anexia"] .mc-kpi { font-family: var(--font-head), var(--font-body), sans-serif; font-weight: 500; color: var(--link); }
+:root[data-design="anexia"] .db-card-body { padding: 20px 24px; gap: 6px; }
+:root[data-design="anexia"] .db-card-desc { font-size: 14px; line-height: 1.45; }
+:root[data-design="anexia"] .db-card-meta { margin-top: 8px; }
+:root[data-design="anexia"] .db-empty { padding: 32px; display: flex; flex-direction: column; align-items: flex-start; gap: 12px; }
+:root[data-design="anexia"] .db-empty p { margin: 0; }
+:root[data-design="anexia"] .dbb-toggle { font-size: 13.5px; font-weight: 500; }
+:root[data-design="anexia"] .dbb-toggle-track { border-color: var(--border-strong); }
+:root[data-design="anexia"] .dbb-toggle input:focus-visible + .dbb-toggle-track { border-color: var(--focus); box-shadow: var(--ring); }
+
+/* Dashboard tile grid & edit mode */
+:root[data-design="anexia"] .db-tile header { margin: -8px -8px 8px; padding: 8px; border-radius: var(--r-ctl); align-items: flex-start; }
+:root[data-design="anexia"] .db-full-btn { width: 32px; height: 32px; border-radius: 10px; }
+:root[data-design="anexia"] .db-full-btn:hover { color: var(--ink); background: var(--hover); border-color: var(--card-border); }
+:root[data-design="anexia"] .db-full { padding: 24px; -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); }
+:root[data-design="anexia"] .db-full-card { padding: 28px; border-color: var(--card-border); }
+:root[data-design="anexia"] .db-bar {
+  padding: 16px 20px; gap: 10px;
+  background: var(--panel); border: 1px solid var(--card-border);
+  border-radius: var(--r-card); box-shadow: var(--shadow);
+}
+:root[data-design="anexia"] .db-cell {
+  border-radius: var(--r-ctl);
+  border-color: color-mix(in srgb, var(--ink) 12%, transparent);
+  background: color-mix(in srgb, var(--ink) 2%, transparent);
+}
+:root[data-design="anexia"] .db-target { border-color: var(--link); background: color-mix(in srgb, var(--link) 10%, transparent); }
+:root[data-design="anexia"] .db-grid.editing .db-tile { border: 1px dashed color-mix(in srgb, var(--link) 50%, var(--border-strong)); }
+:root[data-design="anexia"] .db-grid.editing .db-tile header:hover { background: var(--hover); }
+:root[data-design="anexia"] .db-resize { right: 6px; bottom: 6px; width: 16px; height: 16px; border-right-width: 2.5px; border-bottom-width: 2.5px; border-radius: 0 0 8px 0; }
+:root[data-design="anexia"] .db-hint { place-items: start; text-align: left; padding: 32px; color: var(--ink-2); font-size: 15px; }
+:root[data-design="anexia"] .db-widget.editing { padding: 16px; border: 1px dashed var(--link); background: color-mix(in srgb, var(--panel) 45%, var(--bg)); }
+
+/* Start page customization bar & sidebar */
+:root[data-design="anexia"] .hb-invite {
+  margin-top: 24px; padding: 16px 24px;
+  background: var(--panel); border-color: var(--border-strong); box-shadow: var(--shadow);
+  font-size: 14px;
+}
+:root[data-design="anexia"] .hb-actions { margin-bottom: 16px; }
+:root[data-design="anexia"] .hb-side-title { padding: 16px 20px; }
+:root[data-design="anexia"] .hb-side-head { padding: 16px 20px; }
+:root[data-design="anexia"] .hb-side-group { padding: 16px 12px 8px; }
+:root[data-design="anexia"] .hb-list { padding: 8px 12px; gap: 6px; }
+:root[data-design="anexia"] .hb-list li { padding: 10px 12px; border-color: var(--card-border); }
+:root[data-design="anexia"] .hb-add { border-radius: 10px; }
+
+/* ── 5. Reports: list, rendered view, editor, visual builder & chat ───────────── */
+:root[data-design="anexia"] .rp { gap: 32px; }
+:root[data-design="anexia"] .rp-select { font-size: 14px; font-weight: 500; }
+:root[data-design="anexia"] .rp-select .select,
+:root[data-design="anexia"] .rl-search { padding: 9px 14px; font-size: 14px; border-radius: var(--r-ctl); border-color: var(--border-strong); background: var(--panel); }
+:root[data-design="anexia"] .rl-tabs { padding: 3px; border-radius: var(--r-ctl); border-color: var(--border-strong); }
+:root[data-design="anexia"] .rl-tabs button { padding: 6px 10px; border-radius: 10px; }
+:root[data-design="anexia"] .rl-tabs button[aria-checked="true"] { background: var(--cta); color: var(--on-cta); }
+:root[data-design="anexia"] .table-card,
+:root[data-design="anexia"] .rp-table,
+:root[data-design="anexia"] .rb-card { border-color: var(--card-border); border-radius: var(--r-card); box-shadow: var(--shadow); }
+:root[data-design="anexia"] .table-card > .empty,
+:root[data-design="anexia"] .table-card > .empty-text,
+:root[data-design="anexia"] .table-card > .error-text,
+:root[data-design="anexia"] .table-card > .rb-state { padding: 20px 24px; }
+:root[data-design="anexia"] .rp-row { padding: 12px 20px; font-size: 14px; }
+:root[data-design="anexia"] .rp-head { padding: 12px 20px; font-size: 12.5px; font-weight: 500; letter-spacing: 0.015em; color: var(--ink-3); }
+:root[data-design="anexia"] .rp-name a { font-size: 14.5px; font-weight: 500; }
+:root[data-design="anexia"] .rp-folder-name { font-size: 14.5px; font-weight: 600; }
+:root[data-design="anexia"] .rp-tiles { gap: 12px; }
+:root[data-design="anexia"] .rp-tile { padding: 12px 16px; border-radius: var(--r-ctl); border-color: var(--card-border); box-shadow: var(--shadow); }
+:root[data-design="anexia"] .rp-tile:hover { border-color: color-mix(in srgb, var(--link) 40%, var(--card-border)); }
+:root[data-design="anexia"] .rp-none { padding: 24px; font-size: 14px; text-align: left; }
+:root[data-design="anexia"] .btn-split { border-radius: var(--r-ctl); border-color: color-mix(in srgb, var(--ink) 38%, transparent); }
+:root[data-design="anexia"] .btn-split > .btn { border: 0; border-radius: 0; }
+:root[data-design="anexia"] .btn-sep { background: color-mix(in srgb, var(--ink) 20%, transparent); }
+:root[data-design="anexia"] .rp-overlay { -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); }
+:root[data-design="anexia"] .rp-dialog { padding: 24px; gap: 16px; border-radius: var(--r-card); border-color: var(--card-border); }
+:root[data-design="anexia"] .rp-role { border-radius: 999px; padding: 4px 6px 4px 12px; font-size: 12.5px; }
+
+/* Rendered MDX reports & callouts */
+:root[data-design="anexia"] .mdx p,
+:root[data-design="anexia"] .mdx ul,
+:root[data-design="anexia"] .mdx ol { font-size: 15px; line-height: 1.6; }
+:root[data-design="anexia"] .mdx h2 { padding-bottom: 10px; }
+:root[data-design="anexia"] .mdx blockquote { border-left: 3px solid var(--link); padding: 4px 16px; }
+:root[data-design="anexia"] .mdx pre { padding: 16px 20px; border-radius: var(--r-card); border-color: var(--card-border); }
+:root[data-design="anexia"] .callout {
+  padding: 16px 20px; border-radius: var(--r-card);
+  border-color: var(--card-border); border-left-width: 3px;
+  background: var(--panel); box-shadow: var(--shadow);
+}
+:root[data-design="anexia"] .callout b { font-size: 15px; font-weight: 600; }
+:root[data-design="anexia"] .callout div { font-size: 14px; line-height: 1.55; }
+
+/* Report editor shell & source pane */
+:root[data-design="anexia"] .rb-bar { padding: 16px 20px; border-color: var(--card-border); }
+:root[data-design="anexia"] .rb-title {
+  font-family: var(--font-head), var(--font-body), sans-serif;
+  font-size: 24px; font-weight: 500; line-height: 1.2; letter-spacing: -0.02em;
+  border-radius: 10px; padding: 4px 10px; margin-left: -10px;
+}
+:root[data-design="anexia"] .rb-desc { font-size: 14px; line-height: 1.45; border-radius: 10px; padding: 4px 10px; margin-left: -10px; }
+/* Dashboard edit bar uses .rb-title/.rb-desc as boxed inputs: keep them aligned and framed */
+:root[data-design="anexia"] .db-bar :is(.rb-title, .rb-desc) {
+  margin-left: 0; padding: 9px 14px; border-radius: var(--r-ctl);
+  border-color: var(--border-strong); background: var(--surface-2);
+}
+:root[data-design="anexia"] .db-bar :is(.rb-title, .rb-desc):focus { background: var(--panel); }
+:root[data-design="anexia"] .db-bar .rb-title { font-size: 20px; }
+:root[data-design="anexia"] .editor-source,
+:root[data-design="anexia"] .editor-preview { border-color: var(--card-border); box-shadow: var(--shadow); }
+:root[data-design="anexia"] .editor-pane-label { padding: 10px 16px; font-size: 12.5px; font-weight: 500; letter-spacing: 0.015em; background: var(--surface-2); }
+:root[data-design="anexia"] .mdx-textarea { padding: 16px; font-size: 13.5px; line-height: 1.6; }
+
+/* Visual report builder: one cohesive system for shelves, tiles, chips, popovers & dialogs */
+:root[data-design="anexia"] .rb-card-head {
+  padding: 12px 16px; font-size: 12.5px; font-weight: 500; letter-spacing: 0.015em;
+  color: var(--ink-3);
+}
+:root[data-design="anexia"] .rb-dims-body { padding: 14px 16px 16px; }
+:root[data-design="anexia"] .eb-zone-tiles { padding: 12px 16px; gap: 8px; min-height: 56px; }
+:root[data-design="anexia"] .eb-zone.accepts { border-color: var(--link); background: color-mix(in srgb, var(--link) 3%, var(--panel)); }
+:root[data-design="anexia"] .eb-zone.over .eb-zone-tiles { background: color-mix(in srgb, var(--link) 7%, transparent); }
+:root[data-design="anexia"] .eb-dimlist { gap: 8px; border-radius: var(--r-ctl); }
+
+/* Builder tiles: calm brand-blue tint for dimensions, emerald tint for measures */
+:root[data-design="anexia"] .eb-tile,
+:root[data-design="anexia"] .eb-tile.available,
+:root[data-design="anexia"] .eb-tile.in-zone {
+  border-radius: 10px; font-size: 13px; font-weight: 500;
+  background: color-mix(in srgb, var(--link) 9%, var(--panel));
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--link) 28%, var(--line));
+}
+:root[data-design="anexia"] .eb-tile:hover,
+:root[data-design="anexia"] .eb-tile.available:hover,
+:root[data-design="anexia"] .eb-tile.in-zone:hover {
+  background: color-mix(in srgb, var(--link) 15%, var(--panel));
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--link) 45%, var(--line));
+}
+:root[data-design="anexia"] .eb-tile.available.open,
+:root[data-design="anexia"] .eb-tile.in-zone.open {
+  background: color-mix(in srgb, var(--link) 18%, var(--panel));
+  box-shadow: inset 0 0 0 1px var(--link);
+}
+:root[data-design="anexia"] .eb-tile.measures {
+  background: color-mix(in srgb, var(--good) 10%, var(--panel));
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--good) 32%, var(--line));
+}
+:root[data-design="anexia"] .eb-tile.measures:hover {
+  background: color-mix(in srgb, var(--good) 16%, var(--panel));
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--good) 48%, var(--line));
+}
+:root[data-design="anexia"] .eb-tile.measures.open {
+  background: color-mix(in srgb, var(--good) 20%, var(--panel));
+  box-shadow: inset 0 0 0 1px var(--good);
+}
+:root[data-design="anexia"] .eb-tile.ghost {
+  border-radius: 10px; background: var(--panel);
+  box-shadow: var(--shadow), inset 0 0 0 1px var(--link);
+}
+:root[data-design="anexia"] .eb-tile.over,
+:root[data-design="anexia"] .eb-tile.in-zone.over { box-shadow: inset 0 0 0 2px var(--link); }
+:root[data-design="anexia"] .eb-tile-caret { border-radius: 10px 0 0 10px; }
+:root[data-design="anexia"] .eb-tile-caret:hover { background: color-mix(in srgb, var(--link) 12%, transparent); }
+:root[data-design="anexia"] .eb-tile.available .eb-tile-main { border-radius: 0 10px 10px 0; font-weight: 500; }
+:root[data-design="anexia"] .eb-tile.in-zone .eb-tile-main { font-weight: 500; }
+:root[data-design="anexia"] .eb-tile-x { border-radius: 0 10px 10px 0; }
+:root[data-design="anexia"] .eb-tile b,
+:root[data-design="anexia"] .eb-tile-main b { font-weight: 600; }
+
+/* Builder chart picker, toolbar, inputs, chips, panels, popovers & dialogs */
+:root[data-design="anexia"] .rb-kinds {
+  padding: 3px; border-radius: var(--r-ctl);
+  border-color: var(--card-border); box-shadow: var(--shadow);
+}
+:root[data-design="anexia"] .rb-kinds button { padding: 6px 12px; border-radius: 10px; font-size: 13px; font-weight: 500; }
+:root[data-design="anexia"] .rb-kinds button[aria-checked="true"] { background: var(--cta); color: var(--on-cta); font-weight: 600; }
+:root[data-design="anexia"] .rb-kinds .rb-kinds-more { border-radius: 10px; }
+:root[data-design="anexia"] .eb-iconbtn { width: 32px; height: 32px; border-radius: 10px; }
+:root[data-design="anexia"] .eb-input {
+  padding: 8px 12px; border-radius: 10px; font-size: 13.5px;
+  border-color: var(--border-strong); background: var(--panel);
+  transition: border-color var(--fast) var(--ease), box-shadow var(--fast) var(--ease);
+}
+:root[data-design="anexia"] .eb-input:hover:not(:disabled) { border-color: var(--border-hover); }
+:root[data-design="anexia"] .eb-opt-num .eb-input { padding: 6px 8px; }
+:root[data-design="anexia"] .eb-panel,
+:root[data-design="anexia"] .rb-card > .eb-panel { padding: 14px 16px; border-radius: var(--r-ctl); border-color: var(--line); }
+:root[data-design="anexia"] .eb-panel h4,
+:root[data-design="anexia"] .eb-formula-side h4 { font-size: 12.5px; font-weight: 600; letter-spacing: 0.01em; color: var(--ink-3); }
+:root[data-design="anexia"] .eb-chip { padding: 5px 11px; border-radius: 10px; font-size: 13px; }
+:root[data-design="anexia"] .eb-chip[aria-pressed="true"] { background: color-mix(in srgb, var(--link) 11%, var(--panel)); }
+:root[data-design="anexia"] .eb-chip.selected {
+  padding: 0;
+  background: color-mix(in srgb, var(--good) 12%, var(--panel));
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--good) 36%, var(--line));
+}
+:root[data-design="anexia"] .eb-chip.selected.over { box-shadow: inset 0 0 0 2px var(--link); }
+:root[data-design="anexia"] .eb-pop { padding: 8px; }
+:root[data-design="anexia"] .eb-item,
+:root[data-design="anexia"] .eb-option { padding: 8px 10px; border-radius: 12px; font-size: 13.5px; }
+:root[data-design="anexia"] .eb-overlay { -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); }
+:root[data-design="anexia"] .eb-dialog { padding: 24px; gap: 16px; border-radius: var(--r-card); border-color: var(--card-border); }
+:root[data-design="anexia"] .eb-page { padding: 6px 14px; font-size: 13px; font-weight: 500; border-color: var(--border-strong); background: var(--panel); }
+:root[data-design="anexia"] .eb-page.set { border-color: var(--link); color: var(--link); background: color-mix(in srgb, var(--link) 9%, var(--panel)); font-weight: 600; }
+:root[data-design="anexia"] .eb-pagelist-foot button { border-radius: 8px; }
+:root[data-design="anexia"] .eb-pagelist-foot button[aria-checked="true"] { background: var(--cta); border-color: var(--cta); color: var(--on-cta); }
+:root[data-design="anexia"] .eb-code { border-radius: var(--r-ctl); border-color: var(--border-strong); }
+:root[data-design="anexia"] .eb-code:focus-within { border-color: var(--focus); box-shadow: var(--ring); }
+:root[data-design="anexia"] .eb-formula-side { padding: 16px; border-radius: var(--r-ctl); border-color: var(--line); }
+:root[data-design="anexia"] .eb-switch i::after { background: var(--switch-knob); }
+:root[data-design="anexia"] .eb-swatch[aria-pressed="true"] { outline-color: var(--focus); }
+:root[data-design="anexia"] .rb-start { padding: 32px; border-color: var(--card-border); }
+:root[data-design="anexia"] .rb-templates { gap: 16px; margin-top: 20px; }
+:root[data-design="anexia"] .rb-template {
+  padding: 16px; border-radius: var(--r-ctl); border-color: var(--card-border);
+  background: var(--surface-2);
+  transition: border-color var(--fast) var(--ease), background-color var(--fast) var(--ease), box-shadow var(--fast) var(--ease), transform var(--fast) var(--ease);
+}
+:root[data-design="anexia"] .rb-template:hover { border-color: var(--link); background: var(--panel); box-shadow: var(--shadow); }
+:root[data-design="anexia"] .rb-template b { font-size: 14.5px; font-weight: 600; }
+:root[data-design="anexia"] .rb-placeholder {
+  padding: 32px; border-radius: var(--r-ctl); border-color: var(--border-strong);
+  align-items: flex-start; text-align: left; font-size: 14px;
+}
+:root[data-design="anexia"] .rb-placeholder.err {
+  border-color: color-mix(in srgb, var(--bad) 45%, var(--line));
+  background: color-mix(in srgb, var(--bad-soft) 50%, var(--panel));
+}
+
+/* Report chat bubble & panel */
+:root[data-design="anexia"] .rc-bubble { background: var(--cta); color: var(--on-cta); box-shadow: var(--shadow); }
+:root[data-design="anexia"] .rc-bubble:hover { filter: none; background: color-mix(in srgb, var(--cta) 82%, var(--bg)); }
+:root[data-design="anexia"] .rc-panel { border-color: var(--card-border); border-radius: var(--r-card); box-shadow: var(--shadow); }
+:root[data-design="anexia"] .rc-head { padding: 14px 14px 14px 20px; }
+:root[data-design="anexia"] .rc-head b { font-family: var(--font-head), var(--font-body), sans-serif; font-size: 16px; font-weight: 500; letter-spacing: -0.01em; }
+:root[data-design="anexia"] .rc-close { border-radius: 10px; }
+:root[data-design="anexia"] .rc-msg.user .rc-msg-text { background: var(--cta); color: var(--on-cta); border-radius: 14px; border-bottom-right-radius: 4px; }
+:root[data-design="anexia"] .rc-msg.assistant .rc-msg-text,
+:root[data-design="anexia"] .rc-msg-busy { border-radius: 14px; border-bottom-left-radius: 4px; border-color: var(--line); }
+:root[data-design="anexia"] .rc-textarea { border-radius: 10px; padding: 8px 12px; font-size: 14px; }
+:root[data-design="anexia"] .rc-err { padding: 10px 16px; font-size: 13px; font-weight: 500; }
+
+/* ── 6. Result tables (.cube-*) & standard tables ─────────────────────────────── */
+:root[data-design="anexia"] th { font-size: 12.5px; font-weight: 500; letter-spacing: 0.015em; color: var(--ink-3); line-height: 1.35; }
+:root[data-design="anexia"] td { padding: 11px 12px; font-size: 14px; }
+:root[data-design="anexia"] td.n,
+:root[data-design="anexia"] th.n { text-align: right; font-variant-numeric: tabular-nums; }
+:root[data-design="anexia"] .admin-table th { padding: 12px 16px; font-size: 12.5px; font-weight: 500; letter-spacing: 0.015em; color: var(--ink-3); }
+:root[data-design="anexia"] .admin-table td { padding: 11px 16px; font-size: 14px; }
+:root[data-design="anexia"] .admin-table td b,
+:root[data-design="anexia"] .admin-table td strong { font-weight: 600; }
+
+/* Cube result grid: quiet header wash, thin hairlines, right-aligned tabular numbers, bold totals */
+:root[data-design="anexia"] .cube-table {
+  margin-top: 12px;
+  --cube-line: var(--line);
+  --cube-head: color-mix(in srgb, var(--ink) 3.5%, transparent);
+  --cube-sum: color-mix(in srgb, var(--ink) 2.5%, transparent);
+  --cube-strong: color-mix(in srgb, var(--ink) 22%, transparent);
+}
+:root[data-design="anexia"] .cube-table th,
+:root[data-design="anexia"] .cube-table td { padding: 9px 14px; font-size: 14px; line-height: 1.4; }
+:root[data-design="anexia"] .cube-table thead th {
+  padding: 10px 14px; font-size: 12.5px; font-weight: 500;
+  letter-spacing: 0.01em; color: var(--ink-3);
+}
+:root[data-design="anexia"] .cube-table thead th.cube-across { text-align: left; color: var(--ink); font-weight: 600; }
+:root[data-design="anexia"] .cube-table thead th.cube-across.cube-field { color: var(--ink-3); font-weight: 500; }
+:root[data-design="anexia"] .cube-table tbody th { font-weight: 500; color: var(--ink); }
+:root[data-design="anexia"] .cube-table td.n,
+:root[data-design="anexia"] .cube-table th.n { text-align: right; font-variant-numeric: tabular-nums; }
+:root[data-design="anexia"] .cube-table tfoot th,
+:root[data-design="anexia"] .cube-table tfoot td,
+:root[data-design="anexia"] .cube-table .cube-total { font-weight: 700; color: var(--heading); }
+:root[data-design="anexia"] .cube-head,
+:root[data-design="anexia"] .cube-member { border-radius: 8px; padding: 3px 7px; margin: -3px -7px; }
+:root[data-design="anexia"] .cube-mark { font-size: 11px; font-weight: 600; padding: 1px 8px; }
+:root[data-design="anexia"] .cube-empty { padding: 32px 0; text-align: left; }
+:root[data-design="anexia"] .cube-gauge { text-align: left; }
+
+/* Cube KPI tiles follow the Fact-Box hierarchy */
+:root[data-design="anexia"] .cube-tiles { --kpi-gap: 16px; }
+:root[data-design="anexia"] .cube-tile {
+  display: flex; flex-direction: column; gap: 8px;
+  padding: 20px 24px; border-radius: var(--r-card);
+  border-color: var(--card-border); background: var(--surface-2);
+}
+:root[data-design="anexia"] .cube-tile .v {
+  order: 1; margin: 0;
+  font-family: var(--font-head), var(--font-body), sans-serif;
+  font-size: 36px; font-weight: 500; line-height: 1.08; letter-spacing: -0.03em;
+  font-variant-numeric: tabular-nums; color: var(--link);
+}
+:root[data-design="anexia"] .cube-tile .v em { font-family: var(--font-body), sans-serif; font-weight: 500; letter-spacing: 0; }
+:root[data-design="anexia"] .cube-tile .l { order: 2; font-size: 14px; font-weight: 500; color: var(--ink); }
+
+/* ── 7. Data pages, source forms & column mapping ─────────────────────────────── */
+:root[data-design="anexia"] .field-row { gap: 6px; }
+:root[data-design="anexia"] .field-label,
+:root[data-design="anexia"] .dm-head-fields label,
+:root[data-design="anexia"] .dm-new label { font-size: 13px; font-weight: 500; color: var(--ink-2); }
+:root[data-design="anexia"] .field-input,
+:root[data-design="anexia"] .dm-input {
+  padding: 10px 14px; border-radius: var(--r-ctl);
+  border-color: var(--border-strong); background: var(--panel);
+  font-size: 14px; line-height: 1.45;
+  transition: border-color var(--fast) var(--ease), box-shadow var(--fast) var(--ease), background-color var(--fast) var(--ease);
+}
+:root[data-design="anexia"] .dm-table .dm-input { padding: 6px 10px; border-radius: 10px; font-size: 13px; }
+:root[data-design="anexia"] .dm-input.rp-rename { padding: 5px 10px; border-radius: 10px; }
+:root[data-design="anexia"] .field-input:hover:not(:disabled),
+:root[data-design="anexia"] .dm-input:hover:not(:disabled) { border-color: var(--border-hover); }
+:root[data-design="anexia"] .field-input:disabled,
+:root[data-design="anexia"] .dm-input:disabled { background: var(--surface-2); opacity: 0.6; cursor: not-allowed; }
+:root[data-design="anexia"] .dm-new { gap: 16px; padding: 28px; }
+:root[data-design="anexia"] .dm-banner {
+  padding: 12px 16px; border-radius: var(--r-ctl);
+  border-color: color-mix(in srgb, var(--warn) 45%, var(--line)); font-size: 14px;
+}
+:root[data-design="anexia"] .notice-text { padding: 12px 16px; border-radius: var(--r-ctl); border-color: var(--card-border); font-size: 13.5px; line-height: 1.5; }
+:root[data-design="anexia"] .source-type-grid { gap: 16px; }
+:root[data-design="anexia"] .source-type-card {
+  align-items: flex-start; text-align: left;
+  padding: 24px 16px; gap: 12px; border-radius: var(--r-card);
+  border-color: var(--card-border); background: var(--panel); box-shadow: var(--shadow);
+  transition: border-color var(--fast) var(--ease), box-shadow var(--fast) var(--ease), transform var(--fast) var(--ease);
+}
+:root[data-design="anexia"] .source-type-card:hover { border-color: var(--link); box-shadow: var(--shadow-hover); transform: translateY(-2px); }
+:root[data-design="anexia"] .source-type-card span { font-size: 14.5px; font-weight: 500; color: var(--heading); }
+:root[data-design="anexia"] .sd-app-icon { width: 36px; height: 36px; border-radius: 10px; background: color-mix(in srgb, var(--link) 10%, transparent); }
+:root[data-design="anexia"] .src-card { padding: 24px; gap: 24px; }
+:root[data-design="anexia"] .src-block { gap: 16px; }
+:root[data-design="anexia"] .src-block + .src-block { padding-top: 24px; }
+:root[data-design="anexia"] .auth-option,
+:root[data-design="anexia"] .schedule-mode {
+  padding: 8px 16px; font-size: 13.5px; font-weight: 500;
+  border-color: var(--border-strong); background: var(--panel);
+}
+:root[data-design="anexia"] .auth-option:hover,
+:root[data-design="anexia"] .schedule-mode:hover { border-color: var(--border-hover); color: var(--ink); }
+:root[data-design="anexia"] .auth-option.on,
+:root[data-design="anexia"] .schedule-mode.on {
+  border-color: var(--link); color: var(--link);
+  background: color-mix(in srgb, var(--link) 10%, var(--panel)); font-weight: 600;
+}
+:root[data-design="anexia"] .test-panel { padding: 16px; gap: 12px; border-radius: var(--r-ctl); }
+:root[data-design="anexia"] .adopt-banner { padding: 12px 16px; border-radius: var(--r-ctl); }
+:root[data-design="anexia"] .cube-combo .field-input { padding-right: 38px; }
+:root[data-design="anexia"] .cube-combo-list { padding: 8px; }
+:root[data-design="anexia"] .cube-combo-list li { padding: 8px 12px; border-radius: 12px; font-size: 14px; }
+:root[data-design="anexia"] .dm-savebar { padding: 14px 20px; border-radius: var(--r-card); border-color: var(--card-border); box-shadow: var(--shadow); }
+:root[data-design="anexia"] .dm-editor.embedded > .card { padding: 0; border: 0; box-shadow: none; background: none; border-radius: 0; }
+:root[data-design="anexia"] .dm-editor.embedded .dm-savebar { border-color: var(--line); box-shadow: none; }
+:root[data-design="anexia"] .dm-adv-pop { padding: 16px; }
+:root[data-design="anexia"] .dm-icon-btn { border-radius: 10px; }
+:root[data-design="anexia"] .dm-dot.dimension { background: var(--link); }
+:root[data-design="anexia"] .dm-dot.measure { background: var(--good); }
+:root[data-design="anexia"] .dm-table th[scope="row"],
+:root[data-design="anexia"] .dm-table th.dm-corner { font-size: 12.5px; font-weight: 500; letter-spacing: 0.01em; }
+:root[data-design="anexia"] .dm-table thead th { font-size: 12.5px; font-weight: 500; }
+
+/* ── 8. Settings, Login & Denied ──────────────────────────────────────────────── */
+:root[data-design="anexia"] .settings-shell { padding: 32px 32px 56px; }
+:root[data-design="anexia"] .settings-head { margin-bottom: 24px; }
+:root[data-design="anexia"] .settings-page { gap: 24px; }
+:root[data-design="anexia"] .settings-nav {
+  flex: 0 0 256px; top: 24px; padding: 16px; gap: 20px;
+  border-color: var(--card-border); box-shadow: var(--shadow);
+}
+:root[data-design="anexia"] .settings-nav .nav-group-label { font-size: 12px; font-weight: 500; letter-spacing: 0.02em; padding: 0 12px 6px; }
+:root[data-design="anexia"] .settings-nav .nav-item { border-radius: 12px; padding: 9px 12px; font-size: 14px; font-weight: 500; }
+:root[data-design="anexia"] .settings-nav .nav-item:hover { background: color-mix(in srgb, var(--ink) 7%, transparent); }
+:root[data-design="anexia"] .settings-nav .nav-item.active { background: color-mix(in srgb, var(--link) 12%, transparent); color: var(--link); font-weight: 600; }
+:root[data-design="anexia"] .settings-main { gap: 20px; }
+:root[data-design="anexia"] .settings-section { gap: 16px; }
+:root[data-design="anexia"] .admin-card { padding: 24px; gap: 16px; border-color: var(--card-border); }
+:root[data-design="anexia"] .admin-card > .tablewrap { margin: 0 -24px; }
+:root[data-design="anexia"] .admin-card > .tablewrap .admin-table th:first-child,
+:root[data-design="anexia"] .admin-card > .tablewrap .admin-table td:first-child { padding-left: 24px; }
+:root[data-design="anexia"] .admin-card > .tablewrap .admin-table th:last-child,
+:root[data-design="anexia"] .admin-card > .tablewrap .admin-table td:last-child { padding-right: 24px; }
+:root[data-design="anexia"] .stat-grid { gap: 16px; }
+:root[data-design="anexia"] .stat-card { padding: 20px 24px; gap: 6px; border-color: var(--card-border); }
+:root[data-design="anexia"] .stat-value {
+  font-family: var(--font-head), var(--font-body), sans-serif;
+  font-size: 32px; font-weight: 500; line-height: 1.1; letter-spacing: -0.025em;
+  font-variant-numeric: tabular-nums; color: var(--link);
+}
+:root[data-design="anexia"] .stat-label { font-size: 13.5px; font-weight: 500; color: var(--ink-2); }
+:root[data-design="anexia"] .panel-grid { gap: 16px; }
+:root[data-design="anexia"] .meter { border-color: transparent; background: var(--track); }
+:root[data-design="anexia"] .switch .track::after { background: var(--switch-knob); }
+:root[data-design="anexia"] .design-choices { gap: 16px; }
+:root[data-design="anexia"] .design-choice {
+  padding: 16px; border-color: var(--border-strong); background: var(--panel);
+  transition: border-color var(--fast) var(--ease), background-color var(--fast) var(--ease), box-shadow var(--fast) var(--ease);
+}
+:root[data-design="anexia"] .design-choice:hover:not(:disabled) { border-color: var(--border-hover); box-shadow: var(--shadow); }
+:root[data-design="anexia"] .design-choice.on { border-color: var(--link); box-shadow: inset 0 0 0 1px var(--link), var(--shadow); }
+:root[data-design="anexia"] .design-choice b { font-family: var(--font-head), var(--font-body), sans-serif; font-size: 15px; font-weight: 500; }
+:root[data-design="anexia"] .color-row { font-size: 14px; padding: 6px 0; }
+:root[data-design="anexia"] .color-row input[type="color"] { border-radius: 10px; border-color: var(--border-strong); }
+:root[data-design="anexia"] .about-desc,
+:root[data-design="anexia"] .about-list { font-size: 14.5px; line-height: 1.55; }
+@media (max-width: 900px) {
+  :root[data-design="anexia"] .settings-shell { padding: 24px 16px 40px; }
+}
+
+/* Login & Denied: share the unified body::before ambient wash, crisp left-aligned card */
+:root[data-design="anexia"] .login-page,
+:root[data-design="anexia"] .center {
+  padding: 24px;
+  background: transparent;
+}
+:root[data-design="anexia"] .login-brand {
+  display: flex; align-items: center; gap: 10px; margin-bottom: 4px;
+}
+:root[data-design="anexia"] .login-brand .brand-mark { width: 30px; height: 30px; }
+:root[data-design="anexia"] .login-brand-logo { width: 30px; height: 30px; border-radius: 8px; display: block; object-fit: contain; }
+:root[data-design="anexia"] .login-brand span {
+  font-family: var(--font-head), var(--font-body), sans-serif;
+  font-size: 16px; font-weight: 500; letter-spacing: -0.015em; color: var(--ink-2);
+}
+:root[data-design="anexia"] .login-form {
+  max-width: 420px; padding: 36px; gap: 20px;
+  background: var(--panel); border: 1px solid var(--card-border);
+  border-radius: var(--r-card); box-shadow: var(--shadow);
+}
+:root[data-design="anexia"] .login-form h1 { text-align: left; margin: 0 0 4px; }
+:root[data-design="anexia"] .login-form label { gap: 6px; font-size: 13px; font-weight: 500; }
+:root[data-design="anexia"] .login-form input {
+  padding: 11px 14px; border-radius: var(--r-ctl);
+  border-color: var(--border-strong); background: var(--panel); font-size: 15px; line-height: 1.4;
+}
+:root[data-design="anexia"] .login-form input:hover { border-color: var(--border-hover); }
+:root[data-design="anexia"] .login-form .primary {
+  margin-top: 4px; padding: 12px 24px; border-radius: var(--r-ctl);
+  font-size: 15px; font-weight: 600;
+  transition: background-color var(--fast) var(--ease), opacity var(--fast) var(--ease);
+}
+:root[data-design="anexia"] .login-form .primary:hover { opacity: 1; background: color-mix(in srgb, var(--cta) 82%, var(--bg)); }
+:root[data-design="anexia"] .login-form .error {
+  text-align: left; font-size: 13.5px; font-weight: 500;
+  padding: 10px 14px; border-radius: 10px; background: var(--bad-soft); color: var(--bad);
+}
+:root[data-design="anexia"] .center .card {
+  max-width: 460px; width: 100%; padding: 36px;
+  display: flex; flex-direction: column; align-items: flex-start; gap: 12px;
+  text-align: left; border-color: var(--card-border);
+}
+:root[data-design="anexia"] .center .card h3 { font-size: 24px; line-height: 1.2; letter-spacing: -0.02em; margin: 0; }
+:root[data-design="anexia"] .center .card p { margin: 0; font-size: 15px; line-height: 1.55; color: var(--ink-2); }
+:root[data-design="anexia"] .center .card .btn { margin-top: 8px; }
+
+/* ── 9. Global interactive states (focus via --focus, disabled, loading) ──────── */
+:root[data-design="anexia"] :is(
+  .field-input, .dm-input, .rb-search, .rl-search, .eb-input, .rc-textarea,
+  .login-form input, .rb-title, .rb-desc
+):focus,
+:root[data-design="anexia"] .select:focus-visible {
+  outline: none; border-color: var(--focus); box-shadow: var(--ring);
+}
+:root[data-design="anexia"] :is(
+  .eb-item, .eb-chip, .eb-tile, .eb-tile-main, .eb-tile-caret, .eb-chip-grip,
+  .eb-switch, .eb-page, .eb-iconbtn, .eb-option, .eb-tree-caret, .eb-tree-label,
+  .dm-icon-btn, input[type="checkbox"], input[type="radio"], input[type="color"]
+):focus-visible {
+  outline: 2px solid var(--focus); outline-offset: 2px;
+}
+:root[data-design="anexia"] .switch input:focus-visible + .track {
+  outline: 2px solid var(--focus); outline-offset: 2px;
+}
+:root[data-design="anexia"] .switch input:disabled + .track { opacity: 0.45; cursor: not-allowed; }
+:root[data-design="anexia"] .zone[data-pending],
+:root[data-design="anexia"] .rb-result[data-loading] { opacity: 0.52; }

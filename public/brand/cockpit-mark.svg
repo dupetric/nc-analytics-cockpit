@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" role="img" aria-label="Analytics Cockpit">
+  <!-- Analytics Cockpit cube mark ("Weiche Innenkanten") in the Anexia light palette.
+       Used as favicon when the Anexia corporate design is active. -->
+  <path d="M24,3 L40.4,12.5 L28.2,19.5 A8.4,8.4 0 0,1 19.8,19.5 L7.6,12.5 Z" fill="#8072f8"/>
+  <path d="M5.8,15.6 L18,22.6 A8.4,8.4 0 0,1 22.2,29.9 L22.2,44 L5.8,34.5 Z" fill="#6c5cf8"/>
+  <path d="M42.2,15.6 L42.2,34.5 L25.8,44 L25.8,29.9 A8.4,8.4 0 0,1 30,22.6 Z" fill="#4733f6"/>
+</svg>

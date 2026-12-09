@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
+import { CockpitMark } from "@/components/CockpitMark";
 import type { OverviewStats } from "@/app/api/admin/stats/route";
 
 const LICENSE_VALUES: Record<string, string> = {
@@ -44,8 +45,16 @@ export function AboutSection({ brandName = "Analytics Cockpit", brandLogo = "/lo
     <section className="settings-section">
       <div className="admin-card about-panel">
         <div className="about-brand">
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src={brandLogo} alt="" className="about-logo" />
+          {brandLogo === "/logo.svg" ? (
+            <>
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src={brandLogo} alt="" className="about-logo brand-mark-cube" />
+              <CockpitMark className="about-logo brand-mark-anexia" />
+            </>
+          ) : (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img src={brandLogo} alt="" className="about-logo" />
+          )}
           <span className="about-name">{brandName}</span>
           {appVersion && <span className="about-tag">{t("version")} {appVersion}</span>}
         </div>

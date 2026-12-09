@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { useTranslations } from "next-intl";
+import { CockpitMark } from "@/components/CockpitMark";
 import type { Brand } from "@/lib/brand";
 
 const EMPTY: Brand = { name: "Analytics Cockpit", sub: "Cockpit", description: "Analytics und Berichte", logo: "/logo.svg", repoUrl: undefined };
@@ -89,8 +90,16 @@ export function BasicSettingsSection() {
             <label className="field-label">{t("field.logo")}</label>
             <input className="field-input" value={form.logo} onChange={(e) => set("logo", e.target.value)} placeholder="/logo.svg" />
             <div style={{ marginTop: 4 }}>
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={form.logo || "/logo.svg"} alt="" style={{ width: 36, height: 36, borderRadius: 8 }} />
+              {!form.logo.trim() || form.logo.trim() === "/logo.svg" ? (
+                <>
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img src="/logo.svg" alt="" className="logo-preview brand-mark-cube" />
+                  <CockpitMark className="logo-preview brand-mark-anexia" />
+                </>
+              ) : (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img src={form.logo.trim()} alt="" className="logo-preview" />
+              )}
             </div>
           </div>
           <div className="field-actions">

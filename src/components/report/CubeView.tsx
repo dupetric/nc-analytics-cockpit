@@ -2,8 +2,9 @@
 
 import { useCallback, useMemo } from "react";
 import { EChart, type ChartOption, type ChartTheme } from "@/components/EChart";
+import { useBalancedRows } from "@/components/Kpis";
 import { barData } from "@/components/bars";
-import { fmt } from "@/components/format";
+import { fmt, keepUnits } from "@/components/format";
 import type { CubeResult, CubeResultColumn, CubeResultRow } from "@/lib/cube/engine";
 import { cubeTable, TOTAL_LABEL, type TableHeadCell, type TableLeaf, type TableRowHead } from "@/lib/cube/table";
 import type { AxisOptions, ChartKind, SeriesStyles } from "@/lib/report/editor/builder/spec";
@@ -65,7 +66,7 @@ function num(v: number, decimals = 0): string {
 
 function value(v: number | null, unit?: string, decimals?: number): string {
   if (v === null) return "–";
-  return unit ? `${num(v, decimals)} ${unit}` : num(v, decimals);
+  return unit ? `${num(v, decimals)}\u00A0${unit}` : num(v, decimals);
 }
 
 /** Member names come from the data; in a chart tooltip they would be rendered as HTML. */
@@ -74,7 +75,7 @@ function esc(s: string): string {
 }
 
 function palette(t: ChartTheme): string[] {
-  return [t.accent, t.lime, t.warn, t.bad, t.accent2, t.good, t.ink3, t.nc];
+  return t.series;
 }
 
 /** A result without a row dimension is one row over everything. */
@@ -130,7 +131,7 @@ export function cubeChartOption(result: CubeResult, chart: ChartKind, t: ChartTh
         trigger: "item",
         formatter: (raw: unknown) => {
           const p = raw as { name: string; value: number; percent: number };
-          return `${esc(p.name)}<br><b>${value(p.value, col.unit, col.decimals)}</b> (${fmt(p.percent)} %)`;
+          return `${esc(p.name)}<br><b>${value(p.value, col.unit, col.decimals)}</b> (${fmt(p.percent)}\u00A0%)`;
         },
       },
       legend: { bottom: 0, type: "scroll", textStyle: { color: t.ink2, fontSize: 12 }, icon: "circle", itemWidth: 9, itemHeight: 9 },
@@ -140,7 +141,8 @@ export function cubeChartOption(result: CubeResult, chart: ChartKind, t: ChartTh
           radius: ["46%", "72%"],
           center: ["50%", "44%"],
           itemStyle: { borderColor: t.panel, borderWidth: 2 },
-          label: { color: t.ink2, formatter: "{b}: {d} %" },
+          label: { color: t.ink2, formatter: "{b}: {d}\u00A0%" },
+          labelLayout: { hideOverlap: true },
           data: rows.map((r) => ({ name: rowLabel(result, r), value: r.values[col.index] as number })),
         },
       ],
@@ -158,7 +160,7 @@ export function cubeChartOption(result: CubeResult, chart: ChartKind, t: ChartTh
       scale: true,
       splitLine: { lineStyle: { color: t.line } },
       axisLine: { lineStyle: { color: t.line } },
-      axisLabel: { color: t.ink2, formatter: (v: number) => (c.unit ? `${fmt(v)} ${c.unit}` : fmt(v)) },
+      axisLabel: { color: t.ink2, hideOverlap: true, formatter: (v: number) => (c.unit ? `${fmt(v)}\u00A0${c.unit}` : fmt(v)) },
     });
     return {
       color: colors,
@@ -206,6 +208,7 @@ export function cubeChartOption(result: CubeResult, chart: ChartKind, t: ChartTh
                     return value(p.value[1], y.unit, y.decimals);
                   },
                 },
+                labelLayout: { hideOverlap: true },
               }
             : {}),
         },
@@ -282,7 +285,7 @@ export function cubeChartOption(result: CubeResult, chart: ChartKind, t: ChartTh
   const valueAxis = (unit: string, second: boolean) => ({
     type: "value" as const,
     splitLine: { show: !second, lineStyle: { color: t.line } },
-    axisLabel: { color: t.ink2, formatter: (v: number) => (unit ? `${fmt(v)} ${unit}` : fmt(v)) },
+    axisLabel: { color: t.ink2, hideOverlap: true, formatter: (v: number) => (unit ? `${fmt(v)}\u00A0${unit}` : fmt(v)) },
     // "Axes options" address the first value axis (the left one, or the bottom
     // one of horizontal bars); a second axis of another unit keeps its own range
     ...(opts?.axis && !second
@@ -336,10 +339,10 @@ export function cubeChartOption(result: CubeResult, chart: ChartKind, t: ChartTh
               backgroundColor: "transparent",
               fillerColor: t.hover,
               dataBackground: { lineStyle: { color: t.ink3 }, areaStyle: { color: t.track } },
-              selectedDataBackground: { lineStyle: { color: t.accent }, areaStyle: { color: t.accent, opacity: 0.15 } },
-              handleStyle: { color: t.panel, borderColor: t.accent },
+              selectedDataBackground: { lineStyle: { color: t.series[0] }, areaStyle: { color: t.series[0], opacity: 0.15 } },
+              handleStyle: { color: t.panel, borderColor: t.series[0] },
               moveHandleStyle: { color: t.ink3 },
-              emphasis: { handleStyle: { borderColor: t.accent }, moveHandleStyle: { color: t.accent } },
+              emphasis: { handleStyle: { borderColor: t.series[0] }, moveHandleStyle: { color: t.series[0] } },
               textStyle: { color: t.ink2 },
               brushSelect: false,
             },
@@ -362,13 +365,12 @@ export function cubeChartOption(result: CubeResult, chart: ChartKind, t: ChartTh
               color: t.ink2,
               fontSize: 11,
               position: horizontal ? "right" : "top",
-              // many line points crowd each other: hide the labels that do not fit
-              ...(type === "line" ? { hideOverlap: true } : {}),
               formatter: (raw: unknown) => {
                 const p = raw as { value: number | null };
                 return p.value === null || p.value === undefined ? "" : value(p.value, c.unit, c.decimals);
               },
             },
+            labelLayout: { hideOverlap: true },
           }
         : {}),
       ...(type === "bar"
@@ -399,7 +401,7 @@ export function gaugeOption(v: number | null, column: Pick<CubeResultColumn, "un
         endAngle: -30,
         center: ["50%", "60%"],
         radius: "92%",
-        progress: { show: v !== null, width: 12, roundCap: true, itemStyle: { color: t.accent } },
+        progress: { show: v !== null, width: 12, roundCap: true, itemStyle: { color: t.series[0] } },
         axisLine: { roundCap: true, lineStyle: { width: 12, color: [[1, t.track]] } },
         pointer: { show: false },
         // hidden ticks still push the labels inwards by their length
@@ -411,10 +413,10 @@ export function gaugeOption(v: number | null, column: Pick<CubeResultColumn, "un
         title: { show: false },
         detail: {
           offsetCenter: [0, 0],
-          color: t.ink,
+          color: t.chartDetail,
           fontSize: 24,
-          fontWeight: 700,
-          fontFamily: t.font,
+          fontWeight: t.headWeight,
+          fontFamily: t.headFont,
           formatter: () => value(v, column.unit, column.decimals),
         },
         data: [{ value: v ?? min }],
@@ -451,6 +453,32 @@ function Gauges({ result, height }: { result: CubeResult; height: number }) {
       </div>
       {total && <p className="cube-note">Gezeigt wird der Gesamtwert aller Zeilen.</p>}
       {more > 0 && <p className="cube-note">{fmt(more)} weitere Spalten werden nicht angezeigt.</p>}
+    </>
+  );
+}
+
+function KpiTiles({ result }: { result: CubeResult }) {
+  // without a row dimension: one tile per measure; with one: one tile per row of the first measure
+  const single = result.rowFields.length === 0;
+  const first = result.columnMeta[0];
+  const tiles = single
+    ? result.columnMeta.map((c, i) => ({ key: c.label, label: c.label, v: result.rows[0].values[i], unit: c.unit, decimals: c.decimals }))
+    : result.rows.slice(0, MAX_TILES).map((r) => ({ key: r.key, label: r.label, v: r.values[0], unit: first?.unit, decimals: first?.decimals }));
+  const [ref, spans] = useBalancedRows(tiles.length);
+  return (
+    <>
+      <div ref={ref} className="cube-tiles" style={{ "--kpi-cols": Math.min(tiles.length, 4) } as React.CSSProperties}>
+        {tiles.map((tile, i) => (
+          <div className="cube-tile" key={tile.key} style={spans ? ({ "--kpi-span": spans[i] } as React.CSSProperties) : undefined}>
+            <div className="l">{keepUnits(tile.label)}</div>
+            <div className="v">
+              {tile.v === null ? "–" : num(tile.v, tile.decimals)}
+              {tile.unit && tile.v !== null && <em>{"\u00A0"}{tile.unit}</em>}
+            </div>
+          </div>
+        ))}
+      </div>
+      {!single && <p className="cube-note">{first?.label}</p>}
     </>
   );
 }
@@ -493,30 +521,7 @@ export function CubeView({
     return <p className="empty cube-empty">Für diese Auswahl gibt es keine Daten. Prüfe die Filter oder wähle andere Felder.</p>;
   }
 
-  if (chart === "kpi") {
-    // without a row dimension: one tile per measure; with one: one tile per row of the first measure
-    const single = result.rowFields.length === 0;
-    const first = result.columnMeta[0];
-    const tiles = single
-      ? result.columnMeta.map((c, i) => ({ key: c.label, label: c.label, v: result.rows[0].values[i], unit: c.unit, decimals: c.decimals }))
-      : result.rows.slice(0, MAX_TILES).map((r) => ({ key: r.key, label: r.label, v: r.values[0], unit: first?.unit, decimals: first?.decimals }));
-    return (
-      <>
-        <div className="cube-tiles">
-          {tiles.map((tile) => (
-            <div className="cube-tile" key={tile.key}>
-              <div className="l">{tile.label}</div>
-              <div className="v">
-                {tile.v === null ? "–" : num(tile.v, tile.decimals)}
-                {tile.unit && tile.v !== null && <em> {tile.unit}</em>}
-              </div>
-            </div>
-          ))}
-        </div>
-        {!single && <p className="cube-note">{first?.label}</p>}
-      </>
-    );
-  }
+  if (chart === "kpi") return <KpiTiles result={result} />;
 
   if (chart === "table") return <CubeTable result={result} {...table} />;
 
@@ -571,7 +576,7 @@ export function CubeTable({ result, onMeasureHeader, onRowMember, sortMark, mark
   const valueCell = (v: number | null, i: number) => {
     const leaf = table.leaves[i];
     return (
-      <td key={i} className={leafClass(leaf)}>
+      <td key={i} className={leafClass(leaf)} data-label={leaf.label}>
         {value(v, cols[leaf.column].unit, cols[leaf.column].decimals)}
       </td>
     );
@@ -634,7 +639,7 @@ export function CubeTable({ result, onMeasureHeader, onRowMember, sortMark, mark
     if (h.span === 0) return null;
     const member = h.member;
     return (
-      <th key={key} scope="row" className="cube-rowhead" rowSpan={h.span > 1 ? h.span : undefined}>
+      <th key={key} scope="row" className="cube-rowhead" data-label={table.rowHeadLabels[h.field] || undefined} rowSpan={h.span > 1 ? h.span : undefined}>
         {onRowMember && member !== undefined ? (
           <button type="button" className="cube-member" aria-haspopup="menu" onClick={(e) => onRowMember(h.field, member, h.text, e.currentTarget.getBoundingClientRect())}>
             {h.text}
