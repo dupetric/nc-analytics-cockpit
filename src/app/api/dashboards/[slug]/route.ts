@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { z } from "zod";
 import { getUser } from "@/lib/auth";
+import { loadSpace, SPACE_ID } from "@/lib/dashboard/spaces";
 import { dashboardTileSchema, deleteDashboard, loadDashboard, saveDashboard } from "@/lib/dashboard/store";
 import { loadViewReport } from "@/lib/report/reader";
 import { canEditReportsInAny } from "@/lib/roles";
@@ -11,6 +12,8 @@ const updateSchema = z.object({
   title: z.string().trim().min(1).max(160).optional(),
   description: z.string().max(400).optional(),
   tiles: z.array(dashboardTileSchema).max(24).optional(),
+  /** Moves the dashboard into a space; null takes it out (top level). */
+  space: z.string().regex(SPACE_ID).nullable().optional(),
 });
 
 async function editor() {
@@ -20,7 +23,7 @@ async function editor() {
   return { user };
 }
 
-/** PUT /api/dashboards/{slug} – title, description and the arrangement of the reports. */
+/** PUT /api/dashboards/{slug} – title, description, the arrangement of the reports and the space. */
 export async function PUT(req: NextRequest, ctx: { params: Promise<{ slug: string }> }) {
   const auth = await editor();
   if (auth.error) return auth.error;
@@ -42,7 +45,17 @@ export async function PUT(req: NextRequest, ctx: { params: Promise<{ slug: strin
     }
   }
 
-  await saveDashboard({ ...current, ...parsed.data, updatedAt: new Date().toISOString() });
+  const { space, ...content } = parsed.data;
+  if (space && !(await loadSpace(space))) return NextResponse.json({ error: "Diesen Space gibt es nicht mehr." }, { status: 400 });
+
+  // moving a dashboard is not a change of the dashboard itself: "Updated" stays as it is
+  const changed = Object.keys(content).length > 0;
+  await saveDashboard({
+    ...current,
+    ...content,
+    space: space === undefined ? current.space : (space ?? undefined),
+    updatedAt: changed ? new Date().toISOString() : current.updatedAt,
+  });
   return NextResponse.json({ ok: true });
 }
 

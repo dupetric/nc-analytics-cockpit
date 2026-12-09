@@ -1,5 +1,6 @@
 import "server-only";
-import { mkdir, readdir, readFile, rename, unlink, writeFile } from "node:fs/promises";
+import { mkdir, readdir, readFile, unlink } from "node:fs/promises";
+import { writeFileAtomic } from "@/lib/atomic-write";
 import path from "node:path";
 import { z } from "zod";
 import { getConfig } from "@/lib/config";
@@ -64,6 +65,8 @@ export const dashboardSchema = z.object({
   title: z.string().trim().min(1).max(160),
   description: z.string().max(400).default(""),
   tiles: z.array(dashboardTileSchema).max(24).default([]),
+  /** Id of the space (folder) the dashboard is in; without it the dashboard is at the top level. */
+  space: z.string().regex(/^[a-z0-9]{6,16}$/).optional(),
   ownerSub: z.string().default(""),
   ownerName: z.string().default("–"),
   createdAt: z.string(),
@@ -107,9 +110,7 @@ export async function saveDashboard(d: Dashboard): Promise<void> {
   const file = fileFor(d.slug);
   if (!file) throw new Error("invalid slug");
   await mkdir(dir(), { recursive: true });
-  const tmp = `${file}.tmp`;
-  await writeFile(tmp, JSON.stringify(d, null, 2), "utf8");
-  await rename(tmp, file);
+  await writeFileAtomic(file, JSON.stringify(d, null, 2));
 }
 
 export async function deleteDashboard(slug: string): Promise<void> {
