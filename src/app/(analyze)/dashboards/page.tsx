@@ -1,32 +1,21 @@
 import { Suspense } from "react";
-import Link from "next/link";
+import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { PageHead } from "@/components/PageHead";
+import { DashboardBrowser } from "@/components/dashboard/DashboardBrowser";
+import { DashboardThumb } from "@/components/dashboard/DashboardThumb";
 import { MiniChart } from "@/components/dashboard/MiniChart";
 import { NewDashboardButton } from "@/components/dashboard/NewDashboardButton";
+import { NewSpaceButton } from "@/components/dashboard/NewSpaceButton";
 import { getUser } from "@/lib/auth";
+import { browse, PREVIEW_COOKIE, spaceOf, VIEW_COOKIE } from "@/lib/dashboard/browse";
 import { tilePreview } from "@/lib/dashboard/previews";
+import { listSpaces } from "@/lib/dashboard/spaces";
 import { listDashboards, placeTiles, type PlacedTile } from "@/lib/dashboard/store";
 import { canEditReportsInAny } from "@/lib/roles";
 import type { User } from "@/lib/session";
 
 export const dynamic = "force-dynamic";
-
-const DAY = new Intl.DateTimeFormat("de-DE", { day: "2-digit", month: "2-digit", year: "numeric", timeZone: "Europe/Berlin" });
-
-/** The layout of a dashboard in small: one box per tile, at its place on the 12-column grid. */
-function Thumb({ placed, children }: { placed: PlacedTile[]; children?: (t: PlacedTile) => React.ReactNode }) {
-  const rows = Math.max(4, ...placed.map((t) => t.y + t.h));
-  return (
-    <div className="db-thumb" aria-hidden="true" style={{ gridTemplateRows: `repeat(${rows}, 1fr)` }}>
-      {placed.map((t) => (
-        <span key={t.id} style={{ gridColumn: `${t.x + 1} / span ${t.w}`, gridRow: `${t.y + 1} / span ${t.h}` }}>
-          {children?.(t)}
-        </span>
-      ))}
-    </div>
-  );
-}
 
 /**
  * The thumbnail with a small chart of each report in it. It is streamed in after
@@ -36,61 +25,75 @@ function Thumb({ placed, children }: { placed: PlacedTile[]; children?: (t: Plac
 async function PreviewThumb({ user, placed }: { user: User; placed: PlacedTile[] }) {
   const previews = await Promise.all(placed.map((t) => tilePreview(user, t.report)));
   const byId = new Map(placed.map((t, i) => [t.id, previews[i]]));
-  return <Thumb placed={placed}>{(t) => <MiniChart preview={byId.get(t.id) ?? { kind: "empty" }} />}</Thumb>;
+  return <DashboardThumb placed={placed}>{(t) => <MiniChart preview={byId.get(t.id) ?? { kind: "empty" }} />}</DashboardThumb>;
 }
 
-/** All dashboards. A dashboard shows several saved reports on one page. */
-export default async function DashboardsPage() {
+/**
+ * All dashboards. A dashboard shows several saved reports on one page; a space is
+ * a folder for dashboards. `?space=<id>` opens a space.
+ *
+ * Previews are only computed for what is on screen: the dashboards of the open
+ * level, and only when they are shown as tiles with "Vorschau" switched on.
+ */
+export default async function DashboardsPage({ searchParams }: { searchParams: Promise<{ space?: string | string[] }> }) {
   const user = await getUser();
   if (!user) redirect("/api/auth/login");
 
-  const dashboards = await listDashboards();
+  const [all, spaces, jar, params] = await Promise.all([listDashboards(), listSpaces(), cookies(), searchParams]);
+  const wanted = typeof params.space === "string" && params.space ? params.space : null;
+  const current = wanted ? (spaces.find((s) => s.id === wanted) ?? null) : null;
+  // a space that was deleted meanwhile: back to the overview
+  if (wanted && !current) redirect("/dashboards");
+
   const canEdit = canEditReportsInAny(user, user.teams);
+  const view = jar.get(VIEW_COOKIE)?.value === "list" ? "list" : "grid";
+  const preview = jar.get(PREVIEW_COOKIE)?.value !== "off";
+  const shown = browse(all, spaces, current?.id ?? null).dashboards.map((d) => ({
+    slug: d.slug,
+    title: d.title,
+    description: d.description,
+    ownerName: d.ownerName,
+    createdAt: d.createdAt,
+    updatedAt: d.updatedAt,
+    placed: placeTiles(d.tiles),
+  }));
+  const thumbs =
+    view === "grid" && preview
+      ? Object.fromEntries(
+          shown
+            .filter((d) => d.placed.length > 0)
+            .map((d) => [
+              d.slug,
+              <Suspense key={d.slug} fallback={<DashboardThumb placed={d.placed} />}>
+                <PreviewThumb user={user} placed={d.placed} />
+              </Suspense>,
+            ]),
+        )
+      : undefined;
 
   return (
     <>
       <PageHead
         title="Dashboards"
-        actions={canEdit ? <NewDashboardButton /> : undefined}
+        actions={
+          canEdit ? (
+            <>
+              {!current && <NewSpaceButton />}
+              <NewDashboardButton space={current?.id} />
+            </>
+          ) : undefined
+        }
       />
 
-      {dashboards.length === 0 ? (
-        <div className="card db-empty">
-          <h3>Noch keine Dashboards</h3>
-          <p className="empty">
-            Ein Dashboard stellt veröffentlichte Reports nebeneinander.{" "}
-            {canEdit ? "Lege eines an und füge Reports hinzu." : "Sobald jemand eines anlegt, erscheint es hier."}
-          </p>
-          {canEdit && <NewDashboardButton />}
-        </div>
-      ) : (
-        <div className="db-list">
-          {dashboards.map((d) => {
-            const placed = placeTiles(d.tiles);
-            return (
-              <Link key={d.slug} href={`/dashboards/${d.slug}`} className="db-card">
-                {placed.length === 0 ? (
-                  <div className="db-thumb empty" aria-hidden="true">
-                    <span>Noch leer</span>
-                  </div>
-                ) : (
-                  <Suspense fallback={<Thumb placed={placed} />}>
-                    <PreviewThumb user={user} placed={placed} />
-                  </Suspense>
-                )}
-                <div className="db-card-body">
-                  <h3>{d.title}</h3>
-                  {d.description && <p className="db-card-desc">{d.description}</p>}
-                  <p className="db-card-meta">
-                    <span>{placed.length === 1 ? "1 Report" : `${placed.length} Reports`}</span>
-                    <span title={`von ${d.ownerName}`}>Geändert am {DAY.format(new Date(d.updatedAt))}</span>
-                  </p>
-                </div>
-              </Link>
-            );
-          })}
-        </div>
-      )}
+      <DashboardBrowser
+        dashboards={shown}
+        spaces={browse(all, spaces, null).spaces.map((s) => ({ ...s, titles: all.filter((d) => spaceOf(d, spaces) === s.id).map((d) => d.title) }))}
+        current={current ? { id: current.id, name: current.name } : null}
+        view={view}
+        preview={preview}
+        thumbs={thumbs}
+        canEdit={canEdit}
+      />
     </>
   );
 }

@@ -1,5 +1,6 @@
 import "server-only";
-import { mkdir, readdir, readFile, rename, unlink, writeFile } from "node:fs/promises";
+import { mkdir, readdir, readFile, unlink } from "node:fs/promises";
+import { writeFileAtomic } from "@/lib/atomic-write";
 import path from "node:path";
 import { SOURCE_KINDS, type DataSource, type SourceConfig, type SourceKind } from "./source-types";
 
@@ -53,9 +54,7 @@ async function readJsonFile(file: string): Promise<unknown> {
 
 async function writeJsonFile(file: string, value: unknown): Promise<void> {
   await mkdir(DIR, { recursive: true });
-  const tmp = `${file}.tmp`;
-  await writeFile(tmp, JSON.stringify(value, null, 2), "utf8");
-  await rename(tmp, file);
+  await writeFileAtomic(file, JSON.stringify(value, null, 2));
 }
 
 async function listFiles(): Promise<string[]> {

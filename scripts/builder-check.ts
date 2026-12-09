@@ -7,7 +7,7 @@
  */
 import { CUBES, getCube, registerCubes } from "../src/lib/cube/cubes";
 import { sampleTickets, weekOf } from "../src/lib/cube/dataset";
-import { cubeDefinitionSchema, cubeFromDefinition, definitionError, factsFromRows, suggestMapping } from "../src/lib/cube/definition";
+import { cleanDefinitionInput, cubeDefinitionSchema, cubeFromDefinition, definitionError, definitionIssueText, factsFromRows, suggestMapping } from "../src/lib/cube/definition";
 import { executeQuery } from "../src/lib/cube/engine";
 import { sampleFacts } from "../src/lib/cube/facts";
 import { queryCubeErrors } from "../src/lib/cube/guard";
@@ -658,6 +658,27 @@ console.log("\nZuordnung einer eigenen Quelle");
   const filtered = executeQuery(cube, factsFromRows(def, rows), q({ measures: ["anrufe"], filters: [{ dim: "Team", members: ["technical"] }] }));
   check("Filter auf die Dimension Team", filtered.totals[0] === 4);
   check("fehlendes Buchungsdatum wird gemeldet", definitionError({ ...def, columns: def.columns.map((m) => (m.column === "anrufe" ? { ...m, bookedBy: undefined } : m)) }) !== null);
+}
+
+console.log("\nSpeichern einer Zuordnung: leere Namen");
+{
+  const base = { id: "t", label: "T", source: "x", rowCount: { key: "anzahl", label: "Anzahl" }, calculated: [] as unknown[] };
+  const issueText = (raw: unknown): string | null => {
+    const body = cleanDefinitionInput(raw);
+    const parsed = cubeDefinitionSchema.safeParse(body);
+    return parsed.success ? null : definitionIssueText(parsed.error.issues[0], body);
+  };
+  check("nicht zugeordnete Spalte mit leerem Namen wird gespeichert", issueText({ ...base, columns: [{ column: "bookingdates", role: "ignore", label: "", key: "" }] }) === null);
+  const mapped = issueText({ ...base, columns: [{ column: "a", role: "ignore" }, { column: "totalprice", role: "measure", key: "totalprice", label: " " }] });
+  check("zugeordnete Spalte ohne Namen: Meldung nennt die Spalte", mapped === "Der Name für die Spalte „totalprice“ fehlt.", mapped ?? "");
+  const calc = issueText({ ...base, columns: [], calculated: [{ key: "calc_a", label: "A", formula: "anzahl*2" }, { key: "calc_b", label: "", formula: "anzahl*2" }] });
+  check("berechnete Kennzahl ohne Namen: Meldung nennt sie", calc === "Der Name der berechneten Kennzahl Nr. 2 fehlt.", calc ?? "");
+  const cubeName = issueText({ ...base, label: "", columns: [] });
+  check("Cube ohne Namen", cubeName === "Der Name des Cubes fehlt.", cubeName ?? "");
+  const counter = issueText({ ...base, rowCount: { key: "anzahl", label: "" }, columns: [] });
+  check("Zeilenzähler ohne Namen", counter === "Der Name des Zeilenzählers fehlt.", counter ?? "");
+  const badKey = issueText({ ...base, columns: [{ column: "preis", role: "measure", key: "pr eis", label: "Preis" }] });
+  check("anderer Fehler einer Spalte nennt die Spalte", badKey?.startsWith("Spalte „preis“: ") === true, badKey ?? "");
 }
 
 console.log(failed ? `\n${failed} CHECK(S) FEHLGESCHLAGEN` : "\nALLE BUILDER-CHECKS OK");

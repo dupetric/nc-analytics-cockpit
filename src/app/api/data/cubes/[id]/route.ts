@@ -1,7 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { getUser } from "@/lib/auth";
 import { isBuiltinCube } from "@/lib/cube/builtin";
-import { cubeDefinitionSchema, cubeFromDefinition, definitionError } from "@/lib/cube/definition";
+import { cleanDefinitionInput, cubeDefinitionSchema, cubeFromDefinition, definitionError, definitionIssueText } from "@/lib/cube/definition";
 import { deleteDefinition, loadDefinition, loadSourceTable, saveDefinition } from "@/lib/cube/definition-store";
 import { parseCalcExpr } from "@/lib/cube/expr";
 import { isAdmin } from "@/lib/roles";
@@ -25,10 +25,12 @@ export async function PUT(req: NextRequest, ctx: { params: Promise<{ id: string 
   const current = await loadDefinition(id);
   if (!current) return NextResponse.json({ error: "Cube nicht gefunden." }, { status: 404 });
 
-  const parsed = cubeDefinitionSchema.safeParse(await req.json().catch(() => null));
+  // an unmapped column may carry an empty, invisible name: not a reason to refuse the save
+  const body = cleanDefinitionInput(await req.json().catch(() => null));
+  const parsed = cubeDefinitionSchema.safeParse(body);
   if (!parsed.success) {
     const issue = parsed.error.issues[0];
-    return NextResponse.json({ error: issue ? `${issue.message}` : "Ungültige Eingabe." }, { status: 400 });
+    return NextResponse.json({ error: issue ? definitionIssueText(issue, body) : "Ungültige Eingabe." }, { status: 400 });
   }
   // id and source of a cube never change: reports and the stored file refer to them
   const def = { ...parsed.data, id, source: current.source };

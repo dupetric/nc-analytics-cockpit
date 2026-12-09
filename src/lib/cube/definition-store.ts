@@ -1,5 +1,6 @@
 import "server-only";
-import { mkdir, readdir, readFile, rename, unlink, writeFile } from "node:fs/promises";
+import { mkdir, readdir, readFile, unlink } from "node:fs/promises";
+import { writeFileAtomic } from "@/lib/atomic-write";
 import path from "node:path";
 import { z } from "zod";
 import { getConfig } from "@/lib/config";
@@ -137,9 +138,7 @@ async function writeJson(kind: "sources" | "cubes", id: string, value: unknown):
   const file = fileFor(kind, id);
   if (!file) throw new Error("invalid id");
   await mkdir(dir(kind), { recursive: true });
-  const tmp = `${file}.tmp`;
-  await writeFile(tmp, JSON.stringify(value), "utf8");
-  await rename(tmp, file);
+  await writeFileAtomic(file, JSON.stringify(value));
 }
 
 async function ids(kind: "sources" | "cubes"): Promise<string[]> {
