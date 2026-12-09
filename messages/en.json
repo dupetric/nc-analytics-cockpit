@@ -314,6 +314,18 @@
         "link": "Primary (actions/links)",
         "accent": "Highlight",
         "lime": "OK accent"
+      },
+      "designTitle": "Corporate design",
+      "designHint": "Applies to the whole interface and all users: colors, fonts and logo. The page reloads after switching. The colors below adjust the chosen design.",
+      "designs": {
+        "netcup": {
+          "name": "netcup",
+          "hint": "Titillium Web · navy, turquoise, lime"
+        },
+        "anexia": {
+          "name": "Anexia",
+          "hint": "Geist + DM Sans · Palatinate Blue, Jet-set Black"
+        }
       }
     },
     "overview": {

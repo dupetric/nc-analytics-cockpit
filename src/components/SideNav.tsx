@@ -6,6 +6,7 @@ import { usePathname } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { GlobalSearch } from "@/components/GlobalSearch";
 import { ThemeToggle } from "@/components/ThemeToggle";
+import { AnexiaSymbol } from "@/components/AnexiaSymbol";
 
 /** The start page ("Home") and the three Analyze areas. */
 export type AnalyzeArea = "sourceData" | "reports" | "dashboards";
@@ -15,7 +16,7 @@ export type NavKey = "home" | AnalyzeArea;
 const DEFAULT_LOGO = "/logo.svg";
 function CubeMark() {
   return (
-    <svg className="brand-mark" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <svg className="brand-mark brand-mark-cube" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
       <path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16zM3.27 6.96 12 12.01l8.73-5.05M12 22.08V12" />
     </svg>
   );
@@ -192,7 +193,11 @@ export const SideNav = forwardRef<
       {/* the brand leads home, like the "Home" entry; a custom logo (branding settings) stays an image */}
       <Link className="brand" href="/" title={t("home")}>
         {brandLogo === DEFAULT_LOGO ? (
-          <CubeMark />
+          <>
+            {/* the design decides which mark shows (globals.css, [data-design]) */}
+            <CubeMark />
+            <AnexiaSymbol className="brand-mark brand-mark-anexia" />
+          </>
         ) : (
           // eslint-disable-next-line @next/next/no-img-element
           <img src={brandLogo} alt="" />

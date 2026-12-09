@@ -314,6 +314,18 @@
         "link": "Primärfarbe (Aktionen/Links)",
         "accent": "Hervorhebung",
         "lime": "Highlight (ok)"
+      },
+      "designTitle": "Corporate Design",
+      "designHint": "Gilt für die gesamte Oberfläche und alle Nutzer: Farben, Schriften und Logo. Die Seite lädt nach dem Wechsel neu. Die Farben darunter passen das gewählte Design an.",
+      "designs": {
+        "netcup": {
+          "name": "netcup",
+          "hint": "Titillium Web · Navy, Türkis, Lime"
+        },
+        "anexia": {
+          "name": "Anexia",
+          "hint": "Geist + DM Sans · Palatinate Blue, Jet-set Black"
+        }
       }
     },
     "overview": {

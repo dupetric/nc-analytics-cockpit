@@ -605,6 +605,14 @@ Read `docs/datenmodell.md` first. In short:
   (`src/lib/report/editor/builder/spec.ts`). The builder is
   `src/components/report/ReportBuilder.tsx`; CSS classes are prefixed `.rb-`,
   shared result views `.cube-`.
+- Corporate design (since 2026-12-09): two designs, netcup (default) and Anexia
+  (Brand Relaunch 2026). ONE attribute `data-design` on <html>, set by the root
+  layout from `loadDesign()` (`src/lib/design.ts`: settings['design'] in the DB, or
+  `SETTINGS_DIR/design.json` without one, over `BRAND_DESIGN`). Everything the
+  design changes hangs off that attribute in globals.css: color tokens (dark and
+  light), fonts (Anexia: DM Sans text, Geist headlines, `src/fonts/anexia`, OFL)
+  and the brand mark (cube vs. Anexia symbol). Components never branch on the
+  design; new colors go into BOTH design blocks. Chosen in Settings → Design.
 - Result table (since 2026-12-03): the engine result names the fields on its axes
   (`rowFields`, `columnField`: key, label, dimension). ONE rule for what a field is
   called, without an exception: its own label. For a level that is the label of the

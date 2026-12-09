@@ -1,7 +1,8 @@
 import { getPool, isDatabaseConfigured, query } from "./db/pool";
+import type { Design } from "./design-tokens";
 import {
   THEME_COLOR_KEYS,
-  THEME_DEFAULTS,
+  themeDefaults,
   normalizeColor,
   type ThemeColors,
   type ThemeConfig,
@@ -18,14 +19,16 @@ import {
  * ihre Farben über chartTheme() aus denselben Variablen und folgen automatisch.
  */
 
-export function themeCss(theme: ThemeConfig): string {
+export function themeCss(theme: ThemeConfig, design: Design): string {
   const block = (colors: ThemeColors) => THEME_COLOR_KEYS.map((k) => `--${k}:${colors[k]}`).join(";");
-  return `:root{${block(theme.dark)}} :root[data-theme="light"]{${block(theme.light)}}`;
+  // `html:root[data-design=…]` outranks the design blocks in globals.css, so an override wins
+  const root = `html:root[data-design="${design}"]`;
+  return `${root}{${block(theme.dark)}} ${root}[data-theme="light"]{${block(theme.light)}}`;
 }
 
-/** Effective theme: DB row settings['theme'] (partial) over the defaults. */
-export async function loadTheme(): Promise<ThemeConfig> {
-  const base: ThemeConfig = JSON.parse(JSON.stringify(THEME_DEFAULTS));
+/** Effective theme: DB row settings['theme'] (partial) over the defaults of the design. */
+export async function loadTheme(design: Design = "netcup"): Promise<ThemeConfig> {
+  const base: ThemeConfig = JSON.parse(JSON.stringify(themeDefaults(design)));
   if (!isDatabaseConfigured()) return base;
   try {
     const rows = await query<{ value: unknown }>(`SELECT value FROM settings WHERE key = 'theme'`);

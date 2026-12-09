@@ -88,6 +88,97 @@
   color-scheme: light;
 }
 
+/* ── Anexia corporate design (Brand Relaunch 06.10.2026) ──────────────────────
+   Active when <html data-design="anexia"> (Settings → Design, or BRAND_DESIGN).
+   Source: Anexia Brand Hub – Logo Kit, Schriften, Master-Präsentation:
+   Palatinate Blue #4733F6 · Jet-set Black #212836 · Anti-flash White #F1F1F1 ·
+   Lavender #AFA7F5 · Deep Blue #191257 · Grey #D3D4D7 · Highlight Lime #B0FF58.
+   Headlines in Geist (Medium), text in DM Sans; flat surfaces, almost square
+   corners, headlines dark (not colored), color only as accent. */
+:root[data-design="anexia"] {
+  --bg: #212836;
+  --nav: #2a3142;
+  --panel: #2a3142;
+  --ink: #f1f1f1;
+  --ink-2: #c3c6ce;
+  --ink-3: #8f95a3;
+  --line: rgba(241, 241, 241, 0.1);
+  --nav-ink: #f1f1f1;
+  --nc-dark: #191257;
+  --nc: #c6c0fc;
+  --nc-light: #afa7f5;
+  --link: #afa7f5;
+  --lime: #b0ff58;
+  --accent: #6c5cf8;
+  --accent-2: #afa7f5;
+  --bad: #ee5555;
+  --bad-soft: #3d2a33;
+  --good: #5fc493;
+  --warn: #e5b053;
+  --warn-soft: #3b3529;
+  --shadow: 0 10px 30px rgba(10, 12, 20, 0.4);
+  --nav-shadow: 6px 0 24px rgba(10, 12, 20, 0.3);
+  --lift-shadow: 0 26px 50px rgba(10, 12, 20, 0.5), 0 0 0 1px rgba(175, 167, 245, 0.2);
+  --heading: #f1f1f1;
+  --title: #f1f1f1;
+  --subhead: rgba(241, 241, 241, 0.8);
+  --r-ctl: 3px;
+  --r-card: 4px;
+  --on-link: #212836;
+  --border-strong: rgba(241, 241, 241, 0.17);
+  --border-hover: rgba(241, 241, 241, 0.28);
+  --track: rgba(241, 241, 241, 0.09);
+  --surface-2: rgba(241, 241, 241, 0.025);
+  --hover: rgba(241, 241, 241, 0.05);
+  --overlay: rgba(10, 12, 20, 0.55);
+  --font-body: var(--font-dm-sans);
+  --font-head: var(--font-geist);
+}
+:root[data-design="anexia"][data-theme="light"] {
+  --bg: #f1f1f1;
+  --nav: #ffffff;
+  --panel: #ffffff;
+  --ink: #212836;
+  --ink-2: #4c5262;
+  --ink-3: #7b8090;
+  --line: rgba(33, 40, 54, 0.1);
+  --nav-ink: #212836;
+  --nc-dark: #212836;
+  --nc: #191257;
+  --nc-light: #afa7f5;
+  --link: #4733f6;
+  --lime: #5e9e14;
+  --accent: #4733f6;
+  --accent-2: #8a7ff2;
+  --bad: #d51d10;
+  --bad-soft: #fbe6e4;
+  --good: #2b9a68;
+  --warn: #c48a12;
+  --warn-soft: #fbf0d9;
+  --shadow: 0 6px 20px rgba(33, 40, 54, 0.07);
+  --nav-shadow: 6px 0 24px rgba(33, 40, 54, 0.05);
+  --lift-shadow: 0 20px 42px rgba(33, 40, 54, 0.14), 0 0 0 1px rgba(71, 51, 246, 0.16);
+  --heading: #212836;
+  --title: #212836;
+  --subhead: #4c5262;
+  --on-link: #ffffff;
+  --border-strong: rgba(33, 40, 54, 0.15);
+  --border-hover: rgba(33, 40, 54, 0.3);
+  --track: rgba(33, 40, 54, 0.08);
+  --surface-2: rgba(33, 40, 54, 0.02);
+  --hover: rgba(33, 40, 54, 0.045);
+  --overlay: rgba(33, 40, 54, 0.4);
+  --knob-shadow: 0 1px 3px rgba(33, 40, 54, 0.25);
+}
+/* Typography: DM Sans for text, Geist (Medium) for headlines and the brand name */
+:root[data-design="anexia"] body { font-family: var(--font-body), -apple-system, "Segoe UI", Roboto, sans-serif; }
+:root[data-design="anexia"] :is(h1, h2, h3, .brand b) { font-family: var(--font-head), var(--font-body), sans-serif; font-weight: 500; letter-spacing: -0.01em; }
+/* Brand mark: the Anexia symbol in Palatinate Blue (light) / Lavender (dark) instead of the cube */
+.brand-mark-anexia { display: none; }
+:root[data-design="anexia"] .brand-mark-cube { display: none; }
+:root[data-design="anexia"] .brand-mark-anexia { display: block; color: var(--accent); }
+:root[data-design="anexia"][data-theme="light"] .brand-mark-anexia { color: #4733f6; }
+
 /* Short cross-fade while switching the theme (class set by ThemeToggle for 600 ms) */
 .theme-anim *:not(.theme-toggle, .theme-toggle *),
 .theme-anim *:not(.theme-toggle *)::before,
@@ -788,3 +879,22 @@ main.entering > :nth-child(n + 6) { animation-delay: 300ms; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: 0.01ms !important; animation-delay: 0ms !important; transition-duration: 0.01ms !important; }
 }
+
+/* Settings → Design: choice of the corporate design (fixed brand swatches, independent of the active theme) */
+.design-choices { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 10px; margin: 6px 0 10px; }
+.design-choice { display: grid; grid-template-columns: auto 1fr; grid-template-rows: auto auto; column-gap: 12px; align-items: center; text-align: left; padding: 12px 14px; border: 1px solid var(--border-strong); border-radius: var(--r-card); background: var(--surface-2); color: var(--ink); cursor: pointer; }
+.design-choice:hover:not(:disabled) { border-color: var(--border-hover); background: var(--hover); }
+.design-choice.on { border-color: var(--link); box-shadow: inset 0 0 0 1px var(--link); cursor: default; }
+.design-choice:disabled:not(.on) { opacity: 0.6; cursor: default; }
+.design-choice b { font-weight: 600; }
+.design-choice small { grid-column: 2; color: var(--ink-3); font-size: 12px; }
+.design-swatches { grid-row: span 2; display: flex; }
+.design-swatches i { width: 18px; height: 34px; display: block; }
+.design-swatches i:first-child { border-radius: 4px 0 0 4px; }
+.design-swatches i:last-child { border-radius: 0 4px 4px 0; }
+.design-choice-netcup .design-swatches i:nth-child(1) { background: #0a142d; }
+.design-choice-netcup .design-swatches i:nth-child(2) { background: #00c8be; }
+.design-choice-netcup .design-swatches i:nth-child(3) { background: #beff82; }
+.design-choice-anexia .design-swatches i:nth-child(1) { background: #212836; }
+.design-choice-anexia .design-swatches i:nth-child(2) { background: #4733f6; }
+.design-choice-anexia .design-swatches i:nth-child(3) { background: #f1f1f1; }
