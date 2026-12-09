@@ -2,7 +2,8 @@ import { NextResponse, type NextRequest } from "next/server";
 import { getUser } from "@/lib/auth";
 import { isAdmin } from "@/lib/roles";
 import { loadTheme, saveTheme } from "@/lib/theme-config";
-import { THEME_DEFAULTS, type ThemeColorKey } from "@/lib/theme-tokens";
+import { themeDefaults, type ThemeColorKey } from "@/lib/theme-tokens";
+import { loadDesign } from "@/lib/design";
 
 export const dynamic = "force-dynamic";
 
@@ -21,8 +22,9 @@ const KEY_LABEL: Record<ThemeColorKey, string> = {
 
 export async function GET() {
   if (await forbidden()) return NextResponse.json({ error: "Kein Zugriff" }, { status: 403 });
-  const theme = await loadTheme();
-  return NextResponse.json({ theme, defaults: THEME_DEFAULTS, labels: KEY_LABEL });
+  const design = await loadDesign();
+  const theme = await loadTheme(design);
+  return NextResponse.json({ theme, defaults: themeDefaults(design), labels: KEY_LABEL });
 }
 
 export async function PUT(req: NextRequest) {
@@ -33,7 +35,8 @@ export async function PUT(req: NextRequest) {
       return NextResponse.json({ error: "Ungültige Anfrage" }, { status: 400 });
     }
     await saveTheme(body);
-    return NextResponse.json({ theme: await loadTheme(), defaults: THEME_DEFAULTS, labels: KEY_LABEL });
+    const design = await loadDesign();
+    return NextResponse.json({ theme: await loadTheme(design), defaults: themeDefaults(design), labels: KEY_LABEL });
   } catch (err) {
     return NextResponse.json({ error: err instanceof Error ? err.message : "Ungültige Anfrage" }, { status: 400 });
   }

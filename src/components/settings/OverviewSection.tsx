@@ -13,7 +13,7 @@ function fmtBytes(b: number): string {
     v /= 1024;
     i += 1;
   }
-  return `${v.toLocaleString("de-DE", { maximumFractionDigits: 1 })} ${units[i]}`;
+  return `${v.toLocaleString("de-DE", { maximumFractionDigits: 1 })}\u00A0${units[i]}`;
 }
 
 export function OverviewSection() {
@@ -84,7 +84,7 @@ export function OverviewSection() {
           <div className="meter-row">
             <span>
               {t("systemLabels.ram")}
-              <span className="muted"> · {system.memUsedPercent} %</span>
+              <span className="muted"> · {system.memUsedPercent}{"\u00A0"}%</span>
             </span>
             <div className="meter">
               <div className="meter-fill" style={{ width: `${system.memUsedPercent}%` }} />
@@ -98,11 +98,11 @@ export function OverviewSection() {
             <div className="meter">
               <div className="meter-fill" style={{ width: `${system.cpuLoad}%` }} />
             </div>
-            <span className="meter-value">{system.cpuLoad} %</span>
+            <span className="meter-value">{system.cpuLoad}{"\u00A0"}%</span>
           </div>
           <div className="row">
             <span className="muted">{t("systemLabels.uptime")}</span>
-            <span>{system.uptimeHours.toLocaleString("de-DE")} h</span>
+            <span>{system.uptimeHours.toLocaleString("de-DE")}{"\u00A0"}h</span>
           </div>
           <div className="row">
             <span className="muted">{t("systemLabels.cores")}</span>

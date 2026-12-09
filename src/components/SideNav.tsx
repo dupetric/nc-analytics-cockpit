@@ -5,7 +5,8 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { GlobalSearch } from "@/components/GlobalSearch";
-import { ThemeToggle } from "@/components/ThemeToggle";
+import { UserMenu } from "@/components/UserMenu";
+import { CockpitMark } from "@/components/CockpitMark";
 
 /** The start page ("Home") and the three Analyze areas. */
 export type AnalyzeArea = "sourceData" | "reports" | "dashboards";
@@ -15,7 +16,7 @@ export type NavKey = "home" | AnalyzeArea;
 const DEFAULT_LOGO = "/logo.svg";
 function CubeMark() {
   return (
-    <svg className="brand-mark" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <svg className="brand-mark brand-mark-cube" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
       <path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16zM3.27 6.96 12 12.01l8.73-5.05M12 22.08V12" />
     </svg>
   );
@@ -58,8 +59,7 @@ function measure(items: Map<string, HTMLAnchorElement>, nav: HTMLElement | null,
 
 /**
  * The one menu of the app, the same on every page: a sticky, horizontal top
- * bar (brand and the groups on the left, the search in the middle,
- * settings/logout on the right).
+ * bar (brand and the groups on the left, the search and user menu on the right).
  *
  * - "Home": the start page (the brand links there too).
  * - "Analyze": Source Data (sources and cubes), Reports (analyses built on a
@@ -192,7 +192,11 @@ export const SideNav = forwardRef<
       {/* the brand leads home, like the "Home" entry; a custom logo (branding settings) stays an image */}
       <Link className="brand" href="/" title={t("home")}>
         {brandLogo === DEFAULT_LOGO ? (
-          <CubeMark />
+          <>
+            {/* the design decides which mark shows (globals.css, [data-design]) */}
+            <CubeMark />
+            <CockpitMark className="brand-mark brand-mark-anexia" />
+          </>
         ) : (
           // eslint-disable-next-line @next/next/no-img-element
           <img src={brandLogo} alt="" />
@@ -211,24 +215,7 @@ export const SideNav = forwardRef<
       </div>
       <GlobalSearch />
       <div className="navfoot">
-        <ThemeToggle />
-        <a className="navfoot-item" href="/settings" title={t("settings")}>
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-            <circle cx="12" cy="12" r="3" />
-            <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.01a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51h.01a1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.01a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z" />
-          </svg>
-          <span className="navfoot-label">{t("settings")}</span>
-        </a>
-        <form className="navfoot-form" method="post" action="/api/auth/logout">
-          <button className="navfoot-item" type="submit" title={t("logout")}>
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-              <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
-              <polyline points="16 17 21 12 16 7" />
-              <line x1="21" y1="12" x2="9" y2="12" />
-            </svg>
-            <span className="navfoot-label">{t("logout")}</span>
-          </button>
-        </form>
+        <UserMenu />
       </div>
     </nav>
   );

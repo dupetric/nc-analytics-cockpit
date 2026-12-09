@@ -88,6 +88,10 @@ const schema = z.object({
   BRAND_LOGO: z.string().default("/logo.svg"),
   /** Optional: Repo-/Quellcode-URL; ohne Wert werden keine externen Links angezeigt. */
   BRAND_REPO_URL: optional,
+  /** Corporate design of the whole interface: netcup (default) or anexia. Overridable in Settings → Design. */
+  BRAND_DESIGN: z.enum(["netcup", "anexia"]).default("netcup"),
+  /** Settings stored as files when no database is configured (e.g. the chosen design). */
+  SETTINGS_DIR: z.string().default("./data/settings"),
 });
 
 export type Config = z.infer<typeof schema>;

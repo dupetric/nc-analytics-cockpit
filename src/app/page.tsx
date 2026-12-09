@@ -8,7 +8,7 @@ import { loadHome } from "@/lib/dashboard/home";
 import { availableReportsFor, boardTilesFor } from "@/lib/dashboard/tiles";
 import { loadSnapshot } from "@/lib/report/store";
 import type { User } from "@/lib/session";
-import { allowedScopes, isScope, SCOPE_TAB, scopeTeams, type Scope } from "@/lib/teams";
+import { allowedScopes, isScope, scopeTeams, type Scope } from "@/lib/teams";
 import { getSituation, leadTeamOf, liveDataConfigured } from "@/lib/tidi/situation";
 // the personal report grid uses the dashboard grid and the report result views
 import "./(analyze)/reports/reports.css";
@@ -63,7 +63,6 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ t
       snapshot={snapshot}
       live={live}
       scope={scope}
-      scopes={allowed.map((s) => ({ id: s, label: SCOPE_TAB[s] }))}
       scopeLabel={tDash(`scope.${scope}`)}
       canSeePerPerson={canSeePerPersonIn(user, scopeTeams(scope))}
       brandName={brand.name}
@@ -71,7 +70,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ t
       title={`${tDash(`greeting.${greetingOf(now)}`)}, ${firstName(user)}!`}
       homeTiles={homeTiles}
       available={available}
-      subtitle={`${tDash(`scope.${scope}`)} · ${new Intl.DateTimeFormat("de-DE", { weekday: "long", day: "numeric", month: "long", year: "numeric", timeZone: "Europe/Berlin" }).format(now)}`}
+      subtitle={new Intl.DateTimeFormat("de-DE", { weekday: "long", day: "numeric", month: "long", year: "numeric", timeZone: "Europe/Berlin" }).format(now)}
     />
   );
 }

@@ -1,7 +1,6 @@
 "use client";
 
-import { useRouter } from "next/navigation";
-import { useEffect, useRef, useState, useTransition } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useTranslations } from "next-intl";
 import type { HomeSectionKey } from "@/lib/dashboard/home-sections";
 import { HomeBoard } from "./dashboard/HomeBoard";
@@ -14,7 +13,7 @@ import type { Situation } from "@/lib/tidi/situation";
 import { Actions } from "./Actions";
 import { AiAnswers } from "./AiAnswers";
 import { Ask } from "./Ask";
-import { HomeEditProvider } from "./dashboard/HomeEdit";
+import { HomeEditButton, HomeEditProvider } from "./dashboard/HomeEdit";
 import { FlowChart } from "./FlowChart";
 import { Kpis } from "./Kpis";
 import { pillStyle, useSlidingPill } from "./motion";
@@ -31,8 +30,6 @@ type Props = {
   /** null when the TiDi API is not configured – then the section shows sample data */
   live: Live | null;
   scope: Scope;
-  /** Selections the user may switch between (only shown when there is more than one) */
-  scopes: { id: Scope; label: string }[];
   scopeLabel: string;
   /** false for employees – persons may not see per-person data (see src/lib/roles.ts) */
   canSeePerPerson?: boolean;
@@ -46,8 +43,6 @@ type Props = {
   /** … and the published reports they may add. */
   available: AvailableReport[];
 };
-
-const ALL = "";
 
 function clock(iso: string): string {
   return new Intl.DateTimeFormat("de-DE", { timeStyle: "short", timeZone: "Europe/Berlin" }).format(new Date(iso));
@@ -68,16 +63,15 @@ function Unavailable({ title }: { title: string }) {
 }
 
 /** One widget of the start page: the former fixed section, now a tile of the grid. */
-function Widget({ name, className, pending, children }: { name: HomeSectionKey; className?: string; pending?: boolean; children: React.ReactNode }) {
+function Widget({ name, className, children }: { name: HomeSectionKey; className?: string; children: React.ReactNode }) {
   return (
-    <section className={className ? `zone ${className}` : "zone"} id={name} data-pending={pending || undefined}>
+    <section className={className ? `zone ${className}` : "zone"} id={name}>
       {children}
     </section>
   );
 }
 
-export function Cockpit({ snapshot, live, scope, scopes, scopeLabel, canSeePerPerson = true, title, subtitle, homeTiles, available }: Props) {
-  const router = useRouter();
+export function Cockpit({ snapshot, live, scope, scopeLabel, canSeePerPerson = true, title, subtitle, homeTiles, available }: Props) {
   const t = useTranslations("dashboard.cockpit");
   const tRange = useTranslations("dashboard.range");
   const td = useTranslations("dashboard");
@@ -85,25 +79,12 @@ export function Cockpit({ snapshot, live, scope, scopes, scopeLabel, canSeePerPe
   // The rise-in entrance runs once; afterwards it must not be able to replay (see globals.css)
   const [entering, setEntering] = useState(true);
   useEffect(() => {
-    const t = window.setTimeout(() => setEntering(false), 1000);
-    return () => window.clearTimeout(t);
+    const timer = window.setTimeout(() => setEntering(false), 1000);
+    return () => window.clearTimeout(timer);
   }, []);
-  const [queue, setQueue] = useState(ALL);
-  // The team switch reloads the data on the server; the pill moves at once
-  const [pending, startTransition] = useTransition();
-  const [picked, setPicked] = useState<Scope | null>(null);
-  const shownScope = pending && picked ? picked : scope;
 
   const segRef = useRef<HTMLDivElement>(null);
   const segPill = useSlidingPill(segRef, range);
-  const teamRef = useRef<HTMLDivElement>(null);
-  const teamPill = useSlidingPill(teamRef, shownScope);
-
-  function pickScope(s: Scope) {
-    if (s === scope) return;
-    setPicked(s);
-    startTransition(() => router.replace(`/?team=${s}`, { scroll: false }));
-  }
 
   // The widgets of the start page, placed by the person on the grid (HomeBoard).
   // Without a snapshot only "Aktuelle Lage" says so; TiDi down: every widget says so.
@@ -120,7 +101,7 @@ export function Cockpit({ snapshot, live, scope, scopes, scopeLabel, canSeePerPe
       }
     : {
         lage: (
-          <Widget name="lage" pending={pending}>
+          <Widget name="lage">
             <div className="zone-h">
               <h2>{t("situation")}</h2>
               <span>
@@ -183,7 +164,7 @@ export function Cockpit({ snapshot, live, scope, scopes, scopeLabel, canSeePerPe
           : live?.ok
             ? {
                 handlung: (
-                  <Widget name="handlung" pending={pending}>
+                  <Widget name="handlung">
                     <Actions actions={live.situation.actions} />
                   </Widget>
                 ),
@@ -194,12 +175,12 @@ export function Cockpit({ snapshot, live, scope, scopes, scopeLabel, canSeePerPe
                   </Widget>
                 ),
                 fluss: (
-                  <Widget name="fluss" pending={pending}>
+                  <Widget name="fluss">
                     <WeeklyFlow weekly={live.situation.weekly} scopeLabel={scopeLabel} />
                   </Widget>
                 ),
                 team: (
-                  <Widget name="team" pending={pending}>
+                  <Widget name="team">
                     <TeamStats stats={live.situation.teamStats} range={range} scopeLabel={scopeLabel} canSeePerPerson={canSeePerPerson} />
                   </Widget>
                 ),
@@ -212,7 +193,7 @@ export function Cockpit({ snapshot, live, scope, scopes, scopeLabel, canSeePerPe
                 ),
                 queues: (
                   <Widget name="queues">
-                    <Queues queues={snapshot.openByQueue} filter={queue} channels={snapshot.channels} />
+                    <Queues queues={snapshot.openByQueue} filter="" channels={snapshot.channels} />
                   </Widget>
                 ),
                 fluss: (
@@ -238,22 +219,6 @@ export function Cockpit({ snapshot, live, scope, scopes, scopeLabel, canSeePerPe
             <small>{subtitle}</small>
           </h1>
           <div className="filters">
-            {scopes.length > 1 && (
-              <div className="seg" role="group" aria-label={t("teamAria")} ref={teamRef}>
-                {teamPill && <span className="pill" aria-hidden="true" style={pillStyle(teamPill)} />}
-                {scopes.map((s) => (
-                  <button
-                    key={s.id}
-                    type="button"
-                    data-active={s.id === shownScope}
-                    aria-pressed={s.id === shownScope}
-                    onClick={() => pickScope(s.id)}
-                  >
-                    {s.label}
-                  </button>
-                ))}
-              </div>
-            )}
             <div className="seg" role="group" aria-label={t("rangeAria")} ref={segRef}>
               {segPill && <span className="pill" aria-hidden="true" style={pillStyle(segPill)} />}
               {RANGES.map((r) => (
@@ -262,19 +227,11 @@ export function Cockpit({ snapshot, live, scope, scopes, scopeLabel, canSeePerPe
                 </button>
               ))}
             </div>
-            {/* The queue filter only drives the sample queue card; live data has no queue card */}
-            {snapshot && !live && (
-              <select className="select" aria-label={t("queueAria")} value={queue} onChange={(e) => setQueue(e.target.value)}>
-                <option value={ALL}>{t("allQueues")}</option>
-                {snapshot.queues.map((q) => (
-                  <option key={q}>{q}</option>
-                ))}
-              </select>
-            )}
+            <HomeEditButton />
           </div>
         </header>
 
-        <Ask team={scope} range={range} queue={queue || undefined} suggestions={snapshot?.suggestedQuestions ?? []} />
+        <Ask team={scope} range={range} suggestions={snapshot?.suggestedQuestions ?? []} />
 
         <HomeBoard tiles={homeTiles} available={available} widgets={widgets} />
         </HomeEditProvider>

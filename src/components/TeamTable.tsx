@@ -33,7 +33,7 @@ export function TeamTable({ members, median }: { members: Member[]; median: numb
         einen Namen fragt das Cockpit nach der Entwicklung.
       </div>
       <div className="tablewrap">
-        <table>
+        <table className="home-table">
           <thead>
             <tr>
               <th>Mitarbeiter</th>
@@ -54,7 +54,7 @@ export function TeamTable({ members, median }: { members: Member[]; median: numb
                       {m.name}
                     </button>
                   </td>
-                  <td>
+                  <td data-label="Offen zugewiesen">
                     {/* today as a number, the last 5 days as a small trend next to it */}
                     <div className="opencell" title={`Letzte 5 Tage: ${m.openAssigned.join(" · ")}`}>
                       <b className={m.overloaded ? "high" : undefined}>{m.openAssigned[m.openAssigned.length - 1] ?? "–"}</b>
@@ -65,8 +65,8 @@ export function TeamTable({ members, median }: { members: Member[]; median: numb
                       </div>
                     </div>
                   </td>
-                  <td className="n">{fmt(m.worklogsPerDay)}</td>
-                  <td>
+                  <td className="n" data-label="Worklogs/Tag">{fmt(m.worklogsPerDay)}</td>
+                  <td className="home-wide" data-label="Abweichung vom Median">
                     <div className="loadcell">
                       <div className={m.worklogsPerDay < median * 0.85 ? "bar low" : "bar"}>
                         <b style={{ width: pct(m.worklogsPerDay) }} />
@@ -75,8 +75,8 @@ export function TeamTable({ members, median }: { members: Member[]; median: numb
                       <span className="delta">{diff(m.worklogsPerDay - median)}</span>
                     </div>
                   </td>
-                  <td className="n">{fmt(m.reopenRate)} %</td>
-                  <td>{a.tag ? <span className={`tag ${a.tag}`}>{a.text}</span> : a.text}</td>
+                  <td className="n" data-label="Reopen">{fmt(m.reopenRate)}{"\u00A0"}%</td>
+                  <td className="home-status" data-label="Einschätzung">{a.tag ? <span className={`tag ${a.tag}`}>{a.text}</span> : a.text}</td>
                 </tr>
               );
             })}

@@ -5,7 +5,8 @@ import { useEffect, useId, useRef, useState } from "react";
 import { SEARCH_MIN, type SearchHit, type SearchResult } from "@/lib/search";
 
 /**
- * The search field in the middle of the top bar. It searches reports and
+ * The search field of the top bar, right before the icons (it folds to its
+ * lens where the bar gets tight, see globals.css). It searches reports and
  * dashboards (`/api/search`) while typing; the hits open below the field,
  * split into "Reports" and "Dashboards" – a group only appears when it has hits.
  *
@@ -153,9 +154,13 @@ export function GlobalSearch() {
 
   return (
     <div className="gs" ref={boxRef}>
-      <svg className="gs-lens" viewBox="0 0 24 24" aria-hidden="true">
+      {/* two lenses, the design decides which shows (globals.css, [data-design]): the round one and the octagon of the Anexia Icon Kit */}
+      <svg className="gs-lens gs-lens-default" viewBox="0 0 24 24" aria-hidden="true">
         <circle cx="11" cy="11" r="7" />
         <path d="m20 20-3.5-3.5" />
+      </svg>
+      <svg className="gs-lens gs-lens-anexia" viewBox="0 0 88 88" aria-hidden="true">
+        <path d="M59.04 15.56H38.59L24.13 30.02v20.45l14.46 14.45h20.45L73.5 50.47V30.02L59.04 15.56ZM30.31 56.64 14.5 72.44" />
       </svg>
       <input
         ref={inputRef}

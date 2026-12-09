@@ -66,6 +66,20 @@ function groupOf(section: Section): string | null {
   return section === "users" || section === "teams" ? "usersTeams" : null;
 }
 
+function findSectionLabel(groups: { items: NavItem[] }[], id: Section): string | undefined {
+  for (const g of groups) {
+    for (const item of g.items) {
+      if (isSubgroup(item)) {
+        const hit = item.children.find((c) => c.id === id);
+        if (hit) return hit.label;
+      } else if (item.id === id) {
+        return item.label;
+      }
+    }
+  }
+  return undefined;
+}
+
 export function SettingsPage({ isAdmin = false, brandName, brandLogo = "/logo.svg", brandRepoUrl }: { isAdmin?: boolean; brandName?: string; brandLogo?: string; brandRepoUrl?: string }) {
   const t = useTranslations("settings");
   const [tab, setTab] = useState<"user" | "admin">(isAdmin ? "admin" : "user");
@@ -160,7 +174,7 @@ export function SettingsPage({ isAdmin = false, brandName, brandLogo = "/logo.sv
     },
   ];
 
-  const sectionTitle = t(`sections.${active}`);
+  const sectionTitle = findSectionLabel(groups, active) ?? t(`sections.${active}`);
 
   const renderSection = () => {
     if (active === "overview") return <OverviewSection />;

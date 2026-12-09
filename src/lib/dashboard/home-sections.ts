@@ -7,11 +7,11 @@
  * (storage, API) and the client. Keys are stored per person: never rename one.
  */
 export const HOME_SECTIONS = [
-  { key: "lage", label: "Aktuelle Lage", h: 4 },
-  { key: "handlung", label: "Handlungsbedarf", h: 4 },
-  { key: "queues", label: "Offene Tickets nach Queue und Alter", h: 4 },
-  { key: "fluss", label: "Ticketfluss", h: 5 },
-  { key: "team", label: "Teamstatistik", h: 7 },
+  { key: "lage", label: "Aktuelle Lage", h: 4, minW: 4, minPxW: 320 },
+  { key: "handlung", label: "Handlungsbedarf", h: 4, minW: 4, minPxW: 320 },
+  { key: "queues", label: "Offene Tickets nach Queue und Alter", h: 4, minW: 4, minPxW: 320 },
+  { key: "fluss", label: "Ticketfluss", h: 5, minW: 5, minPxW: 340 },
+  { key: "team", label: "Teamstatistik", h: 7, minW: 6, minPxW: 420 },
 ] as const;
 
 export type HomeSectionKey = (typeof HOME_SECTIONS)[number]["key"];

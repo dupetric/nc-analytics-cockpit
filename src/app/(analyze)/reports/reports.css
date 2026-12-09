@@ -167,7 +167,7 @@
   min-height: 0;
   background: var(--panel);
   border: 1px solid var(--line);
-  border-radius: 14px;
+  border-radius: var(--r-card);
   overflow: hidden;
 }
 .editor-pane-label {
@@ -349,7 +349,7 @@
 .rb-placeholder span { max-width: 420px; }
 .rb-placeholder.err b { color: var(--bad); }
 
-.rb-start { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 28px; box-shadow: var(--shadow); }
+.rb-start { background: var(--panel); border: 1px solid var(--line); border-radius: var(--r-card); padding: 28px; box-shadow: var(--shadow); }
 .rb-start h3 { margin: 0 0 4px; font-size: 18px; }
 .rb-templates { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 12px; margin-top: 18px; }
 .rb-template { text-align: left; display: flex; flex-direction: column; gap: 4px; border: 1px solid var(--line); background: var(--surface-2); color: var(--ink); font: inherit; border-radius: 12px; padding: 14px; cursor: pointer; transition: border-color var(--fast) var(--ease), transform var(--fast) var(--ease); }
@@ -363,7 +363,7 @@
 
 /* Modal dialogs (name, formula) */
 .eb-overlay { position: fixed; inset: 0; z-index: 60; background: var(--overlay); display: flex; align-items: center; justify-content: center; padding: 20px; }
-.eb-dialog { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; box-shadow: var(--shadow); width: min(460px, 100%); max-height: calc(100vh - 40px); overflow-y: auto; padding: 18px; display: flex; flex-direction: column; gap: 12px; }
+.eb-dialog { background: var(--panel); border: 1px solid var(--line); border-radius: var(--r-card); box-shadow: var(--shadow); width: min(460px, 100%); max-height: calc(100vh - 40px); overflow-y: auto; padding: 18px; display: flex; flex-direction: column; gap: 12px; }
 .eb-dialog.wide { width: min(880px, 100%); }
 .eb-dialog h3 { margin: 0; font-size: 16px; font-weight: 700; }
 .eb-field { display: flex; flex-direction: column; gap: 5px; font-size: 12.5px; font-weight: 600; color: var(--ink-2); }
@@ -625,10 +625,10 @@
 .cube-gauge figcaption { color: var(--ink-2); font-size: 12.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .cube-note { color: var(--ink-3); font-size: 12px; margin: 8px 0 0; }
 .cube-empty { padding: 28px 0; text-align: center; }
-.cube-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px; }
-.cube-tile { border: 1px solid var(--line); background: var(--surface-2); border-radius: 12px; padding: 14px 16px; min-width: 0; }
+.cube-tiles { --kpi-gap: 12px; display: flex; flex-wrap: wrap; gap: var(--kpi-gap); }
+.cube-tile { flex: 1 0 max(0px, calc((100% - (var(--kpi-span, var(--kpi-cols, 3)) - 1) * var(--kpi-gap)) / var(--kpi-span, var(--kpi-cols, 3)) - 0.5px)); border: 1px solid var(--line); background: var(--surface-2); border-radius: 12px; padding: 14px 16px; min-width: 0; }
 .cube-tile .l { color: var(--ink-2); font-size: 12.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.cube-tile .v { font-size: 30px; font-weight: 700; letter-spacing: -0.02em; color: var(--heading); line-height: 1.15; margin-top: 2px; }
+.cube-tile .v { font-size: 30px; font-weight: 700; letter-spacing: -0.02em; color: var(--heading); line-height: 1.15; margin-top: 2px; white-space: nowrap; }
 .cube-tile .v em { font-style: normal; font-size: 14px; font-weight: 600; color: var(--ink-3); }
 
 @media (max-width: 980px) {

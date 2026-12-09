@@ -75,22 +75,20 @@ export function HomeBoard({
 
   return (
     <section className="zone hb" id="meine" data-busy={busy || undefined}>
-      <div className="hb-actions">
-        {error && (
-          <span className="rb-state err" role="alert">
-            {error}
-          </span>
-        )}
-        {editing ? (
-          <button type="button" className="btn small primary" onClick={() => setEditing(false)}>
-            Fertig
-          </button>
-        ) : (
-          <button type="button" className="btn small" onClick={() => setEditing(true)}>
-            Startseite anpassen
-          </button>
-        )}
-      </div>
+      {(editing || error) && (
+        <div className="hb-actions">
+          {error && (
+            <span className="rb-state err" role="alert">
+              {error}
+            </span>
+          )}
+          {editing && (
+            <button type="button" className="btn small primary" onClick={() => setEditing(false)}>
+              Fertig
+            </button>
+          )}
+        </div>
+      )}
 
       <TileGrid
         tiles={tiles}
@@ -99,6 +97,7 @@ export function HomeBoard({
         busy={busy}
         onLayout={arrange}
         widgets={widgets}
+        noScroll
         emptyHint="Ziehe ein Widget oder einen Report aus der Liste rechts hierher – es landet dort, wo du es loslässt."
       />
 

@@ -33,6 +33,10 @@
       "team": "Teamstatistik"
     },
     "reports": "Reports",
+    "userMenu": "Benutzermenü",
+    "appearance": "Darstellung",
+    "lightMode": "Heller Modus",
+    "darkMode": "Dunkler Modus",
     "settings": "Einstellungen",
     "logout": "Abmelden",
     "language": "Sprache",
@@ -152,7 +156,10 @@
       "sample": "Beispieldaten",
       "dataAsOf": "Datenstand {data} · erstellt {generated}",
       "aiNote": "Gezählt werden die Antworten der aktuellen Mitglieder von {scopeLabel}. Wer das Team verlassen hat, ist nicht enthalten.",
-      "aiNoteAll": "Gezählt werden die Antworten aller Teams – dieselben Zahlen wie im Dashboard."
+      "aiNoteAll": "Gezählt werden die Antworten aller Teams – dieselben Zahlen wie im Dashboard.",
+      "unavailable": "Für diese Ansicht stehen aktuell keine Live-Daten zur Verfügung.",
+      "customizeHome": "Startseite anpassen",
+      "customizeHomeDone": "Anpassen beenden"
     }
   },
   "ask": {
@@ -314,6 +321,18 @@
         "link": "Primärfarbe (Aktionen/Links)",
         "accent": "Hervorhebung",
         "lime": "Highlight (ok)"
+      },
+      "designTitle": "Corporate Design",
+      "designHint": "Gilt für die gesamte Oberfläche und alle Nutzer: Farben, Schriften und Logo. Die Seite lädt nach dem Wechsel neu. Die Farben darunter passen das gewählte Design an.",
+      "designs": {
+        "netcup": {
+          "name": "netcup",
+          "hint": "Titillium Web · Navy, Türkis, Lime"
+        },
+        "anexia": {
+          "name": "Anexia",
+          "hint": "Geist + DM Sans · Palatinate Blue, Jet-set Black"
+        }
       }
     },
     "overview": {

@@ -3,6 +3,7 @@
 import { useTranslations } from "next-intl";
 import type { Action } from "@/lib/report/schema";
 import { askCockpit } from "./askBus";
+import { keepUnits } from "./format";
 
 export function Actions({ actions }: { actions: Action[] }) {
   const t = useTranslations("dashboard.actions");
@@ -18,8 +19,8 @@ export function Actions({ actions }: { actions: Action[] }) {
             <div className="act" key={a.title}>
               <i className={a.severity} aria-label={t(`severity.${a.severity === "bad" ? "bad" : a.severity === "good" ? "good" : "watch"}`)} />
               <div>
-                <b>{a.title}</b>
-                <small>{a.detail}</small>
+                <b>{keepUnits(a.title)}</b>
+                <small>{keepUnits(a.detail)}</small>
               </div>
               {a.href ? (
                 <a className="cta" href={a.href} target="_blank" rel="noreferrer">

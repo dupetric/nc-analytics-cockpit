@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { useTranslations } from "next-intl";
 import { THEME_COLOR_KEYS, type ThemeColorKey, type ThemeConfig } from "@/lib/theme-tokens";
+import { DESIGNS, type Design } from "@/lib/design-tokens";
 
 type ApiShape = { theme: ThemeConfig; defaults: ThemeConfig };
 
@@ -23,6 +24,65 @@ async function fetchJson<T>(url: string, init?: RequestInit): Promise<T> {
 
 function clone(t: ThemeConfig): ThemeConfig {
   return { light: { ...t.light }, dark: { ...t.dark } };
+}
+
+/**
+ * The corporate design of the whole interface (netcup or Anexia). Saving reloads
+ * the page: the design is an attribute the root layout renders on <html>.
+ */
+function DesignPicker() {
+  const t = useTranslations("settings.design");
+  const [design, setDesign] = useState<Design | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    fetchJson<{ design: Design }>("/api/admin/settings/design")
+      .then((d) => setDesign(d.design))
+      .catch((e) => setError(e instanceof Error ? e.message : String(e)));
+  }, []);
+
+  async function choose(next: Design) {
+    if (next === design || busy) return;
+    setBusy(true);
+    setError(null);
+    try {
+      await fetchJson("/api/admin/settings/design", { method: "PUT", body: JSON.stringify({ design: next }) });
+      window.location.reload();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e));
+      setBusy(false);
+    }
+  }
+
+  return (
+    <div className="admin-card">
+      <div className="card-title">{t("designTitle")}</div>
+      {error && <p className="error-text">{error}</p>}
+      <div className="design-choices" role="radiogroup" aria-label={t("designTitle")}>
+        {DESIGNS.map((d) => (
+          <button
+            key={d}
+            type="button"
+            role="radio"
+            aria-checked={design === d}
+            className={`design-choice design-choice-${d}${design === d ? " on" : ""}`}
+            disabled={busy || design === null}
+            onClick={() => choose(d)}
+          >
+            <span className="design-swatches" aria-hidden="true">
+              <i />
+              <i />
+              <i />
+            </span>
+            <b>{t(`designs.${d}.name`)}</b>
+            <small>{t(`designs.${d}.hint`)}</small>
+          </button>
+        ))}
+      </div>
+      <p className="hint-text">{t("designHint")}</p>
+    </div>
+  );
 }
 
 export function DesignSection() {
@@ -99,6 +159,7 @@ export function DesignSection() {
 
   return (
     <section className="settings-section">
+      <DesignPicker />
       {error && <p className="error-text">{error}</p>}
       <div className="theme-columns">
         {column("light", t("light"))}

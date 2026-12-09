@@ -7,11 +7,11 @@ import { fmt } from "./format";
 
 type SeriesKey = "incoming" | "closed" | "reopened";
 
-// Eingang (lime) next to Geschlossen (teal), Wiedereröffnet (coral)
+// Eingang (series 2) next to Geschlossen (series 1), Wiedereröffnet (calmer series token)
 const ALL_SERIES: { key: SeriesKey; label: string; cssVar: string; color: (t: ChartTheme) => string }[] = [
-  { key: "incoming", label: "Eingang", cssVar: "--lime", color: (t) => t.lime },
-  { key: "closed", label: "Geschlossen", cssVar: "--accent", color: (t) => t.accent },
-  { key: "reopened", label: "Wiedereröffnet", cssVar: "--bad", color: (t) => t.bad },
+  { key: "incoming", label: "Eingang", cssVar: "--chart-2", color: (t) => t.series[1] },
+  { key: "closed", label: "Geschlossen", cssVar: "--chart-1", color: (t) => t.series[0] },
+  { key: "reopened", label: "Wiedereröffnet", cssVar: "--chart-reopen", color: (t) => t.chartReopen },
 ];
 
 /** Tickets per calendar week, live from TiDi. The running week is drawn lighter. */
@@ -45,7 +45,7 @@ export function WeeklyFlow({ weekly, scopeLabel }: { weekly: Weekly; scopeLabel:
           }
           rows.push(
             `Geschlossen: <b>${fmt(closed)}</b>`,
-            `Wiedereröffnet: <b>${fmt(reopened)}</b>${closed ? ` (${fmt(Math.round((reopened / closed) * 1000) / 10)} %)` : ""}`,
+            `Wiedereröffnet: <b>${fmt(reopened)}</b>${closed ? ` (${fmt(Math.round((reopened / closed) * 1000) / 10)}\u00A0%)` : ""}`,
           );
           return rows.join("<br>");
         },
@@ -55,14 +55,14 @@ export function WeeklyFlow({ weekly, scopeLabel }: { weekly: Weekly; scopeLabel:
         data: weekly.weeks,
         axisLine: { lineStyle: { color: t.line } },
         axisTick: { show: false },
-        // every calendar week gets its label; tilt them when there are many
-        axisLabel: { color: t.ink2, interval: 0, rotate: n > 14 ? 45 : 0, margin: 10 },
+        // hide overlapping week labels on narrow viewports; tilt when there are many
+        axisLabel: { color: t.ink2, hideOverlap: true, rotate: n > 14 ? 45 : 0, margin: 10 },
       },
       yAxis: {
         type: "value",
         splitNumber: 4,
         splitLine: { lineStyle: { color: t.line } },
-        axisLabel: { color: t.ink2, formatter: (v: number) => fmt(v) },
+        axisLabel: { color: t.ink2, hideOverlap: true, formatter: (v: number) => fmt(v) },
       },
       series: series.map((s) => ({
         name: s.label,
