@@ -16,6 +16,7 @@
     "time:check": "tsx scripts/time-check.ts",
     "olap:check": "tsx scripts/olap-check.ts",
     "atomic-write:check": "tsx scripts/atomic-write-check.ts",
+    "dashboard:check": "tsx scripts/dashboard-check.ts",
     "db:migrate": "tsx scripts/db-migrate.ts",
     "db:status": "tsx scripts/db-status.ts",
     "db:smoke": "tsx scripts/db-smoke.ts",

@@ -672,6 +672,22 @@ Read `docs/datenmodell.md` first. In short:
   library on that page; numbers only, no labels). `tilePreview` in
   `src/lib/dashboard/previews.ts` runs the report with the viewer rights like the
   dashboard page, once per request (`cache`); the thumbnails stream in via Suspense.
+- Spaces (since 2026-12-03, `src/lib/dashboard/spaces.ts`, pure rules in
+  `src/lib/dashboard/browse.ts`): folders for dashboards. A dashboard is at the top
+  level or in exactly one space (`space` in its file); spaces are not nested and
+  carry no access roles yet (report folders do). All spaces live in
+  `dashboard-spaces.json` next to `DASHBOARDS_DIR`. `/dashboards?space=<id>` opens a
+  space. A dashboard is moved by dragging it onto a space (or onto "Dashboards" in
+  the path) or with "Move to space …"; deleting a space keeps its dashboards.
+- The Dashboards page (`DashboardBrowser.tsx`, CSS prefix `.dbb-`, reuses the
+  `.rp-` pieces of the Reports page) has the same list/tiles switch as Reports
+  (`src/components/ViewSwitch.tsx`), a search field and the switch "Vorschau"
+  (tiles with or without preview). View and preview are kept in cookies, the view in
+  `cockpit-dashboards-view` so the server knows it: previews are only computed for
+  the dashboards of the open level, and only for tiles. Labels and menu items
+  (Name, Reports, Created, Owner, Updated, Actions; Rename, Move to space …,
+  Delete; "New space") are English like on the Reports page, other texts German.
+  After changes run `npm run dashboard:check`.
 
 ## Reports page (since 2026-11-23)
 

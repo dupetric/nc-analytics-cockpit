@@ -21,6 +21,10 @@ import { dashboardTileSchema, GRID, placeTiles, type DashboardTile } from "./sto
  * Version 2 (2026-12-01) puts the widgets on the grid. Files without `v` are
  * from before: their widgets (every section not in `hidden`) are placed once,
  * full width below the reports in the old order, so the page looks as before.
+ *
+ * Version 3 (2026-12-03): "Offene Tickets nach Queue" is a widget of its own.
+ * A v2 file gets it added once on load (`withQueues`); every save writes v3, so
+ * a person who removes the widget afterwards does not get it back.
  */
 
 /** A start page tile: a report slug, or a widget as "@<key>". */
@@ -32,7 +36,7 @@ export type HomeTile = z.infer<typeof homeTileSchema>;
 export const MAX_HOME_TILES = 24 + HOME_SECTIONS.length;
 
 export const homeSchema = z.object({
-  v: z.literal(2).optional(),
+  v: z.union([z.literal(2), z.literal(3)]).optional(),
   tiles: z.array(homeTileSchema).max(MAX_HOME_TILES).default([]),
   /** before v2: fixed sections this person removed from their start page */
   hidden: z.array(z.enum(HOME_SECTION_KEYS)).max(HOME_SECTION_KEYS.length).default([]),
@@ -77,6 +81,8 @@ export async function loadHome(sub: string): Promise<HomeState> {
     const parsed = homeSchema.safeParse(JSON.parse((await readFile(fileFor(sub), "utf8")).replace(/^﻿/, "")));
     if (!parsed.success) return { tiles: widgetTiles([], 0) };
     const { v, tiles, hidden } = parsed.data;
+    if (v === 3) return { tiles };
+    // v2: from before the queues widget was split off – add it once
     if (v === 2) return { tiles: withQueues(tiles) };
     // before v2: the reports keep their places, the shown sections go below them
     const placed = placeTiles(tiles as DashboardTile[]);
@@ -91,5 +97,5 @@ export async function loadHome(sub: string): Promise<HomeState> {
 export async function saveHome(sub: string, { tiles }: HomeState): Promise<void> {
   const file = fileFor(sub);
   await mkdir(path.dirname(file), { recursive: true });
-  await writeFileAtomic(file, JSON.stringify({ v: 2, tiles, hidden: [], updatedAt: new Date().toISOString() } satisfies HomeLayout, null, 2));
+  await writeFileAtomic(file, JSON.stringify({ v: 3, tiles, hidden: [], updatedAt: new Date().toISOString() } satisfies HomeLayout, null, 2));
 }
