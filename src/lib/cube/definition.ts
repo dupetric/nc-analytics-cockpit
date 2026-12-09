@@ -142,6 +142,53 @@ export const cubeDefinitionSchema = z.object({
 });
 export type CubeDefinition = z.infer<typeof cubeDefinitionSchema>;
 
+/**
+ * Tidies a definition as the mapping editor sends it, BEFORE it is validated:
+ * a column that is not mapped (role "ignore") may still carry the name or key it
+ * had while it was mapped. An empty one is invisible in the editor – it must not
+ * fail the check with "Name fehlt." – so it is dropped. Mapped columns are left
+ * alone: there an empty name is a real mistake.
+ */
+export function cleanDefinitionInput(raw: unknown): unknown {
+  if (!raw || typeof raw !== "object" || !Array.isArray((raw as { columns?: unknown }).columns)) return raw;
+  const blank = (v: unknown) => typeof v === "string" && v.trim() === "";
+  const columns = (raw as { columns: unknown[] }).columns.map((c) => {
+    if (!c || typeof c !== "object" || (c as { role?: unknown }).role !== "ignore") return c;
+    const next: Record<string, unknown> = { ...(c as Record<string, unknown>) };
+    if (blank(next.label)) delete next.label;
+    if (blank(next.key)) delete next.key;
+    return next;
+  });
+  return { ...(raw as Record<string, unknown>), columns };
+}
+
+/**
+ * German message for a failed schema check that says WHERE the problem is: the
+ * bare schema message ("Name fehlt.") does not tell which of the many name
+ * fields of a cube is meant. `raw` is the checked input (for the column names).
+ */
+export function definitionIssueText(issue: { path: (string | number)[]; message: string }, raw: unknown): string {
+  const [area, index, field] = issue.path;
+  const list = (name: string): Record<string, unknown> | undefined => {
+    const items = raw && typeof raw === "object" ? (raw as Record<string, unknown>)[name] : undefined;
+    const item = Array.isArray(items) && typeof index === "number" ? items[index] : undefined;
+    return item && typeof item === "object" ? (item as Record<string, unknown>) : undefined;
+  };
+  const text = (v: unknown) => (typeof v === "string" && v.trim() ? v.trim() : undefined);
+  if (area === "label") return "Der Name des Cubes fehlt.";
+  if (area === "rowCount") return field === undefined && index === "label" ? "Der Name des Zeilenzählers fehlt." : `Zeilenzähler: ${issue.message}`;
+  if (area === "columns" && typeof index === "number") {
+    const column = text(list("columns")?.column) ?? `Nr. ${index + 1}`;
+    return field === "label" ? `Der Name für die Spalte „${column}“ fehlt.` : `Spalte „${column}“: ${issue.message}`;
+  }
+  if (area === "calculated" && typeof index === "number") {
+    const name = text(list("calculated")?.label);
+    if (field === "label") return `Der Name der berechneten Kennzahl Nr. ${index + 1} fehlt.`;
+    return `Berechnete Kennzahl ${name ? `„${name}“` : `Nr. ${index + 1}`}: ${issue.message}`;
+  }
+  return issue.message;
+}
+
 const TIME_DIMS: Record<TimePart, CubeDimension> = {
   Jahr: { key: "Jahr", label: "Jahr", group: "Zeit", kind: "time", description: "Kalenderjahr." },
   Monat: { key: "Monat", label: "Monat", group: "Zeit", kind: "time", description: "Kalendermonat." },
