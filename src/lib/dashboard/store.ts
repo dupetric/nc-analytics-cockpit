@@ -1,5 +1,6 @@
 import "server-only";
-import { mkdir, readdir, readFile, rename, unlink, writeFile } from "node:fs/promises";
+import { mkdir, readdir, readFile, unlink } from "node:fs/promises";
+import { writeFileAtomic } from "@/lib/atomic-write";
 import path from "node:path";
 import { z } from "zod";
 import { getConfig } from "@/lib/config";
@@ -109,9 +110,7 @@ export async function saveDashboard(d: Dashboard): Promise<void> {
   const file = fileFor(d.slug);
   if (!file) throw new Error("invalid slug");
   await mkdir(dir(), { recursive: true });
-  const tmp = `${file}.tmp`;
-  await writeFile(tmp, JSON.stringify(d, null, 2), "utf8");
-  await rename(tmp, file);
+  await writeFileAtomic(file, JSON.stringify(d, null, 2));
 }
 
 export async function deleteDashboard(slug: string): Promise<void> {

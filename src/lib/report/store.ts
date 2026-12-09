@@ -1,4 +1,5 @@
-import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
+import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { writeFileAtomic } from "../atomic-write";
 import path from "node:path";
 import { getConfig } from "../config";
 import type { Team } from "../teams";
@@ -22,9 +23,7 @@ async function writeFiles(s: Snapshot): Promise<string> {
   const dated = datedPath(s);
   await writeFile(dated, json, "utf8");
   // Atomic replace so the dashboard never reads a half-written file
-  const tmp = path.join(d, "latest.json.tmp");
-  await writeFile(tmp, json, "utf8");
-  await rename(tmp, path.join(d, "latest.json"));
+  await writeFileAtomic(path.join(d, "latest.json"), json);
   return dated;
 }
 

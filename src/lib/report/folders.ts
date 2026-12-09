@@ -1,5 +1,6 @@
 import "server-only";
-import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
+import { mkdir, readFile } from "node:fs/promises";
+import { writeFileAtomic } from "@/lib/atomic-write";
 import path from "node:path";
 import { z } from "zod";
 import { getConfig } from "@/lib/config";
@@ -45,9 +46,7 @@ export async function listFolders(): Promise<ReportFolder[]> {
 async function save(folders: ReportFolder[]): Promise<void> {
   const target = file();
   await mkdir(path.dirname(target), { recursive: true });
-  const tmp = `${target}.tmp`;
-  await writeFile(tmp, JSON.stringify(folders, null, 2), "utf8");
-  await rename(tmp, target);
+  await writeFileAtomic(target, JSON.stringify(folders, null, 2));
 }
 
 export async function loadFolder(id: string): Promise<ReportFolder | null> {
