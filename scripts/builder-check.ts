@@ -60,7 +60,7 @@ for (const team of ["technical", "basic"] as const) {
   check(`${team}: Kalenderwochen chronologisch`, weeks.every((w, i) => i === 0 || w > weeks[i - 1]));
 
   const two = run("tickets", q({ measures: ["offene", "alter_max"], rows: ["Queue", "Prioritaet"] }), team);
-  check(`${team}: zwei Zeilen-Dimensionen`, two.rowDims.length === 2 && two.rows.every((r) => r.labels.length === 2));
+  check(`${team}: zwei Zeilen-Dimensionen`, two.rowFields.length === 2 && two.rows.every((r) => r.labels.length === 2));
 }
 
 // Everything below is counted from the ticket table with plain array code and
@@ -83,7 +83,7 @@ for (const team of ["technical", "basic"] as const) {
   // the engine's own row order of the queues; every later result must keep it
   const plain = run("eingang", q({ measures: ["eingang"], rows: ["Queue"] }), team);
   const order = plain.rows.map((r) => r.label);
-  check(`${team}: Zeilen tragen die Schlüssel der Dimensionswerte`, same([...order].sort(), [...count.keys()].sort()) && plain.rows.every((r) => same(r.keys, [r.label])) && same(plain.rowDimKeys, ["Queue"]));
+  check(`${team}: Zeilen tragen die Schlüssel der Dimensionswerte`, same([...order].sort(), [...count.keys()].sort()) && plain.rows.every((r) => same(r.keys, [r.label])) && same(plain.rowFields.map((f) => f.key), ["Queue"]));
   const expectRows = (keep: (queue: string) => boolean): string[] => order.filter(keep);
 
   // row filters
@@ -107,7 +107,7 @@ for (const team of ["technical", "basic"] as const) {
   const highSorted = order.map(high).sort((a, b) => a - b);
   const cross = run("eingang", q({ measures: ["eingang"], rows: ["Queue"], columns: ["Prioritaet"] }), team);
   const highCol = cross.columnMeta.findIndex((c) => c.member === "Hoch");
-  check(`${team}: Kreuztabelle, Spalte „Hoch“ = Tickets mit Priorität Hoch`, highCol >= 0 && cross.columnDimKey === "Prioritaet" && cross.rows.every((r) => r.values[highCol] === high(r.label)));
+  check(`${team}: Kreuztabelle, Spalte „Hoch“ = Tickets mit Priorität Hoch`, highCol >= 0 && cross.columnField?.key === "Prioritaet" && cross.rows.every((r) => r.values[highCol] === high(r.label)));
   const crossMember = run(
     "eingang",
     q({ measures: ["eingang"], rows: ["Queue"], columns: ["Prioritaet"], rowFilters: [{ measure: "eingang", member: "Hoch", op: "gte", value: highSorted[2] }] }),

@@ -268,6 +268,7 @@ export function pageFilterLine(cube: CubeDef, q: CubeQuery): string | undefined 
         : labels.length <= PAGE_LINE_MEMBERS
           ? labels.join(", ")
           : `${labels.slice(0, PAGE_LINE_MEMBERS - 1).join(", ")} und ${labels.length - (PAGE_LINE_MEMBERS - 1)} weitere`;
+    // by its own label, like the header of the same field in the table (see `cubeField`)
     parts.push(`${dim.label}: ${selection}`);
   }
   return parts.length ? parts.join(" · ") : undefined;

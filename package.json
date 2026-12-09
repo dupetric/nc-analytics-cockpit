@@ -15,6 +15,7 @@
     "builder:check": "tsx scripts/builder-check.ts",
     "time:check": "tsx scripts/time-check.ts",
     "olap:check": "tsx scripts/olap-check.ts",
+    "table:check": "tsx scripts/table-check.ts",
     "search:check": "tsx scripts/search-check.ts",
     "atomic-write:check": "tsx scripts/atomic-write-check.ts",
     "dashboard:check": "tsx scripts/dashboard-check.ts",

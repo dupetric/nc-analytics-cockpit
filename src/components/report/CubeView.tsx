@@ -1,10 +1,11 @@
 "use client";
 
-import { useCallback } from "react";
+import { useCallback, useMemo } from "react";
 import { EChart, type ChartOption, type ChartTheme } from "@/components/EChart";
 import { barData } from "@/components/bars";
 import { fmt } from "@/components/format";
 import type { CubeResult, CubeResultColumn, CubeResultRow } from "@/lib/cube/engine";
+import { cubeTable, TOTAL_LABEL, type TableHeadCell, type TableLeaf, type TableRowHead } from "@/lib/cube/table";
 import type { AxisOptions, ChartKind, SeriesStyles } from "@/lib/report/editor/builder/spec";
 
 /**
@@ -78,7 +79,7 @@ function palette(t: ChartTheme): string[] {
 
 /** A result without a row dimension is one row over everything. */
 function rowLabel(result: CubeResult, row: CubeResultRow): string {
-  return result.rowDims.length === 0 ? "Total" : row.label;
+  return result.rowFields.length === 0 ? TOTAL_LABEL : row.label;
 }
 
 /** Round numbers a scale may end at, as multiples of a power of ten. */
@@ -487,13 +488,14 @@ export function CubeView({
       }
     : undefined;
 
-  if (result.rows.length === 0) {
+  // no rows, or a column dimension without a single member: nothing to show in any view
+  if (result.rows.length === 0 || result.columnMeta.length === 0) {
     return <p className="empty cube-empty">Für diese Auswahl gibt es keine Daten. Prüfe die Filter oder wähle andere Felder.</p>;
   }
 
   if (chart === "kpi") {
     // without a row dimension: one tile per measure; with one: one tile per row of the first measure
-    const single = result.rowDims.length === 0;
+    const single = result.rowFields.length === 0;
     const first = result.columnMeta[0];
     const tiles = single
       ? result.columnMeta.map((c, i) => ({ key: c.label, label: c.label, v: result.rows[0].values[i], unit: c.unit, decimals: c.decimals }))
@@ -539,27 +541,18 @@ export function CubeView({
 }
 
 /**
- * The result as a table: one column per row dimension, then the values; totals at
- * the bottom and, for a cross table, optionally on the right. A cross table has two
- * header rows: the members of the column dimension above the measures.
+ * The result as a real table: a grid in which the header cells (captions, members
+ * of the column dimension, measures) and the row headers (members of the row
+ * dimensions) are shaded and the values stand on the card. Totals at the bottom
+ * and, for a cross table, optionally on the right.
+ *
+ * What stands where – header rows, spans, row headers, totals – is decided by
+ * `cubeTable` in the cube layer. This component only draws that layout and adds
+ * what the report builder needs: header and member menus, sort mark, badges.
  */
 export function CubeTable({ result, onMeasureHeader, onRowMember, sortMark, marks }: { result: CubeResult } & CubeTableInteraction) {
+  const table = useMemo(() => cubeTable(result), [result]);
   const cols = result.columnMeta;
-  const heads = result.rowDims.length ? result.rowDims : [""];
-  const cross = result.columnDim !== undefined;
-
-  // consecutive columns of the same member form one group below a shared header
-  const groups: { label: string; span: number }[] = [];
-  const startsGroup = (i: number) => cross && (i === 0 || cols[i - 1].member !== cols[i].member);
-  cols.forEach((c, i) => {
-    if (startsGroup(i)) groups.push({ label: c.memberLabel ?? c.member ?? "", span: 1 });
-    else if (cross) groups[groups.length - 1].span++;
-  });
-
-  // The total column has one cell per selected measure, in the order of the query:
-  // the order of the base columns of any one member.
-  const totalCols = cross && result.show.totalColumn ? cols.filter((c) => !c.calc && c.member === cols[0]?.member) : [];
-  const showTotalRow = result.show.totalRow && result.rowDims.length > 0 && result.rows.length > 1;
 
   const sortedByLabel = sortMark?.key === "label";
   const sorted = sortMark && !sortedByLabel ? cols.findIndex((c) => c.measure === sortMark.key && (sortMark.member === undefined || c.member === sortMark.member)) : -1;
@@ -570,27 +563,63 @@ export function CubeTable({ result, onMeasureHeader, onRowMember, sortMark, mark
     </span>
   );
   const badge = (key: string) => (marks?.[key] ? <span className="cube-mark">{marks[key]}</span> : null);
-  const cellClass = (c: CubeResultColumn, i: number) => `n${c.calc ? " calc" : ""}${startsGroup(i) ? " cube-group" : ""}`;
-  const totalClass = (i: number) => `n cube-total${i === 0 ? " cube-edge" : ""}`;
+  /** Numbers stand right; a derived column steps back; the total column is set off by a strong line. */
+  const leafClass = (leaf: TableLeaf) => {
+    if (leaf.kind === "total") return `n cube-total${leaf.starts ? " cube-edge" : ""}`;
+    return `n${cols[leaf.column].calc ? " calc" : ""}`;
+  };
+  const valueCell = (v: number | null, i: number) => {
+    const leaf = table.leaves[i];
+    return (
+      <td key={i} className={leafClass(leaf)}>
+        {value(v, cols[leaf.column].unit, cols[leaf.column].decimals)}
+      </td>
+    );
+  };
 
-  const dimHeads = heads.map((h, i) => (
-    <th key={`d${i}`} scope="col" aria-sort={sortedByLabel && i === 0 ? ariaSort : undefined}>
-      {h}
-      {sortedByLabel && i === 0 && arrow}
-    </th>
-  ));
-  const columnHeads = cols.map((c, i) => {
+  const headCell = (c: TableHeadCell, key: number) => {
+    const span = { colSpan: c.colSpan > 1 ? c.colSpan : undefined, rowSpan: c.rowSpan > 1 ? c.rowSpan : undefined };
+    if (c.kind === "corner") return <td key={key} className="cube-corner" {...span} />;
+    if (c.kind === "rowField") {
+      // the rows are ordered by their label: marked on the first row dimension
+      const isSorted = sortedByLabel && c.index === 0;
+      return (
+        <th key={key} scope="col" className="cube-field" title={c.hint} aria-sort={isSorted ? ariaSort : undefined} {...span}>
+          {c.text}
+          {isSorted && arrow}
+        </th>
+      );
+    }
+    if (c.kind === "columnField" || c.kind === "member" || c.kind === "total") {
+      const cls = c.kind === "columnField" ? "cube-across cube-field" : c.kind === "total" ? "cube-across cube-total cube-edge" : "cube-across";
+      return (
+        <th key={key} scope="colgroup" className={cls} title={c.hint} {...span}>
+          {c.text}
+        </th>
+      );
+    }
+    const leaf = table.leaves[c.index ?? 0];
+    const col = cols[leaf.column];
+    if (leaf.kind === "total") {
+      return (
+        <th key={key} scope="col" className={leafClass(leaf)}>
+          {c.text}
+          {badge(cubeColumnKey(col.measure))}
+        </th>
+      );
+    }
+    const isSorted = leaf.index === sorted;
     const content = (
       <>
-        {cross ? c.measureLabel : c.label}
-        {i === sorted && arrow}
-        {badge(cubeColumnKey(c.measure, c.member))}
+        {c.text}
+        {isSorted && arrow}
+        {badge(cubeColumnKey(col.measure, col.member))}
       </>
     );
     return (
-      <th key={i} scope="col" className={cellClass(c, i)} aria-sort={i === sorted ? ariaSort : undefined}>
+      <th key={key} scope="col" className={leafClass(leaf)} aria-sort={isSorted ? ariaSort : undefined}>
         {onMeasureHeader ? (
-          <button type="button" className="cube-head" aria-haspopup="menu" onClick={(e) => onMeasureHeader(c, e.currentTarget.getBoundingClientRect())}>
+          <button type="button" className="cube-head" aria-haspopup="menu" onClick={(e) => onMeasureHeader(col, e.currentTarget.getBoundingClientRect())}>
             {content}
           </button>
         ) : (
@@ -598,88 +627,48 @@ export function CubeTable({ result, onMeasureHeader, onRowMember, sortMark, mark
         )}
       </th>
     );
-  });
-  const totalHeads = totalCols.map((c, i) => (
-    <th key={`t${i}`} scope="col" className={totalClass(i)}>
-      {c.measureLabel}
-      {badge(cubeColumnKey(c.measure))}
-    </th>
-  ));
+  };
+
+  const rowHead = (h: TableRowHead, key: number) => {
+    // covered by the cell of the same member in a row above
+    if (h.span === 0) return null;
+    const member = h.member;
+    return (
+      <th key={key} scope="row" className="cube-rowhead" rowSpan={h.span > 1 ? h.span : undefined}>
+        {onRowMember && member !== undefined ? (
+          <button type="button" className="cube-member" aria-haspopup="menu" onClick={(e) => onRowMember(h.field, member, h.text, e.currentTarget.getBoundingClientRect())}>
+            {h.text}
+          </button>
+        ) : (
+          h.text
+        )}
+      </th>
+    );
+  };
 
   return (
     <div className="tablewrap cube-table">
       <table>
         <thead>
-          {cross && (
-            <tr className="cube-members">
-              <td colSpan={heads.length} />
-              {groups.map((g, i) => (
-                <th key={i} scope="colgroup" colSpan={g.span} className="cube-group">
-                  {g.label}
-                </th>
-              ))}
-              {totalCols.length > 0 && (
-                <th scope="colgroup" colSpan={totalCols.length} className="cube-total cube-edge">
-                  Total
-                </th>
-              )}
-            </tr>
-          )}
-          <tr>
-            {dimHeads}
-            {columnHeads}
-            {totalHeads}
-          </tr>
+          {table.head.map((row, r) => (
+            <tr key={r}>{row.map(headCell)}</tr>
+          ))}
         </thead>
         <tbody>
-          {result.rows.map((row, ri) => (
+          {table.body.map((row) => (
             <tr key={row.key}>
-              {result.rowDims.length === 0 ? (
-                <td>{rowLabel(result, row)}</td>
-              ) : (
-                row.labels.map((l, i) => {
-                  // repeat the first dimension only when it changes, like a grouped table
-                  const repeat = i === 0 && row.labels.length > 1 && result.rows[ri - 1]?.labels[0] === l;
-                  return (
-                    <td key={i} className={repeat ? "cube-repeat" : undefined}>
-                      {onRowMember && !repeat ? (
-                        <button type="button" className="cube-member" aria-haspopup="menu" onClick={(e) => onRowMember(i, row.keys[i], l, e.currentTarget.getBoundingClientRect())}>
-                          {l}
-                        </button>
-                      ) : (
-                        l
-                      )}
-                    </td>
-                  );
-                })
-              )}
-              {row.values.map((v, i) => (
-                <td key={i} className={cellClass(cols[i], i)}>
-                  {value(v, cols[i].unit, cols[i].decimals)}
-                </td>
-              ))}
-              {totalCols.map((c, i) => (
-                <td key={`t${i}`} className={totalClass(i)}>
-                  {value(row.total?.[i] ?? null, c.unit, c.decimals)}
-                </td>
-              ))}
+              {row.heads.map(rowHead)}
+              {row.cells.map(valueCell)}
             </tr>
           ))}
         </tbody>
-        {showTotalRow && (
+        {table.foot && (
           <tfoot>
             <tr>
-              <td colSpan={heads.length}>Total</td>
-              {result.totals.map((v, i) => (
-                <td key={i} className={cellClass(cols[i], i)}>
-                  {value(v, cols[i].unit, cols[i].decimals)}
-                </td>
-              ))}
-              {totalCols.map((c, i) => (
-                <td key={`t${i}`} className={totalClass(i)}>
-                  {value(result.grandTotal?.[i] ?? null, c.unit, c.decimals)}
-                </td>
-              ))}
+              <th scope="row" className="cube-rowhead" colSpan={table.rowHeads > 1 ? table.rowHeads : undefined}>
+                {table.foot.text}
+              </th>
+              {table.foot.cells.map(valueCell)}
             </tr>
           </tfoot>
         )}
