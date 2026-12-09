@@ -64,6 +64,8 @@ export const dashboardSchema = z.object({
   title: z.string().trim().min(1).max(160),
   description: z.string().max(400).default(""),
   tiles: z.array(dashboardTileSchema).max(24).default([]),
+  /** Id of the space (folder) the dashboard is in; without it the dashboard is at the top level. */
+  space: z.string().regex(/^[a-z0-9]{6,16}$/).optional(),
   ownerSub: z.string().default(""),
   ownerName: z.string().default("–"),
   createdAt: z.string(),
