@@ -15,7 +15,7 @@ import type { Place, Zone } from "./model";
  */
 
 /** What is being dragged. */
-export type DragData = { type: "dim"; key: string; from: Place } | { type: "measure"; key: string };
+export type DragData = { type: "dim"; key: string; from: Place; keys?: string[] } | { type: "measure"; key: string };
 /** Where it can be dropped: a zone (optionally on one of its tiles) or a selected measure. */
 export type DropData = { type: "zone"; zone: Place; target?: string } | { type: "measure"; key: string };
 
@@ -91,7 +91,7 @@ export function TimeGroupTile({
   onAdd,
   onToggle,
 }: {
-  /** The group label of the time levels ("Zeit"). */
+  /** The name of the dimension the levels belong to ("Zeit", "Person"). */
   label: string;
   /** The levels, in hierarchy order, as small subtext on the tile (only shown when set). */
   sub?: string;
@@ -114,7 +114,7 @@ export function TimeGroupTile({
         type="button"
         className="eb-tile-caret"
         aria-expanded={expanded}
-        title={expanded ? "Collapse levels" : "Show levels of the time dimension"}
+        title={expanded ? "Collapse levels" : "Show levels"}
         onClick={(e) => onToggle(tileRect(e))}
       >
         <Icon name={expanded ? "caret" : "chevron"} />
@@ -122,7 +122,7 @@ export function TimeGroupTile({
       <button
         type="button"
         className="eb-tile-main"
-        title={sub ? `Time dimension with levels ${sub}. Click: a level to rows.` : "Time dimension. Click: a level to rows."}
+        title={sub ? `Dimension with the levels ${sub}. Click: a level to rows.` : "Dimension with levels. Click: a level to rows."}
         {...listeners}
         {...attributes}
         onClick={onAdd}
@@ -135,17 +135,32 @@ export function TimeGroupTile({
   );
 }
 
-/** A dimension in a zone: opens its members (popover below the tile) on click, can be dragged on and dropped on. */
+/**
+ * A dimension in a zone: opens on click (popover below the tile), can be dragged
+ * on and dropped on. A dimension with levels ("Person" → Firstname, Lastname) is
+ * ONE tile per zone: it carries the name of the dimension, the levels shown in
+ * this zone stand next to it (`level`), and it moves with all of them (`keys`).
+ */
 export function ZoneTile({
   zone,
   dim,
+  keys,
+  name,
+  level,
   summary,
   expanded,
   onToggle,
   onRemove,
 }: {
   zone: Zone;
+  /** The dimension of the tile; for a dimension with levels its first level in this zone. */
   dim: CubeDimension;
+  /** A dimension with levels: the keys of all its levels in this zone, in zone order. */
+  keys?: string[];
+  /** The name of the dimension ("Person"); for a plain dimension its own label. */
+  name: string;
+  /** The levels of the dimension shown in this zone ("Firstname, Lastname"), if it has levels. */
+  level?: string;
   /** The member selection in short ("3 selected"), if there is one. */
   summary?: string;
   expanded: boolean;
@@ -153,7 +168,7 @@ export function ZoneTile({
   onRemove: () => void;
 }) {
   const id = `${zone}:${dim.key}`;
-  const drag = useDraggable({ id, data: { type: "dim", key: dim.key, from: zone } satisfies DragData });
+  const drag = useDraggable({ id, data: { type: "dim", key: dim.key, from: zone, ...(keys ? { keys } : {}) } satisfies DragData });
   // dropping another tile on this one puts it at this position
   const drop = useDroppable({ id: `tile:${id}`, data: { type: "zone", zone, target: dim.key } satisfies DropData });
   const setDrag = drag.setNodeRef;
@@ -172,14 +187,21 @@ export function ZoneTile({
       className={`eb-tile in-zone${expanded ? " open" : ""}${drag.isDragging ? " dragging" : ""}${drop.isOver && !drag.isDragging ? " over" : ""}`}
     >
       {/* built like the tiles under "Dimensions": the chevron opens the members */}
-      <button type="button" className="eb-tile-caret" aria-expanded={expanded} title={expanded ? "Collapse members" : "Show members of the dimension"} onClick={(e) => onToggle(tileRect(e))}>
+      <button
+        type="button"
+        className="eb-tile-caret"
+        aria-expanded={expanded}
+        title={expanded ? (keys ? "Collapse levels" : "Collapse members") : keys ? "Show levels of the dimension" : "Show members of the dimension"}
+        onClick={(e) => onToggle(tileRect(e))}
+      >
         <Icon name={expanded ? "caret" : "chevron"} />
       </button>
-      <button type="button" className="eb-tile-main" title={dim.description} {...drag.listeners} {...drag.attributes} onClick={(e) => onToggle(tileRect(e))}>
-        <b>{dim.label}</b>
+      <button type="button" className="eb-tile-main" title={keys ? undefined : dim.description} {...drag.listeners} {...drag.attributes} onClick={(e) => onToggle(tileRect(e))}>
+        <b>{name}</b>
+        {level && <span className="eb-tile-levels">{level}</span>}
         {summary && <span className="eb-tile-sum">{summary}</span>}
       </button>
-      <button type="button" className="eb-tile-x" aria-label={`Remove ${dim.label}`} title="Remove" onClick={onRemove}>
+      <button type="button" className="eb-tile-x" aria-label={`Remove ${name}`} title="Remove" onClick={onRemove}>
         <Icon name="close" />
       </button>
     </span>

@@ -11,9 +11,10 @@ import { cleanDefinitionInput, cubeDefinitionSchema, cubeFromDefinition, definit
 import { executeQuery } from "../src/lib/cube/engine";
 import { sampleFacts } from "../src/lib/cube/facts";
 import { queryCubeErrors } from "../src/lib/cube/guard";
-import { CALC_FNS, calcKey, cubeQueryError, cubeQuerySchema, extendCube, pageFilterLine, parseQuerySpec, querySpec, type CubeQuery } from "../src/lib/cube/query";
+import { CALC_FNS, calcKey, cubeQueryError, cubeQuerySchema, EMPTY_QUERY, extendCube, pageFilterLine, parseQuerySpec, querySpec, type CubeQuery } from "../src/lib/cube/query";
 import type { CubeDef } from "../src/lib/cube/schema";
 import { analysisError, analysisFromMdx, analysisToMdx, CHART_KINDS, CHART_LABEL, chartKindOf, isChartKind, type Analysis } from "../src/lib/report/editor/builder/spec";
+import { dropTarget, isRefusal, moveDimension, moveDimensions, setMembers } from "../src/components/report/builder/model";
 
 let failed = 0;
 function check(name: string, ok: boolean, detail = ""): void {
@@ -658,6 +659,100 @@ console.log("\nZuordnung einer eigenen Quelle");
   const filtered = executeQuery(cube, factsFromRows(def, rows), q({ measures: ["anrufe"], filters: [{ dim: "Team", members: ["technical"] }] }));
   check("Filter auf die Dimension Team", filtered.totals[0] === 4);
   check("fehlendes Buchungsdatum wird gemeldet", definitionError({ ...def, columns: def.columns.map((m) => (m.column === "anrufe" ? { ...m, bookedBy: undefined } : m)) }) !== null);
+}
+
+console.log("\nFelder mit demselben Dimensionsnamen: eine Dimension mit Stufen");
+{
+  const rows = [
+    { firstname: "Mary", lastname: "Brown", needs: "Breakfast", paid: "true", price: "805" },
+    { firstname: "James", lastname: "Brown", needs: "Lunch", paid: "false", price: "200" },
+  ];
+  const def = cubeDefinitionSchema.parse({
+    id: "bookings",
+    label: "Bookings",
+    source: "x",
+    rowCount: { key: "anzahl", label: "Anzahl" },
+    columns: [
+      { column: "firstname", role: "dimension", key: "firstname", label: "Firstname", group: "Person" },
+      { column: "lastname", role: "dimension", key: "lastname", label: "Lastname", group: "Person" },
+      { column: "needs", role: "dimension", key: "needs", label: "Additional Needs", group: "Additional Needs" },
+      { column: "paid", role: "dimension", key: "paid", label: "Paid", group: "Deposit" },
+      { column: "price", role: "measure", key: "price", label: "Total Price", aggregate: "sum" },
+    ],
+    calculated: [],
+  });
+  check("Zuordnung ist gültig", definitionError(def, Object.keys(rows[0])) === null, definitionError(def, Object.keys(rows[0])) ?? "");
+  const cube = cubeFromDefinition(def);
+  const dim = (k: string) => cube.dimensions.find((d) => d.key === k);
+  const levels = (k: string) => (dim(k)?.levels ?? []).map((l) => `${l.key}=${l.label}`).join(",");
+  check("zwei Felder „Person“: das erste trägt beide Stufen", levels("firstname") === "firstname=Firstname,lastname=Lastname", levels("firstname"));
+  check("die zweite Stufe trägt keine eigene Liste", dim("lastname")?.levels === undefined && dim("lastname")?.group === "Person");
+  check("ein Feld, Dimensionsname = eigener Name: einfache Dimension", dim("needs")?.levels === undefined);
+  check("ein Feld mit anderem Dimensionsnamen: Dimension mit einer Stufe", levels("paid") === "paid=Paid" && dim("paid")?.group === "Deposit", levels("paid"));
+  const byLast = executeQuery(cube, factsFromRows(def, rows), q({ measures: ["price"], rows: ["lastname"] }));
+  check("jede Stufe bleibt für sich abfragbar", byLast.rows.map((r) => r.label + "=" + r.values[0]).join(",") === "Brown=1005", byLast.rows.map((r) => r.label + "=" + r.values[0]).join(","));
+
+  // The numbers of a dimension with levels: every level, both levels together and a
+  // level filtered by the other one must add up to the same total of the facts.
+  const more = [...rows, { firstname: "Mary", lastname: "Smith", needs: "Breakfast", paid: "true", price: "410" }, { firstname: "Anna", lastname: "Smith", needs: "", paid: "false", price: "95" }];
+  const facts = factsFromRows(def, more);
+  const cells = (r: { rows: { label: string; values: (number | null)[] }[] }) => r.rows.map((x) => x.label + "=" + x.values.join("/")).join(",");
+  const total = executeQuery(cube, facts, q({ measures: ["price", "anzahl"] }));
+  check("Gesamt ohne Dimension", total.totals.join("/") === "1510/4", total.totals.join("/"));
+  const first = executeQuery(cube, facts, q({ measures: ["price", "anzahl"], rows: ["firstname"] }));
+  check("Stufe Firstname: Zeilen", cells(first) === "Mary=1215/2,James=200/1,Anna=95/1", cells(first));
+  check("Stufe Firstname: Summe = Gesamt", first.totals.join("/") === "1510/4", first.totals.join("/"));
+  const last = executeQuery(cube, facts, q({ measures: ["price", "anzahl"], rows: ["lastname"] }));
+  check("Stufe Lastname: Zeilen", cells(last) === "Brown=1005/2,Smith=505/2", cells(last));
+  check("Stufe Lastname: Summe = Gesamt", last.totals.join("/") === "1510/4", last.totals.join("/"));
+  const both = executeQuery(cube, facts, q({ measures: ["price", "anzahl"], rows: ["lastname", "firstname"] }));
+  check("beide Stufen auf den Zeilen: jede Person einmal", cells(both) === "Brown · Mary=805/1,Brown · James=200/1,Smith · Mary=410/1,Smith · Anna=95/1", cells(both));
+  check("beide Stufen: Summe = Gesamt", both.totals.join("/") === "1510/4", both.totals.join("/"));
+  const swapped = executeQuery(cube, facts, q({ measures: ["price"], rows: ["firstname", "lastname"] }));
+  check("Reihenfolge der Stufen ändert die Summe nicht", swapped.totals.join("/") === "1510" && swapped.rows.length === 4, swapped.totals.join("/"));
+  const filtered = executeQuery(cube, facts, q({ measures: ["price", "anzahl"], rows: ["firstname"], filters: [{ dim: "lastname", members: ["Smith"] }] }));
+  check("Stufe Firstname, gefiltert auf Lastname = Smith", cells(filtered) === "Mary=410/1,Anna=95/1" && filtered.totals.join("/") === "505/2", cells(filtered) + " Σ " + filtered.totals.join("/"));
+  const cross = executeQuery(cube, facts, q({ measures: ["price"], rows: ["lastname"], columns: ["firstname"], totalColumn: true }));
+  const crossSum = cross.rows.map((r) => r.label + "=" + (r.total ?? []).join("/")).join(",");
+  check("eine Stufe auf den Zeilen, die andere auf den Spalten", crossSum === "Brown=1005,Smith=505", crossSum);
+  // the model of the editor treats a level like any dimension: one tile, one selection
+  const moved = moveDimension(EMPTY_QUERY, "firstname", "list", "rows");
+  check("Stufe auf die Zeilen legen", !isRefusal(moved) && moved.rows.join(",") === "firstname" && moved.filters.length === 0);
+  const withSel = !isRefusal(moved) ? setMembers(moved, "lastname", ["Brown"]) : moved;
+  const second = !isRefusal(withSel) ? moveDimension(withSel, "lastname", "list", "rows") : withSel;
+  check("zweite Stufe mit Auswahl dazu: Auswahl bleibt bei ihrer Stufe", !isRefusal(second) && second.rows.join(",") === "firstname,lastname" && JSON.stringify(second.filters) === JSON.stringify([{ dim: "lastname", members: ["Brown"] }]), JSON.stringify(second));
+  // a selection made before the level had a tile is a page filter: it stays one when the level also goes on the rows
+  check("die Auswahl vor dem Kärtchen ist ein Seitenfilter und bleibt einer", !isRefusal(second) && (second.pages ?? []).join(",") === "lastname");
+  const offRows = !isRefusal(second) ? moveDimension(second, "lastname", "rows", "list") : second;
+  check("Stufe von den Zeilen nehmen: Seitenfilter und Auswahl bleiben, die andere Stufe auch", !isRefusal(offRows) && offRows.rows.join(",") === "firstname" && (offRows.pages ?? []).join(",") === "lastname" && offRows.filters.length === 1, JSON.stringify(offRows));
+  const gone = !isRefusal(offRows) ? moveDimension(offRows, "lastname", "pages", "list") : offRows;
+  check("letztes Kärtchen der Stufe entfernen: ihre Auswahl geht mit", !isRefusal(gone) && gone.rows.join(",") === "firstname" && gone.filters.length === 0 && !gone.pages, JSON.stringify(gone));
+
+  // In a zone a dimension with levels is ONE tile that stands for all its levels there:
+  // it moves completely or not at all, and never ends up between the levels of another tile.
+  const show = (x: CubeQuery | { refused: string }) => (isRefusal(x) ? "refused" : `rows=${x.rows.join(",")} cols=${x.columns.join(",")} pages=${(x.pages ?? []).join(",")}`);
+  const two = { ...EMPTY_QUERY, rows: ["firstname", "lastname"] };
+  check("Kärtchen mit einer Stufe verhält sich wie eine Dimension", show(moveDimensions({ ...EMPTY_QUERY, rows: ["firstname"] }, ["firstname"], "rows", "columns")) === "rows= cols=firstname pages=");
+  check("Kärtchen mit zwei Stufen: in die Spalten wird abgelehnt", isRefusal(moveDimensions(two, ["firstname", "lastname"], "rows", "columns")));
+  check("Kärtchen mit zwei Stufen: in die Seitenfilter, Reihenfolge bleibt", show(moveDimensions(two, ["firstname", "lastname"], "rows", "pages")) === "rows= cols= pages=firstname,lastname");
+  check("Kärtchen mit zwei Stufen: entfernen nimmt beide", show(moveDimensions(two, ["firstname", "lastname"], "rows", "list")) === "rows= cols= pages=");
+  const pagesTwo = { ...EMPTY_QUERY, rows: ["needs"], pages: ["firstname", "lastname"] };
+  check("zwei Stufen auf die Zeilen, wenn dort nur Platz für eine ist: nichts ändert sich", isRefusal(moveDimensions(pagesTwo, ["firstname", "lastname"], "pages", "rows")));
+  const three = { ...EMPTY_QUERY, pages: ["firstname", "lastname", "needs"] };
+  check("Block nach hinten: landet hinter dem Ziel", show(moveDimensions(three, ["firstname", "lastname"], "pages", "pages", "needs")) === "rows= cols= pages=needs,firstname,lastname");
+  const threeBack = { ...EMPTY_QUERY, pages: ["needs", "firstname", "lastname"] };
+  check("Block nach vorn: landet vor dem Ziel", show(moveDimensions(threeBack, ["firstname", "lastname"], "pages", "pages", "needs")) === "rows= cols= pages=firstname,lastname,needs");
+  check("Block auf sich selbst: keine Änderung", moveDimensions(three, ["firstname", "lastname"], "pages", "pages", "lastname") === three);
+  check("Block ohne Ziel: ans Ende", show(moveDimensions(three, ["firstname", "lastname"], "pages", "pages")) === "rows= cols= pages=needs,firstname,lastname");
+  // a single tile dropped on a tile with two levels never lands between them
+  const tile = ["firstname", "lastname"];
+  const t1 = dropTarget(threeBack.pages, ["needs"], "pages", "pages", tile);
+  check("einzelnes Kärtchen von vorn auf den Block: dahinter", show(moveDimension(threeBack, "needs", "pages", "pages", t1)) === "rows= cols= pages=firstname,lastname,needs", t1);
+  const t2 = dropTarget(three.pages, ["needs"], "pages", "pages", tile);
+  check("einzelnes Kärtchen von hinten auf den Block: davor", show(moveDimension(three, "needs", "pages", "pages", t2)) === "rows= cols= pages=needs,firstname,lastname", t2);
+  const fromRows = { ...EMPTY_QUERY, rows: ["needs"], pages: ["firstname", "lastname"] };
+  const t3 = dropTarget(fromRows.pages, ["needs"], "rows", "pages", tile);
+  check("Kärtchen aus einer anderen Zone auf den Block: davor", show(moveDimension(fromRows, "needs", "rows", "pages", t3)) === "rows= cols= pages=needs,firstname,lastname", t3);
 }
 
 console.log("\nSpeichern einer Zuordnung: leere Namen");

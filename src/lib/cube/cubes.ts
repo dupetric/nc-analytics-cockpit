@@ -15,7 +15,7 @@ import { SAMPLE_SOURCE } from "./dataset";
 import { cubeFromDefinition } from "./definition";
 import type { CubeDef } from "./schema";
 
-const BUILTIN: CubeDef[] = BUILTIN_DEFINITIONS.map((d) => cubeFromDefinition(d, SAMPLE_SOURCE));
+const BUILTIN: CubeDef[] = BUILTIN_DEFINITIONS.map((d) => cubeFromDefinition(d, SAMPLE_SOURCE, { groupsAreHeadings: true }));
 
 /**
  * Old reports use these keys; they stay valid but carry no data and are not

@@ -36,11 +36,12 @@ export interface CubeDimension {
   /** One sentence for the field list of the report builder. */
   description?: string;
   /**
-   * The levels of the time hierarchy this dimension is part of, in order from
-   * coarsest to finest (Jahr → Monat → Woche → Tag → Wochentag). Set on the
-   * COARSEST level of the group so the builder can show the group as one
-   * dimension ("Zeit") with its levels. The keys are the levels' own dimension
-   * keys: a query always names one level, never the group.
+   * The levels of the dimension this one is part of: the time hierarchy, from
+   * coarsest to finest (Jahr → Monat → Woche → Tag → Wochentag), or the fields
+   * mapped under one dimension name ("Person" → First name, Last name). Set on
+   * the FIRST level of the group so the builder can show the group as one
+   * dimension (named by `group`) with its levels. The keys are the levels' own
+   * dimension keys: a query always names one level, never the group.
    */
   levels?: { key: string; label: string }[];
 }
