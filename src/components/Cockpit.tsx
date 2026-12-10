@@ -7,6 +7,7 @@ import { HomeBoard } from "./dashboard/HomeBoard";
 import type { AvailableReport, BoardTile } from "./dashboard/TileGrid";
 import type { Range } from "@/lib/ranges";
 import { RANGES } from "@/lib/ranges";
+import { readDefaultRange } from "@/lib/user-prefs";
 import type { Snapshot } from "@/lib/report/schema";
 import type { Scope } from "@/lib/teams";
 import type { Situation } from "@/lib/tidi/situation";
@@ -76,6 +77,11 @@ export function Cockpit({ snapshot, live, scope, scopeLabel, canSeePerPerson = t
   const tRange = useTranslations("dashboard.range");
   const td = useTranslations("dashboard");
   const [range, setRange] = useState<Range>("day");
+  // Apply the viewer's saved default range preference (Settings -> Appearance & views)
+  useEffect(() => {
+    const preferred = readDefaultRange();
+    if (preferred !== "day") setRange(preferred);
+  }, []);
   // The rise-in entrance runs once; afterwards it must not be able to replay (see globals.css)
   const [entering, setEntering] = useState(true);
   useEffect(() => {

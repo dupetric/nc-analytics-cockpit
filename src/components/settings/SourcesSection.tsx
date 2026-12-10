@@ -69,7 +69,14 @@ function selectionOf(s: DataSource): { text: string; title?: string } {
  * first import. New sources and "Edit" use the same settings page
  * (/data/sources/new, /data/sources/{id}). Admin only; the routes check it again.
  */
-export function SourcesSection({ notice }: { notice?: { kind: "created" | "saved"; key: string } }) {
+export function SourcesSection({
+  notice,
+  embedded = false,
+}: {
+  notice?: { kind: "created" | "saved"; key: string };
+  /** True when rendered inside /settings#sources (the outer section header already names the section). */
+  embedded?: boolean;
+}) {
   const t = useTranslations("settings.sources");
   const router = useRouter();
   const [sources, setSources] = useState<DataSource[]>([]);
@@ -208,10 +215,21 @@ export function SourcesSection({ notice }: { notice?: { kind: "created" | "saved
   return (
     <section className="settings-section">
       <div className="section-head">
-        <h2>
-          {t("allTitle")} {loaded && <span className="count">{sources.length}</span>}
-        </h2>
+        {embedded ? (
+          <span className="hint-text">
+            {loaded ? `${t("allTitle")} (${sources.length})` : t("allTitle")}
+          </span>
+        ) : (
+          <h2>
+            {t("allTitle")} {loaded && <span className="count">{sources.length}</span>}
+          </h2>
+        )}
         <div className="section-actions">
+          {embedded && (
+            <Link className="btn" href="/data">
+              {t("openSourceData")}
+            </Link>
+          )}
           <Link className="btn primary" href="/data/sources/new">
             + {t("wizard.addButton")}
           </Link>

@@ -1,13 +1,16 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useLayoutEffect, useState } from "react";
 import { useTranslations } from "next-intl";
 import { THEME_KEY, type Theme } from "@/lib/theme";
-import { pillStyle, prefersReducedMotion, useSlidingPill } from "./motion";
+import { prefersReducedMotion } from "./motion";
 
 function currentTheme(): Theme {
   return document.documentElement.dataset.theme === "light" ? "light" : "dark";
 }
+
+/** Shared timer for the page-wide `.theme-anim` cross-fade so rapid clicks or menu close never cut it short. */
+let themeAnimTimer: number | null = null;
 
 const OPTIONS: { id: Theme; labelKey: "lightMode" | "darkMode"; icon: React.ReactNode }[] = [
   {
@@ -15,10 +18,12 @@ const OPTIONS: { id: Theme; labelKey: "lightMode" | "darkMode"; icon: React.Reac
     labelKey: "lightMode",
     icon: (
       <svg viewBox="0 0 24 24" aria-hidden="true" className="tt-icon tt-sun">
-        <circle cx="12" cy="12" r="4.2" />
-        {[0, 45, 90, 135, 180, 225, 270, 315].map((a) => (
-          <line key={a} x1="12" y1="2.6" x2="12" y2="4.8" transform={`rotate(${a} 12 12)`} />
-        ))}
+        <circle className="tt-sun-core" cx="12" cy="12" r="4" />
+        <g className="tt-sun-rays">
+          {[0, 45, 90, 135, 180, 225, 270, 315].map((a) => (
+            <line key={a} x1="12" y1="2.4" x2="12" y2="4.6" transform={`rotate(${a} 12 12)`} />
+          ))}
+        </g>
       </svg>
     ),
   },
@@ -34,26 +39,33 @@ const OPTIONS: { id: Theme; labelKey: "lightMode" | "darkMode"; icon: React.Reac
 ];
 
 /**
- * Light/dark switch, built like the time-range switch: a segmented control
- * with a sliding highlight. The active icon turns in briefly when it is selected.
+ * Light/dark switch inside the user menu: two equal halves with a pure-CSS
+ * GPU-translated thumb (`.tt-thumb`) and calm sun/moon transitions tuned to the
+ * shared `--dur-move` / `--ease-move` motion tokens.
  */
 export function ThemeToggle() {
   const t = useTranslations("nav");
-  // null until mounted: the stored theme is only known in the browser, and starting
-  // with "dark" would make the highlight slide over on every page load in light mode
+  // Resolved before first paint via useLayoutEffect so opening the user menu
+  // shows the active side immediately without a spurious slide or icon turn.
   const [theme, setTheme] = useState<Theme | null>(null);
-  const segRef = useRef<HTMLDivElement>(null);
-  const pill = useSlidingPill(segRef, theme);
+  const [animated, setAnimated] = useState(false);
 
-  useEffect(() => setTheme(currentTheme()), []);
+  useLayoutEffect(() => {
+    setTheme(currentTheme());
+  }, []);
 
   function choose(next: Theme) {
     if (next === currentTheme()) return;
     const root = document.documentElement;
     // Cross-fade the page colors while switching
     if (!prefersReducedMotion()) {
+      setAnimated(true);
       root.classList.add("theme-anim");
-      window.setTimeout(() => root.classList.remove("theme-anim"), 650);
+      if (themeAnimTimer !== null) window.clearTimeout(themeAnimTimer);
+      themeAnimTimer = window.setTimeout(() => {
+        root.classList.remove("theme-anim");
+        themeAnimTimer = null;
+      }, 650);
     }
     root.dataset.theme = next;
     setTheme(next);
@@ -65,8 +77,14 @@ export function ThemeToggle() {
   }
 
   return (
-    <div className="seg theme-toggle" role="group" aria-label={t("appearance")} ref={segRef}>
-      {pill && <span className="pill" aria-hidden="true" style={pillStyle(pill)} />}
+    <div
+      className="seg theme-toggle"
+      role="group"
+      aria-label={t("appearance")}
+      data-value={theme ?? undefined}
+      data-animated={animated || undefined}
+    >
+      <span className="tt-thumb" aria-hidden="true" />
       {OPTIONS.map((o) => {
         const label = t(o.labelKey);
         return (

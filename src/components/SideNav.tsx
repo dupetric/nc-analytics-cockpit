@@ -7,6 +7,7 @@ import { useTranslations } from "next-intl";
 import { GlobalSearch } from "@/components/GlobalSearch";
 import { UserMenu } from "@/components/UserMenu";
 import { CockpitMark } from "@/components/CockpitMark";
+import { prefersReducedMotion } from "@/components/motion";
 
 /** The start page ("Home") and the three Analyze areas. */
 export type AnalyzeArea = "sourceData" | "reports" | "dashboards";
@@ -28,15 +29,13 @@ const ANALYZE: { id: AnalyzeArea; href: string }[] = [
   { id: "dashboards", href: "/dashboards" },
 ];
 
-/** Padding box of an entry, relative to the nav (the bubble's coordinate space). */
-type Glow = { left: number; top: number; width: number; height: number };
+/** Box of an entry inside `.nav-group` (independent of horizontal scroll). */
+type Glow = { x: number; y: number; w: number; h: number };
 
 /**
  * The id of the highlighted entry of the last mounted SideNav instance. The
- * module state survives client-side navigation: the Analyze areas share one
- * SideNav instance (route group), but the start page has its own. Remembering
- * the old key lets an instance start its highlight bubble where the previous
- * one sat and glide it over to the new entry – across the page transition.
+ * module state survives client-side navigation if SideNav remounts, letting
+ * the highlight glide from the previous entry across the transition.
  */
 let lastActiveKey: string | null = null;
 
@@ -49,12 +48,42 @@ function keyFromPathname(pathname: string): NavKey | null {
   return null;
 }
 
-function measure(items: Map<string, HTMLAnchorElement>, nav: HTMLElement | null, key: string): Glow | null {
+function measureItem(items: Map<string, HTMLAnchorElement>, key: string): Glow | null {
   const el = items.get(key);
-  if (!el || !nav) return null;
-  const r = el.getBoundingClientRect();
-  const n = nav.getBoundingClientRect();
-  return { left: r.left - n.left, top: r.top - n.top, width: r.width, height: r.height };
+  if (!el) return null;
+  return { x: el.offsetLeft, y: el.offsetTop, w: el.offsetWidth, h: el.offsetHeight };
+}
+
+/** Visual box of the highlight in `.nav-group` content coordinates (handles mid-flight retargeting). */
+function measureVisual(glow: HTMLElement, group: HTMLElement): Glow {
+  const g = glow.getBoundingClientRect();
+  const c = group.getBoundingClientRect();
+  return {
+    x: g.left - c.left - group.clientLeft + group.scrollLeft,
+    y: g.top - c.top - group.clientTop + group.scrollTop,
+    w: g.width,
+    h: g.height,
+  };
+}
+
+/** Read the shared motion tokens from CSS so JS and CSS transitions stay in lockstep. */
+function readMoveTiming(el: HTMLElement): { duration: number; easing: string } {
+  const cs = getComputedStyle(el);
+  const raw = cs.getPropertyValue("--dur-move").trim();
+  const parsed = raw.endsWith("ms") ? parseFloat(raw) : raw.endsWith("s") ? parseFloat(raw) * 1000 : NaN;
+  const duration = Number.isFinite(parsed) && parsed > 0 ? parsed : 320;
+  const easing = cs.getPropertyValue("--ease-move").trim() || "cubic-bezier(0.32, 0.72, 0, 1)";
+  return { duration, easing };
+}
+
+function applyGlow(el: HTMLElement, r: Glow) {
+  el.style.width = `${r.w}px`;
+  el.style.height = `${r.h}px`;
+  el.style.transform = `translate3d(${r.x}px, ${r.y}px, 0)`;
+}
+
+function rectsClose(a: Glow, b: Glow): boolean {
+  return Math.abs(a.x - b.x) < 0.5 && Math.abs(a.y - b.y) < 0.5 && Math.abs(a.w - b.w) < 0.5 && Math.abs(a.h - b.h) < 0.5;
 }
 
 /**
@@ -70,9 +99,11 @@ function measure(items: Map<string, HTMLAnchorElement>, nav: HTMLElement | null,
  * URL. The `ref` points at the `<nav>` element; the start page uses it to
  * measure the bar height for anchor offsets.
  *
- * The highlight of the active entry is a single bubble (`.nav-glow`) that
- * glides to the next entry instead of appearing there – same recipe as the
- * `.pill` of the segmented controls.
+ * The highlight of the active entry is a single surface (`.nav-glow`) inside
+ * `.nav-group` that glides to the next entry using compositor-only `transform`
+ * (FLIP via Web Animations API), so position and width stay in lockstep,
+ * resize snaps without lag, and horizontal scrolling on small screens carries
+ * the highlight along naturally.
  */
 export const SideNav = forwardRef<
   HTMLElement,
@@ -83,114 +114,154 @@ export const SideNav = forwardRef<
   }
 >(function SideNav({ brandName = "Analytics Cockpit", brandLogo = DEFAULT_LOGO, active }, navRef) {
   const t = useTranslations("nav");
-  const innerNavRef = useRef<HTMLElement | null>(null);
+  const groupRef = useRef<HTMLDivElement | null>(null);
+  const glowRef = useRef<HTMLSpanElement | null>(null);
   const itemRefs = useRef(new Map<string, HTMLAnchorElement>());
-  const [glow, setGlow] = useState<Glow | null>(null);
-  const pending = useRef<Array<{ raf: number; timer: number }>>([]);
+  const animRef = useRef<Animation | null>(null);
+  const placedRef = useRef(false);
+  const interruptedRef = useRef<Glow | null>(null);
+  const [glowReady, setGlowReady] = useState(false);
 
   // Without an explicit prop (the Analyze areas) the highlight follows the
   // URL; the start page passes its section key explicitly and wins.
   const pathname = usePathname();
-  // The entry just clicked: the bubble glides there at once, while the next
+  // The entry just clicked: the highlight glides there at once, while the next
   // page is still loading, instead of waiting for the URL to change.
   const [clicked, setClicked] = useState<{ key: NavKey; from: string } | null>(null);
   const pendingKey = clicked && clicked.from === pathname ? clicked.key : null;
   const activeKey = pendingKey ?? active ?? keyFromPathname(pathname) ?? null;
   const onPick = (key: NavKey) => () => setClicked({ key, from: pathname });
 
-  // The forwarded ref (bar-height measurement) and our own (bubble coordinates).
-  const attachNav = (el: HTMLElement | null) => {
-    innerNavRef.current = el;
-    if (typeof navRef === "function") navRef(el);
-    else if (navRef) navRef.current = el;
-  };
   const setItemRef = (key: string) => (el: HTMLAnchorElement | null) => {
     if (el) itemRefs.current.set(key, el);
     else itemRefs.current.delete(key);
   };
 
-  // Place – or slide – the highlight bubble whenever the active entry changes.
-  // `lastActiveKey` is only updated once the move has completed (or on snap):
-  // React StrictMode (dev) double-invokes this effect, and consuming the
-  // hand-off during setup would make the second run snap instead of glide.
-  // The setTimeout is the fallback for occluded tabs, where
-  // requestAnimationFrame does not fire at all.
+  // Place – or glide – the highlight surface whenever the active entry changes.
+  // Uses pure-transform FLIP (translate3d + scale) so width changes never
+  // trigger layout or desync from horizontal translation.
   useLayoutEffect(() => {
-    const cancel = () => {
-      pending.current.forEach((h) => {
-        cancelAnimationFrame(h.raf);
-        clearTimeout(h.timer);
-      });
-      pending.current = [];
-    };
-    cancel();
-    const key = activeKey;
-    if (!key) {
+    const glow = glowRef.current;
+    const group = groupRef.current;
+    if (!glow || !group) return;
+
+    if (!activeKey) {
+      animRef.current?.cancel();
+      animRef.current = null;
+      interruptedRef.current = null;
+      placedRef.current = false;
       lastActiveKey = null;
-      setGlow(null);
-      return cancel;
+      setGlowReady(false);
+      return;
     }
-    const target = measure(itemRefs.current, innerNavRef.current, key);
-    if (!target) return cancel;
-    const fromKey = lastActiveKey;
-    if (fromKey && fromKey !== key) {
-      const from = measure(itemRefs.current, innerNavRef.current, fromKey);
-      if (from) {
-        // First paint the bubble where the old highlight sat, then let it move
-        // on the next frame – the CSS transition does the gliding.
-        setGlow(from);
-        let done = false;
-        const fire = () => {
-          if (done) return;
-          done = true;
-          lastActiveKey = key;
-          setGlow(target);
-        };
-        pending.current.push({ raf: requestAnimationFrame(fire), timer: window.setTimeout(fire, 120) });
-        return cancel;
+
+    const target = measureItem(itemRefs.current, activeKey);
+    if (!target) return;
+
+    const interrupted = interruptedRef.current;
+    interruptedRef.current = null;
+
+    let from: Glow | null = null;
+    if (interrupted) {
+      from = interrupted;
+    } else if (placedRef.current) {
+      from = measureVisual(glow, group);
+    } else if (lastActiveKey && lastActiveKey !== activeKey) {
+      from = measureItem(itemRefs.current, lastActiveKey);
+    }
+
+    animRef.current?.cancel();
+    animRef.current = null;
+
+    applyGlow(glow, target);
+    setGlowReady(true);
+
+    const reduced = prefersReducedMotion();
+
+    // Keep the active item inside the visible viewport when `.nav-group` scrolls on narrow screens (e.g. 360px).
+    const activeEl = itemRefs.current.get(activeKey);
+    if (activeEl && group.scrollWidth > group.clientWidth + 1) {
+      const pad = 8;
+      const left = activeEl.offsetLeft;
+      const right = left + activeEl.offsetWidth;
+      if (left - pad < group.scrollLeft) {
+        group.scrollTo({ left: Math.max(0, left - pad), behavior: reduced ? "auto" : "smooth" });
+      } else if (right + pad > group.scrollLeft + group.clientWidth) {
+        group.scrollTo({ left: right + pad - group.clientWidth, behavior: reduced ? "auto" : "smooth" });
       }
     }
-    lastActiveKey = key;
-    setGlow(target);
-    return cancel;
+
+    if (from && !rectsClose(from, target) && !reduced && typeof glow.animate === "function") {
+      const sx = target.w > 0 ? from.w / target.w : 1;
+      const sy = target.h > 0 ? from.h / target.h : 1;
+      const { duration, easing } = readMoveTiming(glow);
+      const anim = glow.animate(
+        [
+          { transform: `translate3d(${from.x}px, ${from.y}px, 0) scale(${sx}, ${sy})` },
+          { transform: `translate3d(${target.x}px, ${target.y}px, 0) scale(1, 1)` },
+        ],
+        { duration, easing },
+      );
+      animRef.current = anim;
+      anim.onfinish = () => {
+        if (animRef.current !== anim) return;
+        animRef.current = null;
+        placedRef.current = true;
+        lastActiveKey = activeKey;
+        const settled = measureItem(itemRefs.current, activeKey);
+        if (settled) applyGlow(glow, settled);
+      };
+      anim.oncancel = () => {
+        if (animRef.current === anim) animRef.current = null;
+      };
+      return () => {
+        // Capture exact mid-flight rect only if the animation has actually advanced
+        // (ignores React StrictMode's synchronous double-invoke at currentTime 0).
+        if (anim.playState === "running" && anim.currentTime !== null && Number(anim.currentTime) > 0) {
+          interruptedRef.current = measureVisual(glow, group);
+        }
+        anim.cancel();
+      };
+    }
+
+    placedRef.current = true;
+    lastActiveKey = activeKey;
   }, [activeKey]);
 
-  // Keep the bubble glued to its entry: wrap, resize and font load change
-  // widths – and the entry can also MOVE without being resized (the bar wraps
-  // to more lines when a page scrollbar appears), hence the nav itself is
-  // observed as well.
+  // Keep the highlight glued to its entry on resize and font load without animating.
   useLayoutEffect(() => {
     if (!activeKey) return;
     const el = itemRefs.current.get(activeKey);
-    const nav = innerNavRef.current;
-    if (!el || !nav || typeof ResizeObserver === "undefined") return;
+    const group = groupRef.current;
+    const glow = glowRef.current;
+    if (!el || !group || !glow) return;
     const reposition = () => {
-      const target = measure(itemRefs.current, nav, activeKey);
-      if (!target) return;
-      setGlow((prev) =>
-        prev && prev.left === target.left && prev.top === target.top && prev.width === target.width && prev.height === target.height ? prev : target,
-      );
+      if (animRef.current) return;
+      const target = measureItem(itemRefs.current, activeKey);
+      if (target) applyGlow(glow, target);
     };
-    const ro = new ResizeObserver(reposition);
-    ro.observe(el);
-    ro.observe(nav);
+    let ro: ResizeObserver | null = null;
+    if (typeof ResizeObserver !== "undefined") {
+      ro = new ResizeObserver(reposition);
+      ro.observe(el);
+      ro.observe(group);
+    }
     let dead = false;
-    void document.fonts.ready.then(() => {
+    void document.fonts?.ready.then(() => {
       if (!dead) reposition();
     });
     return () => {
       dead = true;
-      ro.disconnect();
+      ro?.disconnect();
     };
   }, [activeKey]);
 
+  const homeLabel = t("home");
+
   return (
-    <nav className={`side${glow ? " glow-ready" : ""}`} aria-label="Bereiche" ref={attachNav}>
-      {glow && (
-        <span className="nav-glow" aria-hidden="true" style={{ transform: `translate(${glow.left}px, ${glow.top}px)`, width: glow.width, height: glow.height }} />
-      )}
+    <nav className={`side${glowReady ? " glow-ready" : ""}`} aria-label="Bereiche" ref={navRef}>
       {/* the brand leads home, like the "Home" entry; a custom logo (branding settings) stays an image */}
-      <Link className="brand" href="/" title={t("home")}>
+      <Link className="brand" href="/" title={homeLabel} onClick={onPick("home")}>
         {brandLogo === DEFAULT_LOGO ? (
           <>
             {/* the design decides which mark shows (globals.css, [data-design]) */}
@@ -203,15 +274,23 @@ export const SideNav = forwardRef<
         )}
         <b>{brandName}</b>
       </Link>
-      <div className="nav-group">
+      <div className="nav-group" ref={groupRef}>
+        <span ref={glowRef} className="nav-glow" aria-hidden="true" />
         <Link ref={setItemRef("home")} className={`nav-item${activeKey === "home" ? " active" : ""}`} href="/" onClick={onPick("home")} aria-current={activeKey === "home" ? "page" : undefined}>
-          {t("home")}
+          <span className="nav-label" data-text={homeLabel}>
+            {homeLabel}
+          </span>
         </Link>
-        {ANALYZE.map((a) => (
-          <Link key={a.id} ref={setItemRef(a.id)} className={`nav-item${activeKey === a.id ? " active" : ""}`} href={a.href} onClick={onPick(a.id)} aria-current={activeKey === a.id ? "page" : undefined}>
-            {t(a.id)}
-          </Link>
-        ))}
+        {ANALYZE.map((a) => {
+          const label = t(a.id);
+          return (
+            <Link key={a.id} ref={setItemRef(a.id)} className={`nav-item${activeKey === a.id ? " active" : ""}`} href={a.href} onClick={onPick(a.id)} aria-current={activeKey === a.id ? "page" : undefined}>
+              <span className="nav-label" data-text={label}>
+                {label}
+              </span>
+            </Link>
+          );
+        })}
       </div>
       <GlobalSearch />
       <div className="navfoot">

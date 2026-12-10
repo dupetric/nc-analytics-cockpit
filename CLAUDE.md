@@ -502,10 +502,16 @@ cockpit CSS variables (dark/light via `globals.css`, every new color in both blo
 - Follow-up questions from cards and the team table go through `askCockpit()`
   (`src/components/askBus.ts`), not through props.
 - Motion:
-  - One easing curve, `--ease` (`cubic-bezier(0.22, 1, 0.36, 1)`), and the durations
-    `--fast` (180ms) and `--slow` (480ms). Don't introduce other curves or durations.
-  - Use `useSlidingPill` for active highlights and `useTweenedNumber` for changing
-    numbers (`src/components/motion.ts`).
+  - Cohesive token family in `globals.css`: `--ease-move` (`cubic-bezier(0.32, 0.72, 0, 1)`)
+    with `--dur-move` (320ms) for sliding highlights (`SideNav` `.nav-glow`, `ThemeToggle`
+    `.tt-thumb` and synced text/icon transitions), and `--ease-out`
+    (`cubic-bezier(0.22, 1, 0.36, 1)`) with `--dur-fast` (160ms) / `--dur-slow` (480ms) for
+    hover, fades and larger transitions (`--ease`, `--fast`, `--slow` remain as aliases).
+    Don't introduce ad-hoc curves or durations.
+  - `SideNav` animates its active highlight with pure-`transform` WAAPI FLIP inside
+    `.nav-group`; `ThemeToggle` translates `.tt-thumb` purely via CSS `transform`; other
+    segmented controls use `useSlidingPill` and changing numbers `useTweenedNumber`
+    (`src/components/motion.ts`).
 - Charts:
   - Every chart uses the `EChart` wrapper. Don't call `echarts.init` anywhere else.
   - ECharts is tree-shaken: register new chart types and components in the
@@ -632,7 +638,11 @@ Read `docs/datenmodell.md` first. In short:
   wireframe cube (`public/logo.svg` as image in About and the logo preview, and
   `src/app/icon.svg` as favicon via Next's file convention). Its three faces read
   the `--mark-top`, `--mark-left` and `--mark-right` tokens from the Anexia dark
-  and light blocks in `globals.css`.
+  and light blocks in `globals.css`. For cube icons inside the UI (`/reports`
+  and `CubePicker`), `CockpitMarkOutline.tsx` provides a hollow `currentColor`
+  outline variant of the same three-face geometry (inset so the contours never
+  touch at the seams), toggled via CSS (`.cube-mark-netcup` / `.cube-mark-anexia`)
+  while netcup keeps its wireframe cube.
 - Top bar (updated): ONE line above 760px, it never wraps and nothing
   lies over the menu. Order: brand, menu, then the search and the user menu
   button (36px circle icon, `UserMenu.tsx`) on the right. Clicking the user
