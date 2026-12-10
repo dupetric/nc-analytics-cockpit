@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import { CockpitMark } from "@/components/CockpitMark";
 import type { OverviewStats } from "@/app/api/admin/stats/route";
+import { fetchSettingsJson } from "./api";
 
 const LICENSE_VALUES: Record<string, string> = {
   next: "MIT",
@@ -24,10 +25,9 @@ export function AboutSection({ brandName = "Analytics Cockpit", brandLogo = "/lo
 
   useEffect(() => {
     let cancelled = false;
-    fetch("/api/admin/stats")
-      .then((r) => r.json())
+    fetchSettingsJson<OverviewStats>("/api/admin/stats")
       .then((d) => {
-        if (!cancelled && !d?.error) setStats(d as OverviewStats);
+        if (!cancelled) setStats(d);
       })
       .catch(() => undefined);
     return () => {
@@ -43,7 +43,7 @@ export function AboutSection({ brandName = "Analytics Cockpit", brandLogo = "/lo
 
   return (
     <section className="settings-section">
-      <div className="admin-card about-panel">
+      <div className="admin-card">
         <div className="about-brand">
           {brandLogo === "/logo.svg" ? (
             <>
@@ -55,68 +55,62 @@ export function AboutSection({ brandName = "Analytics Cockpit", brandLogo = "/lo
             // eslint-disable-next-line @next/next/no-img-element
             <img src={brandLogo} alt="" className="about-logo" />
           )}
-          <span className="about-name">{brandName}</span>
-          {appVersion && <span className="about-tag">{t("version")} {appVersion}</span>}
+          <h3 className="about-name">{brandName}</h3>
+          {appVersion && <span className="pill-tag brand">{t("version")} {appVersion}</span>}
         </div>
         <p className="about-desc">{t("text")}</p>
 
-        <div className="card-title">{t("stackTitle")}</div>
-        <ul className="about-list">
-          {STACK_KEYS.map((k) => (
-            <li key={k}>{t(`stack.${k}`)}</li>
-          ))}
-        </ul>
+        <dl className="settings-kv">
+          <div className="settings-kv-row">
+            <dt>{t("version")}</dt>
+            <dd className="mono">{appVersion ?? "–"}</dd>
+          </div>
+          <div className="settings-kv-row">
+            <dt>{t("instanceStarted")}</dt>
+            <dd className="mono">{startedAt ? fmt(startedAt) : "–"}</dd>
+          </div>
+          <div className="settings-kv-row">
+            <dt>{t("source")}</dt>
+            <dd>
+              {repoUrl ? (
+                <a className="about-link" href={repoUrl} target="_blank" rel="noreferrer">
+                  {repoUrl}
+                </a>
+              ) : (
+                <span className="muted">{t("notConfigured")}</span>
+              )}
+            </dd>
+          </div>
+          <div className="settings-kv-row">
+            <dt>{t("docs")}</dt>
+            <dd>
+              <a className="about-link" href="/api/v1/docs" target="_blank" rel="noreferrer">
+                /api/v1/docs
+              </a>
+            </dd>
+          </div>
+        </dl>
+
         <p className="about-copyright">{copyright}</p>
       </div>
 
-      <div className="admin-card about-panel">
-        <div className="card-title">{t("buildTitle")}</div>
-        <table className="license-table">
-          <tbody>
-            <tr>
-              <td className="license-name">{t("version")}</td>
-              <td className="mono">{appVersion ?? "–"}</td>
-            </tr>
-            <tr>
-              <td className="license-name">{t("instanceStarted")}</td>
-              <td className="mono">{startedAt ? fmt(startedAt) : "–"}</td>
-            </tr>
-            <tr>
-              <td className="license-name">{t("source")}</td>
-              <td>
-                {repoUrl ? (
-                  <a className="about-link" href={repoUrl} target="_blank" rel="noreferrer">
-                    {repoUrl}
-                  </a>
-                ) : (
-                  <span className="muted">{t("notConfigured")}</span>
-                )}
-              </td>
-            </tr>
-            <tr>
-              <td className="license-name">{t("docs")}</td>
-              <td>
-                <a className="about-link" href="/api/v1/docs" target="_blank" rel="noreferrer">
-                  /api/v1/docs
-                </a>
-              </td>
-            </tr>
-          </tbody>
-        </table>
-      </div>
-
-      <div className="admin-card about-panel">
-        <div className="card-title">{t("licenseTitle")}</div>
-        <table className="license-table">
-          <tbody>
-            {Object.keys(LICENSE_VALUES).map((k) => (
-              <tr key={k}>
-                <td className="license-name">{t(`licenses.${k}`)}</td>
-                <td className="mono">{LICENSE_VALUES[k]}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
+      <div className="admin-card">
+        <h3 className="card-title">{t("licenseTitle")}</h3>
+        <div className="settings-chip-list">
+          {STACK_KEYS.map((k) => (
+            <span key={k} className="pill-tag">
+              {t(`stack.${k}`)}
+            </span>
+          ))}
+        </div>
+        <dl className="settings-kv">
+          {Object.keys(LICENSE_VALUES).map((k) => (
+            <div key={k} className="settings-kv-row">
+              <dt>{t(`licenses.${k}`)}</dt>
+              <dd className="mono">{LICENSE_VALUES[k]}</dd>
+            </div>
+          ))}
+        </dl>
       </div>
     </section>
   );

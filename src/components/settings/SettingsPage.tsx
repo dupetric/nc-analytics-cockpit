@@ -4,11 +4,8 @@ import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react"
 import { useTranslations } from "next-intl";
 import { AboutSection } from "./AboutSection";
 import { AiSettingsSection } from "./AiSettingsSection";
-import { BasicSettingsSection } from "./BasicSettingsSection";
 import { DesignSection } from "./DesignSection";
-import { DevSection } from "./DevSection";
 import { OverviewSection } from "./OverviewSection";
-import { PlaceholderSection } from "./PlaceholderSection";
 import { ProfileSection, type SettingsViewer } from "./ProfileSection";
 import { SourcesSection } from "./SourcesSection";
 import { TeamsSection } from "./TeamsSection";
@@ -187,166 +184,26 @@ export function SettingsPage({
         return <ProfileSection viewer={viewer} />;
       case "appearance":
         return <UserSettingsSection />;
-      case "regional":
-        return (
-          <PlaceholderSection
-            title={sectionTitle}
-            text={t("placeholders.regional")}
-            currentValues={[
-              { label: t("regionalDefaults.timezone"), value: "Europe/Berlin" },
-              { label: t("regionalDefaults.localeFormat"), value: t("regionalDefaults.localeFormatValue") },
-              { label: t("regionalDefaults.weekStart"), value: t("regionalDefaults.weekStartValue") },
-            ]}
-            items={[
-              t("placeholderItems.regional.timezone"),
-              t("placeholderItems.regional.formats"),
-              t("placeholderItems.regional.weekStart"),
-            ]}
-          />
-        );
-      case "myNotifications":
-        return (
-          <PlaceholderSection
-            title={sectionTitle}
-            text={t("placeholders.myNotifications")}
-            items={[
-              t("placeholderItems.myNotifications.subscriptions"),
-              t("placeholderItems.myNotifications.alerts"),
-              t("placeholderItems.myNotifications.digest"),
-            ]}
-          />
-        );
-      case "myTokens":
-        return (
-          <PlaceholderSection
-            title={sectionTitle}
-            text={t("placeholders.myTokens")}
-            items={[
-              t("placeholderItems.myTokens.selfService"),
-              t("placeholderItems.myTokens.scopes"),
-              t("placeholderItems.myTokens.revoke"),
-            ]}
-            action={
-              isAdmin
-                ? { label: t("placeholders.openAdminTokens"), onClick: () => select("tokens") }
-                : undefined
-            }
-          />
-        );
 
       // Administration sections (admins only)
       case "overview":
         return isAdmin ? <OverviewSection /> : null;
-      case "basics":
-        return isAdmin ? <BasicSettingsSection /> : null;
-      case "theme":
+      case "branding":
         return isAdmin ? <DesignSection /> : null;
+      case "about":
+        return isAdmin ? (
+          <AboutSection brandName={brandName} brandLogo={brandLogo} repoUrl={brandRepoUrl} />
+        ) : null;
       case "users":
         return isAdmin ? <UsersSection /> : null;
       case "teams":
         return isAdmin ? <TeamsSection /> : null;
-      case "auth":
-        return isAdmin ? (
-          <PlaceholderSection
-            title={sectionTitle}
-            text={t("placeholders.auth")}
-            items={[
-              t("placeholderItems.auth.oidc"),
-              t("placeholderItems.auth.groups"),
-              t("placeholderItems.auth.session"),
-            ]}
-            repoUrl={brandRepoUrl}
-          />
-        ) : null;
       case "tokens":
         return isAdmin ? <TokensSection /> : null;
       case "sources":
         return isAdmin ? <SourcesSection embedded /> : null;
       case "ai":
         return isAdmin ? <AiSettingsSection /> : null;
-      case "automations":
-        return isAdmin ? (
-          <PlaceholderSection
-            title={sectionTitle}
-            text={t("placeholders.automations")}
-            items={[
-              t("placeholderItems.automations.imports"),
-              t("placeholderItems.automations.reports"),
-              t("placeholderItems.automations.delivery"),
-            ]}
-            repoUrl={brandRepoUrl}
-          />
-        ) : null;
-      case "audit":
-        return isAdmin ? (
-          <PlaceholderSection
-            title={sectionTitle}
-            text={t("placeholders.audit")}
-            items={[
-              t("placeholderItems.audit.logins"),
-              t("placeholderItems.audit.changes"),
-              t("placeholderItems.audit.export"),
-            ]}
-            repoUrl={brandRepoUrl}
-          />
-        ) : null;
-      case "versionRetention":
-        return isAdmin ? (
-          <PlaceholderSection
-            title={sectionTitle}
-            text={t("placeholders.retention")}
-            items={[
-              t("placeholderItems.retention.snapshots"),
-              t("placeholderItems.retention.runs"),
-              t("placeholderItems.retention.cleanup"),
-            ]}
-            repoUrl={brandRepoUrl}
-          />
-        ) : null;
-      case "notifications":
-        return isAdmin ? (
-          <PlaceholderSection
-            title={sectionTitle}
-            text={t("placeholders.notifications")}
-            items={[
-              t("placeholderItems.notifications.email"),
-              t("placeholderItems.notifications.webhooks"),
-              t("placeholderItems.notifications.test"),
-            ]}
-            repoUrl={brandRepoUrl}
-          />
-        ) : null;
-      case "search":
-        return isAdmin ? (
-          <PlaceholderSection
-            title={sectionTitle}
-            text={t("placeholders.search")}
-            items={[
-              t("placeholderItems.search.scope"),
-              t("placeholderItems.search.index"),
-            ]}
-            repoUrl={brandRepoUrl}
-          />
-        ) : null;
-      case "backup":
-        return isAdmin ? (
-          <PlaceholderSection
-            title={sectionTitle}
-            text={t("placeholders.backup")}
-            items={[
-              t("placeholderItems.backup.export"),
-              t("placeholderItems.backup.import"),
-              t("placeholderItems.backup.verify"),
-            ]}
-            repoUrl={brandRepoUrl}
-          />
-        ) : null;
-      case "dev":
-        return isAdmin ? <DevSection /> : null;
-      case "about":
-        return isAdmin ? (
-          <AboutSection brandName={brandName} brandLogo={brandLogo} repoUrl={brandRepoUrl} />
-        ) : null;
     }
   };
 

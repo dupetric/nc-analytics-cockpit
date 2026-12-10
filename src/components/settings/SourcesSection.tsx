@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
@@ -8,22 +8,9 @@ import { ActionMenu, type ActionMenuItem } from "@/components/ActionMenu";
 import { fmt } from "@/components/format";
 import type { SourceCubeLink as CubeLink } from "@/lib/cube/source-links";
 import { type DataSource } from "@/lib/source-types";
+import { fetchSettingsJson, formatSettingsError, toSettingsFetchError, type SettingsFetchError } from "./api";
+import { SettingsLoadError } from "./SettingsLoadError";
 import { SourceIcon } from "./SourceIcon";
-
-async function fetchJson<T>(url: string, init?: RequestInit): Promise<T> {
-  const res = await fetch(url, { headers: { "Content-Type": "application/json" }, ...init });
-  if (!res.ok) {
-    let msg = `HTTP ${res.status}`;
-    try {
-      const body = await res.json();
-      msg = typeof body?.error === "string" ? body.error : msg;
-    } catch {
-      /* ignore */
-    }
-    throw new Error(msg);
-  }
-  return res.status === 204 ? (undefined as T) : ((await res.json()) as T);
-}
 
 /** Answer of POST /api/data/cubes/{id}/refresh (only the fields the UI needs). */
 type RefreshResult = {
@@ -78,34 +65,52 @@ export function SourcesSection({
   embedded?: boolean;
 }) {
   const t = useTranslations("settings.sources");
+  const tErr = useTranslations("settings.loadError");
   const router = useRouter();
   const [sources, setSources] = useState<DataSource[]>([]);
   const [links, setLinks] = useState<CubeLink[]>([]);
   const [loaded, setLoaded] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<SettingsFetchError | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [flash, setFlash] = useState<{ text: string; href?: string } | null>(null);
   const [importing, setImporting] = useState<string | null>(null);
   // the last failed import per source key, shown in its status cell
   const [failed, setFailed] = useState<Record<string, string>>({});
+  const reqIdRef = useRef(0);
 
-  async function load() {
-    setSources(await fetchJson<DataSource[]>("/api/admin/sources"));
+  const load = useCallback(async () => {
+    const reqId = ++reqIdRef.current;
+    setLoading(true);
     try {
-      setLinks(await fetchJson<CubeLink[]>("/api/data/cubes/links"));
-    } catch {
-      /* without the links the table still lists the sources; the cube column shows "kein Cube" */
-    }
-    setLoaded(true);
-  }
-
-  useEffect(() => {
-    load().catch((e) => {
-      setError(e instanceof Error ? e.message : String(e));
+      const list = await fetchSettingsJson<DataSource[]>("/api/admin/sources");
+      if (reqId !== reqIdRef.current) return;
+      setSources(list);
+      try {
+        const nextLinks = await fetchSettingsJson<CubeLink[]>("/api/data/cubes/links");
+        if (reqId === reqIdRef.current) setLinks(nextLinks);
+      } catch {
+        /* without the links the table still lists the sources; the cube column shows "kein Cube" */
+      }
+      if (reqId !== reqIdRef.current) return;
       setLoaded(true);
-    });
+      setLoadError(null);
+    } catch (e) {
+      if (reqId !== reqIdRef.current) return;
+      setLoadError(toSettingsFetchError(e));
+    } finally {
+      if (reqId === reqIdRef.current) setLoading(false);
+    }
   }, []);
 
-  const report = (e: unknown) => setError(e instanceof Error ? e.message : String(e));
+  useEffect(() => {
+    void load();
+    return () => {
+      reqIdRef.current += 1;
+    };
+  }, [load]);
+
+  const report = (e: unknown) => setError(formatSettingsError(e, tErr("actionFailed")));
   // one source can feed several cubes; import, status and menu use all of them
   const cubesOf = (s: DataSource) => links.filter((l) => l.sourceKey === s.key);
   const linkFor = (s: DataSource) => cubesOf(s)[0];
@@ -113,7 +118,7 @@ export function SourcesSection({
   async function patch(s: DataSource, body: Partial<Pick<DataSource, "name" | "enabled">>) {
     setError(null);
     try {
-      await fetchJson(`/api/admin/sources/${s.id}`, { method: "PATCH", body: JSON.stringify(body) });
+      await fetchSettingsJson(`/api/admin/sources/${s.id}`, { method: "PATCH", body: JSON.stringify(body) });
       await load();
     } catch (e) {
       report(e);
@@ -129,7 +134,7 @@ export function SourcesSection({
     if (!window.confirm(t("confirmDelete", { name: s.name }))) return;
     setError(null);
     try {
-      await fetchJson(`/api/admin/sources/${s.id}`, { method: "DELETE" });
+      await fetchSettingsJson(`/api/admin/sources/${s.id}`, { method: "DELETE" });
       await load();
     } catch (e) {
       report(e);
@@ -150,14 +155,14 @@ export function SourcesSection({
     });
     try {
       let res: RefreshResult | null = null;
-      for (const cube of cubesOf(s)) res = await fetchJson<RefreshResult>(`/api/data/cubes/${cube.cubeId}/refresh`, { method: "POST" });
+      for (const cube of cubesOf(s)) res = await fetchSettingsJson<RefreshResult>(`/api/data/cubes/${cube.cubeId}/refresh`, { method: "POST" });
       if (res) {
         const label = cubesOf(s).map((c) => c.cubeLabel).join(", ");
         setFlash({ text: t("refreshed", { label, rows: fmt(res.rowCount), asOf: WHEN.format(new Date(res.asOf)) }), href: `/data/sources/${s.id}?tab=mapping` });
       }
       await load();
     } catch (e) {
-      setFailed((f) => ({ ...f, [s.key]: e instanceof Error ? e.message : String(e) }));
+      setFailed((f) => ({ ...f, [s.key]: formatSettingsError(e, tErr("actionFailed")) }));
     } finally {
       setImporting(null);
     }
@@ -212,6 +217,19 @@ export function SourcesSection({
   const shown =
     flash ?? (noticeSource ? { text: notice.kind === "created" ? t("created", { name: noticeSource.name }) : `Datenquelle „${noticeSource.name}“ gespeichert.` } : null);
 
+  if (!loaded && loadError) {
+    return (
+      <section className="settings-section">
+        {!embedded && (
+          <div className="section-head">
+            <h2>{t("allTitle")}</h2>
+          </div>
+        )}
+        <SettingsLoadError error={loadError} onRetry={() => void load()} retrying={loading} />
+      </section>
+    );
+  }
+
   return (
     <section className="settings-section">
       <div className="section-head">
@@ -230,14 +248,16 @@ export function SourcesSection({
               {t("openSourceData")}
             </Link>
           )}
-          <Link className="btn primary" href="/data/sources/new">
-            + {t("wizard.addButton")}
-          </Link>
+          {loaded && (
+            <Link className="btn primary" href="/data/sources/new">
+              + {t("wizard.addButton")}
+            </Link>
+          )}
         </div>
       </div>
 
       {error && (
-        <p className="error-text" role="alert">
+        <p className="settings-alert error" role="alert">
           {error}
         </p>
       )}

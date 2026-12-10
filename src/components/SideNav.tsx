@@ -111,8 +111,9 @@ export const SideNav = forwardRef<
     brandName?: string;
     brandLogo?: string;
     active?: NavKey;
+    navLoading?: boolean;
   }
->(function SideNav({ brandName = "Analytics Cockpit", brandLogo = DEFAULT_LOGO, active }, navRef) {
+>(function SideNav({ brandName = "Analytics Cockpit", brandLogo = DEFAULT_LOGO, active, navLoading = false }, navRef) {
   const t = useTranslations("nav");
   const groupRef = useRef<HTMLDivElement | null>(null);
   const glowRef = useRef<HTMLSpanElement | null>(null);
@@ -151,6 +152,9 @@ export const SideNav = forwardRef<
       interruptedRef.current = null;
       placedRef.current = false;
       lastActiveKey = null;
+      glow.style.width = "";
+      glow.style.height = "";
+      glow.style.transform = "";
       setGlowReady(false);
       return;
     }
@@ -295,6 +299,9 @@ export const SideNav = forwardRef<
       <GlobalSearch />
       <div className="navfoot">
         <UserMenu />
+      </div>
+      <div className="nav-progress" data-active={navLoading ? "true" : undefined} aria-hidden="true">
+        <span className="nav-progress-bar" />
       </div>
     </nav>
   );

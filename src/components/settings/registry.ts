@@ -11,36 +11,21 @@ export type SettingsScope = "personal" | "admin";
 
 export type SettingsGroupId =
   | "personal"
-  | "adminOverview"
-  | "adminAppearance"
+  | "adminInstance"
   | "adminAccess"
-  | "adminDataAi"
-  | "adminOperations"
-  | "adminSystem";
+  | "adminDataAi";
 
 export type SettingsSectionId =
   | "profile"
   | "appearance"
-  | "regional"
-  | "myNotifications"
-  | "myTokens"
   | "overview"
-  | "basics"
-  | "theme"
+  | "branding"
+  | "about"
   | "users"
   | "teams"
-  | "auth"
   | "tokens"
   | "sources"
-  | "ai"
-  | "automations"
-  | "audit"
-  | "versionRetention"
-  | "notifications"
-  | "search"
-  | "backup"
-  | "dev"
-  | "about";
+  | "ai";
 
 export type SettingsGroupDef = {
   id: SettingsGroupId;
@@ -51,18 +36,13 @@ export type SettingsSectionDef = {
   id: SettingsSectionId;
   group: SettingsGroupId;
   adminOnly: boolean;
-  /** True when the section is a clearly marked "coming soon" placeholder. */
-  placeholder?: boolean;
 };
 
 export const SETTINGS_GROUPS: readonly SettingsGroupDef[] = [
   { id: "personal", scope: "personal" },
-  { id: "adminOverview", scope: "admin" },
-  { id: "adminAppearance", scope: "admin" },
+  { id: "adminInstance", scope: "admin" },
   { id: "adminAccess", scope: "admin" },
   { id: "adminDataAi", scope: "admin" },
-  { id: "adminOperations", scope: "admin" },
-  { id: "adminSystem", scope: "admin" },
 ];
 
 /** Authoritative mapping: section -> group -> adminOnly. */
@@ -70,40 +50,42 @@ export const SETTINGS_SECTIONS: readonly SettingsSectionDef[] = [
   // Personal settings (every signed-in user)
   { id: "profile", group: "personal", adminOnly: false },
   { id: "appearance", group: "personal", adminOnly: false },
-  { id: "regional", group: "personal", adminOnly: false, placeholder: true },
-  { id: "myNotifications", group: "personal", adminOnly: false, placeholder: true },
-  { id: "myTokens", group: "personal", adminOnly: false, placeholder: true },
 
   // Administration (admins only)
-  { id: "overview", group: "adminOverview", adminOnly: true },
-
-  { id: "basics", group: "adminAppearance", adminOnly: true },
-  { id: "theme", group: "adminAppearance", adminOnly: true },
+  { id: "overview", group: "adminInstance", adminOnly: true },
+  { id: "branding", group: "adminInstance", adminOnly: true },
+  { id: "about", group: "adminInstance", adminOnly: true },
 
   { id: "users", group: "adminAccess", adminOnly: true },
   { id: "teams", group: "adminAccess", adminOnly: true },
-  { id: "auth", group: "adminAccess", adminOnly: true, placeholder: true },
   { id: "tokens", group: "adminAccess", adminOnly: true },
 
   { id: "sources", group: "adminDataAi", adminOnly: true },
   { id: "ai", group: "adminDataAi", adminOnly: true },
-  { id: "automations", group: "adminDataAi", adminOnly: true, placeholder: true },
-
-  { id: "audit", group: "adminOperations", adminOnly: true, placeholder: true },
-  { id: "versionRetention", group: "adminOperations", adminOnly: true, placeholder: true },
-  { id: "notifications", group: "adminOperations", adminOnly: true, placeholder: true },
-  { id: "search", group: "adminOperations", adminOnly: true, placeholder: true },
-  { id: "backup", group: "adminOperations", adminOnly: true, placeholder: true },
-
-  { id: "dev", group: "adminSystem", adminOnly: true },
-  { id: "about", group: "adminSystem", adminOnly: true },
 ];
 
-/** Legacy hash deep-links mapped to their current section id. */
+/**
+ * Legacy and removed section hash deep-links mapped to an active section.
+ * Admin-only targets automatically fall back to `defaultSection(false)` ("profile")
+ * for non-admins in `resolveSection`.
+ */
 export const LEGACY_SECTION_ALIASES: Readonly<Record<string, SettingsSectionId>> = {
   user: "appearance",
-  backupExport: "backup",
-  backupImport: "backup",
+  regional: "appearance",
+  myNotifications: "profile",
+  myTokens: "tokens",
+  basics: "branding",
+  theme: "branding",
+  auth: "users",
+  automations: "sources",
+  audit: "overview",
+  versionRetention: "overview",
+  notifications: "overview",
+  search: "overview",
+  backup: "overview",
+  backupExport: "overview",
+  backupImport: "overview",
+  dev: "tokens",
 };
 
 const SECTION_MAP = new Map<string, SettingsSectionDef>(SETTINGS_SECTIONS.map((s) => [s.id, s]));

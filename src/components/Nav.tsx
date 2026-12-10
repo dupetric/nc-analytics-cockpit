@@ -11,9 +11,11 @@ import { SideNav } from "./SideNav";
 export function Nav({
   brandName = "Analytics Cockpit",
   brandLogo = "/logo.svg",
+  navLoading = false,
 }: {
   brandName?: string;
   brandLogo?: string;
+  navLoading?: boolean;
 }) {
   const navRef = useRef<HTMLElement>(null);
 
@@ -28,5 +30,5 @@ export function Nav({
     return () => ro.disconnect();
   }, []);
 
-  return <SideNav ref={navRef} brandName={brandName} brandLogo={brandLogo} />;
+  return <SideNav ref={navRef} brandName={brandName} brandLogo={brandLogo} navLoading={navLoading} />;
 }
