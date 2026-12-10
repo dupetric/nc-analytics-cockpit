@@ -160,6 +160,45 @@
       "unavailable": "Live data is currently not available for this view.",
       "customizeHome": "Customize start page",
       "customizeHomeDone": "Finish customizing"
+    },
+    "homeBoard": {
+      "invite": "Arrange your own start page: widgets and reports released to you, placed freely like in a dashboard.",
+      "customize": "Customize start page",
+      "done": "Done",
+      "emptyGridHint": "Drag a widget or report from the list on the right here – it lands where you drop it.",
+      "title": "Reports & Widgets",
+      "panelAria": "Reports and widgets for the start page",
+      "subtitle": "Drag onto the grid or use “+” to append.",
+      "collapse": "Collapse panel",
+      "expand": "Show Reports & Widgets",
+      "closePanel": "Close Reports & Widgets",
+      "tabsAria": "Sidebar sections",
+      "tabReports": "Reports",
+      "tabWidgets": "Widgets",
+      "searchPlaceholder": "Search reports …",
+      "searchAria": "Search reports",
+      "clearSearch": "Clear search",
+      "resetSearch": "Reset search",
+      "reportsHint": "Only reports released to you.",
+      "noReports": "No reports have been published for you yet.",
+      "openReports": "Open Reports",
+      "noReportsMatch": "No report matches “{query}”.",
+      "reportFallback": "Report",
+      "widgetKind": "Widget",
+      "onStartPage": "On the start page",
+      "onStartPageLower": "on the start page",
+      "allWidgetsPlaced": "All widgets are already on the start page.",
+      "availableWidgetsAria": "Available widgets",
+      "dragHint": "Drag onto the grid",
+      "addItem": "Add {name}",
+      "addEndTitle": "Append to start page",
+      "widgets": {
+        "lage": "Current situation",
+        "handlung": "Needs attention",
+        "queues": "Open tickets by queue and age",
+        "fluss": "Ticket flow",
+        "team": "Team stats"
+      }
     }
   },
   "ask": {
@@ -436,12 +475,12 @@
     },
     "basics": {
       "title": "Brand identity (whitelabel)",
-      "hint": "These values appear as app name, subtitle, description and logo/favicon. They override the env defaults (BRAND_*); the repo/issue link is still set via BRAND_REPO_URL.",
+      "hint": "These values appear as app name, subtitle, description and logo. They override the env defaults (BRAND_*); the repo/issue link is still set via BRAND_REPO_URL.",
       "field": {
         "name": "Name",
         "sub": "Subtitle",
         "description": "Description",
-        "logo": "Logo / favicon (path under /public)"
+        "logo": "Logo (path under /public)"
       },
       "savedHint": "Brand identity saved – applies after a reload across the whole tool."
     },

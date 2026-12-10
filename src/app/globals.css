@@ -270,6 +270,8 @@
   --subhead: #4d535e;
   --on-link: #ffffff;
   --on-cta: #ffffff;
+  --focus: #4733f6;
+  --ring: 0 0 0 3px color-mix(in srgb, var(--focus) 28%, transparent);
   --card-border: rgba(33, 40, 54, 0.06);
   --switch-knob: #ffffff;
   /* chart series palette (Anexia brand triad on #ffffff: Palatinate Blue, Sky Blue,
@@ -327,12 +329,22 @@
   stroke-linejoin: round;
 }
 
-/* Short cross-fade while switching the theme (class set by ThemeToggle for 600 ms) */
-.theme-anim *:not(.theme-toggle, .theme-toggle *),
-.theme-anim *:not(.theme-toggle *)::before,
-.theme-anim *:not(.theme-toggle *)::after {
-  transition: background-color 0.55s var(--ease), color 0.55s var(--ease), border-color 0.55s var(--ease), fill 0.55s var(--ease),
-    box-shadow 0.55s var(--ease) !important;
+/* Calm cross-fade while switching the theme (ThemeToggle.tsx): compositor-only
+   View Transition where supported, with a surface-only fallback (no *, no box-shadow). */
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation-duration: var(--dur-move);
+  animation-timing-function: var(--ease-out);
+}
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-old(root),
+  ::view-transition-new(root) {
+    animation-duration: 0.01ms;
+  }
+}
+.theme-anim,
+.theme-anim :is(body, nav.side, .card, .kpi, .admin-card, .table-card, .rp-table, .rb-card, .db-card, .settings-nav, .ask, .user-menu-panel) {
+  transition: background-color var(--dur-move) var(--ease-out), color var(--dur-move) var(--ease-out), border-color var(--dur-move) var(--ease-out);
 }
 
 /* Anker-Sprünge müssen die sticky Top-Navigation freigeben (Nav.tsx misst --nav-h live). */
@@ -405,7 +417,6 @@ nav.side {
   background: var(--nav-pill-bg);
   box-shadow: inset 0 0 0 1px var(--nav-pill-border), var(--nav-pill-shadow);
   transform-origin: 0 0;
-  will-change: transform;
   opacity: 0;
 }
 .side.glow-ready .nav-glow { opacity: 1; }
@@ -538,7 +549,7 @@ nav.side {
   box-shadow: 0 4px 14px color-mix(in srgb, var(--cta) 25%, transparent);
   transition: transform var(--slow) var(--ease), width var(--slow) var(--ease), height var(--slow) var(--ease); }
 /* Rule: the content always uses 100% of the available width – never cap <main> with max-width. */
-main { padding: 26px 32px 48px; width: 100%; min-width: 0; }
+main { padding: 26px calc(32px + var(--home-side-space, 0px)) 48px 32px; width: 100%; min-width: 0; }
 /* phones: 16px side gutter (design rule) */
 @media (max-width: 760px) {
   main { padding: 20px 16px 40px; }
@@ -813,6 +824,7 @@ td.name button:hover { color: var(--link); }
 /* Standalone pages (denied, no data) */
 .center { min-height: 100vh; display: grid; place-items: center; padding: 16px; }
 .center .card { max-width: 460px; text-align: center; padding: 32px; }
+.center .card h1 { font-size: 16px; font-weight: 700; line-height: 1.5; margin: 0 0 2px; color: var(--ink); }
 .center .card p { color: var(--ink-2); }
 /*
  * Buttons (single source, see docs/ui-redesign.md). Like netcup: 8px radius.
@@ -1409,6 +1421,7 @@ main.entering > :nth-child(n + 6) { animation-delay: 300ms; }
 /* The search: a translucent field on the frosted bar, with the lens of the Icon Kit */
 :root[data-design="anexia"] .gs-input { padding-top: 8px; padding-bottom: 8px; border-radius: var(--r-ctl); border-color: var(--border-strong); background: color-mix(in srgb, var(--panel) 55%, transparent); font-size: 14px; }
 :root[data-design="anexia"] .gs-input:hover { border-color: var(--border-hover); }
+:root[data-design="anexia"] .gs:focus-within .gs-input { background: var(--panel); }
 :root[data-design="anexia"] .gs-input:focus { border-color: var(--focus); background: var(--panel); }
 :root[data-design="anexia"] .gs-kbd { border-radius: 7px; font-weight: 500; letter-spacing: 0.2px; }
 :root[data-design="anexia"] .gs-list { padding: 8px; }
@@ -1433,7 +1446,7 @@ main.entering > :nth-child(n + 6) { animation-delay: 300ms; }
    Page title 30px · Section title 24px · Card title 20px · Body 14-16px · Meta 12-13px.
    Hierarchy: Title -> Subline -> Text -> Meta. All text left-aligned. */
 :root[data-design="anexia"] body { font-size: 15px; line-height: 1.55; }
-:root[data-design="anexia"] main { padding: 28px 32px 56px; }
+:root[data-design="anexia"] main { padding: 28px calc(32px + var(--home-side-space, 0px)) 56px 32px; }
 @media (max-width: 760px) {
   :root[data-design="anexia"] main { padding: 20px 16px 40px; }
 }
@@ -1500,9 +1513,7 @@ main.entering > :nth-child(n + 6) { animation-delay: 300ms; }
 :root[data-design="anexia"] .card h3 { margin: 0 0 4px; }
 :root[data-design="anexia"] .card .sub { font-size: 14px; line-height: 1.5; color: var(--ink-2); margin-bottom: 16px; }
 /* Small sub-headings stay in DM Sans (brand rule: small headlines in DM Sans, bold for emphasis) */
-:root[data-design="anexia"] .mdx h4,
-:root[data-design="anexia"] .hb-side-head h3,
-:root[data-design="anexia"] .hb-side-group h3 {
+:root[data-design="anexia"] .mdx h4 {
   font-family: var(--font-body), sans-serif;
   font-size: 15px; font-weight: 600; line-height: 1.35; letter-spacing: 0;
 }
@@ -1553,6 +1564,7 @@ main.entering > :nth-child(n + 6) { animation-delay: 300ms; }
 :root[data-design="anexia"] .chip { padding: 6px 14px; font-size: 13px; font-weight: 500; letter-spacing: 0.01em; border-color: var(--border-strong); }
 :root[data-design="anexia"] button.chip:hover { border-color: var(--cta); background: var(--cta); color: var(--on-cta); transform: none; }
 :root[data-design="anexia"] .chip.on { border-color: var(--link); background: color-mix(in srgb, var(--link) 10%, var(--panel)); color: var(--link); font-weight: 600; }
+:root[data-design="anexia"] .test-fields .chip { padding: 2px 8px; font-size: 12px; font-weight: 600; }
 :root[data-design="anexia"] .pill { box-shadow: none; }
 :root[data-design="anexia"] .seg { border-color: var(--border-strong); padding: 3px; }
 :root[data-design="anexia"] .seg button { font-size: 13px; font-weight: 500; letter-spacing: 0.01em; padding: 6px 14px; }
@@ -1693,14 +1705,25 @@ main.entering > :nth-child(n + 6) { animation-delay: 300ms; }
 :root[data-design="anexia"] .db-empty { padding: 32px; display: flex; flex-direction: column; align-items: flex-start; gap: 12px; }
 :root[data-design="anexia"] .db-empty p { margin: 0; }
 :root[data-design="anexia"] .dbb-toggle { font-size: 13.5px; font-weight: 500; }
-:root[data-design="anexia"] .dbb-toggle-track { border-color: var(--border-strong); }
-:root[data-design="anexia"] .dbb-toggle input:focus-visible + .dbb-toggle-track { border-color: var(--focus); box-shadow: var(--ring); }
+:root[data-design="anexia"] .dbb-toggle-track {
+  width: 40px; height: 22px; border: 0; background: var(--ink-3);
+  transition: background-color var(--fast) var(--ease);
+}
+:root[data-design="anexia"] .dbb-toggle-track::after {
+  top: 3px; left: 3px; width: 16px; height: 16px;
+  background: var(--switch-knob); box-shadow: var(--knob-shadow); opacity: 1;
+  transition: transform var(--fast) var(--ease);
+}
+:root[data-design="anexia"] .dbb-toggle input:checked + .dbb-toggle-track { background: var(--link); }
+:root[data-design="anexia"] .dbb-toggle input:checked + .dbb-toggle-track::after { transform: translateX(18px); background: var(--switch-knob); }
+:root[data-design="anexia"] .dbb-toggle input:focus-visible + .dbb-toggle-track { outline: 2px solid var(--focus); outline-offset: 2px; box-shadow: none; }
 
 /* Dashboard tile grid & edit mode */
 :root[data-design="anexia"] .db-tile header { margin: -8px -8px 8px; padding: 8px; border-radius: var(--r-ctl); align-items: flex-start; }
 :root[data-design="anexia"] .db-full-btn { width: 32px; height: 32px; border-radius: 10px; }
 :root[data-design="anexia"] .db-full-btn:hover { color: var(--ink); background: var(--hover); border-color: var(--card-border); }
-:root[data-design="anexia"] .db-full { padding: 24px; -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); }
+:root[data-design="anexia"] .db-full { padding: 24px; }
+:root[data-design="anexia"] .db-full::before { -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); }
 :root[data-design="anexia"] .db-full-card { padding: 28px; border-color: var(--card-border); }
 :root[data-design="anexia"] .db-bar {
   padding: 16px 20px; gap: 10px;
@@ -1726,12 +1749,26 @@ main.entering > :nth-child(n + 6) { animation-delay: 300ms; }
   font-size: 14px;
 }
 :root[data-design="anexia"] .hb-actions { margin-bottom: 16px; }
-:root[data-design="anexia"] .hb-side-title { padding: 16px 20px; }
-:root[data-design="anexia"] .hb-side-head { padding: 16px 20px; }
-:root[data-design="anexia"] .hb-side-group { padding: 16px 12px 8px; }
-:root[data-design="anexia"] .hb-list { padding: 8px 12px; gap: 6px; }
-:root[data-design="anexia"] .hb-list li { padding: 10px 12px; border-color: var(--card-border); }
-:root[data-design="anexia"] .hb-add { border-radius: 10px; }
+:root[data-design="anexia"] .hb-side { border-left-color: var(--card-border); }
+:root[data-design="anexia"] .hb-side-title { padding: 16px 20px 12px; }
+:root[data-design="anexia"] .hb-side-close { border-radius: 10px; border-color: color-mix(in srgb, var(--ink) 28%, transparent); }
+:root[data-design="anexia"] .hb-side-close:hover { background: color-mix(in srgb, var(--ink) 8%, transparent); border-color: var(--ink); }
+:root[data-design="anexia"] .tabs.hb-tabs { margin: 0; padding: 0 16px; gap: 4px; }
+:root[data-design="anexia"] .tabs.hb-tabs button { padding: 10px 8px; font-size: 14px; }
+:root[data-design="anexia"] .hb-side-search { padding: 12px 16px; }
+:root[data-design="anexia"] .field-input.hb-search-input { padding: 8px 32px 8px 34px; font-size: 13.5px; }
+:root[data-design="anexia"] .hb-panel-scroll { padding: 8px 12px 16px; }
+:root[data-design="anexia"] .hb-list li { padding: 8px 10px; border-radius: 12px; }
+:root[data-design="anexia"] .hb-item-icon { border-radius: 10px; }
+:root[data-design="anexia"] .hb-item-text b { font-size: 13.5px; font-weight: 500; }
+:root[data-design="anexia"] .hb-item-text small { font-size: 12px; }
+:root[data-design="anexia"] .hb-add { border-radius: 10px; border-color: color-mix(in srgb, var(--ink) 28%, transparent); }
+:root[data-design="anexia"] .hb-add:hover:not(:disabled) { border-color: var(--link); color: var(--link); }
+:root[data-design="anexia"] .hb-placed-head {
+  font-family: var(--font-body), sans-serif;
+  font-size: 12px; font-weight: 600; letter-spacing: 0; padding: 0 10px;
+}
+:root[data-design="anexia"] .hb-list-compact li.static.on { padding: 6px 10px; }
 
 /* ── 5. Reports: list, rendered view, editor, visual builder & chat ───────────── */
 :root[data-design="anexia"] .rp { gap: 32px; }
@@ -1754,9 +1791,10 @@ main.entering > :nth-child(n + 6) { animation-delay: 300ms; }
 :root[data-design="anexia"] .rp-folder-name { font-size: 14.5px; font-weight: 600; }
 :root[data-design="anexia"] .rp-tiles { gap: 12px; }
 :root[data-design="anexia"] .rp-tile { padding: 12px 16px; border-radius: var(--r-ctl); border-color: var(--card-border); box-shadow: var(--shadow); }
+:root[data-design="anexia"] .rp-tile.rp-folder:not([data-over]) { background: var(--panel); }
 :root[data-design="anexia"] .rp-tile:hover { border-color: color-mix(in srgb, var(--link) 40%, var(--card-border)); }
 :root[data-design="anexia"] .rp-none { padding: 24px; font-size: 14px; text-align: left; }
-:root[data-design="anexia"] .btn-split { border-radius: var(--r-ctl); border-color: color-mix(in srgb, var(--ink) 38%, transparent); }
+:root[data-design="anexia"] .btn-split { border-radius: 10px; border-color: color-mix(in srgb, var(--ink) 38%, transparent); }
 :root[data-design="anexia"] .btn-split > .btn { border: 0; border-radius: 0; }
 :root[data-design="anexia"] .btn-sep { background: color-mix(in srgb, var(--ink) 20%, transparent); }
 :root[data-design="anexia"] .rp-overlay { -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); }
@@ -1936,6 +1974,8 @@ main.entering > :nth-child(n + 6) { animation-delay: 300ms; }
 :root[data-design="anexia"] .admin-table td { padding: 11px 16px; font-size: 14px; }
 :root[data-design="anexia"] .admin-table td b,
 :root[data-design="anexia"] .admin-table td strong { font-weight: 600; }
+:root[data-design="anexia"] .home-table tbody tr:last-child td { border-bottom: 0; }
+:root[data-design="anexia"] .home-table tbody tr:hover { background: var(--hover); }
 
 /* Cube result grid: quiet header wash, thin hairlines, right-aligned tabular numbers, bold totals */
 :root[data-design="anexia"] .cube-table {
@@ -2039,6 +2079,7 @@ main.entering > :nth-child(n + 6) { animation-delay: 300ms; }
 :root[data-design="anexia"] .dm-savebar { padding: 14px 20px; border-radius: var(--r-card); border-color: var(--card-border); box-shadow: var(--shadow); }
 :root[data-design="anexia"] .dm-editor.embedded > .card { padding: 0; border: 0; box-shadow: none; background: none; border-radius: 0; }
 :root[data-design="anexia"] .dm-editor.embedded .dm-savebar { border-color: var(--line); box-shadow: none; }
+:root[data-design="anexia"] .src-card .table-card { box-shadow: none; border-radius: var(--r-ctl); border-color: var(--line); }
 :root[data-design="anexia"] .dm-adv-pop { padding: 16px; }
 :root[data-design="anexia"] .dm-icon-btn { border-radius: 10px; }
 :root[data-design="anexia"] .dm-dot.dimension { background: var(--link); }
@@ -2063,6 +2104,7 @@ main.entering > :nth-child(n + 6) { animation-delay: 300ms; }
 :root[data-design="anexia"] .settings-nav .nav-item.active { background: color-mix(in srgb, var(--link) 12%, transparent); color: var(--link); font-weight: 600; }
 :root[data-design="anexia"] .settings-main { gap: 20px; }
 :root[data-design="anexia"] .settings-section { gap: 16px; }
+:root[data-design="anexia"] .settings-section > .error-text { padding: 10px 14px; border-radius: 10px; background: var(--bad-soft); color: var(--bad); }
 :root[data-design="anexia"] .settings-section-sub { font-size: 14.5px; line-height: 1.5; }
 :root[data-design="anexia"] .settings-pref-row { padding: 12px 0; }
 :root[data-design="anexia"] .settings-pref-label { font-size: 14.5px; font-weight: 500; color: var(--heading); }
@@ -2099,6 +2141,7 @@ main.entering > :nth-child(n + 6) { animation-delay: 300ms; }
 :root[data-design="anexia"] .color-row input[type="color"] { border-radius: 10px; border-color: var(--border-strong); }
 :root[data-design="anexia"] .about-desc,
 :root[data-design="anexia"] .about-list { font-size: 14.5px; line-height: 1.55; }
+:root[data-design="anexia"] :is(.about-panel, .version-panel) { max-width: none; }
 @media (max-width: 900px) {
   :root[data-design="anexia"] .settings-shell { padding: 20px 16px 40px; }
   :root[data-design="anexia"] .settings-head { margin-bottom: 16px; }
@@ -2157,7 +2200,7 @@ main.entering > :nth-child(n + 6) { animation-delay: 300ms; }
   display: flex; flex-direction: column; align-items: flex-start; gap: 12px;
   text-align: left; border-color: var(--card-border);
 }
-:root[data-design="anexia"] .center .card h3 { font-size: 24px; line-height: 1.2; letter-spacing: -0.02em; margin: 0; }
+:root[data-design="anexia"] .center .card h1 { margin: 0; }
 :root[data-design="anexia"] .center .card p { margin: 0; font-size: 15px; line-height: 1.55; color: var(--ink-2); }
 :root[data-design="anexia"] .center .card .btn { margin-top: 8px; }
 

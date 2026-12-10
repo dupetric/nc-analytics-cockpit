@@ -7,6 +7,7 @@ import type { Range } from "@/lib/ranges";
 import type { Scope } from "@/lib/teams";
 import { AnswerChart } from "./AnswerChart";
 import { onAsk } from "./askBus";
+import { prefersReducedMotion } from "./motion";
 
 type Props = { team: Scope; range: Range; queue?: string; suggestions: string[] };
 
@@ -58,7 +59,7 @@ export function Ask({ team, range, queue, suggestions }: Props) {
   useEffect(
     () =>
       onAsk((q) => {
-        box.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+        box.current?.scrollIntoView({ behavior: prefersReducedMotion() ? "auto" : "smooth", block: "start" });
         void submit(q);
       }),
     [submit],
@@ -84,7 +85,7 @@ export function Ask({ team, range, queue, suggestions }: Props) {
           aria-label={t("placeholder")}
         />
         <button type="submit" aria-label={t("send")} disabled={state.kind === "loading"}>
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
             <path d="M12 19V5" />
             <path d="M6 11l6-6 6 6" />
           </svg>

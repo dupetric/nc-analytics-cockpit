@@ -17,6 +17,7 @@
 
 .db-tile { position: absolute; box-sizing: border-box; display: flex; flex-direction: column; overflow: hidden; z-index: 2; }
 .db-grid.ready .db-tile { transition: left var(--slow) var(--ease), top var(--slow) var(--ease), width var(--slow) var(--ease), height var(--slow) var(--ease), opacity var(--fast) var(--ease); }
+.db-grid.ready.resizing .db-tile { transition: none; }
 .db-tile header { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; margin: -6px -8px 4px; padding: 6px 8px; border-radius: 10px; }
 .db-tile h3 { margin: 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .db-tile h3 a { color: var(--heading); text-decoration: none; }
@@ -27,22 +28,22 @@
 .db-full-btn { flex: none; display: inline-grid; place-items: center; width: 28px; height: 28px; padding: 0; border: 1px solid transparent; border-radius: var(--r-ctl); background: transparent; color: var(--ink-3); cursor: pointer; transition: color var(--fast) var(--ease), border-color var(--fast) var(--ease); }
 .db-full-btn:hover { color: var(--link); border-color: var(--line); }
 .db-full-btn svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
-.db-full { position: fixed; inset: 0; z-index: 100; display: flex; padding: 24px; background: var(--overlay); }
-.db-full-card { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.db-full { position: fixed; inset: 0; z-index: 100; display: flex; padding: 24px; }
+.db-full::before { content: ""; position: absolute; inset: 0; background: var(--overlay); pointer-events: none; animation: db-full-fade var(--slow) var(--ease) both; }
+.db-full.closing::before { animation: db-full-fade-out var(--slow) var(--ease) both; }
+.db-full-card { position: relative; z-index: 1; flex: 1; min-width: 0; display: flex; flex-direction: column; }
 .db-full-card header { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 4px; }
 .db-full-card h3 { margin: 0; }
 .db-full-card h3 a { color: var(--heading); text-decoration: none; }
 .db-full-card h3 a:hover { color: var(--link); }
 html.db-full-open { overflow: hidden; }
 /* The card grows out of its tile and shrinks back into it (FLIP via the Web
-   Animations API in TileGrid, transform only); the backdrop fades with it and
-   the tile itself is hidden meanwhile, so the report seems to lift out of it. */
+   Animations API in TileGrid, transform only); the backdrop fades on ::before
+   via opacity only, while the tile itself is hidden so the report lifts out of it. */
 .db-full-card { transform-origin: 0 0; }
-.db-full { animation: db-full-fade var(--slow) var(--ease) both; }
-.db-full.closing { animation: db-full-fade-out var(--slow) var(--ease) both; }
 .db-tile.db-in-full { visibility: hidden; }
-@keyframes db-full-fade { from { background: transparent; } to { background: var(--overlay); } }
-@keyframes db-full-fade-out { from { background: var(--overlay); } to { background: transparent; } }
+@keyframes db-full-fade { from { opacity: 0; } to { opacity: 1; } }
+@keyframes db-full-fade-out { from { opacity: 1; } to { opacity: 0; } }
 .db-link { display: flex; align-items: center; gap: 10px; color: var(--link); text-decoration: none; font-size: 13.5px; padding: 18px 0; }
 .db-hint { position: absolute; inset: 0; display: grid; place-items: center; text-align: center; z-index: 2; }
 
@@ -146,45 +147,162 @@ html.db-full-open { overflow: hidden; }
 .dbb-table .rp-folder { grid-template-columns: minmax(0, 1fr); }
 
 /* ── Personal start page (HomeBoard.tsx, prefix .hb-) ───────────────────────
-   The grid is the dashboard grid (TileGrid). While editing, a sidebar on the
-   right lists the reports released to the person; it collapses to a slim tab.
-   The page makes room for the open sidebar (html.home-editing). */
+   The grid is the dashboard grid (TileGrid). While editing on desktop (>= 900px),
+   the page reserves space for the sidebar (320px open, 36px collapsed) via
+   --home-side-space on <main> in a single step, while the sidebar itself slides
+   purely via compositor transform (--dur-move / --ease-move). Below 900px the
+   sidebar opens as a full-width overlay. */
+:root {
+  --hb-side-w: 320px;
+  --hb-rail-w: 36px;
+  --home-side-space: 0px;
+}
+html.home-editing { --home-side-space: var(--hb-side-w); }
+html.home-editing-min { --home-side-space: var(--hb-rail-w); }
 .hb-invite { display: flex; align-items: center; justify-content: space-between; gap: 10px 16px; flex-wrap: wrap; margin-top: 16px; padding: 10px 14px; border: 1px dashed var(--border-strong); border-radius: var(--r-card); color: var(--ink-2); font-size: 13px; }
-.hb-actions { display: flex; align-items: center; justify-content: flex-end; gap: 10px; margin-bottom: 10px; }
+.hb-actions { display: flex; align-items: center; justify-content: flex-end; gap: 8px; flex-wrap: wrap; margin-bottom: 10px; }
+.hb-open-btn { display: none; }
 .hb[data-busy] .db-grid { cursor: progress; }
-.hb-side { position: fixed; z-index: 45; top: var(--nav-h, 62px); right: 0; bottom: 0; display: flex; background: var(--panel); border-left: 1px solid var(--line); box-shadow: var(--shadow); }
-.hb-side.open { width: 320px; }
-.hb-toggle { flex: none; width: 36px; display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 14px 0; border: 0; border-right: 1px solid var(--line); background: var(--surface-2); color: var(--ink-2); font: inherit; cursor: pointer; transition: color var(--fast) var(--ease), background-color var(--fast) var(--ease); }
+
+@keyframes hb-side-in {
+  from { transform: translateX(100%); }
+  to { transform: translateX(0); }
+}
+.hb-side {
+  position: fixed; z-index: 25; top: var(--nav-h, 62px); right: 0; bottom: 0;
+  width: var(--hb-side-w); display: flex;
+  background: var(--panel); border-left: 1px solid var(--line); box-shadow: var(--shadow);
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+  transform: translateX(calc(100% - var(--hb-rail-w)));
+  transition: transform var(--dur-move) var(--ease-move);
+  animation: hb-side-in var(--dur-move) var(--ease-move);
+}
+.hb-side.open { transform: translateX(0); }
+.hb-toggle {
+  flex: none; width: var(--hb-rail-w); display: flex; flex-direction: column; align-items: center; gap: 10px;
+  padding: 14px 0; border: 0; border-right: 1px solid var(--line);
+  background: var(--surface-2); color: var(--ink-2); font: inherit; cursor: pointer;
+  transition: color var(--dur-fast) var(--ease-out), background-color var(--dur-fast) var(--ease-out);
+}
 .hb-toggle:hover { color: var(--ink); background: var(--hover); }
-.hb-toggle svg { width: 18px; height: 18px; }
+.hb-toggle:focus-visible { outline-offset: -2px; }
+.hb-toggle svg { width: 18px; height: 18px; flex: none; }
 .hb-toggle span { writing-mode: vertical-rl; font-size: 12.5px; font-weight: 600; }
-.hb-side-body { flex: 1; min-width: 0; display: flex; flex-direction: column; overflow: hidden; }
-/* "Reports & Widgets": the title of the sidebar above its two sections */
-.hb-side-title { flex: none; padding: 14px 16px 12px; border-bottom: 1px solid var(--line); background: var(--surface-2); }
-.hb-side-title h2 { margin: 0; font-size: 16px; color: var(--heading); }
-/* a widget that is on the start page: muted, no action */
-.hb-list li.static.on:hover { border-color: var(--line); background: var(--panel); }
-.hb-list li.static.on .hb-item-text b { color: var(--ink-2); }
-.hb-side-head { display: flex; flex-direction: column; gap: 8px; padding: 14px 16px; border-bottom: 1px solid var(--line); }
-.hb-side-head h3 { margin: 0; font-size: 15px; color: var(--heading); }
-.hb-side-head .field-input { max-width: none; }
-.hb-side-empty { padding: 16px; }
-.hb-side-group { flex: none; padding: 14px 8px 6px; border-bottom: 1px solid var(--line); }
-.hb-side-group h3 { margin: 0 8px; font-size: 15px; color: var(--heading); }
-.hb-side-group .hb-list { padding: 8px 0; }
+
+.hb-side-body {
+  flex: 1; min-width: 0; display: flex; flex-direction: column; overflow: hidden;
+  visibility: hidden; transition: visibility 0s var(--dur-move);
+}
+.hb-side.open .hb-side-body { visibility: visible; transition: visibility 0s 0s; }
+
+/* Sidebar header: title, concise hint, and mobile close button */
+.hb-side-title { flex: none; padding: 14px 16px 10px; }
+.hb-side-title-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.hb-side-title h2 { margin: 0; font-size: 16px; color: var(--heading); text-wrap: balance; }
+.hb-side-title .hint-text { margin-top: 4px; text-wrap: pretty; }
+.hb-side-close {
+  display: none; flex: none; place-items: center; width: 32px; height: 32px; padding: 0;
+  border: 1px solid var(--border-strong); border-radius: var(--r-ctl);
+  background: transparent; color: var(--ink-2); cursor: pointer;
+  transition: background-color var(--dur-fast) var(--ease-out), border-color var(--dur-fast) var(--ease-out), color var(--dur-fast) var(--ease-out);
+}
+.hb-side-close:hover { background: var(--hover); border-color: var(--border-hover); color: var(--ink); }
+.hb-side-close svg { width: 16px; height: 16px; display: block; }
+
+/* Equal tabs reusing the global .tabs underline pattern */
+.tabs.hb-tabs { margin: 0; padding: 0 12px; gap: 4px; overflow: visible; }
+.tabs.hb-tabs button {
+  flex: 1; display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+  padding: 10px 8px; font-size: 13.5px;
+}
+.tabs.hb-tabs button:focus-visible { outline-offset: -2px; }
+.hb-tab-count {
+  font-size: 11.5px; font-weight: 600; font-variant-numeric: tabular-nums;
+  color: var(--ink-3); background: var(--track); border-radius: 999px;
+  padding: 1px 7px; line-height: 1.4;
+}
+.tabs.hb-tabs [aria-selected="true"] .hb-tab-count {
+  color: var(--link); background: color-mix(in srgb, var(--link) 14%, transparent);
+}
+
+/* Tab panel: at most one scrollable area (.hb-panel-scroll) at a time */
+.hb-panel { flex: 1; min-height: 0; display: flex; flex-direction: column; overflow: hidden; }
+.hb-panel:focus-visible { outline: 2px solid var(--focus, var(--link)); outline-offset: -2px; }
+.hb-side-search {
+  flex: none; display: flex; flex-direction: column; gap: 6px;
+  padding: 12px 14px 10px; border-bottom: 1px solid var(--line);
+}
+.hb-search-wrap { position: relative; display: flex; align-items: center; }
+.hb-search-icon {
+  position: absolute; left: 10px; width: 15px; height: 15px;
+  color: var(--ink-3); pointer-events: none;
+}
+.hb-search-input { max-width: none; padding-left: 32px; padding-right: 30px; }
+.hb-search-input::-webkit-search-cancel-button { display: none; }
+.hb-search-clear {
+  position: absolute; right: 6px; width: 24px; height: 24px; padding: 0;
+  display: inline-grid; place-items: center; border: 0; border-radius: 6px;
+  background: transparent; color: var(--ink-3); cursor: pointer;
+  transition: background-color var(--dur-fast) var(--ease-out), color var(--dur-fast) var(--ease-out);
+}
+.hb-search-clear:hover { background: var(--hover); color: var(--ink); }
+.hb-search-clear svg { width: 14px; height: 14px; display: block; }
+
+.hb-panel-scroll {
+  flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain;
+  padding: 8px 10px 14px;
+}
+.hb-side-empty {
+  padding: 16px 8px; display: flex; flex-direction: column; align-items: flex-start; gap: 10px;
+}
+
+/* Flat compact rows (no card inside a card) */
+.hb-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }
+.hb-list li {
+  display: flex; align-items: center; gap: 10px; padding: 7px 8px;
+  border-radius: var(--r-ctl); background: transparent; cursor: grab;
+  transition: background-color var(--dur-fast) var(--ease-out);
+}
+.hb-list li:hover { background: var(--hover); }
+.hb-list li:active { cursor: grabbing; background: var(--track); }
 .hb-list li.static { cursor: default; }
-.hb-list { list-style: none; margin: 0; padding: 8px; overflow-y: auto; display: flex; flex-direction: column; gap: 4px; }
-.hb-list li { display: flex; align-items: center; gap: 10px; padding: 8px 8px 8px 10px; border: 1px solid var(--line); border-radius: var(--r-ctl); background: var(--panel); cursor: grab; transition: border-color var(--fast) var(--ease), background-color var(--fast) var(--ease); }
-.hb-list li:hover { border-color: color-mix(in srgb, var(--link) 45%, var(--line)); background: var(--hover); }
-.hb-list li:active { cursor: grabbing; }
-.hb-item-icon { flex: none; display: grid; place-items: center; color: var(--link); }
-.hb-item-icon .rb-icon { width: 18px; height: 18px; }
-.hb-item-text { flex: 1; min-width: 0; display: flex; flex-direction: column; }
-.hb-item-text b { font-size: 13px; color: var(--heading); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.hb-item-text small { font-size: 11.5px; color: var(--ink-3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.hb-add { flex: none; width: 28px; height: 28px; border: 1px solid var(--border-strong); border-radius: var(--r-ctl); background: var(--panel); color: var(--ink-2); font: inherit; font-size: 16px; line-height: 1; cursor: pointer; transition: border-color var(--fast) var(--ease), color var(--fast) var(--ease); }
-.hb-add:hover:not(:disabled) { border-color: var(--link); color: var(--link); }
-.hb-add:disabled { opacity: 0.5; cursor: default; }
+.hb-list li.static:hover,
+.hb-list li.static:active { background: transparent; }
+
+.hb-item-icon {
+  flex: none; width: 28px; height: 28px; display: grid; place-items: center;
+  border-radius: 8px; background: color-mix(in srgb, var(--link) 10%, transparent);
+  color: var(--link);
+}
+.hb-item-icon .rb-icon { width: 16px; height: 16px; }
+.hb-item-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+.hb-item-text b { font-size: 13px; font-weight: 600; line-height: 1.3; color: var(--heading); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.hb-item-text small { font-size: 11.5px; line-height: 1.3; color: var(--ink-3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.hb-add {
+  flex: none; width: 28px; height: 28px; padding: 0; display: inline-grid; place-items: center;
+  border: 1px solid var(--border-strong); border-radius: var(--r-ctl);
+  background: transparent; color: var(--ink-2); font: inherit; font-size: 16px; line-height: 1;
+  cursor: pointer;
+  transition: border-color var(--dur-fast) var(--ease-out), color var(--dur-fast) var(--ease-out), background-color var(--dur-fast) var(--ease-out);
+}
+.hb-add:hover:not(:disabled) {
+  border-color: var(--link); color: var(--link);
+  background: color-mix(in srgb, var(--link) 10%, transparent);
+}
+.hb-add:disabled { opacity: 0.45; cursor: not-allowed; }
+
+/* Already placed widgets: quiet compact rows below available widgets */
+.hb-widgets-all-placed { padding: 8px 8px 10px; }
+.hb-placed-group { margin-top: 8px; padding-top: 10px; border-top: 1px solid var(--line); }
+.hb-widgets-all-placed + .hb-placed-group { margin-top: 0; }
+.hb-placed-head {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  margin: 0 0 4px; padding: 0 8px; font-size: 12px; font-weight: 600; color: var(--ink-3);
+}
+.hb-list-compact li.static.on { padding: 6px 8px; gap: 8px; }
+.hb-list-compact li.static.on .hb-item-text b { font-size: 13px; font-weight: 500; color: var(--ink-2); }
+.hb-placed-check { flex: none; width: 16px; height: 16px; display: inline-grid; place-items: center; color: var(--good); }
+.hb-placed-check svg { width: 14px; height: 14px; display: block; }
 /* a widget on the start page grid (TileGrid, report "@<key>"): its section brings
    its own cards, so the tile has no card; while editing it is framed and gets
    the title bar to drag it, like the report tiles */
@@ -283,11 +401,32 @@ html.db-full-open { overflow: hidden; }
   }
   .db-grid.noscroll .cube-table .cube-edge { border-left: 0; }
 }
-html.home-editing main { padding-right: calc(320px + 32px); }
-html.home-editing-min main { padding-right: calc(36px + 16px); }
-@media (max-width: 760px) {
-  .hb-side.open { width: 100%; }
-  html.home-editing main { padding-right: 16px; }
+@media (max-width: 899px) {
+  html.home-editing,
+  html.home-editing-min { --home-side-space: 0px; }
+  html.home-editing { overflow: hidden; }
+  .hb-open-btn { display: inline-flex; }
+  .hb-toggle { display: none; }
+  .hb-side-close { display: inline-grid; }
+  .hb-side {
+    width: 100%; border-left: 0;
+    padding-left: env(safe-area-inset-left, 0px);
+    padding-right: env(safe-area-inset-right, 0px);
+    transform: translateX(100%);
+    visibility: hidden;
+    pointer-events: none;
+    transition: transform var(--dur-move) var(--ease-move), visibility 0s var(--dur-move);
+  }
+  .hb-side.open {
+    transform: translateX(0);
+    visibility: visible;
+    pointer-events: auto;
+    transition: transform var(--dur-move) var(--ease-move), visibility 0s 0s;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .hb-side,
+  .hb-side-body { animation: none; transition: none; }
 }
 
 /* the bar of a widget while editing: moves and removes it, the widget shows its own heading */

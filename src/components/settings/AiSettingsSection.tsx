@@ -62,7 +62,7 @@ export function AiSettingsSection() {
 
   return (
     <section className="settings-section">
-      {error && <p className="error-text">{error}</p>}
+      {error && <p className="error-text" role="alert">{error}</p>}
 
       <div className="admin-card">
         <div className="card-title">{t("providers")}</div>

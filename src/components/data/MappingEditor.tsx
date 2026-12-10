@@ -765,7 +765,7 @@ export function MappingEditor({
         {/* embedded, the tab is already called "Data Mapping" */}
         {!embedded && (
           <div className="section-head">
-            <h3>Data mapping</h3>
+            <h2>Data mapping</h2>
           </div>
         )}
         <div className="table-card">

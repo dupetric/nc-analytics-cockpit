@@ -49,7 +49,7 @@ export default async function LoginPage({
         <button type="submit" className="primary">
           {t("submit")}
         </button>
-        {error === "1" && <p className="error">{t("invalid")}</p>}
+        {error === "1" && <p className="error" role="alert">{t("invalid")}</p>}
       </form>
     </div>
   );
