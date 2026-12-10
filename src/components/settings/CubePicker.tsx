@@ -1,6 +1,7 @@
 "use client";
 
 import { useId, useMemo, useRef, useState } from "react";
+import { CockpitMarkOutline } from "@/components/CockpitMarkOutline";
 
 export type CubeOption = {
   id: string;
@@ -12,9 +13,13 @@ export type CubeOption = {
 /** The cube symbol of the Reports page (`CubeIcon` in ReportBrowser). */
 function CubeGlyph() {
   return (
-    <svg viewBox="0 0 24 24" aria-hidden="true" className="cube-pick-icon">
-      <path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16zM3.27 6.96 12 12.01l8.73-5.05M12 22.08V12" />
-    </svg>
+    <>
+      {/* the design decides which cube icon shows (globals.css, [data-design]) */}
+      <svg viewBox="0 0 24 24" aria-hidden="true" className="cube-pick-icon cube-mark-netcup">
+        <path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16zM3.27 6.96 12 12.01l8.73-5.05M12 22.08V12" />
+      </svg>
+      <CockpitMarkOutline className="cube-pick-icon cube-mark-anexia" />
+    </>
   );
 }
 

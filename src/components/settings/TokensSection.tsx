@@ -148,7 +148,7 @@ export function TokensSection() {
           </button>
         </div>
         {created && (
-          <div className="admin-card" style={{ borderColor: "var(--link)" }}>
+          <div className="settings-secret-box" role="status">
             <div className="card-title">{t("secretTitle")}</div>
             <p className="hint-text">{t("secretHint")}</p>
             <code className="mono" style={{ wordBreak: "break-all" }}>

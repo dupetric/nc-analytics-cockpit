@@ -70,10 +70,20 @@
   --glass-shadow: var(--shadow);
   --glass-filter: none;
   --r-glass: 12px;
-  /* Motion: one soft, decelerating curve everywhere */
-  --ease: cubic-bezier(0.22, 1, 0.36, 1);
+  /* Active highlight surface in the top bar (netcup dark) */
+  --nav-pill-bg: color-mix(in srgb, var(--link) 15%, transparent);
+  --nav-pill-border: color-mix(in srgb, var(--link) 28%, transparent);
+  --nav-pill-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06);
+  --nav-pill-r: 10px;
+  /* Motion: cohesive curve and duration family */
+  --ease-move: cubic-bezier(0.32, 0.72, 0, 1);
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --dur-fast: 160ms;
+  --dur-move: 320ms;
+  --dur-slow: 480ms;
+  --ease: var(--ease-out);
   --fast: 180ms;
-  --slow: 480ms;
+  --slow: var(--dur-slow);
   color-scheme: dark;
 }
 
@@ -127,6 +137,9 @@
   --glass-border: var(--border-strong);
   --glass-shadow: var(--shadow);
   --glass-filter: none;
+  --nav-pill-bg: color-mix(in srgb, var(--link) 10%, transparent);
+  --nav-pill-border: color-mix(in srgb, var(--link) 22%, transparent);
+  --nav-pill-shadow: 0 1px 2px rgba(10, 20, 45, 0.04);
   color-scheme: light;
 }
 
@@ -207,6 +220,11 @@
   --glass-border: rgba(241, 241, 241, 0.14);
   --glass-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14), var(--shadow);
   --glass-filter: blur(28px);
+  /* Elevated smoked-glass lens for the active top-bar entry (Anexia dark) */
+  --nav-pill-bg: linear-gradient(180deg, rgba(241, 241, 241, 0.1) 0%, rgba(175, 167, 245, 0.07) 100%);
+  --nav-pill-border: rgba(175, 167, 245, 0.26);
+  --nav-pill-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14), 0 2px 10px rgba(10, 12, 20, 0.28);
+  --nav-pill-r: 12px;
   /* ambient diagonal Gradient Blur backdrop (Palatinate Blue, Sky, Lavender into Jet Set Black) */
   --wash-a: rgb(71 51 246 / 0.28);
   --wash-b: rgb(51 155 245 / 0.14);
@@ -274,6 +292,10 @@
   --glass-border: rgba(33, 40, 54, 0.1);
   --glass-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.88), var(--shadow);
   --glass-filter: blur(36px);
+  /* Elevated milky-glass lens for the active top-bar entry (Anexia light) */
+  --nav-pill-bg: linear-gradient(180deg, rgba(255, 255, 255, 0.92) 0%, rgba(255, 255, 255, 0.72) 100%);
+  --nav-pill-border: rgba(71, 51, 246, 0.16);
+  --nav-pill-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.95), 0 1px 3px rgba(33, 40, 54, 0.08), 0 4px 12px rgba(71, 51, 246, 0.08);
   --wash-a: rgb(71 51 246 / 0.18);
   --wash-b: rgb(51 155 245 / 0.14);
   --wash-c: rgb(128 114 248 / 0.16);
@@ -293,6 +315,17 @@
 .brand-mark-anexia { display: none; }
 :root[data-design="anexia"] .brand-mark-cube { display: none; }
 :root[data-design="anexia"] .brand-mark-anexia { display: block; }
+/* Hollow cube icon (CockpitMarkOutline): netcup keeps its wireframe cube, Anexia shows the outline mark */
+.cube-mark-anexia { display: none; }
+:root[data-design="anexia"] .cube-mark-netcup { display: none; }
+:root[data-design="anexia"] .cube-mark-anexia {
+  display: block;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
 
 /* Short cross-fade while switching the theme (class set by ThemeToggle for 600 ms) */
 .theme-anim *:not(.theme-toggle, .theme-toggle *),
@@ -341,24 +374,49 @@ nav.side {
 .brand small { display: block; font-size: 11.5px; opacity: 0.85; }
 /* Die Dashboard-Nav nutzt dasselbe nav-item-Design wie die Einstellungen (Shiryo). */
 /* Eine durchgehende Reihe ohne Trennlinien: Home und die Analyze-Bereiche gleichwertig nebeneinander. */
-.side .nav-group { display: flex; flex-direction: row; flex-wrap: wrap; align-items: center; gap: 4px; margin-left: 12px; position: relative; z-index: 1; }
-.side .nav-item { text-decoration: none; width: auto; padding: 7px 12px; font-size: 13.5px; }
-/* The highlight of the selected entry is one bubble (.nav-glow) that glides to
-   the next entry instead of appearing there (same recipe as .pill). Until the
-   bubble is in place (before hydration / without JS) the static .active
-   background is the fallback; `glow-ready` switches it off. */
+.side .nav-group { display: flex; flex-direction: row; flex-wrap: nowrap; align-items: center; gap: 4px; margin-left: 12px; position: relative; z-index: 1; }
+.side .nav-item {
+  position: relative; z-index: 1; flex: none; white-space: nowrap;
+  text-decoration: none; width: auto; padding: 7px 12px;
+  border-radius: var(--nav-pill-r); font-size: 13.5px; color: var(--ink-2);
+  transition: color var(--dur-move) var(--ease-move), background-color var(--dur-fast) var(--ease-out);
+}
+.side .nav-item:not(.active):hover { background: var(--hover); color: var(--ink); }
+.side .nav-item:not(.active):focus-visible { color: var(--ink); }
+.side .nav-item.active {
+  color: var(--link); font-weight: 600;
+  background: var(--nav-pill-bg);
+  box-shadow: inset 0 0 0 1px var(--nav-pill-border), var(--nav-pill-shadow);
+}
+.side .nav-item.active:hover { background: var(--nav-pill-bg); }
+/* Lock each item's width to its active (600) weight so switching never shifts siblings */
+.side .nav-label { display: inline-grid; }
+.side .nav-label::after {
+  content: attr(data-text); font-weight: 600; height: 0;
+  visibility: hidden; overflow: hidden; user-select: none; pointer-events: none;
+}
+/* The highlight of the selected entry is one surface (.nav-glow) inside .nav-group
+   that glides to the next entry via pure-transform WAAPI FLIP (SideNav.tsx). Before
+   hydration / without JS the static .active style matches pixel-for-pixel; `glow-ready`
+   hands over cleanly without a visual jump. */
 .side .nav-glow {
   position: absolute; left: 0; top: 0; z-index: 0; pointer-events: none;
-  background: color-mix(in srgb, var(--link) 14%, transparent); border-radius: 10px;
-  transition: transform var(--slow) var(--ease), width var(--slow) var(--ease), height var(--slow) var(--ease);
+  border-radius: var(--nav-pill-r);
+  background: var(--nav-pill-bg);
+  box-shadow: inset 0 0 0 1px var(--nav-pill-border), var(--nav-pill-shadow);
+  transform-origin: 0 0;
+  will-change: transform;
+  opacity: 0;
 }
-.side.glow-ready .nav-item.active { background: none; }
+.side.glow-ready .nav-glow { opacity: 1; }
+.side.glow-ready .nav-item.active,
+.side.glow-ready .nav-item.active:hover { background: none; box-shadow: none; }
 @media (prefers-reduced-motion: reduce) {
-  .side .nav-glow { transition: none; }
+  .side .nav-item { transition: none; }
 }
 .locale-switch {
-  display: inline-flex; gap: 2px; border: 1px solid var(--line); border-radius: 999px;
-  background: var(--panel); padding: 3px; align-self: flex-start;
+  display: inline-flex; flex-wrap: wrap; gap: 2px; border: 1px solid var(--line); border-radius: 999px;
+  background: var(--panel); padding: 3px; align-self: flex-start; max-width: 100%;
 }
 .locale-switch button {
   border: 0; background: transparent; color: var(--ink-2); font-size: 12.5px;
@@ -434,8 +492,13 @@ nav.side {
 @media (min-width: 761px) and (max-width: 900px) { .brand b { display: none; } }
 @media (max-width: 760px) {
   .navfoot { order: 1; margin-left: auto; }
-  .side .nav-group { order: 2; flex-basis: 100%; margin-left: 0; }
-  .side .nav-item { padding: 7px 9px; }
+  .side .nav-group {
+    order: 2; flex-basis: 100%; max-width: 100%; min-width: 0;
+    margin: -4px 0; padding: 4px;
+    overflow-x: auto; scrollbar-width: none; -webkit-overflow-scrolling: touch;
+  }
+  .side .nav-group::-webkit-scrollbar { display: none; }
+  .side .nav-item { padding: 7px 10px; }
   .gs, .gs:focus-within { order: 3; flex: 1 1 100%; margin-left: 0; }
 }
 @media (max-width: 480px) {
@@ -669,16 +732,83 @@ td.name button:hover { color: var(--link); }
 .loadcell .delta { min-width: 38px; text-align: right; color: var(--ink-2); font-variant-numeric: tabular-nums; }
 
 /*
- * Light/dark switch: a segmented control like the team and time-range switches (.seg),
- * with sun and moon icons. The selected icon turns in; the other one rests slightly tilted.
+ * Light/dark switch: two equal halves with a GPU-translated thumb (.tt-thumb)
+ * sharing the menu's motion tokens (--dur-move / --ease-move). Active-switch
+ * transitions gate on [data-animated="true"] so opening the user menu renders
+ * cleanly at rest without a spurious slide or icon turn.
  */
-.theme-toggle button { display: grid; place-items: center; padding: 5px 11px; }
-.tt-icon { display: block; width: 16px; height: 16px; fill: currentColor; stroke: currentColor; transition: transform 0.5s var(--ease), opacity var(--fast) var(--ease); }
+.theme-toggle {
+  display: inline-grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  padding: 3px;
+}
+.theme-toggle .tt-thumb {
+  position: absolute;
+  top: 3px;
+  bottom: 3px;
+  left: 3px;
+  width: calc(50% - 3px);
+  z-index: 0;
+  border-radius: 999px;
+  background: var(--cta);
+  box-shadow: var(--knob-shadow);
+  pointer-events: none;
+  opacity: 0;
+  transform: translate3d(0, 0, 0);
+  transition: none;
+}
+.theme-toggle[data-value="light"] .tt-thumb { opacity: 1; transform: translate3d(0, 0, 0); }
+.theme-toggle[data-value="dark"] .tt-thumb { opacity: 1; transform: translate3d(100%, 0, 0); }
+.theme-toggle[data-animated="true"] .tt-thumb {
+  transition: transform var(--dur-move) var(--ease-move), background-color var(--dur-move) var(--ease-move);
+}
+.theme-toggle button {
+  display: grid;
+  place-items: center;
+  padding: 5px 11px;
+  transition: color var(--dur-fast) var(--ease-out);
+}
+.theme-toggle[data-animated="true"] button {
+  transition: color var(--dur-move) var(--ease-move);
+}
+.tt-icon {
+  display: block;
+  width: 16px;
+  height: 16px;
+  fill: currentColor;
+  stroke: currentColor;
+  transform-origin: center;
+  transition: opacity var(--dur-fast) var(--ease-out), transform var(--dur-fast) var(--ease-out);
+}
+.tt-sun-core,
+.tt-sun-rays {
+  transform-box: view-box;
+  transform-origin: 12px 12px;
+  transition: transform var(--dur-fast) var(--ease-out), opacity var(--dur-fast) var(--ease-out);
+}
 .tt-sun line { stroke-width: 2; stroke-linecap: round; }
 .tt-sun circle { stroke: none; }
 .tt-moon { stroke: none; }
-.theme-toggle button:not([data-active="true"]) .tt-sun { transform: rotate(-60deg) scale(0.82); opacity: 0.75; }
-.theme-toggle button:not([data-active="true"]) .tt-moon { transform: rotate(25deg) scale(0.82); opacity: 0.75; }
+.theme-toggle button:not([data-active="true"]) .tt-icon { opacity: 0.62; }
+.theme-toggle button:not([data-active="true"]):hover .tt-icon { opacity: 0.92; }
+.theme-toggle button:not([data-active="true"]) .tt-sun-core { transform: scale(0.9); }
+.theme-toggle button:not([data-active="true"]) .tt-sun-rays { transform: rotate(-45deg) scale(0.76); opacity: 0.65; }
+.theme-toggle button:not([data-active="true"]):hover .tt-sun-rays { transform: rotate(-22deg) scale(0.88); opacity: 0.9; }
+.theme-toggle button:not([data-active="true"]) .tt-moon { transform: rotate(-16deg) scale(0.86); }
+.theme-toggle button:not([data-active="true"]):hover .tt-moon { transform: rotate(-6deg) scale(0.94); }
+.theme-toggle button:active .tt-icon { transform: scale(0.92); }
+.theme-toggle[data-animated="true"] .tt-icon,
+.theme-toggle[data-animated="true"] .tt-sun-core,
+.theme-toggle[data-animated="true"] .tt-sun-rays {
+  transition: transform var(--dur-move) var(--ease-move), opacity var(--dur-move) var(--ease-move);
+}
+@media (prefers-reduced-motion: reduce) {
+  .theme-toggle .tt-thumb,
+  .theme-toggle button,
+  .theme-toggle .tt-icon,
+  .theme-toggle .tt-sun-core,
+  .theme-toggle .tt-sun-rays { transition: none; }
+}
 
 /* Standalone pages (denied, no data) */
 .center { min-height: 100vh; display: grid; place-items: center; padding: 16px; }
@@ -806,13 +936,18 @@ td.name button:hover { color: var(--link); }
 .settings-title { margin: 0; font-size: 24px; font-weight: 700; color: var(--title); }
 .settings-page { display: flex; align-items: flex-start; gap: 20px; }
 .settings-nav {
-  flex: 0 0 240px; position: sticky; top: 20px;
+  flex: 0 0 248px; position: sticky; top: 20px; max-height: calc(100vh - 40px); overflow-y: auto;
   background: var(--panel); border: 1px solid var(--line); border-radius: var(--r-card);
-  padding: 12px; display: flex; flex-direction: column; gap: 16px;
+  padding: 12px; display: flex; flex-direction: column; gap: 14px;
 }
+.settings-nav-trigger { display: none; }
+.settings-nav-panel { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+.settings-nav-items { display: flex; flex-direction: column; gap: 2px; }
+.settings-nav-sep { height: 1px; background: var(--line); margin: 2px 4px; flex: none; }
+.settings-nav-scope { font-size: 12px; font-weight: 700; color: var(--ink-2); padding: 0 8px; margin-bottom: -6px; }
 .nav-group { display: flex; flex-direction: column; gap: 3px; }
 .nav-group-label {
-  font-size: 12.5px; font-weight: 600; color: var(--ink-3); padding: 0 8px 5px;
+  font-size: 12px; font-weight: 600; color: var(--ink-3); padding: 0 8px 4px;
 }
 .nav-item {
   appearance: none; display: flex; align-items: center; justify-content: space-between;
@@ -831,7 +966,37 @@ td.name button:hover { color: var(--link); }
 .chevron.open { transform: rotate(180deg); }
 .nav-sub { display: flex; flex-direction: column; gap: 2px; margin-top: 2px; }
 .settings-main { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 16px; }
-.settings-section { display: flex; flex-direction: column; gap: 14px; }
+.settings-section { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+.settings-section-head { margin-bottom: 0; align-items: flex-start; }
+.settings-section-head-text { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.settings-section-sub { margin: 0; font-size: 13.5px; color: var(--ink-2); max-width: 72ch; }
+.settings-card-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+.settings-pref-row {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px 20px; flex-wrap: wrap;
+  padding: 10px 0; border-top: 1px solid var(--line);
+}
+.admin-card > .card-title + .settings-pref-row { border-top: 0; padding-top: 2px; }
+.settings-pref-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; flex: 1 1 220px; }
+.settings-pref-label { font-size: 13.5px; font-weight: 600; color: var(--ink); }
+.settings-kv { margin: 0; display: flex; flex-direction: column; }
+.settings-kv-row {
+  display: flex; align-items: baseline; justify-content: space-between; gap: 6px 16px; flex-wrap: wrap;
+  padding: 8px 0; border-bottom: 1px solid var(--line); font-size: 13.5px;
+}
+.settings-kv-row:first-child { padding-top: 2px; }
+.settings-kv-row:last-child { border-bottom: 0; padding-bottom: 0; }
+.settings-kv-row dt { color: var(--ink-3); font-weight: 500; }
+.settings-kv-row dd { margin: 0; color: var(--ink); font-weight: 600; overflow-wrap: anywhere; }
+.settings-chip-list { display: flex; flex-wrap: wrap; gap: 8px; }
+.settings-plan-list { margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 4px; font-size: 13px; color: var(--ink-2); }
+.settings-secret-box {
+  display: flex; flex-direction: column; gap: 6px; padding: 12px 14px;
+  border: 1px solid var(--link); border-radius: var(--r-ctl);
+  background: color-mix(in srgb, var(--link) 8%, transparent);
+}
+.settings-assign-row { flex-wrap: wrap; gap: 8px 14px; }
+.settings-assign-inputs { display: flex; flex-wrap: wrap; gap: 8px; flex: 1 1 260px; justify-content: flex-end; min-width: 0; }
+.settings-assign-inputs .field-input { flex: 1 1 150px; max-width: 220px; min-width: 0; }
 .section-head h2 { margin: 0; font-size: 17px; color: var(--heading); }
 .admin-card {
   display: flex; flex-direction: column; gap: 12px;
@@ -854,7 +1019,8 @@ td.name button:hover { color: var(--link); }
 .switch .track::after { content: ""; position: absolute; top: 3px; left: 3px; width: 16px; height: 16px; border-radius: 999px; background: var(--heading); box-shadow: var(--knob-shadow); transition: left var(--fast) var(--ease); }
 .switch input:checked + .track { background: var(--link); }
 .switch input:checked + .track::after { left: 21px; }
-.field-actions { display: flex; gap: 8px; margin-top: 2px; align-items: center; }
+.switch input:focus-visible + .track { outline: 2px solid var(--focus, var(--link)); outline-offset: 2px; }
+.field-actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 2px; align-items: center; }
 /* One table look across the cockpit, the one of the Reports list: a card that holds
    only the table (.table-card, also .rp-table and the editor sections .rb-card), a
    title bar on --surface-2 with small muted labels (.admin-table th, .rp-head,
@@ -1021,8 +1187,8 @@ td.name button:hover { color: var(--link); }
 .muted { color: var(--ink-3); }
 .dep-state { font-weight: 600; }
 .dep-state.ok { color: var(--good); }
-.dep-state.danger { color: var(--bad); }
-.dep-state.muted { color: var(--ink-3); }
+.dep-state.danger, .dep-state.down { color: var(--bad); }
+.dep-state.muted, .dep-state.disabled { color: var(--ink-3); }
 .msg-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 7px; }
 .msg { font-size: 13px; padding-left: 16px; position: relative; }
 .msg::before { content: ""; position: absolute; left: 0; top: 0.42em; width: 8px; height: 8px; border-radius: 50%; background: var(--ink-3); }
@@ -1037,9 +1203,48 @@ td.name button:hover { color: var(--link); }
 .version-name { color: var(--ink-3); }
 .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
 @media (max-width: 900px) {
-  .settings-page { flex-direction: column; }
-  .settings-nav { position: static; flex: none; width: 100%; }
   .settings-shell { padding: 18px 16px 40px; }
+  .settings-head { margin-bottom: 14px; }
+  .settings-page { flex-direction: column; align-items: stretch; gap: 16px; }
+  .settings-nav {
+    position: static; top: auto; flex: none; width: 100%; max-width: 100%; min-width: 0;
+    max-height: none; overflow: visible; padding: 0; gap: 0;
+  }
+  .settings-nav-trigger {
+    appearance: none; display: flex; align-items: center; justify-content: space-between; gap: 12px;
+    width: 100%; min-width: 0; min-height: 48px; padding: 10px 14px;
+    border: 0; border-radius: var(--r-card); background: transparent;
+    color: var(--ink); font: inherit; text-align: left; cursor: pointer;
+    transition: background-color var(--fast) var(--ease);
+  }
+  .settings-nav-trigger:hover { background: var(--hover); }
+  .settings-nav.open .settings-nav-trigger {
+    border-bottom-left-radius: 0; border-bottom-right-radius: 0;
+  }
+  .settings-nav-trigger-text {
+    display: flex; flex-direction: column; gap: 1px; min-width: 0; flex: 1 1 auto;
+  }
+  .settings-nav-trigger-meta {
+    font-size: 11.5px; font-weight: 600; line-height: 1.25; color: var(--ink-3);
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  .settings-nav-trigger-value {
+    font-size: 14.5px; font-weight: 600; line-height: 1.3; color: var(--heading);
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  .settings-nav-panel { display: none; }
+  .settings-nav.open .settings-nav-panel {
+    display: flex; padding: 12px; gap: 12px;
+    border-top: 1px solid var(--line);
+    max-height: min(62vh, 440px); overflow-y: auto; overscroll-behavior: contain;
+  }
+  .settings-nav .nav-item { padding: 9px 11px; min-height: 40px; }
+}
+@media (max-width: 520px) {
+  .meter-row { flex-wrap: wrap; }
+  .meter { flex: 1 1 120px; }
+  .settings-assign-inputs { justify-content: flex-start; }
+  .settings-assign-inputs .field-input { max-width: none; }
 }
 
 @media (max-width: 1100px) { .grid { grid-template-columns: minmax(0, 1fr); } }
@@ -1176,15 +1381,15 @@ main.entering > :nth-child(n + 6) { animation-delay: 300ms; }
 :root[data-design="anexia"] .brand b { font-size: 17px; letter-spacing: -0.02em; }
 :root[data-design="anexia"] .brand:hover b { color: var(--heading); opacity: 0.75; }
 :root[data-design="anexia"] .side .nav-group { gap: 2px; margin-left: 16px; }
-:root[data-design="anexia"] .side .nav-item { padding: 8px 14px; border-radius: 12px; font-size: 14px; font-weight: 500; letter-spacing: 0.2px; }
-:root[data-design="anexia"] .side .nav-item:hover { background: color-mix(in srgb, var(--ink) 8%, transparent); }
+:root[data-design="anexia"] .side .nav-item { padding: 8px 14px; font-size: 14px; font-weight: 500; letter-spacing: 0.2px; }
+:root[data-design="anexia"] .side .nav-item:not(.active):hover { background: color-mix(in srgb, var(--ink) 6%, transparent); color: var(--ink); }
 :root[data-design="anexia"] .side .nav-item.active { font-weight: 600; }
-:root[data-design="anexia"] .side .nav-glow { border-radius: 12px; background: color-mix(in srgb, var(--link) 13%, transparent); }
-:root[data-design="anexia"] .side.glow-ready .nav-item.active:hover { background: none; }
 :root[data-design="anexia"] .user-menu-btn:hover,
 :root[data-design="anexia"] .user-menu-btn.open { background: color-mix(in srgb, var(--ink) 8%, transparent); border-color: transparent; }
 :root[data-design="anexia"] .user-menu-row { padding: 6px 12px; }
 :root[data-design="anexia"] .user-menu-label { font-size: 14px; font-weight: 500; }
+:root[data-design="anexia"] .user-menu-panel .theme-toggle { background: color-mix(in srgb, var(--ink) 6%, transparent); border-color: var(--line); }
+:root[data-design="anexia"] .user-menu-panel .theme-toggle button { padding: 5px 11px; }
 :root[data-design="anexia"] .user-menu-item { padding: 9px 12px; border-radius: 12px; font-size: 14px; font-weight: 500; }
 :root[data-design="anexia"] .user-menu-item:hover { background: color-mix(in srgb, var(--ink) 8%, transparent); }
 @media (max-width: 1440px) {
@@ -1827,6 +2032,7 @@ main.entering > :nth-child(n + 6) { animation-delay: 300ms; }
 }
 :root[data-design="anexia"] .test-panel { padding: 16px; gap: 12px; border-radius: var(--r-ctl); }
 :root[data-design="anexia"] .adopt-banner { padding: 12px 16px; border-radius: var(--r-ctl); }
+:root[data-design="anexia"] .cube-pick-icon { color: var(--link); }
 :root[data-design="anexia"] .cube-combo .field-input { padding-right: 38px; }
 :root[data-design="anexia"] .cube-combo-list { padding: 8px; }
 :root[data-design="anexia"] .cube-combo-list li { padding: 8px 12px; border-radius: 12px; font-size: 14px; }
@@ -1846,15 +2052,24 @@ main.entering > :nth-child(n + 6) { animation-delay: 300ms; }
 :root[data-design="anexia"] .settings-head { margin-bottom: 24px; }
 :root[data-design="anexia"] .settings-page { gap: 24px; }
 :root[data-design="anexia"] .settings-nav {
-  flex: 0 0 256px; top: 24px; padding: 16px; gap: 20px;
+  flex: 0 0 256px; top: 24px; max-height: calc(100vh - 48px); padding: 16px; gap: 16px;
   border-color: var(--card-border); box-shadow: var(--shadow);
 }
-:root[data-design="anexia"] .settings-nav .nav-group-label { font-size: 12px; font-weight: 500; letter-spacing: 0.02em; padding: 0 12px 6px; }
+:root[data-design="anexia"] .settings-nav-panel { gap: 16px; }
+:root[data-design="anexia"] .settings-nav-scope { font-size: 12px; font-weight: 600; color: var(--ink-2); padding: 0 12px; }
+:root[data-design="anexia"] .settings-nav .nav-group-label { font-size: 12px; font-weight: 500; letter-spacing: 0.02em; padding: 0 12px 4px; }
 :root[data-design="anexia"] .settings-nav .nav-item { border-radius: 12px; padding: 9px 12px; font-size: 14px; font-weight: 500; }
 :root[data-design="anexia"] .settings-nav .nav-item:hover { background: color-mix(in srgb, var(--ink) 7%, transparent); }
 :root[data-design="anexia"] .settings-nav .nav-item.active { background: color-mix(in srgb, var(--link) 12%, transparent); color: var(--link); font-weight: 600; }
 :root[data-design="anexia"] .settings-main { gap: 20px; }
 :root[data-design="anexia"] .settings-section { gap: 16px; }
+:root[data-design="anexia"] .settings-section-sub { font-size: 14.5px; line-height: 1.5; }
+:root[data-design="anexia"] .settings-pref-row { padding: 12px 0; }
+:root[data-design="anexia"] .settings-pref-label { font-size: 14.5px; font-weight: 500; color: var(--heading); }
+:root[data-design="anexia"] .settings-kv-row { padding: 10px 0; font-size: 14px; }
+:root[data-design="anexia"] .settings-kv-row dd { font-weight: 500; color: var(--heading); }
+:root[data-design="anexia"] .settings-plan-list { font-size: 14px; line-height: 1.55; }
+:root[data-design="anexia"] .settings-secret-box { padding: 16px; border-radius: var(--r-ctl); }
 :root[data-design="anexia"] .admin-card { padding: 24px; gap: 16px; border-color: var(--card-border); }
 :root[data-design="anexia"] .admin-card > .tablewrap { margin: 0 -24px; }
 :root[data-design="anexia"] .admin-card > .tablewrap .admin-table th:first-child,
@@ -1885,7 +2100,19 @@ main.entering > :nth-child(n + 6) { animation-delay: 300ms; }
 :root[data-design="anexia"] .about-desc,
 :root[data-design="anexia"] .about-list { font-size: 14.5px; line-height: 1.55; }
 @media (max-width: 900px) {
-  :root[data-design="anexia"] .settings-shell { padding: 24px 16px 40px; }
+  :root[data-design="anexia"] .settings-shell { padding: 20px 16px 40px; }
+  :root[data-design="anexia"] .settings-head { margin-bottom: 16px; }
+  :root[data-design="anexia"] .settings-page { gap: 16px; }
+  :root[data-design="anexia"] .settings-nav {
+    position: static; top: auto; flex: none; width: 100%; max-width: 100%; min-width: 0;
+    max-height: none; overflow: visible; padding: 0; gap: 0;
+  }
+  :root[data-design="anexia"] .settings-nav-trigger { padding: 12px 16px; min-height: 52px; }
+  :root[data-design="anexia"] .settings-nav-trigger:hover { background: color-mix(in srgb, var(--ink) 5%, transparent); }
+  :root[data-design="anexia"] .settings-nav-trigger-meta { font-size: 12px; font-weight: 500; }
+  :root[data-design="anexia"] .settings-nav-trigger-value { font-size: 15px; font-weight: 500; }
+  :root[data-design="anexia"] .settings-nav.open .settings-nav-panel { padding: 12px 14px 14px; gap: 14px; }
+  :root[data-design="anexia"] .settings-nav .nav-item { padding: 9px 12px; min-height: 40px; }
 }
 
 /* Login & Denied: share the unified body::before ambient wash, crisp left-aligned card */

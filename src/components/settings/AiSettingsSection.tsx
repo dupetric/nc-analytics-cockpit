@@ -146,12 +146,11 @@ export function AiSettingsSection() {
       <div className="admin-card">
         <div className="card-title">{t("assignmentsTitle")}</div>
         {AI_TASKS.map((task) => (
-          <div key={task} className="row">
+          <div key={task} className="row settings-assign-row">
             <span>{t(`task.${task}`)}</span>
-            <div style={{ display: "flex", gap: 8 }}>
+            <div className="settings-assign-inputs">
               <select
                 className="field-input"
-                style={{ maxWidth: 220 }}
                 value={config.assignments[task]?.providerId ?? ""}
                 onChange={(e) => updateAssignment(task, { providerId: e.target.value })}
               >
@@ -164,7 +163,6 @@ export function AiSettingsSection() {
               </select>
               <input
                 className="field-input"
-                style={{ maxWidth: 240 }}
                 value={config.assignments[task]?.model ?? ""}
                 onChange={(e) => updateAssignment(task, { model: e.target.value })}
                 placeholder={t("model")}

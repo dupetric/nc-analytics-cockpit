@@ -173,59 +173,193 @@
   },
   "settings": {
     "title": "Einstellungen",
-    "userSettingsTitle": "Benutzer-Einstellungen",
+    "userSettingsTitle": "Persönlich",
     "adminSettingsTitle": "Administration",
+    "mobileNavLabel": "Bereich wechseln: {section}",
+    "comingSoon": "Folgt",
+    "profile": {
+      "accountTitle": "Konto",
+      "name": "Name",
+      "email": "E-Mail",
+      "authSource": "Anmeldung",
+      "globalRole": "Globale Rolle",
+      "authSources": {
+        "local": "Lokales Konto",
+        "sso": "Firmenkonto (SSO)"
+      },
+      "managedHint": {
+        "local": "Kontodaten und Passwort werden aktuell über die Benutzerverwaltung gepflegt.",
+        "sso": "Name, E-Mail und Gruppen stammen aus dem zentralen Verzeichnisdienst (SSO)."
+      },
+      "roles": {
+        "employee": "Mitarbeiter*in",
+        "teamlead": "Teamlead",
+        "head_of": "Abteilungsleitung",
+        "report_editor": "Berichts-Editor*in",
+        "admin": "Admin"
+      },
+      "teamsTitle": "Teams & Rollen",
+      "adminAllTeams": "Als Admin hast du Zugriff auf alle Teams und Bereiche im Cockpit.",
+      "noTeams": "Keine Team-Mitgliedschaften hinterlegt."
+    },
     "user": {
-      "userPlaceholder": "Benutzer-Einstellung…",
-      "searchLabel": "Benutzer-Einstellungen",
+      "appearanceTitle": "Sprache & Farbschema",
       "language": "Sprache",
-      "languageHint": "Wähle hier die Anzeigesprache für das Cockpit."
+      "languageHint": "Wähle hier die Anzeigesprache für das Cockpit.",
+      "theme": "Farbschema",
+      "themeHint": "Heller oder dunkler Modus – gilt nur für dich in diesem Browser.",
+      "workspaceTitle": "Standard-Ansichten",
+      "defaultRange": "Standard-Zeitraum (Startseite)",
+      "defaultRangeHint": "Mit welchem Zeitraum das Cockpit beim Öffnen der Startseite startet.",
+      "dashboardsView": "Dashboards-Ansicht",
+      "dashboardsViewHint": "Standarddarstellung auf der Dashboards-Seite.",
+      "dashboardsPreview": "Vorschau in Dashboard-Kacheln",
+      "dashboardsPreviewHint": "Zeigt kleine Diagramm-Vorschauen in der Kachelansicht der Dashboards.",
+      "reportsView": "Berichte-Ansicht",
+      "reportsViewHint": "Standarddarstellung auf der Reports-Seite.",
+      "views": {
+        "grid": "Kacheln",
+        "list": "Liste"
+      },
+      "browserStoredHint": "Diese persönlichen Vorgaben werden lokal in deinem Browser gespeichert und greifen beim nächsten Öffnen der jeweiligen Seite.",
+      "startPageTitle": "Startseite & Standard-Dashboard",
+      "startPageHint": "Die Auswahl eines festen Standard-Dashboards als Startseite folgt. Deine persönliche Startseite kannst du bereits heute direkt auf „Home“ über „Startseite anpassen“ zusammenstellen.",
+      "openStartPage": "Zur Startseite"
     },
     "noAccess": {
       "title": "Kein Zugriff",
-      "text": "Die Einstellungen sind nur für Admin-Benutzer*innen freigegeben."
+      "text": "Dieser Bereich ist nur für Admin-Benutzer*innen freigegeben."
     },
     "groups": {
-      "start": "Start",
-      "admin": "Verwaltung",
-      "system": "System",
-      "appearance": "Darstellung",
-      "intelligence": "Intelligenz",
-      "data": "Daten",
-      "about": "Über"
+      "personal": "Persönlich",
+      "adminOverview": "Überblick",
+      "adminAppearance": "Erscheinungsbild",
+      "adminAccess": "Zugriff & Identität",
+      "adminDataAi": "Daten & KI",
+      "adminOperations": "Betrieb & Sicherheit",
+      "adminSystem": "System & Entwickler"
     },
     "sections": {
-      "overview": "Übersicht",
-      "basics": "Grundeinstellungen",
-      "usersTeams": "Benutzer & Teams",
+      "profile": "Profil & Konto",
+      "appearance": "Darstellung & Ansichten",
+      "regional": "Region & Formate",
+      "myNotifications": "Benachrichtigungen & Abos",
+      "myTokens": "Eigene Zugriffstokens",
+      "overview": "Systemstatus",
+      "basics": "Branding",
+      "theme": "Design & Farben",
       "users": "Benutzer",
-      "teams": "Teams",
+      "teams": "Teams & Hierarchie",
+      "auth": "Anmeldung & SSO",
       "tokens": "Zugriffstokens",
+      "sources": "Datenquellen",
+      "ai": "KI & Modelle",
+      "automations": "Zeitpläne & Automatisierungen",
       "audit": "Audit-Log",
-      "retention": "Aufbewahrung",
-      "notifications": "Benachrichtigungen",
+      "versionRetention": "Aufbewahrung",
+      "notifications": "Benachrichtigungskanäle",
       "search": "Suche",
-      "automations": "Automatisierungen",
-      "theme": "Design",
-      "ai": "KI-Einstellungen",
-      "backupExport": "Backup Export",
-      "backupImport": "Backup Import",
-      "aboutSection": "Über",
-      "dev": "Entwicklerinformationen",
-      "sources": "Datenquellen"
+      "backup": "Backup, Export & Import",
+      "dev": "API & MCP",
+      "about": "Über"
+    },
+    "descriptions": {
+      "profile": "Deine Kontodaten, globale Rolle und Team-Zuordnungen aus der aktiven Sitzung.",
+      "appearance": "Sprache, Farbschema und persönliche Standard-Ansichten für Startseite, Dashboards und Berichte.",
+      "regional": "Persönliche Vorgaben für Zeitzone, Zahlen-, Datumsformate und Wochenbeginn.",
+      "myNotifications": "Persönliche Berichts-Abos und Hinweise bei Handlungsbedarf.",
+      "myTokens": "Eigene persönliche Zugriffstokens (PAT) für API und MCP-Client.",
+      "overview": "Kennzahlen der Instanz, Systemauslastung, Abhängigkeiten und installierte Versionen.",
+      "basics": "Produktname, Untertitel, Beschreibung und Logo der Instanz (Whitelabel).",
+      "theme": "Corporate Design und Markenfarben für helles und dunkles Theme.",
+      "users": "Lokale Konten, globale Rollen, Team-Mitgliedschaften und Passwörter verwalten.",
+      "teams": "Organisationsstruktur aus Hauptteams und Subteams pflegen.",
+      "auth": "Single Sign-On (OIDC/ADFS/Entra ID), Gruppen-Mapping und lokale Anmelderegeln.",
+      "tokens": "Zentrale Verwaltung von Zugriffstokens (PAT) für die OpenAPI-Schnittstelle und den MCP-Server.",
+      "sources": "Angebundene Quellsysteme verwalten, testen und manuell importieren.",
+      "ai": "LLM-Anbieter, verschlüsselte API-Keys und Modell-Zuordnungen je Aufgabe.",
+      "automations": "Geplante Datenimporte, automatische Report-Läufe und regelbasierter Versand.",
+      "audit": "Nachvollziehbare Protokollierung von Anmeldungen, Fragen und Admin-Änderungen.",
+      "versionRetention": "Aufbewahrungsfristen für historische Snapshots, Report-Läufe und Logs.",
+      "notifications": "Systemweite Versandkanäle wie E-Mail (SMTP) oder Chat-Webhooks.",
+      "search": "Suchumfang und Indexierung über Berichte, Dashboards und Cubes.",
+      "backup": "Vollständiger Export und Wiederherstellung von Konfiguration, Berichten und Kennzahlverlauf.",
+      "dev": "Dokumentierte Lese-API (OpenAPI/Swagger) und MCP-Server für externe Clients.",
+      "about": "Instanz-Informationen, eingesetzte Technologien, Links und Open-Source-Lizenzen."
+    },
+    "regionalDefaults": {
+      "timezone": "Aktuelle Zeitzone",
+      "localeFormat": "Aktuelles Zahlen- & Datumsformat",
+      "localeFormatValue": "de-DE (1.234,5 · 09.12.2026)",
+      "weekStart": "Aktueller Wochenbeginn",
+      "weekStartValue": "Montag (ISO-Kalenderwochen)"
     },
     "backToDashboard": "Zurück zur Übersicht",
     "logout": "Abmelden",
     "placeholders": {
-      "audit": "Das Audit-Log wird aktuell nur in die Logs geschrieben. Die durchsuchbare Ansicht folgt mit der Persistenz in der Datenbank.",
-      "retention": "Aufbewahrung historischer Daten (z. B. automatisches Löschen alter Snapshots) folgt.",
-      "notifications": "Benachrichtigungen (täglicher Report, Alarme bei Handlungsbedarf) sind geplant.",
-      "search": "Suche über Berichte/Kennzahlen – aktuell nicht vorgesehen.",
-      "automations": "Automatisierungen (Scheduler für Reports, Versand) folgen.",
-      "ai": "Die LLM-Konfiguration ist heute über Umgebungsvariablen gesetzt. Die Bedienung über die UI folgt mit der Datenbank-Persistenz.",
-      "backupExport": "Export der Daten (Benutzer, Rollen, Teams, Berichte, Kennzahlverlauf) folgt basierend auf der Datenbank.",
-      "backupImport": "Import der Daten folgt basierend auf der Datenbank.",
+      "regional": "Aktuell verwendet das Cockpit systemweit feste Vorgaben für Zeitzone, Zahlen-/Datumsformat und Kalenderwochen. Persönliche Überschreibungen folgen.",
+      "myNotifications": "Persönliche Abos für wiederkehrende Berichte und Benachrichtigungen bei Handlungsbedarf folgen.",
+      "myTokens": "Die Selbstverwaltung eigener API-/MCP-Tokens folgt. Derzeit werden Zugriffstokens zentral durch Admins ausgestellt.",
+      "openAdminTokens": "Zur zentralen Token-Verwaltung",
+      "auth": "Anmeldemodus (OIDC/ADFS, Entra ID oder lokal), Gruppen-Mapping und Session-Dauer werden derzeit über Umgebungsvariablen konfiguriert. Eine Übersichts- und Konfigurationsansicht folgt.",
+      "audit": "Das Audit-Log wird aktuell als strukturiertes JSON in die Server-Logs geschrieben. Eine durchsuchbare Ansicht in der Oberfläche folgt mit der Datenbank-Persistenz.",
+      "retention": "Regeln zur Aufbewahrung historischer Daten (z. B. automatisches Bereinigen alter Snapshots und Report-Läufe) folgen.",
+      "notifications": "Systemweite Benachrichtigungskanäle für Berichts-Abos und Alarme bei Handlungsbedarf sind geplant.",
+      "search": "Einstellungen zu Suchumfang und Indexierung über Berichte, Dashboards und Kennzahlen folgen bei Bedarf.",
+      "automations": "Automatisierungen für geplante Quellen-Importe, tägliche Reports und Versand folgen.",
+      "backup": "Export und Import der Instanzdaten (Benutzer, Teams, Definitionen, Berichte, Kennzahlverlauf) folgen auf Basis der Datenbank.",
       "seeIssue": "Siehe Issue #7 im Backlog."
+    },
+    "placeholderItems": {
+      "regional": {
+        "timezone": "Eigene Zeitzone für Zeitstempel in Berichten und Live-Ansichten",
+        "formats": "Wählbares Zahlen- und Datumsformat (de-DE / en-US / ISO)",
+        "weekStart": "Wochenbeginn (Montag oder Sonntag) für Zeitreihen und Kalender"
+      },
+      "myNotifications": {
+        "subscriptions": "Tägliche oder wöchentliche Abos für ausgewählte Dashboards und Berichte",
+        "alerts": "Hinweise bei neuem Handlungsbedarf in deinen Teams",
+        "digest": "Wahl von Versandzeitpunkt und Zusammenfassung"
+      },
+      "myTokens": {
+        "selfService": "Eigene Zugriffstokens für API v1 und MCP selbst erzeugen",
+        "scopes": "Feingranulare Lese-Scopes innerhalb deiner eigenen Rollen und Teams",
+        "revoke": "Laufzeit prüfen und nicht mehr benötigte Tokens widerrufen"
+      },
+      "auth": {
+        "oidc": "Status und Parameter der OIDC-Anbindung (ADFS / Entra ID)",
+        "groups": "Zuordnung von Verzeichnisgruppen zu Cockpit-Teams und Rollen",
+        "session": "Session-Laufzeit und Richtlinien für lokale Konten"
+      },
+      "automations": {
+        "imports": "Hintergrund-Scheduler für die Import-Zeitpläne der Datenquellen",
+        "reports": "Automatische Erzeugung der Tages- und Wochenreports",
+        "delivery": "Geplanter Versand über konfigurierte Benachrichtigungskanäle"
+      },
+      "audit": {
+        "logins": "Protokoll erfolgreicher und fehlgeschlagener Anmeldungen",
+        "changes": "Änderungen an Benutzern, Teams, Rollen, Quellen und Branding",
+        "export": "Filterbare Suche und CSV-/JSON-Export für Prüfungen"
+      },
+      "retention": {
+        "snapshots": "Aufbewahrungsdauer für tägliche Snapshots und Kennzahlverläufe",
+        "runs": "Historie der Report-Läufe und Import-Protokolle",
+        "cleanup": "Automatische Bereinigung außerhalb der Geschäftszeiten"
+      },
+      "notifications": {
+        "email": "SMTP-Konfiguration und Absenderadresse für E-Mail-Berichte",
+        "webhooks": "Webhooks für Chat-Systeme (z. B. Microsoft Teams, Slack)",
+        "test": "Testversand direkt aus den Einstellungen"
+      },
+      "search": {
+        "scope": "Festlegen, welche Bereiche in der globalen Suche erscheinen",
+        "index": "Status und manuelle Aktualisierung des Suchindex"
+      },
+      "backup": {
+        "export": "Vollständiger Export von Konfiguration, Teams, Berichten und Dashboards",
+        "import": "Geführter Import inkl. Konfliktprüfung",
+        "verify": "Integritätsprüfung vor dem Einspielen"
+      }
     },
     "users": {
       "allUsers": "Alle Benutzer",
@@ -464,6 +598,7 @@
       "linkedArea": "Verknüpfter Cube",
       "openMapping": "Mapping öffnen",
       "openArea": "Mapping öffnen",
+      "openSourceData": "Source Data öffnen",
       "refresh": "Aktualisieren",
       "refreshing": "Wird aktualisiert…",
       "refreshed": "Cube „{label}“ aktualisiert: {rows} Zeilen · Stand {asOf}.",

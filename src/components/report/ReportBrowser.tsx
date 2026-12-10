@@ -3,6 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ActionMenu, type ActionMenuItem } from "@/components/ActionMenu";
+import { CockpitMarkOutline } from "@/components/CockpitMarkOutline";
 import { NewReportButton } from "@/components/report/NewReportButton";
 import { ViewSwitch, type View } from "@/components/ViewSwitch";
 import type { ReportCard as Report } from "@/lib/report/reader";
@@ -44,9 +45,13 @@ function FolderIcon() {
 
 function CubeIcon() {
   return (
-    <svg viewBox="0 0 24 24" aria-hidden="true" className="rb-icon">
-      <path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16zM3.27 6.96 12 12.01l8.73-5.05M12 22.08V12" />
-    </svg>
+    <>
+      {/* the design decides which cube icon shows (globals.css, [data-design]) */}
+      <svg viewBox="0 0 24 24" aria-hidden="true" className="rb-icon cube-mark-netcup">
+        <path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16zM3.27 6.96 12 12.01l8.73-5.05M12 22.08V12" />
+      </svg>
+      <CockpitMarkOutline className="rb-icon cube-mark-anexia" />
+    </>
   );
 }
 

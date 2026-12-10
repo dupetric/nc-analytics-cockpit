@@ -173,59 +173,193 @@
   },
   "settings": {
     "title": "Settings",
-    "userSettingsTitle": "User settings",
+    "userSettingsTitle": "Personal",
     "adminSettingsTitle": "Administration",
+    "mobileNavLabel": "Switch section: {section}",
+    "comingSoon": "Coming soon",
+    "profile": {
+      "accountTitle": "Account",
+      "name": "Name",
+      "email": "Email",
+      "authSource": "Sign-in",
+      "globalRole": "Global role",
+      "authSources": {
+        "local": "Local account",
+        "sso": "Company account (SSO)"
+      },
+      "managedHint": {
+        "local": "Account details and passwords are currently managed in user administration.",
+        "sso": "Name, email and group memberships come from the central identity provider (SSO)."
+      },
+      "roles": {
+        "employee": "Employee",
+        "teamlead": "Team lead",
+        "head_of": "Department head",
+        "report_editor": "Report editor",
+        "admin": "Admin"
+      },
+      "teamsTitle": "Teams & roles",
+      "adminAllTeams": "As an admin you have access to all teams and areas in the cockpit.",
+      "noTeams": "No team memberships assigned."
+    },
     "user": {
-      "userPlaceholder": "User setting…",
-      "searchLabel": "User settings",
+      "appearanceTitle": "Language & color scheme",
       "language": "Language",
-      "languageHint": "Choose the display language for the cockpit here."
+      "languageHint": "Choose the display language for the cockpit here.",
+      "theme": "Color scheme",
+      "themeHint": "Light or dark mode – applies only to you in this browser.",
+      "workspaceTitle": "Default views",
+      "defaultRange": "Default period (start page)",
+      "defaultRangeHint": "Which time period the start page opens with by default.",
+      "dashboardsView": "Dashboards view",
+      "dashboardsViewHint": "Default layout on the Dashboards page.",
+      "dashboardsPreview": "Previews in dashboard tiles",
+      "dashboardsPreviewHint": "Show mini chart previews in the tile view of the Dashboards page.",
+      "reportsView": "Reports view",
+      "reportsViewHint": "Default layout on the Reports page.",
+      "views": {
+        "grid": "Tiles",
+        "list": "List"
+      },
+      "browserStoredHint": "These personal defaults are stored locally in your browser and take effect the next time you open each page.",
+      "startPageTitle": "Start page & default dashboard",
+      "startPageHint": "Choosing a saved dashboard as your default landing page will follow. You can already arrange your personal start page directly on Home via “Customize start page”.",
+      "openStartPage": "Go to start page"
     },
     "noAccess": {
       "title": "No access",
-      "text": "Settings are only available to admins."
+      "text": "This area is only available to admins."
     },
     "groups": {
-      "start": "Start",
-      "admin": "Administration",
-      "system": "System",
-      "appearance": "Appearance",
-      "intelligence": "Intelligence",
-      "data": "Data",
-      "about": "About"
+      "personal": "Personal",
+      "adminOverview": "Overview",
+      "adminAppearance": "Appearance",
+      "adminAccess": "Access & identity",
+      "adminDataAi": "Data & AI",
+      "adminOperations": "Operations & security",
+      "adminSystem": "System & developer"
     },
     "sections": {
-      "overview": "Overview",
-      "basics": "General settings",
-      "usersTeams": "Users & Teams",
+      "profile": "Profile & account",
+      "appearance": "Appearance & views",
+      "regional": "Region & formats",
+      "myNotifications": "Notifications & subscriptions",
+      "myTokens": "Personal access tokens",
+      "overview": "System status",
+      "basics": "Branding",
+      "theme": "Design & colors",
       "users": "Users",
-      "teams": "Teams",
+      "teams": "Teams & hierarchy",
+      "auth": "Sign-in & SSO",
       "tokens": "Access tokens",
+      "sources": "Data sources",
+      "ai": "AI & models",
+      "automations": "Schedules & automations",
       "audit": "Audit log",
-      "retention": "Retention",
-      "notifications": "Notifications",
+      "versionRetention": "Retention",
+      "notifications": "Notification channels",
       "search": "Search",
-      "automations": "Automations",
-      "theme": "Design",
-      "ai": "AI settings",
-      "backupExport": "Backup export",
-      "backupImport": "Backup import",
-      "aboutSection": "About",
-      "dev": "Developer info",
-      "sources": "Data sources"
+      "backup": "Backup, export & import",
+      "dev": "API & MCP",
+      "about": "About"
+    },
+    "descriptions": {
+      "profile": "Your account details, global role and team memberships from the active session.",
+      "appearance": "Language, color scheme and personal default views for the start page, dashboards and reports.",
+      "regional": "Personal defaults for timezone, number and date formats, and start of week.",
+      "myNotifications": "Personal report subscriptions and needs-attention alerts.",
+      "myTokens": "Your own personal access tokens (PAT) for the API and MCP clients.",
+      "overview": "Instance counts, system load, dependencies and installed versions.",
+      "basics": "Product name, subtitle, description and instance logo (whitelabel).",
+      "theme": "Corporate design and brand colors for light and dark themes.",
+      "users": "Manage local accounts, global roles, team memberships and passwords.",
+      "teams": "Maintain the organization hierarchy of parent teams and subteams.",
+      "auth": "Single Sign-On (OIDC/ADFS/Entra ID), group mapping and local sign-in policies.",
+      "tokens": "Central management of personal access tokens (PAT) for the OpenAPI interface and MCP server.",
+      "sources": "Manage, test and manually refresh connected source systems.",
+      "ai": "LLM providers, encrypted API keys and model assignments per task.",
+      "automations": "Scheduled source refreshes, automated report runs and scheduled delivery.",
+      "audit": "Traceable logging of sign-ins, questions and administrative changes.",
+      "versionRetention": "Retention periods for historical snapshots, report runs and logs.",
+      "notifications": "System-wide delivery channels such as email (SMTP) or chat webhooks.",
+      "search": "Search scope and indexing across reports, dashboards and cubes.",
+      "backup": "Full export and restore of configuration, reports and metric history.",
+      "dev": "Documented read API (OpenAPI/Swagger) and MCP server for external clients.",
+      "about": "Instance information, technology stack, links and open-source licenses."
+    },
+    "regionalDefaults": {
+      "timezone": "Current timezone",
+      "localeFormat": "Current number & date format",
+      "localeFormatValue": "de-DE (1.234,5 · 09.12.2026)",
+      "weekStart": "Current start of week",
+      "weekStartValue": "Monday (ISO calendar weeks)"
     },
     "backToDashboard": "Back to overview",
     "logout": "Sign out",
     "placeholders": {
-      "audit": "The audit log is currently only written to the logs. A searchable view will follow once persistence lands in the database.",
-      "retention": "Retention of historical data (e.g. automatic cleanup of old snapshots) will follow.",
-      "notifications": "Notifications (daily report, needs-attention alerts) are planned.",
-      "search": "Search over reports/metrics is currently not planned.",
-      "automations": "Automations (report scheduler, delivery) will follow.",
-      "ai": "LLM configuration is currently set via environment variables. UI management will follow with database persistence.",
-      "backupExport": "Data export (users, roles, teams, reports, metric history) will follow based on the database.",
-      "backupImport": "Data import will follow based on the database.",
+      "regional": "The cockpit currently uses fixed instance-wide defaults for timezone, number/date formatting and calendar weeks. Per-user overrides will follow.",
+      "myNotifications": "Personal subscriptions for recurring reports and needs-attention alerts will follow.",
+      "myTokens": "Self-service management for personal API/MCP tokens will follow. Access tokens are currently issued centrally by admins.",
+      "openAdminTokens": "Open central token management",
+      "auth": "Sign-in mode (OIDC/ADFS, Entra ID or local), group mapping and session duration are currently configured via environment variables. An overview and configuration UI will follow.",
+      "audit": "The audit log is currently written as structured JSON to the server logs. A searchable UI view will follow with database persistence.",
+      "retention": "Retention rules for historical data (e.g. automatic cleanup of old snapshots and report runs) will follow.",
+      "notifications": "System-wide notification channels for report subscriptions and needs-attention alerts are planned.",
+      "search": "Settings for search scope and indexing across reports, dashboards and metrics will follow when needed.",
+      "automations": "Automations for scheduled source imports, daily reports and delivery will follow.",
+      "backup": "Export and import of instance data (users, teams, definitions, reports, metric history) will follow based on the database.",
       "seeIssue": "See Issue #7 in the backlog."
+    },
+    "placeholderItems": {
+      "regional": {
+        "timezone": "Personal timezone for timestamps in reports and live views",
+        "formats": "Selectable number and date formats (de-DE / en-US / ISO)",
+        "weekStart": "Start of week (Monday or Sunday) for time series and calendars"
+      },
+      "myNotifications": {
+        "subscriptions": "Daily or weekly subscriptions for selected dashboards and reports",
+        "alerts": "Alerts when new needs-attention items appear in your teams",
+        "digest": "Delivery schedule and digest preferences"
+      },
+      "myTokens": {
+        "selfService": "Create your own personal access tokens for API v1 and MCP",
+        "scopes": "Fine-grained read scopes within your own roles and teams",
+        "revoke": "Inspect expiration dates and revoke unused tokens"
+      },
+      "auth": {
+        "oidc": "Status and parameters of the OIDC integration (ADFS / Entra ID)",
+        "groups": "Mapping of directory groups to cockpit teams and roles",
+        "session": "Session lifetime and policies for local accounts"
+      },
+      "automations": {
+        "imports": "Background scheduler for data source import schedules",
+        "reports": "Automatic generation of daily and weekly reports",
+        "delivery": "Scheduled delivery through configured notification channels"
+      },
+      "audit": {
+        "logins": "Log of successful and failed sign-in attempts",
+        "changes": "Changes to users, teams, roles, sources and branding",
+        "export": "Filterable search and CSV/JSON export for reviews"
+      },
+      "retention": {
+        "snapshots": "Retention period for daily snapshots and metric history",
+        "runs": "History of report runs and import logs",
+        "cleanup": "Automatic cleanup outside business hours"
+      },
+      "notifications": {
+        "email": "SMTP configuration and sender address for email reports",
+        "webhooks": "Webhooks for chat systems (e.g. Microsoft Teams, Slack)",
+        "test": "Send test notifications directly from settings"
+      },
+      "search": {
+        "scope": "Choose which areas appear in global search",
+        "index": "Search index status and manual rebuild"
+      },
+      "backup": {
+        "export": "Full export of configuration, teams, reports and dashboards",
+        "import": "Guided import with conflict checks",
+        "verify": "Integrity verification before applying"
+      }
     },
     "users": {
       "allUsers": "All users",
@@ -464,6 +598,7 @@
       "linkedArea": "Linked cube",
       "openMapping": "Open mapping",
       "openArea": "Open mapping",
+      "openSourceData": "Open Source Data",
       "refresh": "Refresh",
       "refreshing": "Refreshing…",
       "refreshed": "Cube \"{label}\" refreshed: {rows} rows · as of {asOf}.",
