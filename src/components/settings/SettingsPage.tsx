@@ -48,6 +48,7 @@ export function SettingsPage({
   const groups = useMemo(() => visibleGroups(isAdmin), [isAdmin]);
   const personalGroups = useMemo(() => groups.filter((g) => g.group.scope === "personal"), [groups]);
   const adminGroups = useMemo(() => groups.filter((g) => g.group.scope === "admin"), [groups]);
+  const adminScopeId = `${panelId}-scope-admin`;
 
   useEffect(() => {
     const sync = () => {
@@ -207,6 +208,31 @@ export function SettingsPage({
     }
   };
 
+  const renderGroup = ({ group, items }: (typeof groups)[number]) => {
+    const labelId = `${panelId}-group-${group.id}`;
+    return (
+      <div key={group.id} className="settings-nav-group" role="group" aria-labelledby={labelId}>
+        <div id={labelId} className="nav-group-label">
+          {t(`groups.${group.id}`)}
+        </div>
+        <ul className="settings-nav-items" aria-labelledby={labelId}>
+          {items.map((item) => (
+            <li key={item.id}>
+              <button
+                type="button"
+                className={`nav-item${safeActive === item.id ? " active" : ""}`}
+                aria-current={safeActive === item.id ? "page" : undefined}
+                onClick={() => select(item.id)}
+              >
+                <span>{t(`sections.${item.id}`)}</span>
+              </button>
+            </li>
+          ))}
+        </ul>
+      </div>
+    );
+  };
+
   return (
     <div className="settings-page">
       <nav ref={navRef} className={`settings-nav${menuOpen ? " open" : ""}`} aria-label={t("title")}>
@@ -241,48 +267,15 @@ export function SettingsPage({
         </button>
 
         <div ref={panelRef} id={panelId} className="settings-nav-panel" onKeyDown={onPanelKeyDown}>
-          {personalGroups.map(({ group, items }) => (
-            <div key={group.id} className="nav-group">
-              <div className="nav-group-label">{t(`groups.${group.id}`)}</div>
-              <div className="settings-nav-items">
-                {items.map((item) => (
-                  <button
-                    key={item.id}
-                    type="button"
-                    className={`nav-item${safeActive === item.id ? " active" : ""}`}
-                    aria-current={safeActive === item.id ? "page" : undefined}
-                    onClick={() => select(item.id)}
-                  >
-                    <span>{t(`sections.${item.id}`)}</span>
-                  </button>
-                ))}
-              </div>
-            </div>
-          ))}
+          {personalGroups.map(renderGroup)}
 
           {isAdmin && adminGroups.length > 0 && (
-            <>
-              <div className="settings-nav-sep" role="separator" />
-              <div className="settings-nav-scope">{t("adminSettingsTitle")}</div>
-              {adminGroups.map(({ group, items }) => (
-                <div key={group.id} className="nav-group">
-                  <div className="nav-group-label">{t(`groups.${group.id}`)}</div>
-                  <div className="settings-nav-items">
-                    {items.map((item) => (
-                      <button
-                        key={item.id}
-                        type="button"
-                        className={`nav-item${safeActive === item.id ? " active" : ""}`}
-                        aria-current={safeActive === item.id ? "page" : undefined}
-                        onClick={() => select(item.id)}
-                      >
-                        <span>{t(`sections.${item.id}`)}</span>
-                      </button>
-                    ))}
-                  </div>
-                </div>
-              ))}
-            </>
+            <div className="settings-nav-admin" role="group" aria-labelledby={adminScopeId}>
+              <div id={adminScopeId} className="settings-nav-scope">
+                {t("adminSettingsTitle")}
+              </div>
+              <div className="settings-nav-admin-groups">{adminGroups.map(renderGroup)}</div>
+            </div>
           )}
         </div>
       </nav>

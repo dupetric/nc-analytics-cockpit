@@ -15,7 +15,7 @@ export const THEME_DEFAULTS: ThemeConfig = {
 
 /** Anexia design: must match the `[data-design="anexia"]` blocks in globals.css. */
 export const THEME_DEFAULTS_ANEXIA: ThemeConfig = {
-  dark: { bg: "#212836", panel: "#2a3142", link: "#afa7f5", accent: "#6c5cf8", lime: "#b0ff58" },
+  dark: { bg: "#131720", panel: "#212836", link: "#afa7f5", accent: "#6c5cf8", lime: "#b0ff58" },
   light: { bg: "#f1f1f1", panel: "#ffffff", link: "#4733f6", accent: "#4733f6", lime: "#5e9e14" },
 };
 
