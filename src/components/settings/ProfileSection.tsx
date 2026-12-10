@@ -27,7 +27,7 @@ export function ProfileSection({ viewer }: { viewer: SettingsViewer }) {
     <section className="settings-section">
       <div className="admin-card">
         <div className="settings-card-head">
-          <div className="card-title">{t("accountTitle")}</div>
+          <h3 className="card-title">{t("accountTitle")}</h3>
           <span className={`pill-tag${isAdmin ? " brand" : ""}`}>{t(`roles.${viewer.role}`)}</span>
         </div>
         <dl className="settings-kv">
@@ -52,7 +52,7 @@ export function ProfileSection({ viewer }: { viewer: SettingsViewer }) {
       </div>
 
       <div className="admin-card">
-        <div className="card-title">{t("teamsTitle")}</div>
+        <h3 className="card-title">{t("teamsTitle")}</h3>
         {isAdmin && viewer.memberships.length === 0 ? (
           <p className="hint-text">{t("adminAllTeams")}</p>
         ) : viewer.memberships.length === 0 ? (

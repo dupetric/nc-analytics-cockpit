@@ -1,7 +1,6 @@
 "use client";
 
-import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useTranslations } from "next-intl";
 import { LocaleSwitcher } from "@/components/LocaleSwitcher";
 import { ThemeToggle } from "@/components/ThemeToggle";
@@ -25,45 +24,63 @@ import {
  */
 export function UserSettingsSection() {
   const t = useTranslations("settings.user");
-  const ts = useTranslations("settings");
+  const tc = useTranslations("common");
   const tRange = useTranslations("dashboard.range");
 
   const [defaultRange, setDefaultRange] = useState<Range>("day");
   const [dashboardsView, setDashboardsView] = useState<ListView>("grid");
   const [dashboardsPreview, setDashboardsPreview] = useState(true);
   const [reportsView, setReportsView] = useState<ListView>("list");
+  const [saved, setSaved] = useState(false);
+  const timerRef = useRef<number | null>(null);
 
   useEffect(() => {
     setDefaultRange(readDefaultRange());
     setDashboardsView(readCookie(VIEW_COOKIE) === "list" ? "list" : "grid");
     setDashboardsPreview(readCookie(PREVIEW_COOKIE) !== "off");
     setReportsView(readReportsView());
+    return () => {
+      if (timerRef.current !== null) window.clearTimeout(timerRef.current);
+    };
   }, []);
+
+  function markSaved() {
+    setSaved(true);
+    if (timerRef.current !== null) window.clearTimeout(timerRef.current);
+    timerRef.current = window.setTimeout(() => {
+      timerRef.current = null;
+      setSaved(false);
+    }, 2200);
+  }
 
   function chooseRange(next: Range) {
     setDefaultRange(next);
     writeDefaultRange(next);
+    markSaved();
   }
 
   function chooseDashboardsView(next: ListView) {
     setDashboardsView(next);
     writeCookie(VIEW_COOKIE, next);
+    markSaved();
   }
 
   function toggleDashboardsPreview(next: boolean) {
     setDashboardsPreview(next);
     writeCookie(PREVIEW_COOKIE, next ? "on" : "off");
+    markSaved();
   }
 
   function chooseReportsView(next: ListView) {
     setReportsView(next);
     writeReportsView(next);
+    markSaved();
   }
 
   return (
     <section className="settings-section">
       <div className="admin-card">
-        <div className="card-title">{t("appearanceTitle")}</div>
+        <h3 className="card-title">{t("appearanceTitle")}</h3>
 
         <div className="settings-pref-row">
           <div className="settings-pref-text">
@@ -83,7 +100,17 @@ export function UserSettingsSection() {
       </div>
 
       <div className="admin-card">
-        <div className="card-title">{t("workspaceTitle")}</div>
+        <div className="settings-card-head">
+          <h3 className="card-title">{t("workspaceTitle")}</h3>
+          {saved && (
+            <span className="settings-status ok" role="status" aria-live="polite">
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <polyline points="20 6 9 17 4 12" />
+              </svg>
+              {tc("saved")}
+            </span>
+          )}
+        </div>
 
         <div className="settings-pref-row">
           <div className="settings-pref-text">
@@ -175,19 +202,6 @@ export function UserSettingsSection() {
         </div>
 
         <p className="hint-text">{t("browserStoredHint")}</p>
-      </div>
-
-      <div className="admin-card">
-        <div className="settings-card-head">
-          <div className="card-title">{t("startPageTitle")}</div>
-          <span className="pill-tag">{ts("comingSoon")}</span>
-        </div>
-        <p className="hint-text">{t("startPageHint")}</p>
-        <div className="field-actions">
-          <Link className="btn small" href="/">
-            {t("openStartPage")}
-          </Link>
-        </div>
       </div>
     </section>
   );

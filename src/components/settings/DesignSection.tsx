@@ -1,109 +1,342 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { useTranslations } from "next-intl";
-import { THEME_COLOR_KEYS, type ThemeColorKey, type ThemeConfig } from "@/lib/theme-tokens";
+import { CockpitMark } from "@/components/CockpitMark";
+import type { Brand } from "@/lib/brand";
 import { DESIGNS, type Design } from "@/lib/design-tokens";
+import { THEME_COLOR_KEYS, type ThemeColorKey, type ThemeConfig } from "@/lib/theme-tokens";
+import { fetchSettingsJson, formatSettingsError, toSettingsFetchError, type SettingsFetchError } from "./api";
+import { SettingsLoadError } from "./SettingsLoadError";
 
-type ApiShape = { theme: ThemeConfig; defaults: ThemeConfig };
+type ThemeApiShape = { theme: ThemeConfig; defaults: ThemeConfig };
 
-async function fetchJson<T>(url: string, init?: RequestInit): Promise<T> {
-  const res = await fetch(url, { headers: { "Content-Type": "application/json" }, ...init });
-  if (!res.ok) {
-    let msg = `HTTP ${res.status}`;
-    try {
-      const body = await res.json();
-      msg = typeof body?.error === "string" ? body.error : msg;
-    } catch {
-      /* ignore */
-    }
-    throw new Error(msg);
-  }
-  return (await res.json()) as T;
-}
+const EMPTY_BRAND: Brand = {
+  name: "Analytics Cockpit",
+  sub: "Cockpit",
+  description: "Analytics und Berichte",
+  logo: "/logo.svg",
+  repoUrl: undefined,
+};
 
 function clone(t: ThemeConfig): ThemeConfig {
   return { light: { ...t.light }, dark: { ...t.dark } };
 }
 
 /**
- * The corporate design of the whole interface (netcup or Anexia). Saving reloads
- * the page: the design is an attribute the root layout renders on <html>.
+ * Corporate design picker (netcup or Anexia). Saving reloads the page because
+ * the root layout renders `data-design` on <html>.
  */
 function DesignPicker() {
   const t = useTranslations("settings.design");
+  const tErr = useTranslations("settings.loadError");
+  const tc = useTranslations("common");
   const [design, setDesign] = useState<Design | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<SettingsFetchError | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const reqIdRef = useRef(0);
+
+  const load = useCallback(async () => {
+    const reqId = ++reqIdRef.current;
+    setLoading(true);
+    try {
+      const d = await fetchSettingsJson<{ design: Design }>("/api/admin/settings/design");
+      if (reqId !== reqIdRef.current) return;
+      setDesign(d.design);
+      setLoadError(null);
+    } catch (e) {
+      if (reqId !== reqIdRef.current) return;
+      setLoadError(toSettingsFetchError(e));
+    } finally {
+      if (reqId === reqIdRef.current) setLoading(false);
+    }
+  }, []);
 
   useEffect(() => {
-    fetchJson<{ design: Design }>("/api/admin/settings/design")
-      .then((d) => setDesign(d.design))
-      .catch((e) => setError(e instanceof Error ? e.message : String(e)));
-  }, []);
+    void load();
+    return () => {
+      reqIdRef.current += 1;
+    };
+  }, [load]);
 
   async function choose(next: Design) {
     if (next === design || busy) return;
     setBusy(true);
     setError(null);
     try {
-      await fetchJson("/api/admin/settings/design", { method: "PUT", body: JSON.stringify({ design: next }) });
+      await fetchSettingsJson("/api/admin/settings/design", { method: "PUT", body: JSON.stringify({ design: next }) });
       window.location.reload();
     } catch (e) {
-      setError(e instanceof Error ? e.message : String(e));
+      setError(formatSettingsError(e, tErr("actionFailed")));
       setBusy(false);
     }
   }
 
   return (
     <div className="admin-card">
-      <div className="card-title">{t("designTitle")}</div>
-      {error && <p className="error-text" role="alert">{error}</p>}
-      <div className="design-choices" role="radiogroup" aria-label={t("designTitle")}>
-        {DESIGNS.map((d) => (
-          <button
-            key={d}
-            type="button"
-            role="radio"
-            aria-checked={design === d}
-            className={`design-choice design-choice-${d}${design === d ? " on" : ""}`}
-            disabled={busy || design === null}
-            onClick={() => choose(d)}
-          >
-            <span className="design-swatches" aria-hidden="true">
-              <i />
-              <i />
-              <i />
-            </span>
-            <b>{t(`designs.${d}.name`)}</b>
-            <small>{t(`designs.${d}.hint`)}</small>
-          </button>
-        ))}
+      <div className="settings-card-header-stack">
+        <h3 className="card-title">{t("designTitle")}</h3>
+        <p className="hint-text">{t("designHint")}</p>
       </div>
-      <p className="hint-text">{t("designHint")}</p>
+      {error && (
+        <p className="settings-alert error" role="alert">
+          {error}
+        </p>
+      )}
+      {!design && loadError ? (
+        <SettingsLoadError error={loadError} onRetry={() => void load()} retrying={loading} />
+      ) : !design ? (
+        <p className="empty-text">{tc("loading")}</p>
+      ) : (
+        <div className="design-choices" role="radiogroup" aria-label={t("designTitle")}>
+          {DESIGNS.map((d) => (
+            <button
+              key={d}
+              type="button"
+              role="radio"
+              aria-checked={design === d}
+              className={`design-choice design-choice-${d}${design === d ? " on" : ""}`}
+              disabled={busy}
+              onClick={() => choose(d)}
+            >
+              <span className="design-swatches" aria-hidden="true">
+                <i />
+                <i />
+                <i />
+              </span>
+              <b>{t(`designs.${d}.name`)}</b>
+              <small>{t(`designs.${d}.hint`)}</small>
+            </button>
+          ))}
+        </div>
+      )}
     </div>
   );
 }
 
-export function DesignSection() {
-  const t = useTranslations("settings.design");
+/**
+ * Instance branding (whitelabel name, description, logo). `sub` is no longer
+ * displayed in the UI and omitted from the form, while preserved unchanged on
+ * save so the API contract stays intact.
+ */
+function BrandIdentityCard() {
+  const t = useTranslations("settings.basics");
+  const tErr = useTranslations("settings.loadError");
   const tc = useTranslations("common");
-  const [draft, setDraft] = useState<ThemeConfig | null>(null);
-  const [defaults, setDefaults] = useState<ThemeConfig | null>(null);
+  const baseId = useId();
+  const [form, setForm] = useState<Brand>(EMPTY_BRAND);
+  const [repoUrl, setRepoUrl] = useState<string | undefined>(undefined);
+  const [loaded, setLoaded] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<SettingsFetchError | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [saved, setSaved] = useState(false);
+  const timerRef = useRef<number | null>(null);
+  const reqIdRef = useRef(0);
 
-  useEffect(() => {
-    fetchJson<ApiShape>("/api/admin/settings/theme")
-      .then((d) => {
-        setDraft(d.theme);
-        setDefaults(d.defaults);
-      })
-      .catch((e) => setError(e instanceof Error ? e.message : String(e)));
+  const set = <K extends keyof Brand>(key: K, value: Brand[K]) => {
+    setSaved(false);
+    setForm((f) => ({ ...f, [key]: value }));
+  };
+
+  const load = useCallback(async () => {
+    const reqId = ++reqIdRef.current;
+    setLoading(true);
+    try {
+      const b = await fetchSettingsJson<Brand>("/api/admin/settings/brand");
+      if (reqId !== reqIdRef.current) return;
+      setForm({ ...EMPTY_BRAND, ...b });
+      setRepoUrl(b.repoUrl);
+      setLoaded(true);
+      setLoadError(null);
+    } catch (e) {
+      if (reqId !== reqIdRef.current) return;
+      setLoadError(toSettingsFetchError(e));
+    } finally {
+      if (reqId === reqIdRef.current) setLoading(false);
+    }
   }, []);
 
+  useEffect(() => {
+    void load();
+    return () => {
+      reqIdRef.current += 1;
+      if (timerRef.current !== null) window.clearTimeout(timerRef.current);
+    };
+  }, [load]);
+
+  async function save() {
+    setError(null);
+    setSaved(false);
+    setBusy(true);
+    try {
+      const savedBrand = await fetchSettingsJson<Brand>("/api/admin/settings/brand", {
+        method: "PUT",
+        body: JSON.stringify({ ...form, repoUrl }),
+      });
+      setForm({ ...EMPTY_BRAND, ...savedBrand });
+      setRepoUrl(savedBrand.repoUrl);
+      setSaved(true);
+      if (timerRef.current !== null) window.clearTimeout(timerRef.current);
+      timerRef.current = window.setTimeout(() => {
+        timerRef.current = null;
+        setSaved(false);
+      }, 3500);
+    } catch (e) {
+      setError(formatSettingsError(e, tErr("actionFailed")));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <div className="admin-card">
+      <div className="settings-card-header-stack">
+        <h3 className="card-title">{t("title")}</h3>
+        <p className="hint-text">{t("hint")}</p>
+      </div>
+
+      {error && (
+        <p className="settings-alert error" role="alert">
+          {error}
+        </p>
+      )}
+
+      {!loaded && loadError ? (
+        <SettingsLoadError error={loadError} onRetry={() => void load()} retrying={loading} />
+      ) : !loaded ? (
+        <p className="empty-text">{tc("loading")}</p>
+      ) : (
+        <>
+          <div className="settings-form-row">
+            <div className="settings-pref-text">
+              <label className="settings-pref-label" htmlFor={`${baseId}-name`}>
+                {t("field.name")}
+              </label>
+              <p className="hint-text">{t("field.nameHint")}</p>
+            </div>
+            <div className="settings-form-control">
+              <input
+                id={`${baseId}-name`}
+                className="field-input"
+                value={form.name}
+                onChange={(e) => set("name", e.target.value)}
+              />
+            </div>
+          </div>
+
+          <div className="settings-form-row">
+            <div className="settings-pref-text">
+              <label className="settings-pref-label" htmlFor={`${baseId}-desc`}>
+                {t("field.description")}
+              </label>
+              <p className="hint-text">{t("field.descriptionHint")}</p>
+            </div>
+            <div className="settings-form-control">
+              <input
+                id={`${baseId}-desc`}
+                className="field-input"
+                value={form.description}
+                onChange={(e) => set("description", e.target.value)}
+              />
+            </div>
+          </div>
+
+          <div className="settings-form-row">
+            <div className="settings-pref-text">
+              <label className="settings-pref-label" htmlFor={`${baseId}-logo`}>
+                {t("field.logo")}
+              </label>
+              <p className="hint-text">{t("field.logoHint")}</p>
+            </div>
+            <div className="settings-form-control settings-logo-control">
+              <span className="settings-logo-thumb" aria-hidden="true">
+                {!form.logo.trim() || form.logo.trim() === "/logo.svg" ? (
+                  <>
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img src="/logo.svg" alt="" className="logo-preview brand-mark-cube" />
+                    <CockpitMark className="logo-preview brand-mark-anexia" />
+                  </>
+                ) : (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img src={form.logo.trim()} alt="" className="logo-preview" />
+                )}
+              </span>
+              <input
+                id={`${baseId}-logo`}
+                className="field-input"
+                value={form.logo}
+                onChange={(e) => set("logo", e.target.value)}
+                placeholder="/logo.svg"
+              />
+            </div>
+          </div>
+
+          <div className="settings-card-footer">
+            <button type="button" className="btn primary" disabled={busy || !form.name.trim()} onClick={save}>
+              {tc("save")}
+            </button>
+            {saved && (
+              <span className="settings-status ok" role="status" aria-live="polite">
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                  <polyline points="20 6 9 17 4 12" />
+                </svg>
+                {t("savedHint")}
+              </span>
+            )}
+          </div>
+        </>
+      )}
+    </div>
+  );
+}
+
+/** Combined Branding & Design settings section (Corporate Design, Brand Identity, Brand Colors). */
+export function DesignSection() {
+  const t = useTranslations("settings.design");
+  const tErr = useTranslations("settings.loadError");
+  const tc = useTranslations("common");
+  const baseId = useId();
+  const [draft, setDraft] = useState<ThemeConfig | null>(null);
+  const [defaults, setDefaults] = useState<ThemeConfig | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<SettingsFetchError | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [saved, setSaved] = useState(false);
+  const timerRef = useRef<number | null>(null);
+  const reqIdRef = useRef(0);
+
+  const load = useCallback(async () => {
+    const reqId = ++reqIdRef.current;
+    setLoading(true);
+    try {
+      const d = await fetchSettingsJson<ThemeApiShape>("/api/admin/settings/theme");
+      if (reqId !== reqIdRef.current) return;
+      setDraft(d.theme);
+      setDefaults(d.defaults);
+      setLoadError(null);
+    } catch (e) {
+      if (reqId !== reqIdRef.current) return;
+      setLoadError(toSettingsFetchError(e));
+    } finally {
+      if (reqId === reqIdRef.current) setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    void load();
+    return () => {
+      reqIdRef.current += 1;
+      if (timerRef.current !== null) window.clearTimeout(timerRef.current);
+    };
+  }, [load]);
+
   function setColor(side: "light" | "dark", key: ThemeColorKey, value: string) {
+    setSaved(false);
     setDraft((th) => (th ? { ...th, [side]: { ...th[side], [key]: value } } : th));
   }
 
@@ -113,14 +346,18 @@ export function DesignSection() {
     setSaved(false);
     setBusy(true);
     try {
-      await fetchJson("/api/admin/settings/theme", {
+      await fetchSettingsJson("/api/admin/settings/theme", {
         method: "PUT",
         body: JSON.stringify({ light: draft.light, dark: draft.dark }),
       });
       setSaved(true);
-      window.setTimeout(() => setSaved(false), 2000);
+      if (timerRef.current !== null) window.clearTimeout(timerRef.current);
+      timerRef.current = window.setTimeout(() => {
+        timerRef.current = null;
+        setSaved(false);
+      }, 2800);
     } catch (e) {
-      setError(e instanceof Error ? e.message : String(e));
+      setError(formatSettingsError(e, tErr("actionFailed")));
     } finally {
       setBusy(false);
     }
@@ -128,54 +365,80 @@ export function DesignSection() {
 
   function reset() {
     if (!defaults) return;
+    setSaved(false);
     setDraft(clone(defaults));
   }
 
-  if (!draft) {
-    return (
-      <section className="settings-section">
-        {error && <p className="error-text" role="alert">{error}</p>}
-        <p className="empty-text">{tc("loading")}</p>
-      </section>
-    );
-  }
-
   const column = (side: "light" | "dark", title: string) => (
-    <div className="admin-card">
-      <div className="card-title">{title}</div>
-      {THEME_COLOR_KEYS.map((key) => (
-        <label key={`${side}-${key}`} className="color-row">
-          <span>
-            {t(`colorLabels.${key}`)}
-            <em className="hint-text" style={{ marginLeft: 6, textTransform: "none", letterSpacing: 0 }}>
-              {draft[side][key]}
-            </em>
-          </span>
-          <input type="color" value={draft[side][key]} onChange={(e) => setColor(side, key, e.target.value)} />
-        </label>
-      ))}
+    <div className="settings-color-col">
+      <div className="settings-subhead">{title}</div>
+      {draft &&
+        THEME_COLOR_KEYS.map((key) => {
+          const inputId = `${baseId}-${side}-${key}`;
+          return (
+            <div key={inputId} className="color-row">
+              <label htmlFor={inputId}>
+                <span>{t(`colorLabels.${key}`)}</span>
+                <em className="mono">{draft[side][key]}</em>
+              </label>
+              <input
+                id={inputId}
+                type="color"
+                value={draft[side][key]}
+                onChange={(e) => setColor(side, key, e.target.value)}
+              />
+            </div>
+          );
+        })}
     </div>
   );
 
   return (
     <section className="settings-section">
       <DesignPicker />
-      {error && <p className="error-text" role="alert">{error}</p>}
-      <div className="theme-columns">
-        {column("light", t("light"))}
-        {column("dark", t("dark"))}
-      </div>
+      <BrandIdentityCard />
+
       <div className="admin-card">
-        <p className="hint-text">{t("hint")}</p>
-        <div className="field-actions">
-          <button type="button" className="btn primary" disabled={busy} onClick={save}>
-            {tc("save")}
-          </button>
-          {saved && <span className="success-text">{tc("saved")} ✓</span>}
-          <button type="button" className="btn" onClick={reset}>
-            {tc("reset")}
-          </button>
+        <div className="settings-card-header-stack">
+          <h3 className="card-title">{t("colorsTitle")}</h3>
+          <p className="hint-text">{t("hint")}</p>
         </div>
+
+        {error && (
+          <p className="settings-alert error" role="alert">
+            {error}
+          </p>
+        )}
+
+        {!draft && loadError ? (
+          <SettingsLoadError error={loadError} onRetry={() => void load()} retrying={loading} />
+        ) : !draft ? (
+          <p className="empty-text">{tc("loading")}</p>
+        ) : (
+          <>
+            <div className="settings-color-grid">
+              {column("light", t("light"))}
+              {column("dark", t("dark"))}
+            </div>
+
+            <div className="settings-card-footer">
+              <button type="button" className="btn primary" disabled={busy} onClick={save}>
+                {tc("save")}
+              </button>
+              <button type="button" className="btn" disabled={busy} onClick={reset}>
+                {tc("reset")}
+              </button>
+              {saved && (
+                <span className="settings-status ok" role="status" aria-live="polite">
+                  <svg viewBox="0 0 24 24" aria-hidden="true">
+                    <polyline points="20 6 9 17 4 12" />
+                  </svg>
+                  {tc("saved")}
+                </span>
+              )}
+            </div>
+          </>
+        )}
       </div>
     </section>
   );

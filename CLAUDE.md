@@ -164,11 +164,13 @@ DB-gestützte Rate-Limits/Sessions (#4) und die OIDC-User-Spiegelung.
 
 ### Einstellungen / Admin-UI (Issue #7)
 
-- Seite `/settings`, nur für `admin` (der Server checkt `getUser()` + `isAdmin(user.role)`;
-  non-admin sieht "Kein Zugriff"). Zielgruppe Sidebar-Nav im Stil von Shiryo
-  (`src/components/settings/`): Benutzer, Teams, Zugriffstokens, Grundeinstellungen und
-  Übersicht sind funktional; Audit/KI/Backup/Benachrichtigungen/Suche/Automatisierungen/
-  Design sind als Platzhalter markiert.
+- Seite `/settings` liegt im globalen `AppFrame` unter der oberen Menüleiste (ohne
+  eigenen Zurück-Link; kein Top-Nav-Eintrag aktiv, „Einstellungen“ im Benutzermenü trägt
+  `aria-current="page"`). Alle angemeldeten Nutzer sehen persönliche Abschnitte
+  (Profil & Konto, Darstellung & Ansichten); die Admin-Abschnitte (Systemstatus,
+  Branding & Design, Info & Version, Benutzer, Teams, API & Zugriffstokens, Datenquellen,
+  KI & Modelle) sind über `isAdmin(user.role)` in `src/components/settings/registry.ts`
+  abgesichert (zusätzlich zu den serverseitigen `/api/admin/*`-Checks).
 - **Settings-DB (`settings`-Tabelle, key/value-jsonb):** pro Instanz überschreibbare
   Konfiguration. Env-Werte sind Defaults, die DB überschreibt sie. Branding (Whitelabel,
   Issue #17) liegt so: `loadBrand()` = `BRAND_*`-Defaults gemerged mit der DB-Zeile
@@ -408,8 +410,9 @@ cockpit CSS variables (dark/light via `globals.css`, every new color in both blo
   danger (`--bad`) für Destruktives, muted (`--ink-2`/`--ink-3`) für Sekundärtext.
 - Einheitliche Interaktions-Zustände (hover, focus, active, disabled, loading, empty,
   error/success) auf jeder Fläche.
-- Full width überall (siehe Regel oben); Settings-Shell = gruppierte linke Sidebar mit
-  Hash-Deep-Links (`#section`) + Abschnitts-Head, Inhalt als gestapelte Cards.
+- Full width überall (siehe Regel oben); Settings-Shell = unter der globalen Menüleiste
+  (`AppFrame`), gruppierte linke Sidebar (`position: sticky` mit `top` auf Basis von
+  `--nav-h`) mit Hash-Deep-Links (`#section`) + Abschnitts-Head, Inhalt als gestapelte Cards.
 - Ein Editor-/Bedien-Konzept; gleiche Oberflächen-Bausteine überall.
 
 **Token-Mapping (Cockpit → shiryo)**

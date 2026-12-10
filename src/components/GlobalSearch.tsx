@@ -3,6 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useEffect, useId, useRef, useState } from "react";
 import { SEARCH_MIN, type SearchHit, type SearchResult } from "@/lib/search";
+import { notifyNavStart } from "./navProgress";
 
 /**
  * The search field of the top bar, right before the icons (it folds to its
@@ -84,6 +85,7 @@ export function GlobalSearch() {
     setOpen(false);
     setText("");
     inputRef.current?.blur();
+    notifyNavStart(hit.href);
     router.push(hit.href);
   }
 

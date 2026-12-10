@@ -41,7 +41,8 @@
     "logout": "Abmelden",
     "language": "Sprache",
     "sourceData": "Source Data",
-    "dashboards": "Dashboards"
+    "dashboards": "Dashboards",
+    "loadingPage": "Seite wird geladen …"
   },
   "auth": {
     "login": {
@@ -212,10 +213,8 @@
   },
   "settings": {
     "title": "Einstellungen",
-    "userSettingsTitle": "Persönlich",
     "adminSettingsTitle": "Administration",
     "mobileNavLabel": "Bereich wechseln: {section}",
-    "comingSoon": "Folgt",
     "profile": {
       "accountTitle": "Konto",
       "name": "Name",
@@ -260,145 +259,43 @@
         "grid": "Kacheln",
         "list": "Liste"
       },
-      "browserStoredHint": "Diese persönlichen Vorgaben werden lokal in deinem Browser gespeichert und greifen beim nächsten Öffnen der jeweiligen Seite.",
-      "startPageTitle": "Startseite & Standard-Dashboard",
-      "startPageHint": "Die Auswahl eines festen Standard-Dashboards als Startseite folgt. Deine persönliche Startseite kannst du bereits heute direkt auf „Home“ über „Startseite anpassen“ zusammenstellen.",
-      "openStartPage": "Zur Startseite"
-    },
-    "noAccess": {
-      "title": "Kein Zugriff",
-      "text": "Dieser Bereich ist nur für Admin-Benutzer*innen freigegeben."
+      "browserStoredHint": "Diese persönlichen Vorgaben werden lokal in deinem Browser gespeichert und greifen beim nächsten Öffnen der jeweiligen Seite."
     },
     "groups": {
       "personal": "Persönlich",
-      "adminOverview": "Überblick",
-      "adminAppearance": "Erscheinungsbild",
-      "adminAccess": "Zugriff & Identität",
-      "adminDataAi": "Daten & KI",
-      "adminOperations": "Betrieb & Sicherheit",
-      "adminSystem": "System & Entwickler"
+      "adminInstance": "Instanz",
+      "adminAccess": "Zugriff",
+      "adminDataAi": "Daten & KI"
     },
     "sections": {
       "profile": "Profil & Konto",
       "appearance": "Darstellung & Ansichten",
-      "regional": "Region & Formate",
-      "myNotifications": "Benachrichtigungen & Abos",
-      "myTokens": "Eigene Zugriffstokens",
       "overview": "Systemstatus",
-      "basics": "Branding",
-      "theme": "Design & Farben",
+      "branding": "Branding & Design",
+      "about": "Info & Version",
       "users": "Benutzer",
-      "teams": "Teams & Hierarchie",
-      "auth": "Anmeldung & SSO",
-      "tokens": "Zugriffstokens",
+      "teams": "Teams",
+      "tokens": "API & Zugriffstokens",
       "sources": "Datenquellen",
-      "ai": "KI & Modelle",
-      "automations": "Zeitpläne & Automatisierungen",
-      "audit": "Audit-Log",
-      "versionRetention": "Aufbewahrung",
-      "notifications": "Benachrichtigungskanäle",
-      "search": "Suche",
-      "backup": "Backup, Export & Import",
-      "dev": "API & MCP",
-      "about": "Über"
+      "ai": "KI & Modelle"
     },
     "descriptions": {
       "profile": "Deine Kontodaten, globale Rolle und Team-Zuordnungen aus der aktiven Sitzung.",
       "appearance": "Sprache, Farbschema und persönliche Standard-Ansichten für Startseite, Dashboards und Berichte.",
-      "regional": "Persönliche Vorgaben für Zeitzone, Zahlen-, Datumsformate und Wochenbeginn.",
-      "myNotifications": "Persönliche Berichts-Abos und Hinweise bei Handlungsbedarf.",
-      "myTokens": "Eigene persönliche Zugriffstokens (PAT) für API und MCP-Client.",
       "overview": "Kennzahlen der Instanz, Systemauslastung, Abhängigkeiten und installierte Versionen.",
-      "basics": "Produktname, Untertitel, Beschreibung und Logo der Instanz (Whitelabel).",
-      "theme": "Corporate Design und Markenfarben für helles und dunkles Theme.",
+      "branding": "Corporate Design, Produktname, Logo und Markenfarben der Instanz.",
+      "about": "Instanz-Informationen, eingesetzte Technologien, Dokumentation und Open-Source-Lizenzen.",
       "users": "Lokale Konten, globale Rollen, Team-Mitgliedschaften und Passwörter verwalten.",
       "teams": "Organisationsstruktur aus Hauptteams und Subteams pflegen.",
-      "auth": "Single Sign-On (OIDC/ADFS/Entra ID), Gruppen-Mapping und lokale Anmelderegeln.",
-      "tokens": "Zentrale Verwaltung von Zugriffstokens (PAT) für die OpenAPI-Schnittstelle und den MCP-Server.",
+      "tokens": "Persönliche Zugriffstokens (PAT) sowie OpenAPI- und MCP-Schnittstellen für externe Clients.",
       "sources": "Angebundene Quellsysteme verwalten, testen und manuell importieren.",
-      "ai": "LLM-Anbieter, verschlüsselte API-Keys und Modell-Zuordnungen je Aufgabe.",
-      "automations": "Geplante Datenimporte, automatische Report-Läufe und regelbasierter Versand.",
-      "audit": "Nachvollziehbare Protokollierung von Anmeldungen, Fragen und Admin-Änderungen.",
-      "versionRetention": "Aufbewahrungsfristen für historische Snapshots, Report-Läufe und Logs.",
-      "notifications": "Systemweite Versandkanäle wie E-Mail (SMTP) oder Chat-Webhooks.",
-      "search": "Suchumfang und Indexierung über Berichte, Dashboards und Cubes.",
-      "backup": "Vollständiger Export und Wiederherstellung von Konfiguration, Berichten und Kennzahlverlauf.",
-      "dev": "Dokumentierte Lese-API (OpenAPI/Swagger) und MCP-Server für externe Clients.",
-      "about": "Instanz-Informationen, eingesetzte Technologien, Links und Open-Source-Lizenzen."
+      "ai": "LLM-Anbieter, verschlüsselte API-Keys und Modell-Zuordnung für das Fragefeld."
     },
-    "regionalDefaults": {
-      "timezone": "Aktuelle Zeitzone",
-      "localeFormat": "Aktuelles Zahlen- & Datumsformat",
-      "localeFormatValue": "de-DE (1.234,5 · 09.12.2026)",
-      "weekStart": "Aktueller Wochenbeginn",
-      "weekStartValue": "Montag (ISO-Kalenderwochen)"
-    },
-    "backToDashboard": "Zurück zur Übersicht",
-    "logout": "Abmelden",
-    "placeholders": {
-      "regional": "Aktuell verwendet das Cockpit systemweit feste Vorgaben für Zeitzone, Zahlen-/Datumsformat und Kalenderwochen. Persönliche Überschreibungen folgen.",
-      "myNotifications": "Persönliche Abos für wiederkehrende Berichte und Benachrichtigungen bei Handlungsbedarf folgen.",
-      "myTokens": "Die Selbstverwaltung eigener API-/MCP-Tokens folgt. Derzeit werden Zugriffstokens zentral durch Admins ausgestellt.",
-      "openAdminTokens": "Zur zentralen Token-Verwaltung",
-      "auth": "Anmeldemodus (OIDC/ADFS, Entra ID oder lokal), Gruppen-Mapping und Session-Dauer werden derzeit über Umgebungsvariablen konfiguriert. Eine Übersichts- und Konfigurationsansicht folgt.",
-      "audit": "Das Audit-Log wird aktuell als strukturiertes JSON in die Server-Logs geschrieben. Eine durchsuchbare Ansicht in der Oberfläche folgt mit der Datenbank-Persistenz.",
-      "retention": "Regeln zur Aufbewahrung historischer Daten (z. B. automatisches Bereinigen alter Snapshots und Report-Läufe) folgen.",
-      "notifications": "Systemweite Benachrichtigungskanäle für Berichts-Abos und Alarme bei Handlungsbedarf sind geplant.",
-      "search": "Einstellungen zu Suchumfang und Indexierung über Berichte, Dashboards und Kennzahlen folgen bei Bedarf.",
-      "automations": "Automatisierungen für geplante Quellen-Importe, tägliche Reports und Versand folgen.",
-      "backup": "Export und Import der Instanzdaten (Benutzer, Teams, Definitionen, Berichte, Kennzahlverlauf) folgen auf Basis der Datenbank.",
-      "seeIssue": "Siehe Issue #7 im Backlog."
-    },
-    "placeholderItems": {
-      "regional": {
-        "timezone": "Eigene Zeitzone für Zeitstempel in Berichten und Live-Ansichten",
-        "formats": "Wählbares Zahlen- und Datumsformat (de-DE / en-US / ISO)",
-        "weekStart": "Wochenbeginn (Montag oder Sonntag) für Zeitreihen und Kalender"
-      },
-      "myNotifications": {
-        "subscriptions": "Tägliche oder wöchentliche Abos für ausgewählte Dashboards und Berichte",
-        "alerts": "Hinweise bei neuem Handlungsbedarf in deinen Teams",
-        "digest": "Wahl von Versandzeitpunkt und Zusammenfassung"
-      },
-      "myTokens": {
-        "selfService": "Eigene Zugriffstokens für API v1 und MCP selbst erzeugen",
-        "scopes": "Feingranulare Lese-Scopes innerhalb deiner eigenen Rollen und Teams",
-        "revoke": "Laufzeit prüfen und nicht mehr benötigte Tokens widerrufen"
-      },
-      "auth": {
-        "oidc": "Status und Parameter der OIDC-Anbindung (ADFS / Entra ID)",
-        "groups": "Zuordnung von Verzeichnisgruppen zu Cockpit-Teams und Rollen",
-        "session": "Session-Laufzeit und Richtlinien für lokale Konten"
-      },
-      "automations": {
-        "imports": "Hintergrund-Scheduler für die Import-Zeitpläne der Datenquellen",
-        "reports": "Automatische Erzeugung der Tages- und Wochenreports",
-        "delivery": "Geplanter Versand über konfigurierte Benachrichtigungskanäle"
-      },
-      "audit": {
-        "logins": "Protokoll erfolgreicher und fehlgeschlagener Anmeldungen",
-        "changes": "Änderungen an Benutzern, Teams, Rollen, Quellen und Branding",
-        "export": "Filterbare Suche und CSV-/JSON-Export für Prüfungen"
-      },
-      "retention": {
-        "snapshots": "Aufbewahrungsdauer für tägliche Snapshots und Kennzahlverläufe",
-        "runs": "Historie der Report-Läufe und Import-Protokolle",
-        "cleanup": "Automatische Bereinigung außerhalb der Geschäftszeiten"
-      },
-      "notifications": {
-        "email": "SMTP-Konfiguration und Absenderadresse für E-Mail-Berichte",
-        "webhooks": "Webhooks für Chat-Systeme (z. B. Microsoft Teams, Slack)",
-        "test": "Testversand direkt aus den Einstellungen"
-      },
-      "search": {
-        "scope": "Festlegen, welche Bereiche in der globalen Suche erscheinen",
-        "index": "Status und manuelle Aktualisierung des Suchindex"
-      },
-      "backup": {
-        "export": "Vollständiger Export von Konfiguration, Teams, Berichten und Dashboards",
-        "import": "Geführter Import inkl. Konfliktprüfung",
-        "verify": "Integritätsprüfung vor dem Einspielen"
-      }
+    "loadError": {
+      "title": "Die Daten konnten nicht geladen werden.",
+      "reason": "Der Server hat nicht geantwortet oder es ist keine Datenbank verbunden.",
+      "retry": "Erneut versuchen",
+      "actionFailed": "Die Aktion konnte nicht ausgeführt werden."
     },
     "users": {
       "allUsers": "Alle Benutzer",
@@ -414,7 +311,6 @@
       "editMemberships": "Rollen je Team bearbeiten",
       "membershipTeam": "Team…",
       "newUser": "Neuer Benutzer",
-      "manage": "Benutzerverwaltung",
       "createUser": "Benutzer anlegen",
       "label": {
         "username": "Benutzername",
@@ -424,8 +320,8 @@
         "teamRoles": "Team-Rollen (Mitgliedschaften)",
         "initialPassword": "Initiales Passwort"
       },
-      "adminHint": "admin braucht keine Teams und sieht das komplette System.",
-      "otherHint": "Alle anderen Rollen (Teamlead, Leitung, Berichts-Editor*in) werden je Team vergeben – siehe unten.",
+      "adminHint": "Admin braucht keine Teams und sieht das komplette System.",
+      "otherHint": "Alle anderen Rollen (Teamlead, Abteilungsleitung, Berichts-Editor*in) werden je Team vergeben.",
       "create": "Anlegen",
       "created": "Benutzer angelegt.",
       "savedMemberships": "Mitgliedschaften gespeichert.",
@@ -448,6 +344,7 @@
       "confirmDelete": "Team {name} wirklich löschen?",
       "noTeams": "Keine Teams vorhanden.",
       "newTeam": "Neues Team",
+      "newButton": "Neues Team",
       "rename": "Umbenennen",
       "key": "Key (basic, sla_2, …)",
       "nameLabel": "Name",
@@ -458,6 +355,7 @@
     },
     "tokens": {
       "new": "Neuer Token",
+      "newButton": "Neuer Token",
       "user": "Benutzer",
       "name": "Name",
       "days": "Ablauf in Tagen (leer = kein Ablauf)",
@@ -471,23 +369,33 @@
       "all": "Alle Tokens",
       "none": "Keine Tokens vorhanden.",
       "revoke": "Widerrufen",
-      "confirmRevoke": "Token wirklich widerrufen? Er funktioniert ab sofort nicht mehr."
+      "confirmRevoke": "Token wirklich widerrufen? Er funktioniert ab sofort nicht mehr.",
+      "endpointsTitle": "API & MCP-Schnittstellen",
+      "apiTitle": "OpenAPI-Schnittstelle",
+      "apiText": "Dokumentierte Lese-API unter /api/v1/* mit denselben Funktionen wie die UI (Bearer-Token). Self-hosted Swagger UI ohne externe CDNs.",
+      "swagger": "Swagger-UI öffnen",
+      "spec": "OpenAPI-Spec (JSON)",
+      "mcpTitle": "MCP-Server",
+      "mcpText": "Streamable HTTP (read-only) für externe Clients und Agenten mit denselben Lese-Tools und Token-Authentifizierung."
     },
     "basics": {
       "title": "Marken-Identity (Whitelabel)",
-      "hint": "Diese Werte erscheinen als App-Name, Untertitel, Beschreibung und Logo. Sie überschreiben die Env-Defaults (BRAND_*); der Repo-/Issue-Link wird weiterhin über BRAND_REPO_URL gesetzt.",
+      "hint": "Überschreibt die Umgebungsvorgaben (BRAND_*) für Produktname, Beschreibung und Logo. Der Repository-Link bleibt über BRAND_REPO_URL gesteuert.",
       "field": {
-        "name": "Name",
-        "sub": "Untertitel",
+        "name": "Produktname",
+        "nameHint": "Erscheint in der Menüleiste, im Browser-Tab und auf der Anmeldeseite.",
         "description": "Beschreibung",
-        "logo": "Logo (Pfad unter /public)"
+        "descriptionHint": "Kurze Beschreibung der Instanz für Metadaten.",
+        "logo": "Logo-Pfad",
+        "logoHint": "Pfad unter /public (Standard: /logo.svg für das jeweilige Design-Zeichen)."
       },
-      "savedHint": "Marken-Identity gespeichert – gilt nach dem Neuladen im ganzen Cockpit."
+      "savedHint": "Gespeichert – gilt nach dem Neuladen im ganzen Cockpit."
     },
     "design": {
+      "colorsTitle": "Markenfarben",
       "light": "Helles Theme",
       "dark": "Dunkles Theme",
-      "hint": "Geändert werden nur die Markenfarben (Dark + Light). Text-/Kontrast-Tokens bleiben fest, damit die Lesbarkeit erhalten bleibt. Charts übernehmen die Farben automatisch. „Zurücksetzen“ stellt die Standardwerte wieder her.",
+      "hint": "Geändert werden nur die Markenfarben (Hell + Dunkel). Text- und Kontrast-Tokens bleiben fest, damit die Lesbarkeit erhalten bleibt. Charts übernehmen die Farben automatisch.",
       "colorLabels": {
         "bg": "Seitenhintergrund",
         "panel": "Flächen (Cards)",
@@ -496,7 +404,7 @@
         "lime": "Highlight (ok)"
       },
       "designTitle": "Corporate Design",
-      "designHint": "Gilt für die gesamte Oberfläche und alle Nutzer: Farben, Schriften und Logo. Die Seite lädt nach dem Wechsel neu. Die Farben darunter passen das gewählte Design an.",
+      "designHint": "Gilt für die gesamte Oberfläche und alle Nutzer: Farben, Schriften und Markenzeichen. Die Seite lädt nach dem Wechsel neu.",
       "designs": {
         "netcup": {
           "name": "netcup",
@@ -558,11 +466,8 @@
       }
     },
     "about": {
-      "text": "Internes Analytics-Cockpit für die Teamleads des Kundensupports (Basic & Technical). Einfacher Login ohne ADFS, Rollen je Team, Subteams, API/MCP und die Einstellungsseite sind als erste Ausbaustufe umgesetzt.",
-      "repository": "Repository",
-      "issues": "Issues & Backlog",
+      "text": "Internes Analytics-Cockpit für Auswertungen, Berichte, Dashboards, Datenquellen und KI-gestützte Analysen.",
       "version": "Version",
-      "stackTitle": "Technik",
       "stack": {
         "next": "Next.js (Node)",
         "react": "React",
@@ -570,13 +475,11 @@
         "llm": "LLM (OpenAI-kompatibel)",
         "mcp": "Cockpit-API & MCP"
       },
-      "buildTitle": "Build & Links",
       "instanceStarted": "Instanz gestartet",
       "source": "Quellcode",
-      "docs": "Dokumentation",
+      "docs": "API-Dokumentation",
       "notConfigured": "nicht konfiguriert",
-      "licenseTitle": "Lizenzen",
-      "licenseUnknown": "unbekannt",
+      "licenseTitle": "Technik & Lizenzen",
       "licenses": {
         "next": "Next.js",
         "react": "React",
@@ -584,14 +487,6 @@
         "postgres": "PostgreSQL",
         "mcp": "MCP SDK (Model Context Protocol)"
       }
-    },
-    "dev": {
-      "apiTitle": "API (OpenAPI-Standard)",
-      "apiText": "Das Cockpit bietet eine öffentliche, dokumentierte Lese-API unter /api/v1/* – dieselben Funktionen wie die UI, per persönlichem Access-Token (Bearer). Die interaktive Dokumentation basiert auf Swagger UI und ist self-hosted (keine externen CDNs).",
-      "swagger": "Swagger-UI öffnen",
-      "spec": "OpenAPI-Spec (JSON)",
-      "mcpTitle": "MCP-Server",
-      "mcpText": "Der MCP-Server läuft unter /mcp (streamable HTTP, read-only) und bietet die gleichen Funktionen als Tools: get_situation, get_actions, get_team_stats, get_report, get_forecast. Authentifizierung ebenfalls mit einem persönlichen Token."
     },
     "ai": {
       "providers": "Anbieter",
@@ -601,18 +496,16 @@
       "kind": "Typ",
       "baseUrl": "Base-URL (optional)",
       "apiKey": "API-Key (optional)",
-      "assignmentsTitle": "Zuordnung (Aufgabe → Anbieter/Modell)",
-      "model": "Modell",
+      "assignmentsTitle": "Modell-Zuordnung",
+      "model": "Modellname",
       "task": {
         "chat": "Chat / Fragefeld",
-        "image": "Bilder",
-        "embeddings": "Embeddings",
-        "speech": "Sprache"
+        "chatHint": "Anbieter und Modell für Fragen auf der Startseite."
       },
-      "none": "(keine – Env)",
-      "saveHint": "Änderungen wirken beim nächsten Fragefeld-Aufruf.",
+      "none": "(Standard aus Env)",
+      "saveHint": "Änderungen greifen beim nächsten Fragefeld-Aufruf.",
       "keyNote": "API-Keys werden in der Datenbank verschlüsselt gespeichert (AES-256-GCM).",
-      "envHint": "Ohne Zuordnung verwendet die Anwendung die Env-Konfiguration (LLM_API_KEY/LLM_MODEL_ASK etc.)."
+      "envHint": "Ohne Anbieter verwendet das Cockpit die Umgebungsvariablen (LLM_API_KEY, LLM_MODEL_ASK)."
     },
     "sources": {
       "none": "Keine Datenquellen vorhanden.",

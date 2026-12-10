@@ -2,7 +2,10 @@
 
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
+import Link from "next/link";
+import { usePathname } from "next/navigation";
 import { useTranslations } from "next-intl";
+import { notifyNavStart } from "./navProgress";
 import { ThemeToggle } from "./ThemeToggle";
 
 const EDGE = 8;
@@ -16,6 +19,8 @@ const GAP = 8;
  */
 export function UserMenu() {
   const t = useTranslations("nav");
+  const pathname = usePathname();
+  const onSettings = pathname === "/settings" || pathname.startsWith("/settings/");
   const menuId = useId();
   const btnRef = useRef<HTMLButtonElement>(null);
   const menuRef = useRef<HTMLDivElement>(null);
@@ -203,13 +208,22 @@ export function UserMenu() {
 
             <div className="user-menu-sep" role="separator" />
 
-            <a className="user-menu-item" role="menuitem" href="/settings">
+            <Link
+              className={`user-menu-item${onSettings ? " active" : ""}`}
+              role="menuitem"
+              href="/settings"
+              aria-current={onSettings ? "page" : undefined}
+              onClick={() => {
+                notifyNavStart("/settings");
+                close(false);
+              }}
+            >
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                 <circle cx="12" cy="12" r="3" />
                 <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.01a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51h.01a1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.01a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z" />
               </svg>
               <span>{t("settings")}</span>
-            </a>
+            </Link>
 
             <form className="user-menu-form" method="post" action="/api/auth/logout">
               <button className="user-menu-item" role="menuitem" type="submit">

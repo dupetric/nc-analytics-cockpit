@@ -1,8 +1,10 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useTranslations } from "next-intl";
 import type { OverviewStats } from "@/app/api/admin/stats/route";
+import { fetchSettingsJson, toSettingsFetchError, type SettingsFetchError } from "./api";
+import { SettingsLoadError } from "./SettingsLoadError";
 
 function fmtBytes(b: number): string {
   if (!Number.isFinite(b) || b <= 0) return "–";
@@ -20,27 +22,37 @@ export function OverviewSection() {
   const t = useTranslations("settings.overview");
   const tc = useTranslations("common");
   const [stats, setStats] = useState<OverviewStats | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<SettingsFetchError | null>(null);
+  const reqIdRef = useRef(0);
 
-  useEffect(() => {
-    let cancelled = false;
-    fetch("/api/admin/stats")
-      .then((r) => r.json())
-      .then((d) => {
-        if (cancelled) return;
-        if (d?.error) setError(d.error);
-        else setStats(d as OverviewStats);
-      })
-      .catch((e) => !cancelled && setError(e instanceof Error ? e.message : String(e)));
-    return () => {
-      cancelled = true;
-    };
+  const load = useCallback(async () => {
+    const reqId = ++reqIdRef.current;
+    setLoading(true);
+    try {
+      const data = await fetchSettingsJson<OverviewStats>("/api/admin/stats");
+      if (reqId !== reqIdRef.current) return;
+      setStats(data);
+      setLoadError(null);
+    } catch (e) {
+      if (reqId !== reqIdRef.current) return;
+      setLoadError(toSettingsFetchError(e));
+    } finally {
+      if (reqId === reqIdRef.current) setLoading(false);
+    }
   }, []);
 
-  if (error) {
+  useEffect(() => {
+    void load();
+    return () => {
+      reqIdRef.current += 1;
+    };
+  }, [load]);
+
+  if (loadError && !stats) {
     return (
       <section className="settings-section">
-        <p className="error-text" role="alert">{error}</p>
+        <SettingsLoadError error={loadError} onRetry={() => void load()} retrying={loading} />
       </section>
     );
   }
@@ -80,7 +92,7 @@ export function OverviewSection() {
 
       <div className="panel-grid">
         <div className="admin-card">
-          <div className="card-title">{t("system")}</div>
+          <h3 className="card-title">{t("system")}</h3>
           <div className="meter-row">
             <span>
               {t("systemLabels.ram")}
@@ -100,36 +112,40 @@ export function OverviewSection() {
             </div>
             <span className="meter-value">{system.cpuLoad}{"\u00A0"}%</span>
           </div>
-          <div className="row">
-            <span className="muted">{t("systemLabels.uptime")}</span>
-            <span>{system.uptimeHours.toLocaleString("de-DE")}{"\u00A0"}h</span>
-          </div>
-          <div className="row">
-            <span className="muted">{t("systemLabels.cores")}</span>
-            <span>{system.cpuCount}</span>
-          </div>
-          <div className="row">
-            <span className="muted">{t("systemLabels.platform")}</span>
-            <span>{system.platform}</span>
-          </div>
+          <dl className="settings-kv">
+            <div className="settings-kv-row">
+              <dt>{t("systemLabels.uptime")}</dt>
+              <dd>{system.uptimeHours.toLocaleString("de-DE")}{"\u00A0"}h</dd>
+            </div>
+            <div className="settings-kv-row">
+              <dt>{t("systemLabels.cores")}</dt>
+              <dd>{system.cpuCount}</dd>
+            </div>
+            <div className="settings-kv-row">
+              <dt>{t("systemLabels.platform")}</dt>
+              <dd>{system.platform}</dd>
+            </div>
+          </dl>
         </div>
 
         <div className="admin-card">
-          <div className="card-title">{t("deps")}</div>
-          {(["db", "ai"] as const).map((dep) => {
-            const info = dep === "db" ? deps.db : deps.llm;
-            const row = depRow(info.enabled, info.healthy);
-            return (
-              <div key={dep} className="row">
-                <span>{t(`depLabels.${dep}`)}</span>
-                <span className={`dep-state ${row.cls}`}>{row.label}</span>
-              </div>
-            );
-          })}
+          <h3 className="card-title">{t("deps")}</h3>
+          <dl className="settings-kv">
+            {(["db", "ai"] as const).map((dep) => {
+              const info = dep === "db" ? deps.db : deps.llm;
+              const row = depRow(info.enabled, info.healthy);
+              return (
+                <div key={dep} className="settings-kv-row">
+                  <dt>{t(`depLabels.${dep}`)}</dt>
+                  <dd className={`dep-state ${row.cls}`}>{row.label}</dd>
+                </div>
+              );
+            })}
+          </dl>
         </div>
 
         <div className="admin-card">
-          <div className="card-title">{t("messages")}</div>
+          <h3 className="card-title">{t("messages")}</h3>
           <ul className="msg-list">
             {messages.length === 0 && <li className="empty-text">{t("noMessages")}</li>}
             {messages.map((m, i) => (
@@ -141,26 +157,24 @@ export function OverviewSection() {
         </div>
       </div>
 
-      <div className="admin-card version-panel">
-        <div className="card-title">{t("versions")}</div>
-        <table className="version-table">
-          <tbody>
-            {(
-              [
-                ["app", versions.app],
-                ["next", versions.next],
-                ["react", versions.react],
-                ["node", versions.node],
-                ["postgres", versions.postgres],
-              ] as const
-            ).map(([key, value]) => (
-              <tr key={key}>
-                <td className="version-name">{t(`versionRows.${key}`)}</td>
-                <td className="mono">{value || "–"}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
+      <div className="admin-card">
+        <h3 className="card-title">{t("versions")}</h3>
+        <dl className="settings-kv">
+          {(
+            [
+              ["app", versions.app],
+              ["next", versions.next],
+              ["react", versions.react],
+              ["node", versions.node],
+              ["postgres", versions.postgres],
+            ] as const
+          ).map(([key, value]) => (
+            <div key={key} className="settings-kv-row">
+              <dt>{t(`versionRows.${key}`)}</dt>
+              <dd className="mono">{value || "–"}</dd>
+            </div>
+          ))}
+        </dl>
       </div>
     </section>
   );
