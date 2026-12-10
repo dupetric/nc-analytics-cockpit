@@ -7,7 +7,7 @@ import { barData } from "@/components/bars";
 import { fmt, keepUnits } from "@/components/format";
 import type { CubeResult, CubeResultColumn, CubeResultRow } from "@/lib/cube/engine";
 import { cubeTable, TOTAL_LABEL, type TableHeadCell, type TableLeaf, type TableRowHead } from "@/lib/cube/table";
-import type { AxisOptions, ChartKind, SeriesStyles } from "@/lib/report/editor/builder/spec";
+import type { AxisOptions, ChartKind, SeriesColor, SeriesStyles } from "@/lib/report/editor/builder/spec";
 
 /**
  * Renders the result of a cube query as a table, a chart or number tiles.
@@ -77,6 +77,18 @@ function esc(s: string): string {
 function palette(t: ChartTheme): string[] {
   return t.series;
 }
+
+/** Maps stored series color keys onto the active design's --chart-1 .. --chart-8 palette. */
+const SERIES_COLOR_INDEX: Record<SeriesColor, number> = {
+  accent: 0,
+  lime: 1,
+  warn: 2,
+  bad: 3,
+  accent2: 4,
+  good: 5,
+  ink3: 6,
+  nc: 7,
+};
 
 /** A result without a row dimension is one row over everything. */
 function rowLabel(result: CubeResult, row: CubeResultRow): string {
@@ -353,8 +365,8 @@ export function cubeChartOption(result: CubeResult, chart: ChartKind, t: ChartTh
       name: c.label,
       type,
       ...(dual ? { yAxisIndex: axisOf(c) } : {}),
-      // a color the author picked for this series (a theme token, see SERIES_COLORS)
-      ...(styleOf(c)?.color ? { color: t[styleOf(c)!.color!] } : {}),
+      // a color the author picked for this series (stored key resolved via the active design's chart palette)
+      ...(styleOf(c)?.color ? { color: colors[SERIES_COLOR_INDEX[styleOf(c)!.color!]] } : {}),
       ...(chart === "stacked" ? { stack: "total" } : {}),
       data: type === "bar" && chart !== "stacked" ? barData(rows.map((r) => r.values[c.index]), horizontal, !!opts?.labels) : rows.map((r) => r.values[c.index]),
       // eazyBI "Data labels": the value on the bar or point, in the unit of the measure

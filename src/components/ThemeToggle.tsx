@@ -9,8 +9,12 @@ function currentTheme(): Theme {
   return document.documentElement.dataset.theme === "light" ? "light" : "dark";
 }
 
-/** Shared timer for the page-wide `.theme-anim` cross-fade so rapid clicks or menu close never cut it short. */
+/** Shared timer for the fallback `.theme-anim` cross-fade so rapid clicks or menu close never cut it short. */
 let themeAnimTimer: number | null = null;
+
+type ViewTransitionDoc = Document & {
+  startViewTransition?: (update: () => void) => { finished: Promise<void> };
+};
 
 const OPTIONS: { id: Theme; labelKey: "lightMode" | "darkMode"; icon: React.ReactNode }[] = [
   {
@@ -57,17 +61,27 @@ export function ThemeToggle() {
   function choose(next: Theme) {
     if (next === currentTheme()) return;
     const root = document.documentElement;
-    // Cross-fade the page colors while switching
+    // Cross-fade the page colors while switching (compositor View Transition, surface-only fallback)
     if (!prefersReducedMotion()) {
       setAnimated(true);
-      root.classList.add("theme-anim");
-      if (themeAnimTimer !== null) window.clearTimeout(themeAnimTimer);
-      themeAnimTimer = window.setTimeout(() => {
-        root.classList.remove("theme-anim");
-        themeAnimTimer = null;
-      }, 650);
+      const doc = document as ViewTransitionDoc;
+      if (typeof doc.startViewTransition === "function") {
+        const vt = doc.startViewTransition(() => {
+          root.dataset.theme = next;
+        });
+        void vt.finished.catch(() => undefined);
+      } else {
+        root.classList.add("theme-anim");
+        if (themeAnimTimer !== null) window.clearTimeout(themeAnimTimer);
+        themeAnimTimer = window.setTimeout(() => {
+          root.classList.remove("theme-anim");
+          themeAnimTimer = null;
+        }, 380);
+        root.dataset.theme = next;
+      }
+    } else {
+      root.dataset.theme = next;
     }
-    root.dataset.theme = next;
     setTheme(next);
     try {
       localStorage.setItem(THEME_KEY, next);

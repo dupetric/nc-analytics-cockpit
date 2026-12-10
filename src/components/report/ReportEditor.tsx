@@ -70,6 +70,7 @@ export function ReportEditor(props: {
       {/* ── Toolbar: Bausteine + Versionen (die Shell speichert) ────────── */}
       <div className="editor-toolbar">
         <select
+          className="select"
           aria-label="Insert block"
           value=""
           onChange={(e) => {
@@ -89,7 +90,7 @@ export function ReportEditor(props: {
           ))}
         </select>
 
-        <select aria-label="Restore version" value={revisionChoice} onChange={(e) => restoreRevision(e.target.value)}>
+        <select className="select" aria-label="Restore version" value={revisionChoice} onChange={(e) => restoreRevision(e.target.value)}>
           <option value={EMPTY_REVISION}>Restore version…</option>
           <option value={props.mdx}>Current state</option>
           {initial.revisions.map((r, i) => (

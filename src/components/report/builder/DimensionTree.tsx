@@ -68,7 +68,14 @@ export function TreeRow({ node, depth, selected, onToggleMember, onToggleBranch 
     <div>
       <div className={`eb-tree-row${mark === "on" ? " sel" : ""}`}>
         {isBranch ? (
-          <button type="button" className="eb-tree-caret" aria-expanded={open} title={open ? "Collapse branch" : "Expand branch"} onClick={() => setOpen(!open)}>
+          <button
+            type="button"
+            className="eb-tree-caret"
+            aria-expanded={open}
+            aria-label={open ? `Collapse ${node.label}` : `Expand ${node.label}`}
+            title={open ? "Collapse branch" : "Expand branch"}
+            onClick={() => setOpen(!open)}
+          >
             <Icon name={open ? "caret" : "chevron"} />
           </button>
         ) : (
@@ -142,7 +149,14 @@ export function TimeLevelRow({
     <div className="eb-levelrow">
       <div className="eb-levelrow-head">
         <div className={`eb-tree-row${allOn ? " sel" : ""}`}>
-          <button type="button" className="eb-tree-caret" aria-expanded={open} title={open ? "Collapse level" : "Expand level"} onClick={onToggleOpen}>
+          <button
+            type="button"
+            className="eb-tree-caret"
+            aria-expanded={open}
+            aria-label={open ? `Collapse ${dim.label}` : `Expand ${dim.label}`}
+            title={open ? "Collapse level" : "Expand level"}
+            onClick={onToggleOpen}
+          >
             <Icon name={open ? "caret" : "chevron"} />
           </button>
           <button

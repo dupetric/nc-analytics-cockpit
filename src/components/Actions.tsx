@@ -17,7 +17,7 @@ export function Actions({ actions }: { actions: Action[] }) {
         <div className="acts">
           {actions.map((a) => (
             <div className="act" key={a.title}>
-              <i className={a.severity} aria-label={t(`severity.${a.severity === "bad" ? "bad" : a.severity === "good" ? "good" : "watch"}`)} />
+              <i className={a.severity} role="img" aria-label={t(`severity.${a.severity === "bad" ? "bad" : a.severity === "good" ? "good" : "watch"}`)} />
               <div>
                 <b>{keepUnits(a.title)}</b>
                 <small>{keepUnits(a.detail)}</small>

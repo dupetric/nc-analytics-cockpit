@@ -453,7 +453,7 @@ export function ReportBrowser({
 
   const folderHead = (f: BrowserFolder) => (
     <div key={f.id} className={`rp-folder ${view === "list" ? "rp-row" : "rp-tile"}`} role={view === "list" ? "row" : undefined} {...drop(f.cube, f.id)}>
-      <span className="rp-name">
+      <span className="rp-name" role={view === "list" ? "cell" : undefined}>
         <ActionMenu items={folderMenu(f)} label={`Aktionen für Ordner ${f.name}`} icon={<FolderIcon />} />
         <button type="button" className="rp-folder-name" title="Ordner öffnen" onClick={() => setInside(f.id)}>
           {f.name}

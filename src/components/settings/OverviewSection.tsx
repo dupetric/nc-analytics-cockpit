@@ -40,7 +40,7 @@ export function OverviewSection() {
   if (error) {
     return (
       <section className="settings-section">
-        <p className="error-text">{error}</p>
+        <p className="error-text" role="alert">{error}</p>
       </section>
     );
   }

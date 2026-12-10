@@ -932,7 +932,7 @@ export function ReportBuilder({
                         <button
                           key={k}
                           type="button"
-                          role="radio"
+                          role="menuitemradio"
                           aria-checked={analysis.chart === k}
                           className="eb-item"
                           title={CHART_LABEL[k]}
@@ -1153,28 +1153,30 @@ const SERIES_KINDS: ChartKind[] = ["bar", "hbar", "stacked", "line", "area", "ti
 /** Chart kinds with a vertical value axis that can be split into left and right. */
 const AXIS_KINDS: ChartKind[] = ["bar", "line", "area", "timeline"];
 
-/** The CSS variable of a series color token (the chart reads the same one via `chartTheme()`). */
+/** The CSS variable of a series color token (follows --chart-1 .. --chart-8 of the active design). */
 const COLOR_VAR: Record<SeriesColor, string> = {
-  accent: "var(--accent)",
-  lime: "var(--lime)",
-  warn: "var(--warn)",
-  bad: "var(--bad)",
-  accent2: "var(--accent-2)",
-  good: "var(--good)",
-  nc: "var(--nc)",
-  ink3: "var(--ink-3)",
+  accent: "var(--chart-1)",
+  lime: "var(--chart-2)",
+  warn: "var(--chart-3)",
+  bad: "var(--chart-4)",
+  accent2: "var(--chart-5)",
+  good: "var(--chart-6)",
+  ink3: "var(--chart-7)",
+  nc: "var(--chart-8)",
 };
 
 const COLOR_NAME: Record<SeriesColor, string> = {
-  accent: "Turquoise",
-  lime: "Lime",
-  warn: "Orange",
-  bad: "Red",
-  accent2: "Blue",
-  good: "Green",
-  nc: "netcup",
-  ink3: "Grey",
+  accent: "Series 1",
+  lime: "Series 2",
+  warn: "Series 3",
+  bad: "Series 4",
+  accent2: "Series 5",
+  good: "Series 6",
+  ink3: "Series 7",
+  nc: "Series 8",
 };
+
+const SWATCH_ORDER: SeriesColor[] = [...SERIES_COLORS].sort((a, b) => COLOR_NAME[a].localeCompare(COLOR_NAME[b]));
 
 /** eazyBI-style series settings, opened from a legend entry: color and value axis. */
 function SeriesMenu({
@@ -1200,7 +1202,7 @@ function SeriesMenu({
         <button type="button" className="eb-swatch auto" aria-pressed={!style.color} title="Automatic" onClick={() => onChange({ color: undefined })}>
           Auto
         </button>
-        {SERIES_COLORS.map((c) => (
+        {SWATCH_ORDER.map((c) => (
           <button
             key={c}
             type="button"

@@ -160,6 +160,45 @@
       "unavailable": "Für diese Ansicht stehen aktuell keine Live-Daten zur Verfügung.",
       "customizeHome": "Startseite anpassen",
       "customizeHomeDone": "Anpassen beenden"
+    },
+    "homeBoard": {
+      "invite": "Stelle dir deine Startseite zusammen: Widgets und Reports, die für dich freigegeben sind, frei angeordnet wie in einem Dashboard.",
+      "customize": "Startseite anpassen",
+      "done": "Fertig",
+      "emptyGridHint": "Ziehe ein Widget oder einen Report aus der Liste rechts hierher – es landet dort, wo du es loslässt.",
+      "title": "Reports & Widgets",
+      "panelAria": "Reports & Widgets für die Startseite",
+      "subtitle": "In das Raster ziehen oder mit „+“ ans Ende setzen.",
+      "collapse": "Leiste einklappen",
+      "expand": "Reports & Widgets anzeigen",
+      "closePanel": "Reports & Widgets schließen",
+      "tabsAria": "Bereiche der Seitenleiste",
+      "tabReports": "Reports",
+      "tabWidgets": "Widgets",
+      "searchPlaceholder": "Reports durchsuchen …",
+      "searchAria": "Reports durchsuchen",
+      "clearSearch": "Suche leeren",
+      "resetSearch": "Suche zurücksetzen",
+      "reportsHint": "Nur für dich freigegebene Reports.",
+      "noReports": "Für dich ist noch kein Report veröffentlicht.",
+      "openReports": "Zu den Reports",
+      "noReportsMatch": "Kein Report passt zu „{query}“.",
+      "reportFallback": "Report",
+      "widgetKind": "Widget",
+      "onStartPage": "Auf der Startseite",
+      "onStartPageLower": "auf der Startseite",
+      "allWidgetsPlaced": "Alle Widgets sind bereits auf der Startseite.",
+      "availableWidgetsAria": "Verfügbare Widgets",
+      "dragHint": "In das Raster ziehen",
+      "addItem": "{name} hinzufügen",
+      "addEndTitle": "Ans Ende der Startseite setzen",
+      "widgets": {
+        "lage": "Aktuelle Lage",
+        "handlung": "Handlungsbedarf",
+        "queues": "Offene Tickets nach Queue und Alter",
+        "fluss": "Ticketfluss",
+        "team": "Teamstatistik"
+      }
     }
   },
   "ask": {
@@ -436,12 +475,12 @@
     },
     "basics": {
       "title": "Marken-Identity (Whitelabel)",
-      "hint": "Diese Werte erscheinen als App-Name, Untertitel, Beschreibung und Logo/Favicon. Sie überschreiben die Env-Defaults (BRAND_*); der Repo-/Issue-Link wird weiterhin über BRAND_REPO_URL gesetzt.",
+      "hint": "Diese Werte erscheinen als App-Name, Untertitel, Beschreibung und Logo. Sie überschreiben die Env-Defaults (BRAND_*); der Repo-/Issue-Link wird weiterhin über BRAND_REPO_URL gesetzt.",
       "field": {
         "name": "Name",
         "sub": "Untertitel",
         "description": "Beschreibung",
-        "logo": "Logo / Favicon (Pfad unter /public)"
+        "logo": "Logo (Pfad unter /public)"
       },
       "savedHint": "Marken-Identity gespeichert – gilt nach dem Neuladen im ganzen Cockpit."
     },

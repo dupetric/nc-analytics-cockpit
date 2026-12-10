@@ -58,7 +58,7 @@ function DesignPicker() {
   return (
     <div className="admin-card">
       <div className="card-title">{t("designTitle")}</div>
-      {error && <p className="error-text">{error}</p>}
+      {error && <p className="error-text" role="alert">{error}</p>}
       <div className="design-choices" role="radiogroup" aria-label={t("designTitle")}>
         {DESIGNS.map((d) => (
           <button
@@ -134,7 +134,7 @@ export function DesignSection() {
   if (!draft) {
     return (
       <section className="settings-section">
-        {error && <p className="error-text">{error}</p>}
+        {error && <p className="error-text" role="alert">{error}</p>}
         <p className="empty-text">{tc("loading")}</p>
       </section>
     );
@@ -160,7 +160,7 @@ export function DesignSection() {
   return (
     <section className="settings-section">
       <DesignPicker />
-      {error && <p className="error-text">{error}</p>}
+      {error && <p className="error-text" role="alert">{error}</p>}
       <div className="theme-columns">
         {column("light", t("light"))}
         {column("dark", t("dark"))}
@@ -172,7 +172,7 @@ export function DesignSection() {
             {tc("save")}
           </button>
           {saved && <span className="success-text">{tc("saved")} ✓</span>}
-          <button type="button" className="btn small" onClick={reset}>
+          <button type="button" className="btn" onClick={reset}>
             {tc("reset")}
           </button>
         </div>

@@ -66,7 +66,7 @@ export function BasicSettingsSection() {
 
   return (
     <section className="settings-section">
-      {error && <p className="error-text">{error}</p>}
+      {error && <p className="error-text" role="alert">{error}</p>}
       {success && <p className="success-text">{success}</p>}
 
       <div className="admin-card">

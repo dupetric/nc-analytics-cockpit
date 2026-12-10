@@ -326,13 +326,29 @@ export function TileGrid({
   useEffect(() => {
     const node = grid.current;
     if (!node) return;
-    const ro = new ResizeObserver(() => setWidth(node.clientWidth));
+    let lastWidth = node.clientWidth;
+    let resizeFrame = 0;
+    const ro = new ResizeObserver(() => {
+      const nextWidth = node.clientWidth;
+      if (nextWidth === lastWidth) return;
+      lastWidth = nextWidth;
+      // Snap tiles immediately when the container width changes (window resize
+      // or start page sidebar toggle) so charts resize once without jank or overflow.
+      node.classList.add("resizing");
+      cancelAnimationFrame(resizeFrame);
+      resizeFrame = requestAnimationFrame(() => {
+        resizeFrame = requestAnimationFrame(() => node.classList.remove("resizing"));
+      });
+      setWidth(nextWidth);
+    });
     ro.observe(node);
-    setWidth(node.clientWidth);
+    setWidth(lastWidth);
     const frame = requestAnimationFrame(() => requestAnimationFrame(() => setReady(true)));
     return () => {
       ro.disconnect();
       cancelAnimationFrame(frame);
+      cancelAnimationFrame(resizeFrame);
+      node.classList.remove("resizing");
     };
   }, []);
 

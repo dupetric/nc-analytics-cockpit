@@ -55,6 +55,7 @@ export function AvailableTile({
         type="button"
         className="eb-tile-caret"
         aria-expanded={expanded}
+        aria-label={expanded ? `Collapse members of ${dim.label}` : `Show members of ${dim.label}`}
         title={expanded ? "Collapse members" : "Show members of the dimension"}
         onClick={(e) => onToggle(tileRect(e))}
       >
@@ -114,6 +115,7 @@ export function TimeGroupTile({
         type="button"
         className="eb-tile-caret"
         aria-expanded={expanded}
+        aria-label={expanded ? `Collapse levels of ${label}` : `Show levels of ${label}`}
         title={expanded ? "Collapse levels" : "Show levels"}
         onClick={(e) => onToggle(tileRect(e))}
       >
@@ -191,6 +193,7 @@ export function ZoneTile({
         type="button"
         className="eb-tile-caret"
         aria-expanded={expanded}
+        aria-label={expanded ? (keys ? `Collapse levels of ${name}` : `Collapse members of ${name}`) : keys ? `Show levels of ${name}` : `Show members of ${name}`}
         title={expanded ? (keys ? "Collapse levels" : "Collapse members") : keys ? "Show levels of the dimension" : "Show members of the dimension"}
         onClick={(e) => onToggle(tileRect(e))}
       >
