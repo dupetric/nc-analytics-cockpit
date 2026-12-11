@@ -1,7 +1,8 @@
 import { CUBES, getCube } from "./cubes";
-import { executeQuery, type CubeResult } from "./engine";
+import { executeQuery, type CubeResult, type ExecuteQueryOptions } from "./engine";
 import { executeMdx } from "./eval";
-import type { CubeQuery } from "./query";
+import type { CubeIndex } from "./fact-index";
+import type { AnyCubeQuery } from "./query";
 import { extractFacts } from "./facts";
 import { MdxQueryError, parseMdx } from "./mdx";
 import type { CubeFact } from "./schema";
@@ -60,29 +61,39 @@ export function validateCubeQuery(cubeId: string, query: string): string | null 
 }
 
 /**
- * Runs a structured query (report builder, `spec` attribute) against facts that
- * were loaded on the server. Same result shape and error handling as `runCubeQuery`.
+ * Runs a structured query (v1 or v2, report builder, `spec` attribute) against
+ * a `CubeIndex` or pre-extracted facts loaded on the server.
  */
-export function runStructuredQuery(cubeId: string, query: CubeQuery, facts: CubeFact[]): CubeRun {
+export function runStructuredQuery(
+  cubeId: string,
+  query: AnyCubeQuery,
+  data: CubeIndex | readonly CubeFact[],
+  opts?: ExecuteQueryOptions,
+): CubeRun {
   const cube = getCube(cubeId);
   if (!cube) {
     return { ok: false, error: `Unbekannter Cube „[${cubeId}]“. Bekannte Cubes: ${knownCubeList()}.` };
   }
   try {
-    return { ok: true, result: executeQuery(cube, facts, query) };
+    return { ok: true, result: executeQuery(cube, data, query, opts) };
   } catch (e) {
     return { ok: false, error: e instanceof MdxQueryError ? e.message : String(e) };
   }
 }
 
-/** Runs an MDX-subset query against facts that were loaded on the server. */
-export function runMdxOnFacts(cubeId: string, query: string, facts: CubeFact[]): CubeRun {
+/** Runs an MDX-subset query against a `CubeIndex` or facts loaded on the server. */
+export function runMdxOnFacts(
+  cubeId: string,
+  query: string,
+  data: CubeIndex | readonly CubeFact[],
+  opts?: ExecuteQueryOptions,
+): CubeRun {
   const cube = getCube(cubeId);
   if (!cube) {
     return { ok: false, error: `Unbekannter Cube „[${cubeId}]“. Bekannte Cubes: ${knownCubeList()}.` };
   }
   try {
-    return { ok: true, result: executeMdx(cube, facts, parseMdx(query)) };
+    return { ok: true, result: executeMdx(cube, data, parseMdx(query), opts) };
   } catch (e) {
     return { ok: false, error: e instanceof MdxQueryError ? e.message : String(e) };
   }

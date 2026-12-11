@@ -301,21 +301,18 @@ main .preview-error { margin: 0; max-width: none; }
    its rule with .rp-table and .rb-card-head with .rp-head (see "list" below). An
    opened dimension or the measures show inside their section's card. */
 .rb-card { min-width: 0; }
-.rb-card-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 22px; border-radius: calc(var(--r-card) - 1px) calc(var(--r-card) - 1px) 0 0; border-bottom: 1px solid var(--line); }
-.rb-dims-body { padding: 12px 16px 16px; }
-.rb-dims .rb-fieldlist { max-height: 320px; }
-.rb-card > .eb-panel { margin: 0 16px 16px; }
-.rb-card > .eb-panel { background: var(--surface-2); box-shadow: none; border-radius: 10px; }
-.rb-dimtree-calcs { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; border-top: 1px solid var(--line); margin-top: 6px; padding-top: 8px; }
-.rb-dimtree-foot { display: flex; align-items: center; gap: 6px 14px; flex-wrap: wrap; border-top: 1px solid var(--line); margin-top: 6px; padding-top: 8px; }
-/* Left: page filters and rows, each its own panel. Sticky, so they stay in view
-   next to a long result. */
-.rb-side { position: sticky; top: 16px; display: flex; flex-direction: column; gap: 16px; }
+.rb-card-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 32px; border-radius: calc(var(--r-card) - 1px) calc(var(--r-card) - 1px) 0 0; border-bottom: 1px solid var(--line); }
+.rb-dims-head { flex-wrap: wrap; }
+.rb-dims-body { padding: 12px 16px 14px; }
+.eb-dimsearch-wrap { display: inline-flex; align-items: center; gap: 4px; flex: 0 1 240px; min-width: 0; }
+.eb-dimsearch-wrap .eb-dimsearch { width: 100%; min-width: 0; margin-bottom: 0; }
+/* Left: page filters and rows, each its own panel. Sticky on wide viewports. */
+.rb-side { position: sticky; top: 16px; display: flex; flex-direction: column; gap: 16px; min-width: 0; }
 /* Right: columns, toolbar and result – the same 16px rhythm as every other block */
 .rb-main { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
 .rb-main > * { margin-top: 0; margin-bottom: 0; }
-.rb-fieldlist { overflow-y: auto; min-height: 0; margin: 8px -6px 0; padding: 0 6px; }
-.rb-hint { margin: 8px 0 0; font-size: 12.5px; color: var(--warn); }
+.rb-hint { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 0; padding: 8px 12px; border-radius: 10px; background: color-mix(in srgb, var(--warn) 12%, var(--panel)); border: 1px solid color-mix(in srgb, var(--warn) 42%, var(--line)); font-size: 13px; font-weight: 500; color: var(--ink); }
+.sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
 
 /* Focus mode: the header and the side column are hidden, the result fills the
    width. Toggled from the toolbar (maximize/restore) and left with Escape. */
@@ -369,8 +366,9 @@ main .preview-error { margin: 0; max-width: none; }
 
 /* Popovers: header menus, page filter lists */
 .eb-pop { position: fixed; z-index: 70; background: var(--panel); border: 1px solid var(--border-strong); border-radius: 12px; box-shadow: var(--shadow); min-width: 180px; max-width: min(380px, calc(100vw - 16px)); overflow-y: auto; padding: 6px; display: flex; flex-direction: column; gap: 2px; box-sizing: border-box; }
+.eb-pop-heading { font-size: 11.5px; font-weight: 600; color: var(--ink-3); padding: 4px 8px 2px; text-transform: uppercase; letter-spacing: 0.03em; }
 .eb-menu { min-width: 230px; }
-.eb-item { display: flex; align-items: center; gap: 8px; width: 100%; border: 0; background: none; color: var(--ink); font: inherit; font-size: 13px; text-align: left; padding: 7px 8px; border-radius: 8px; cursor: pointer; transition: background-color var(--fast) var(--ease); }
+.eb-item { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 32px; border: 0; background: none; color: var(--ink); font: inherit; font-size: 13px; text-align: left; padding: 6px 8px; border-radius: 8px; cursor: pointer; transition: background-color var(--fast) var(--ease); }
 .eb-item:hover:not(:disabled) { background: var(--hover); }
 .eb-item:disabled { color: var(--ink-3); cursor: default; }
 .eb-item.danger { color: var(--bad); }
@@ -403,105 +401,168 @@ main .preview-error { margin: 0; max-width: none; }
 
 /* Page filters above the result */
 .eb-pages { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
-.eb-page { display: inline-flex; align-items: center; gap: 6px; border: 1px solid var(--line); background: var(--surface-2); color: var(--ink-2); font: inherit; font-size: 12.5px; font-weight: 600; border-radius: 999px; padding: 5px 12px; cursor: pointer; transition: border-color var(--fast) var(--ease), color var(--fast) var(--ease), background-color var(--fast) var(--ease); }
+.eb-page { display: inline-flex; align-items: center; gap: 6px; min-height: 32px; border: 1px solid var(--line); background: var(--surface-2); color: var(--ink-2); font: inherit; font-size: 12.5px; font-weight: 600; border-radius: 999px; padding: 5px 12px; cursor: pointer; transition: border-color var(--fast) var(--ease), color var(--fast) var(--ease), background-color var(--fast) var(--ease); }
 .eb-page:hover { border-color: var(--border-hover); color: var(--ink); }
 .eb-page .rb-icon { width: 13px; height: 13px; color: var(--ink-3); }
 .eb-page.set { border-color: var(--link); color: var(--link); background: color-mix(in srgb, var(--link) 8%, var(--panel)); }
 .eb-page.set .rb-icon { color: var(--link); }
-.eb-pagelist { min-width: 240px; padding: 10px; gap: 8px; }
+.eb-pagelist { min-width: 260px; padding: 10px; gap: 8px; }
 .eb-pagelist > .eb-input { width: 100%; box-sizing: border-box; }
-.eb-pagelist-items { display: flex; flex-direction: column; gap: 2px; max-height: 280px; overflow-y: auto; }
-.eb-option { display: flex; align-items: center; gap: 8px; width: 100%; border: 0; background: none; color: var(--ink); font: inherit; font-size: 13px; text-align: left; padding: 6px 8px; border-radius: 7px; cursor: pointer; }
+.eb-pagelist-items { display: flex; flex-direction: column; gap: 2px; max-height: 290px; overflow-y: auto; }
+.eb-pagelist-group { display: flex; flex-direction: column; gap: 2px; padding-bottom: 4px; margin-bottom: 4px; border-bottom: 1px solid var(--line); }
+.eb-pagelist-nonempty { font-size: 11.5px; color: var(--ink-3); padding: 2px 4px 0; }
+.eb-option { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 32px; border: 0; background: none; color: var(--ink); font: inherit; font-size: 13px; text-align: left; padding: 6px 8px; border-radius: 7px; cursor: pointer; }
 .eb-option:hover { background: var(--hover); }
 .eb-option[aria-pressed="true"] { background: color-mix(in srgb, var(--link) 10%, transparent); color: var(--link); font-weight: 600; }
 .eb-option input { accent-color: var(--link); margin: 0; }
 .eb-pagelist-foot { display: flex; gap: 6px; border-top: 1px solid var(--line); margin-top: 4px; padding-top: 8px; }
-.eb-pagelist-foot button { flex: 1; border: 1px solid var(--line); background: var(--surface-2); color: var(--ink-2); font: inherit; font-size: 12px; font-weight: 600; border-radius: 7px; padding: 5px 8px; cursor: pointer; transition: background-color var(--fast) var(--ease), color var(--fast) var(--ease); }
+.eb-pagelist-foot button { flex: 1; min-height: 32px; border: 1px solid var(--line); background: var(--surface-2); color: var(--ink-2); font: inherit; font-size: 12px; font-weight: 600; border-radius: 7px; padding: 5px 8px; cursor: pointer; transition: background-color var(--fast) var(--ease), color var(--fast) var(--ease); }
 .eb-pagelist-foot button:hover { border-color: var(--border-hover); color: var(--ink); }
 .eb-pagelist-foot button[aria-checked="true"] { background: var(--link); border-color: var(--link); color: var(--on-link); }
 
-/* The zones and the unused-dimension list */
+/* ── v2 Zones, insertion bar, unused tiles & in-place dimension/measures cards */
 .eb-zone { display: flex; flex-direction: column; transition: border-color var(--fast) var(--ease); }
-.eb-zone-tiles { display: flex; flex-wrap: wrap; gap: 6px; align-content: flex-start; min-height: 54px; padding: 12px 16px; box-sizing: border-box; border-radius: 0 0 var(--r-card) var(--r-card); transition: background-color var(--fast) var(--ease); }
-/* while a dimension is dragged, every zone that takes it shows a dashed accent frame */
+.eb-zone-cards { display: flex; gap: 8px; min-height: 54px; padding: 12px 14px; box-sizing: border-box; border-radius: 0 0 var(--r-card) var(--r-card); transition: background-color var(--fast) var(--ease); }
+.eb-zone-cards.vertical { flex-direction: column; align-items: stretch; }
+.eb-zone-cards.horizontal { flex-direction: row; flex-wrap: wrap; align-items: flex-start; }
 .eb-zone.accepts { border-color: var(--link); border-style: dashed; }
 .eb-zone.over { border-style: solid; }
-.eb-zone.over .eb-zone-tiles { background: var(--hover); }
-.eb-zone-hint { color: var(--ink-3); font-size: 12.5px; padding: 4px 0; }
-/* The unused dimensions: compact cards like the zone tiles, wrapping rows */
-.eb-dimlist { display: flex; flex-wrap: wrap; gap: 6px; align-items: flex-start; border-radius: 10px; }
-.eb-dimlist.accepts { box-shadow: inset 0 0 0 1px var(--link); }
-.eb-dimlist.over { background: var(--hover); }
+.eb-zone.over .eb-zone-cards { background: var(--hover); }
+.eb-zone-hint { color: var(--ink-3); font-size: 12.5px; padding: 6px 2px; }
 
-/* Tiles: unused dimensions, zone tiles, the fixed "Measures" tile */
-.eb-tile { display: inline-flex; align-items: center; gap: 5px; max-width: 100%; border: 0; border-radius: 8px; background: color-mix(in srgb, var(--accent) 14%, var(--panel)); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 40%, var(--line)); color: var(--ink); font: inherit; font-size: 13px; font-weight: 600; padding: 5px 9px; cursor: pointer; touch-action: none; transition: background-color var(--fast) var(--ease), box-shadow var(--fast) var(--ease); }
-.eb-tile b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.eb-tile .rb-icon { flex: none; color: var(--ink-2); }
-.eb-tile:hover { background: color-mix(in srgb, var(--accent) 22%, var(--panel)); }
-.eb-tile.dragging { opacity: 0.35; }
-.eb-tile.over { box-shadow: inset 0 0 0 2px var(--link); }
-.eb-tile.measures { background: color-mix(in srgb, var(--lime) 16%, var(--panel)); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--lime) 45%, var(--line)); }
-.eb-tile.measures:hover { background: color-mix(in srgb, var(--lime) 24%, var(--panel)); }
-.eb-tile.measures.open { background: color-mix(in srgb, var(--lime) 30%, var(--panel)); }
-.eb-tile.ghost { background: var(--panel); box-shadow: var(--shadow), inset 0 0 0 1px var(--link); cursor: grabbing; }
-/* A tile in a zone: chevron, name and the remove button form one card –
-   the wrapper carries the card look, main and x stay transparent inside. */
-.eb-tile.in-zone { background: color-mix(in srgb, var(--accent) 14%, var(--panel)); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 40%, var(--line)); padding: 0; gap: 0; font-weight: inherit; cursor: default; }
-.eb-tile.in-zone.open { background: color-mix(in srgb, var(--accent) 24%, var(--panel)); }
-.eb-tile.in-zone .eb-tile-main { min-width: 0; background: none; box-shadow: none; border-radius: 0; padding: 5px 4px 5px 3px; }
-.eb-tile-main { display: inline-flex; align-items: center; gap: 5px; max-width: 100%; border: 0; background: color-mix(in srgb, var(--accent) 14%, var(--panel)); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 40%, var(--line)); color: var(--ink); font: inherit; font-size: 13px; font-weight: 600; padding: 5px 6px 5px 9px; border-radius: 8px 0 0 8px; cursor: grab; touch-action: none; transition: background-color var(--fast) var(--ease); }
-.eb-tile-main b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.eb-tile-x { display: inline-flex; align-items: center; border: 0; background: none; color: var(--ink-2); padding: 4px 7px 4px 3px; border-radius: 0 8px 8px 0; cursor: pointer; transition: color var(--fast) var(--ease), background-color var(--fast) var(--ease); }
-.eb-tile-x:hover { color: var(--bad); background: color-mix(in srgb, var(--bad) 12%, transparent); }
-.eb-tile-sum { flex: none; font-size: 11px; font-weight: 600; color: var(--ink-2); background: var(--surface-2); border-radius: 999px; padding: 1px 7px; }
-/* Zeit-Dimension: the levels of the hierarchy as small subtext on the group tile */
-.eb-tile-levels { flex: none; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 10.5px; font-weight: 500; color: var(--ink-3); }
+/* Card slot wraps optional insertion indicator + card; expanded cards in Columns take full width */
+.eb-card-slot { display: flex; min-width: 0; max-width: 100%; }
+.eb-zone-cards.vertical > .eb-card-slot { flex-direction: column; width: 100%; }
+.eb-zone-cards.horizontal > .eb-card-slot { flex-direction: row; align-items: stretch; flex: 0 1 auto; }
+.eb-zone-cards.horizontal > .eb-card-slot:has(> .eb-card.open) { flex: 1 1 100%; width: 100%; }
 
-/* Dimensions-Karte: Chevron und Dimensionsname sind ein einziges Kärtchen –
-   das Kärtchen trägt der Wrapper, beide Buttons darin sind transparent.
-   The chevron opens the element tree below the row (eazyBI style). */
-.eb-tile.available { display: inline-flex; align-items: center; background: color-mix(in srgb, var(--accent) 14%, var(--panel)); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 40%, var(--line)); border-radius: 8px; padding: 0; cursor: default; }
-.eb-tile.available:hover { background: color-mix(in srgb, var(--accent) 20%, var(--panel)); }
-.eb-tile.available.open { background: color-mix(in srgb, var(--accent) 26%, var(--panel)); }
-.eb-tile-caret { display: inline-flex; align-items: center; border: 0; background: none; color: var(--ink-2); padding: 5px 6px 5px 9px; border-radius: 8px 0 0 8px; cursor: pointer; flex: none; transition: color var(--fast) var(--ease), background-color var(--fast) var(--ease); }
-.eb-tile-caret:hover { color: var(--ink); background: color-mix(in srgb, var(--accent) 14%, transparent); }
-.eb-tile.available .eb-tile-main { min-width: 0; background: none; box-shadow: none; border-radius: 0 8px 8px 0; padding: 5px 9px 5px 3px; cursor: pointer; }
-.eb-tile.available .eb-tile-main:hover { background: none; }
+/* Visible drop insertion mark */
+.eb-drop-bar { flex: none; border-radius: 999px; background: var(--link); transition: opacity var(--dur-fast, 140ms) var(--ease-out, ease-out), transform var(--dur-fast, 140ms) var(--ease-out, ease-out); }
+.eb-drop-bar.vertical { height: 3px; width: 100%; margin: 0 0 6px; }
+.eb-drop-bar.horizontal { width: 3px; min-height: 36px; align-self: stretch; margin: 0 6px 0 0; }
 
-/* The element tree of an open dimension: a panel below the chip row */
-/* The members of an opened dimension tile – the same compact popover below the
-   tile under "Dimensions" and in every zone, never the full width of a section. */
-.eb-dimpop { width: 340px; padding: 10px 12px; }
-.rb-dimtree { min-width: 0; }
-.rb-dimtree-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 4px; font-size: 13px; }
-.eb-tree { display: flex; flex-direction: column; gap: 1px; margin: 1px 0 2px 13px; border-left: 1px solid var(--line); padding-left: 7px; min-width: 0; }
-.eb-tree-children { display: flex; flex-direction: column; gap: 1px; margin-left: 9px; border-left: 1px solid var(--line); padding-left: 6px; }
-.eb-tree-row { display: flex; align-items: center; gap: 2px; min-width: 0; border-radius: 6px; padding-right: 5px; }
+/* Unused dimensions strip */
+/* The "Dimensions" strip lays its cards out like a horizontal zone; the whole strip is the drop target. */
+.rb-dims.accepts { border-color: var(--link); border-style: dashed; }
+.rb-dims.over { border-style: solid; }
+.rb-dims.over .eb-dimlist { background: var(--hover); }
+
+/* Unused dimension tile: drag or click equal 3-zone menu */
+
+/* Drag overlay ghost */
+.eb-tile.ghost { display: inline-flex; align-items: center; gap: 6px; min-height: 34px; padding: 5px 12px; border-radius: 8px; background: var(--panel); box-shadow: var(--shadow), inset 0 0 0 1px var(--link); color: var(--ink); font: inherit; font-size: 13px; font-weight: 600; cursor: grabbing; }
+.eb-tile.ghost.measures { box-shadow: var(--shadow), inset 0 0 0 1px var(--good); }
+
+/* Placed dimension / Measures card (expands IN PLACE inside its zone) */
+.eb-card { display: flex; flex-direction: column; min-width: 0; width: 100%; border-radius: 10px; background: color-mix(in srgb, var(--accent) 11%, var(--panel)); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 38%, var(--line)); transition: box-shadow var(--fast) var(--ease), background-color var(--fast) var(--ease), opacity var(--dur-fast, 140ms) var(--ease-out, ease-out); }
+.eb-card.open { background: var(--panel); box-shadow: inset 0 0 0 1px var(--link), var(--shadow); }
+.eb-card.measures { background: color-mix(in srgb, var(--lime) 14%, var(--panel)); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--lime) 45%, var(--line)); }
+.eb-card.measures.open { background: var(--panel); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--lime) 65%, var(--link)), var(--shadow); }
+.eb-card.dragging { opacity: 0.35; }
+.eb-card.over { box-shadow: inset 0 0 0 2px var(--link); }
+
+.eb-card-head { display: flex; align-items: center; gap: 2px; min-height: 34px; padding: 2px 4px; min-width: 0; }
+.eb-card.open > .eb-card-head { border-bottom: 1px solid var(--line); background: color-mix(in srgb, var(--accent) 8%, var(--panel)); border-radius: 10px 10px 0 0; }
+.eb-card.measures.open > .eb-card-head { background: color-mix(in srgb, var(--lime) 12%, var(--panel)); }
+
+.eb-card-grip { display: inline-flex; align-items: center; justify-content: center; flex: none; min-width: 28px; min-height: 32px; border: 0; border-radius: 7px; background: transparent; color: var(--ink-3); cursor: grab; touch-action: none; padding: 0; }
+.eb-card-grip:hover { color: var(--ink); background: var(--hover); }
+.eb-card-grip .rb-icon { width: 15px; height: 15px; }
+
+.eb-card-toggle { display: inline-flex; align-items: center; gap: 6px; flex: 1 1 auto; min-width: 0; min-height: 32px; border: 0; border-radius: 7px; background: transparent; color: var(--ink); font: inherit; font-size: 13px; text-align: left; padding: 3px 6px; cursor: pointer; }
+.eb-card-toggle:hover { background: var(--hover); }
+.eb-card-toggle > .rb-icon { width: 14px; height: 14px; color: var(--ink-2); flex: none; }
+.eb-card-title { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; flex: 0 1 auto; min-width: 0; }
+
+.eb-card-actions { display: inline-flex; align-items: center; gap: 1px; flex: none; }
+.eb-card-btn { display: inline-flex; align-items: center; justify-content: center; min-width: 32px; min-height: 32px; border: 0; border-radius: 7px; background: transparent; color: var(--ink-2); cursor: pointer; padding: 0; transition: background-color var(--fast) var(--ease), color var(--fast) var(--ease); }
+.eb-card-btn:hover { background: var(--hover); color: var(--ink); }
+.eb-card-btn.danger:hover { background: color-mix(in srgb, var(--bad) 12%, transparent); color: var(--bad); }
+.eb-card-btn .rb-icon { width: 15px; height: 15px; }
+
+/* Expanded in-place card body */
+.eb-card-body { display: flex; flex-direction: column; gap: 12px; padding: 12px; min-width: 0; }
+.eb-card-section { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.eb-card-section + .eb-card-section { border-top: 1px solid var(--line); padding-top: 10px; }
+.eb-card-heading { margin: 0; font-size: 12px; font-weight: 600; color: var(--ink-3); display: flex; align-items: baseline; gap: 6px; flex-wrap: wrap; }
+.eb-heading-hint { font-size: 11.5px; font-weight: 400; color: var(--ink-3); }
+.eb-card-hier { display: flex; flex-direction: column; gap: 5px; }
+.eb-card-subhead { font-size: 11.5px; font-weight: 600; color: var(--ink-3); margin-top: 2px; }
+.eb-card-links { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-top: 2px; }
+.eb-link-btn { display: inline-flex; align-items: center; gap: 5px; min-height: 32px; border: 0; background: none; color: var(--link); font: inherit; font-size: 12.5px; font-weight: 600; padding: 4px 6px; margin: -4px -6px; border-radius: 6px; cursor: pointer; transition: background-color var(--fast) var(--ease), color var(--fast) var(--ease); }
+.eb-link-btn:hover { background: var(--hover); text-decoration: underline; }
+.eb-link-btn.danger { color: var(--bad); }
+.eb-link-btn .rb-icon { width: 13px; height: 13px; }
+
+/* All hierarchy level members list */
+.eb-card-levels { display: flex; flex-wrap: wrap; gap: 6px; }
+.eb-level-btn { display: inline-flex; align-items: center; gap: 6px; min-height: 32px; border: 0; border-radius: 8px; background: var(--surface-2); box-shadow: inset 0 0 0 1px var(--line); color: var(--ink); font: inherit; font-size: 12.5px; font-weight: 500; padding: 4px 10px; cursor: pointer; transition: background-color var(--fast) var(--ease), box-shadow var(--fast) var(--ease); }
+.eb-level-btn:hover { box-shadow: inset 0 0 0 1px var(--border-hover); }
+.eb-level-btn[aria-pressed="true"] { background: color-mix(in srgb, var(--link) 12%, var(--panel)); box-shadow: inset 0 0 0 1px var(--link); color: var(--link); font-weight: 600; }
+.eb-level-count { font-size: 11px; font-weight: 600; color: var(--ink-3); font-variant-numeric: tabular-nums; padding: 1px 6px; border-radius: 999px; background: color-mix(in srgb, var(--ink) 6%, transparent); }
+
+/* Search & bookmark inline browser */
+.eb-card-browser { display: flex; flex-direction: column; gap: 8px; padding: 8px; border-radius: 8px; background: var(--surface-2); border: 1px solid var(--line); }
+.eb-search-wrap { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.eb-search-input { flex: 1 1 auto; min-width: 0; }
+.eb-card-tree-scroll { max-height: 240px; overflow-y: auto; }
+.eb-bm-chip { gap: 2px; }
+.eb-bm-chip .eb-chip .rb-icon { width: 12px; height: 12px; color: var(--link); }
+.eb-chip-mini-x { display: inline-flex; align-items: center; justify-content: center; min-width: 28px; min-height: 32px; border: 0; border-radius: 6px; background: transparent; color: var(--ink-3); cursor: pointer; padding: 0; }
+.eb-chip-mini-x:hover { color: var(--bad); background: color-mix(in srgb, var(--bad) 10%, transparent); }
+.eb-chip-mini-x .rb-icon { width: 13px; height: 13px; }
+
+/* Card footer */
+.eb-card-foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; border-top: 1px solid var(--line); padding-top: 10px; }
+.eb-card-foot.place { justify-content: flex-start; }
+.eb-card-foot-label { font-size: 12px; font-weight: 600; color: var(--ink-3); margin-right: 2px; }
+
+/* Inline Filter time control inside Time card */
+.eb-timefilter-bar { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+.eb-timefilter-box { display: flex; flex-direction: column; gap: 10px; padding: 10px; border-radius: 8px; background: var(--surface-2); border: 1px solid var(--line); }
+.eb-timefilter-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.eb-timefilter-rel { display: grid; grid-template-columns: 76px minmax(0, 1fr); gap: 6px; }
+.eb-timefilter-actions { display: flex; justify-content: flex-end; gap: 8px; }
+.eb-seg { display: inline-flex; gap: 2px; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 2px; align-self: flex-start; }
+.eb-seg button { min-height: 30px; border: 0; background: transparent; color: var(--ink-2); font: inherit; font-size: 12px; font-weight: 600; padding: 4px 10px; border-radius: 6px; cursor: pointer; }
+.eb-seg button[aria-checked="true"] { background: var(--link); color: var(--on-link); }
+
+/* Measures panel groups & read-only formula preview */
+.eb-measures-body { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.eb-group-toggle { display: inline-flex; align-items: center; gap: 6px; align-self: flex-start; min-height: 32px; border: 0; background: transparent; color: var(--ink-2); font: inherit; font-size: 12.5px; font-weight: 600; padding: 4px 6px; margin: -4px -6px; border-radius: 6px; cursor: pointer; }
+.eb-group-toggle:hover { color: var(--ink); background: var(--hover); }
+.eb-group-toggle .rb-icon { width: 13px; height: 13px; color: var(--ink-3); }
+.eb-formula-preview { display: flex; flex-direction: column; gap: 4px; padding: 8px 10px; border-radius: 8px; background: var(--surface-2); border: 1px solid var(--line); font-size: 12.5px; }
+.eb-formula-preview-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.eb-formula-preview code { font-family: ui-monospace, "Cascadia Mono", Consolas, monospace; font-size: 12px; overflow-wrap: anywhere; color: var(--ink); }
+.eb-confirm-bar { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; padding: 10px 12px; border-radius: 10px; background: var(--bad-soft); border: 1px solid color-mix(in srgb, var(--bad) 40%, var(--line)); font-size: 13px; color: var(--ink); }
+.eb-formula-opts { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 0.8fr) minmax(0, 0.9fr); gap: 10px; }
+
+/* Paged hierarchy tree */
+.eb-tree { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.eb-tree-children { display: flex; flex-direction: column; gap: 2px; margin-left: 14px; border-left: 1px solid var(--line); padding-left: 6px; }
+.eb-tree-row { display: flex; align-items: center; gap: 2px; min-width: 0; border-radius: 6px; }
 .eb-tree-row:hover { background: var(--hover); }
-.eb-tree-caret { display: inline-flex; align-items: center; justify-content: center; width: 21px; flex: none; border: 0; background: none; color: var(--ink-2); padding: 2px; border-radius: 4px; cursor: pointer; }
-.eb-tree-caret:hover { color: var(--ink); }
+.eb-tree-caret { display: inline-flex; align-items: center; justify-content: center; min-width: 28px; min-height: 32px; flex: none; border: 0; background: none; color: var(--ink-2); padding: 0; border-radius: 6px; cursor: pointer; }
+.eb-tree-caret:hover { color: var(--ink); background: var(--hover); }
 .eb-tree-caret.blank { cursor: default; }
 .eb-tree-caret .rb-icon { width: 13px; height: 13px; }
-.eb-tree-label { display: flex; align-items: center; gap: 6px; flex: 1; min-width: 0; border: 0; background: none; text-align: left; font: inherit; font-size: 12.5px; font-weight: 500; color: var(--ink-2); padding: 3px 4px; cursor: pointer; }
+.eb-tree-label { display: flex; align-items: center; gap: 7px; flex: 1; min-width: 0; min-height: 32px; border: 0; background: none; text-align: left; font: inherit; font-size: 12.5px; font-weight: 500; color: var(--ink-2); padding: 4px 6px; border-radius: 6px; cursor: pointer; }
 .eb-tree-label:hover { color: var(--ink); }
-.eb-tree-mark { position: relative; display: inline-flex; align-items: center; justify-content: center; flex: none; width: 13px; height: 13px; border-radius: 4px; background: var(--panel); box-shadow: inset 0 0 0 1px var(--line); }
+.eb-tree-text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.eb-tree-mark { position: relative; display: inline-flex; align-items: center; justify-content: center; flex: none; width: 14px; height: 14px; border-radius: 4px; background: var(--panel); box-shadow: inset 0 0 0 1px var(--line); }
 .eb-tree-mark.on { background: var(--link); box-shadow: none; }
-.eb-tree-mark.on .rb-icon { width: 9px; height: 9px; color: var(--panel); }
-.eb-tree-mark.some { box-shadow: inset 0 0 0 1px var(--link); }
-.eb-tree-mark.some::after { content: ""; position: absolute; left: 3px; right: 3px; top: 50%; height: 2px; margin-top: -1px; border-radius: 1px; background: var(--link); }
-.eb-tree-count { flex: none; font-size: 10.5px; color: var(--ink-3); font-variant-numeric: tabular-nums; }
+.eb-tree-mark.on .rb-icon { width: 10px; height: 10px; color: var(--panel); }
 .eb-tree-row.sel .eb-tree-label { color: var(--ink); font-weight: 600; }
-.eb-tree-hint { padding: 3px 4px; font-size: 12px; }
-/* Zeit-Dimension: one row per level in the consolidated levels tree */
-.eb-levelrow { margin: 1px 0; }
-.eb-levelrow-head { display: flex; align-items: center; gap: 6px; }
-.eb-levelrow-head > .eb-tree-row { flex: 1 1 auto; }
-.eb-level-add { flex: none; border: 0; background: var(--panel); box-shadow: inset 0 0 0 1px var(--line); color: var(--ink-2); font: inherit; font-size: 11px; font-weight: 600; padding: 3px 8px; border-radius: 6px; cursor: pointer; transition: color var(--fast) var(--ease), background-color var(--fast) var(--ease); }
-.eb-level-add:hover { color: var(--ink); background: var(--hover); }
-.eb-leveltree { margin-left: 23px; }
+.eb-tree-bm { display: inline-flex; align-items: center; justify-content: center; min-width: 32px; min-height: 32px; flex: none; border: 0; border-radius: 6px; background: transparent; color: var(--ink-3); cursor: pointer; padding: 0; }
+.eb-tree-bm:hover { color: var(--link); background: var(--hover); }
+.eb-tree-bm.on { color: var(--link); }
+.eb-tree-bm .rb-icon { width: 14px; height: 14px; }
+.eb-tree-hint { margin: 2px 4px; font-size: 12.5px; }
+.eb-tree-more { align-self: flex-start; margin: 2px 0 2px 6px; }
 
 /* Switches ("Nonempty", "Total") */
-.eb-switch { display: inline-flex; align-items: center; gap: 7px; border: 0; background: none; color: var(--ink-2); font: inherit; font-size: 12.5px; font-weight: 600; padding: 4px 7px; border-radius: 7px; cursor: pointer; transition: color var(--fast) var(--ease), background-color var(--fast) var(--ease); }
+.eb-switch { display: inline-flex; align-items: center; gap: 7px; min-height: 32px; border: 0; background: none; color: var(--ink-2); font: inherit; font-size: 12.5px; font-weight: 600; padding: 4px 7px; border-radius: 7px; cursor: pointer; transition: color var(--fast) var(--ease), background-color var(--fast) var(--ease); }
 .eb-switch:hover { color: var(--ink); background: var(--hover); }
 .eb-switch[aria-checked="true"] { color: var(--ink); }
 .eb-switch i { position: relative; flex: none; width: 26px; height: 15px; border-radius: 999px; background: var(--track); transition: background-color var(--fast) var(--ease); }
@@ -509,48 +570,34 @@ main .preview-error { margin: 0; max-width: none; }
 .eb-switch[aria-checked="true"] i { background: var(--link); }
 .eb-switch[aria-checked="true"] i::after { transform: translateX(11px); }
 
-/* Panels below the zones: measures of the report, members of a dimension */
-.eb-panel { margin-top: 8px; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; box-shadow: var(--shadow); padding: 12px 14px; display: flex; flex-direction: column; gap: 10px; box-sizing: border-box; }
-.eb-panel h4 { margin: 0; font-size: 13px; font-weight: 600; color: var(--ink-3); }
-.eb-panel h4 small { font-size: 12px; font-weight: 500; margin-left: 6px; }
-.eb-panel-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
-.eb-panel-head h4 { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.eb-panel-search { flex: 0 1 200px; }
-.eb-panel-head:has(> .eb-panel-search:only-child) .eb-panel-search { flex: 1 1 auto; }
-.eb-panel-foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; border-top: 1px solid var(--line); padding-top: 10px; }
-.eb-panel-actions { display: inline-flex; align-items: center; gap: 12px; flex-wrap: wrap; }
-
 /* Chips: members, measures */
 .eb-chips { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
-.eb-chip { display: inline-flex; align-items: center; gap: 4px; border: 0; border-radius: 8px; background: var(--surface-2); box-shadow: inset 0 0 0 1px var(--line); color: var(--ink); font: inherit; font-size: 12.5px; font-weight: 500; padding: 5px 10px; cursor: pointer; transition: background-color var(--fast) var(--ease), box-shadow var(--fast) var(--ease); }
+.eb-chip { display: inline-flex; align-items: center; gap: 5px; min-height: 32px; border: 0; border-radius: 8px; background: var(--surface-2); box-shadow: inset 0 0 0 1px var(--line); color: var(--ink); font: inherit; font-size: 12.5px; font-weight: 500; padding: 4px 10px; cursor: pointer; transition: background-color var(--fast) var(--ease), box-shadow var(--fast) var(--ease); }
 .eb-chip:hover { box-shadow: inset 0 0 0 1px var(--border-hover); }
 .eb-chip[aria-pressed="true"] { background: color-mix(in srgb, var(--link) 12%, var(--panel)); box-shadow: inset 0 0 0 1px var(--link); color: var(--link); font-weight: 600; }
 .eb-chip.all { font-weight: 600; box-shadow: inset 0 0 0 1px var(--border-strong); }
-.eb-chip-calc { font-size: 10.5px; font-weight: 700; color: var(--warn); }
-.eb-chip.op { min-width: 30px; justify-content: center; font-family: ui-monospace, "Cascadia Mono", Consolas, monospace; font-weight: 700; }
-.eb-chip-pair { display: inline-flex; align-items: center; gap: 5px; }
-.eb-define { margin-left: 1px; }
-/* a selected measure: a drag grip and a remove button in one chip */
+.eb-chip-calc { font-size: 11px; font-weight: 700; color: var(--warn); }
+.eb-chip.op { min-width: 32px; justify-content: center; font-family: ui-monospace, "Cascadia Mono", Consolas, monospace; font-weight: 700; }
+.eb-chip-pair { display: inline-flex; align-items: center; gap: 6px; }
+.eb-define { margin-left: 2px; }
 .eb-chip.selected { padding: 0; background: color-mix(in srgb, var(--lime) 14%, var(--panel)); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--lime) 45%, var(--line)); }
 .eb-chip.selected.dragging { opacity: 0.35; }
 .eb-chip.selected.over { box-shadow: inset 0 0 0 2px var(--link); }
-.eb-chip-grip { flex: 1; min-width: 0; border: 0; background: none; color: var(--ink); font: inherit; font-size: 12.5px; font-weight: 600; text-align: left; padding: 5px 6px 5px 10px; cursor: grab; touch-action: none; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.eb-chip-x { display: inline-flex; align-items: center; border: 0; background: none; color: var(--ink-2); padding: 4px 9px 4px 3px; cursor: pointer; }
+.eb-chip-grip { flex: 1; min-width: 0; min-height: 32px; border: 0; background: none; color: var(--ink); font: inherit; font-size: 12.5px; font-weight: 600; text-align: left; padding: 4px 6px 4px 10px; cursor: grab; touch-action: none; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.eb-chip-x { display: inline-flex; align-items: center; justify-content: center; min-width: 32px; min-height: 32px; border: 0; background: none; color: var(--ink-2); padding: 0; cursor: pointer; }
 .eb-chip-x:hover { color: var(--bad); }
+.eb-chip-x.soft-disabled { opacity: 0.45; }
 
-/* Toolbar: undo/redo, chart kinds, table toggle, CSV. Sits under the zones,
- * so it needs a little more distance from the box above than the zones have
- * from each other – the icons and the kind buttons are light elements. */
-.eb-toolbar { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+/* Toolbar: undo/redo, chart kinds, maximize, chart options, CSV */
+.eb-toolbar { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
 .eb-undo { display: inline-flex; gap: 2px; }
-.eb-iconbtn { display: inline-flex; align-items: center; justify-content: center; width: 30px; height: 30px; border: 0; background: transparent; color: var(--ink-2); border-radius: 8px; cursor: pointer; transition: background-color var(--fast) var(--ease), color var(--fast) var(--ease); }
+.eb-iconbtn { display: inline-flex; align-items: center; justify-content: center; min-width: 32px; min-height: 32px; border: 0; background: transparent; color: var(--ink-2); border-radius: 8px; cursor: pointer; transition: background-color var(--fast) var(--ease), color var(--fast) var(--ease); }
 .eb-iconbtn:hover:not(:disabled) { background: var(--hover); color: var(--ink); }
 .eb-iconbtn:disabled { opacity: 0.35; cursor: default; }
 .eb-iconbtn .rb-icon { width: 17px; height: 17px; }
-.eb-toolbar-actions { display: inline-flex; align-items: center; gap: 12px; flex-wrap: wrap; }
-.eb-csv { display: inline-flex; align-items: center; gap: 6px; }
+.eb-toolbar-actions { display: inline-flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.eb-csv { display: inline-flex; align-items: center; gap: 6px; min-height: 32px; }
 .eb-csv .rb-icon { width: 14px; height: 14px; }
-.eb-dimsearch { width: 100%; box-sizing: border-box; margin-bottom: 4px; }
 
 /* The formula dialog: name = formula, a sidebar with the measures to insert */
 .eb-formula { display: grid; grid-template-columns: minmax(0, 1fr) 230px; gap: 16px; align-items: start; }
@@ -570,8 +617,37 @@ main .preview-error { margin: 0; max-width: none; }
   .eb-formula { grid-template-columns: minmax(0, 1fr); }
 }
 
-/* Keyboard focus on the flat buttons */
-.eb-item:focus-visible, .eb-chip:focus-visible, .eb-tile:focus-visible, .eb-tile-main:focus-visible, .eb-tile-caret:focus-visible, .eb-chip-grip:focus-visible, .eb-switch:focus-visible, .eb-page:focus-visible, .eb-iconbtn:focus-visible, .eb-option:focus-visible, .eb-tree-caret:focus-visible, .eb-tree-label:focus-visible { outline: 2px solid var(--link); outline-offset: 1px; }
+/* Keyboard focus on all interactive builder controls */
+.eb-item:focus-visible,
+.eb-chip:focus-visible,
+.eb-chip-grip:focus-visible,
+.eb-chip-x:focus-visible,
+.eb-chip-mini-x:focus-visible,
+.eb-card-grip:focus-visible,
+.eb-card-toggle:focus-visible,
+.eb-card-btn:focus-visible,
+.eb-level-btn:focus-visible,
+.eb-group-toggle:focus-visible,
+.eb-link-btn:focus-visible,
+.eb-seg button:focus-visible,
+.eb-switch:focus-visible,
+.eb-page:focus-visible,
+.eb-iconbtn:focus-visible,
+.eb-option:focus-visible,
+.eb-tree-caret:focus-visible,
+.eb-tree-label:focus-visible,
+.eb-tree-bm:focus-visible { outline: 2px solid var(--link); outline-offset: 2px; }
+
+@media (prefers-reduced-motion: reduce) {
+  .eb-zone,
+  .eb-zone-cards,
+  .eb-card,
+  .eb-drop-bar,
+  .eb-switch,
+  .eb-switch i,
+  .eb-switch i::after,
+  .rb-result { transition: none; }
+}
 
 /* Result views (builder and finished reports) */
 .cube-card .sub { margin-bottom: 10px; }
@@ -614,6 +690,37 @@ main .preview-error { margin: 0; max-width: none; }
 .cube-cellbtn { display: inline-flex; align-items: center; justify-content: flex-end; border: 0; background: none; color: inherit; font: inherit; font-variant-numeric: tabular-nums; padding: 2px 6px; margin: -2px -6px; border-radius: 6px; cursor: pointer; transition: background-color var(--fast) var(--ease), color var(--fast) var(--ease); }
 .cube-cellbtn:hover { background: var(--hover); color: var(--link); }
 .cube-cellbtn:focus-visible { outline: 2px solid var(--link); outline-offset: 1px; }
+/* v2 hierarchy indentation, inline +/- expand/collapse, "All others" & conditional cell tones (tokens only) */
+.cube-rowhead-in { display: inline-flex; align-items: center; gap: 6px; max-width: 100%; }
+.cube-colmember-in { display: inline-flex; align-items: center; justify-content: center; gap: 5px; max-width: 100%; }
+.cube-exp {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 18px;
+  height: 18px;
+  padding: 0;
+  border: 1px solid var(--border-strong);
+  border-radius: 4px;
+  background: var(--panel);
+  color: var(--ink-2);
+  font: 700 12px/1 ui-monospace, "Cascadia Mono", Consolas, monospace;
+  cursor: pointer;
+  transition: background-color var(--fast) var(--ease), color var(--fast) var(--ease), border-color var(--fast) var(--ease);
+}
+.cube-exp:hover { background: var(--hover); color: var(--link); border-color: var(--link); }
+.cube-exp:focus-visible { outline: 2px solid var(--link); outline-offset: 1px; }
+.cube-table .cube-group-start { border-left: 2px solid color-mix(in srgb, var(--ink) 22%, transparent); }
+.cube-table tbody tr.cube-others th,
+.cube-table tbody tr.cube-others td { font-style: italic; color: var(--ink-2); background: var(--cube-sum); }
+.cube-table td.cube-tone-good { background: color-mix(in srgb, var(--good) 16%, transparent); color: var(--good); font-weight: 600; }
+.cube-table td.cube-tone-warn { background: color-mix(in srgb, var(--warn) 18%, transparent); color: var(--warn); font-weight: 600; }
+.cube-table td.cube-tone-bad { background: color-mix(in srgb, var(--bad) 16%, transparent); color: var(--bad); font-weight: 600; }
+.cube-table td.cube-tone-accent { background: color-mix(in srgb, var(--accent) 16%, transparent); color: var(--accent); font-weight: 600; }
+.cube-table td.cube-tone-muted { color: var(--ink-3); }
+.cube-table td.cube-tone-bold { font-weight: 700; color: var(--ink); }
+.cube-table td.cube-heat { font-weight: 600; }
 .cube-sort { color: var(--link); font-weight: 700; margin-left: 5px; }
 .cube-mark { display: inline-block; margin-left: 6px; padding: 0 7px; border-radius: 999px; background: color-mix(in srgb, var(--link) 16%, transparent); color: var(--link); font-size: 10.5px; font-weight: 700; line-height: 1.6; white-space: nowrap; }
 /* the page-filter selection of a finished report, read-only */
@@ -633,7 +740,16 @@ main .preview-error { margin: 0; max-width: none; }
 @media (max-width: 980px) {
   .rb-body { grid-template-columns: minmax(0, 1fr); }
   .rb-side { position: static; }
-  .rb-fieldlist { max-height: 300px; }
+}
+
+@media (max-width: 640px) {
+  .eb-dimsearch-wrap { flex: 1 1 100%; }
+  .eb-zone-cards { padding: 10px; }
+  .eb-zone-cards.horizontal { flex-direction: column; align-items: stretch; }
+  .eb-zone-cards.horizontal > .eb-card-slot { flex: 1 1 100%; width: 100%; flex-direction: column; }
+  .eb-drop-bar.horizontal { width: 100%; height: 3px; min-height: 0; margin: 0 0 6px; }
+  .eb-formula-opts { grid-template-columns: minmax(0, 1fr); }
+  .eb-timefilter-grid { grid-template-columns: minmax(0, 1fr); }
 }
 
 /* --- Reports page toolbar (`/reports`): search and list/tile switch -------- */

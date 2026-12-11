@@ -1,15 +1,18 @@
 import "server-only";
 import { canSeePerPersonIn } from "@/lib/roles";
 import type { User } from "@/lib/session";
+import { buildLogicalDimensionMembers } from "./api";
 import { getCube } from "./cubes";
-import { timeHierarchies, type TimePart } from "./definition";
+import { SAMPLE_TODAY } from "./dataset";
+import { TIME_PARTS, timeHierarchies } from "./definition";
 import { ensureCubes, loadDefinition, loadSourceTable } from "./definition-store";
 import { drillThroughRows, type DrillThroughCell, type DrillThroughResult } from "./drillthrough";
-import { dimensionMembers } from "./engine";
+import { cascadingPageMembers, dimensionMembers, type CascadingPageOption } from "./engine";
 import { queryCubeProps } from "./guard";
-import { loadCubeFacts, type CubeFacts } from "./live-facts";
-import { pageFilterLine, parseQuerySpec, resultKey, type CubeQuery } from "./query";
+import { loadCubeIndex, type CubeIndexResult } from "./live-facts";
+import { cubeQueryError, pageFilterLine, parseQuerySpec, resultKey, type AnyCubeQuery } from "./query";
 import { knownCubeList, runMdxOnFacts, runStructuredQuery, type CubeRun } from "./run";
+import { RELATIVE_TIME_PRESETS, todayBerlin } from "./time";
 
 /**
  * Server-side execution of cube queries with the VIEWER's rights.
@@ -27,7 +30,7 @@ import { knownCubeList, runMdxOnFacts, runStructuredQuery, type CubeRun } from "
  */
 
 export type CubeAnswer = CubeRun & {
-  source?: CubeFacts["source"];
+  source?: CubeIndexResult["source"];
   sourceLabel?: string;
   asOf?: string;
   /**
@@ -57,30 +60,32 @@ function failed(err: unknown, cubeId: string): CubeAnswer {
   return { ok: false, error: "Die Daten sind gerade nicht erreichbar. Bitte später erneut versuchen." };
 }
 
-/** Runs one structured query for the viewer. */
-export async function runCubeForViewer(user: Viewer, cubeId: string, query: CubeQuery): Promise<CubeAnswer> {
+/** Runs one structured query (v1 or v2) for the viewer on the columnar `CubeIndex`. */
+export async function runCubeForViewer(user: Viewer, cubeId: string, query: AnyCubeQuery): Promise<CubeAnswer> {
   await ensureCubes();
   const scope = cubeScope(user, cubeId);
   if ("error" in scope) return { ok: false, error: scope.error };
   try {
-    const data = await loadCubeFacts(cubeId, scope.teams);
-    const run = runStructuredQuery(cubeId, query, data.facts);
-    // `cubeScope` has already made sure the cube exists
-    const pageLine = run.ok ? pageFilterLine(getCube(cubeId)!, query) : undefined;
+    const data = await loadCubeIndex(cubeId, scope.teams);
+    const today = data.source === "sample" ? SAMPLE_TODAY : todayBerlin();
+    const run = runStructuredQuery(cubeId, query, data.index, { today });
+    const cube = getCube(cubeId);
+    const pageLine = run.ok && cube ? pageFilterLine(cube, query) : undefined;
     return { ...run, source: data.source, sourceLabel: data.sourceLabel, asOf: data.asOf, ...(pageLine ? { pageLine } : {}) };
   } catch (err) {
     return failed(err, cubeId);
   }
 }
 
-/** Runs an MDX-subset query (old reports, API) for the viewer. */
+/** Runs an MDX-subset query (old reports, API) for the viewer on the columnar `CubeIndex`. */
 export async function runMdxForViewer(user: Viewer, cubeId: string, query: string): Promise<CubeAnswer> {
   await ensureCubes();
   const scope = cubeScope(user, cubeId);
   if ("error" in scope) return { ok: false, error: scope.error };
   try {
-    const data = await loadCubeFacts(cubeId, scope.teams);
-    return { ...runMdxOnFacts(cubeId, query, data.facts), source: data.source, sourceLabel: data.sourceLabel, asOf: data.asOf };
+    const data = await loadCubeIndex(cubeId, scope.teams);
+    const today = data.source === "sample" ? SAMPLE_TODAY : todayBerlin();
+    return { ...runMdxOnFacts(cubeId, query, data.index, { today }), source: data.source, sourceLabel: data.sourceLabel, asOf: data.asOf };
   } catch (err) {
     return failed(err, cubeId);
   }
@@ -88,23 +93,38 @@ export async function runMdxForViewer(user: Viewer, cubeId: string, query: strin
 
 /**
  * Members of all dimensions of a cube for the viewer (filter pickers of the
- * builder), plus the hierarchies of the time levels (Jahr: flat years,
- * Monat: years → months, Zeit: years → months → weeks, Tag: years → months →
- * weeks → days) for the dimension browser of the report editor.
+ * builder), plus:
+ *   - v1 `hierarchies` (Jahr / Monat / Zeit / Tag trees) and `properties`,
+ *   - v2 `logicalDimensions` (hierarchies, levels with `memberCount`, All member,
+ *     `(none)` flags and relative time presets), `relativeMembers`, and optional
+ *     `cascadingPageMembers` when `query` is passed (for Nonempty page dropdowns).
  */
-export async function cubeMembersForViewer(user: Viewer, cubeId: string) {
+export async function cubeMembersForViewer(user: Viewer, cubeId: string, query?: AnyCubeQuery) {
   await ensureCubes();
   const scope = cubeScope(user, cubeId);
   if ("error" in scope) return { ok: false as const, error: scope.error };
   try {
-    const cube = getCube(cubeId)!;
-    const data = await loadCubeFacts(cubeId, scope.teams);
-    const parts = cube.dimensions.filter((d) => d.kind === "time").map((d) => d.key as TimePart);
+    const cube = getCube(cubeId);
+    if (!cube) return { ok: false as const, error: `Unbekannter Cube „[${cubeId}]“.` };
+    if (query) {
+      const qErr = cubeQueryError(cube, query);
+      if (qErr) return { ok: false as const, error: qErr };
+    }
+    const data = await loadCubeIndex(cubeId, scope.teams);
+    const today = data.source === "sample" ? SAMPLE_TODAY : todayBerlin();
+    const parts = TIME_PARTS.filter((p) => cube.dimensions.some((d) => d.kind === "time" && d.key === p));
+    let cascading: Record<string, CascadingPageOption> | undefined;
+    if (query) {
+      cascading = cascadingPageMembers(cube, data.index, query, { today });
+    }
     return {
       ok: true as const,
-      members: dimensionMembers(cube, data.facts),
-      hierarchies: data.days.length > 0 ? timeHierarchies(data.days, parts) : {},
-      properties: data.memberProperties,
+      members: dimensionMembers(cube, data.index),
+      hierarchies: data.index.days.length > 0 ? timeHierarchies(data.index.days, parts) : {},
+      properties: data.index.memberProperties,
+      logicalDimensions: buildLogicalDimensionMembers(cube, data.index),
+      relativeMembers: data.index.hasTime ? [...RELATIVE_TIME_PRESETS] : [],
+      ...(cascading ? { cascadingPageMembers: cascading } : {}),
     };
   } catch (err) {
     console.error(JSON.stringify({ event: "cube_facts_failed", cube: cubeId, error: String(err) }));
@@ -114,13 +134,14 @@ export async function cubeMembersForViewer(user: Viewer, cubeId: string) {
 
 /**
  * Drill-through for the viewer: returns the underlying source rows matching a
- * clicked cell of a cube query, strictly enforced by `cubeScope` (per-person
- * cubes return only rows of teams where the viewer has the per-person right).
+ * clicked cell of a v1 or v2 cube query, strictly enforced by `cubeScope`
+ * (per-person cubes return only rows of teams where the viewer has the
+ * per-person right).
  */
 export async function drillThroughForViewer(
   user: Viewer,
   cubeId: string,
-  query: CubeQuery,
+  query: AnyCubeQuery,
   cell: DrillThroughCell,
   limit?: number,
 ): Promise<{ ok: true; result: DrillThroughResult; sourceLabel: string } | { ok: false; error: string }> {
@@ -133,7 +154,8 @@ export async function drillThroughForViewer(
     if (!def || !table) {
       return { ok: false, error: "Die Datenquelle für diesen Cube ist nicht verfügbar." };
     }
-    const res = drillThroughRows(def, table.rows, query, cell, scope.teams ?? undefined, limit, getCube(cubeId));
+    const today = def.source === "sample" ? SAMPLE_TODAY : todayBerlin();
+    const res = drillThroughRows(def, table.rows, query, cell, scope.teams ?? undefined, limit, getCube(cubeId), { today });
     if (!res.ok) return res;
     return { ok: true, result: res.result, sourceLabel: table.info.label };
   } catch (err) {
@@ -155,10 +177,10 @@ export async function resolveReportCubes(user: Viewer, mdx: string): Promise<Rec
       const key = resultKey(p.cube, p.spec, p.query);
       if (key in out) return;
       if (p.spec) {
-        const parsed = parseQuerySpec(p.spec);
+        const parsed = parseQuerySpec(p.spec, { allowV2: true });
         out[key] = parsed.ok ? await runCubeForViewer(user, p.cube, parsed.query) : { ok: false, error: parsed.error };
-      } else {
-        out[key] = await runMdxForViewer(user, p.cube, p.query!);
+      } else if (p.query) {
+        out[key] = await runMdxForViewer(user, p.cube, p.query);
       }
     }),
   );

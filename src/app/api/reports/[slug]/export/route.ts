@@ -1,7 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { getUser } from "@/lib/auth";
 import { ensureCubes } from "@/lib/cube/definition-store";
-import { analysisFromMdx } from "@/lib/report/editor/builder/spec";
+import { anyAnalysisFromMdx } from "@/lib/report/editor/builder/spec";
 import { loadEditorReport, loadViewReport } from "@/lib/report/reader";
 
 export const runtime = "nodejs";
@@ -23,7 +23,7 @@ export async function GET(_req: NextRequest, ctx: { params: Promise<{ slug: stri
   const mdx = draft?.mdx ?? view?.content;
   if (title === undefined || mdx === undefined) return NextResponse.json({ error: "Report nicht gefunden." }, { status: 404 });
 
-  const analysis = analysisFromMdx(mdx);
+  const analysis = anyAnalysisFromMdx(mdx);
   const definition = {
     type: "report-definition",
     version: 1,

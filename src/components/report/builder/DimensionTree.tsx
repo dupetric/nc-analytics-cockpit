@@ -1,190 +1,172 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import { useState } from "react";
-import type { CubeDimension } from "@/lib/cube/schema";
+import type { HierarchyMemberNode } from "./hierarchyTree";
 import { Icon } from "./icons";
-import type { HierNode } from "./model";
+
+const PAGE_SIZE = 30;
 
 /**
- * The element trees of the "Dimensions" list, as in eazyBI's dimension
- * browser: `DimensionTree` is the members of one dimension grouped by
- * hierarchy (years → months → weeks → days) or the plain member list, and
- * `TimeLevelRow` is one level of the time dimension ("Zeit") with its own
- * tree, its whole-range selection and a shortcut to put the level on the rows.
+ * Paged, keyboard-accessible hierarchy tree for member selection & bookmarking
+ * inside a `DimensionCard` or `PageFilterButton`.
  *
- * Clicking an element toggles it in the member selection; clicking a branch
- * (a year or a month) selects or removes the whole branch at once.
+ * Caps rendered siblings at `PAGE_SIZE` (30) with an explicit "Show more" button
+ * so even dimensions with thousands of members never flood the DOM.
  */
-export function DimensionTree({
+export function HierarchyMemberTree({
   nodes,
-  selected,
-  onToggleMember,
-  onToggleBranch,
+  isSelected,
+  onSelect,
+  isBookmarked,
+  onToggleBookmark,
+  defaultOpenSingle = true,
+  multiple = true,
 }: {
-  nodes: HierNode[];
-  /** The member selection of the dimension (empty = all). */
-  selected: string[];
-  onToggleMember: (key: string) => void;
-  onToggleBranch: (node: HierNode) => void;
+  nodes: readonly HierarchyMemberNode[];
+  isSelected: (node: HierarchyMemberNode) => boolean;
+  onSelect: (node: HierarchyMemberNode) => void;
+  /** Optional bookmark check + handler (enabled inside DimensionCard search/bookmark browser). */
+  isBookmarked?: (node: HierarchyMemberNode) => boolean;
+  onToggleBookmark?: (node: HierarchyMemberNode) => void;
+  /** Automatically opens a lone top-level branch (e.g. a single year). */
+  defaultOpenSingle?: boolean;
+  /** Visual checkbox vs single-select styling. */
+  multiple?: boolean;
 }) {
+  const t = useTranslations("reportBuilder.card");
+  const [limit, setLimit] = useState(PAGE_SIZE);
+
+  if (nodes.length === 0) {
+    return <p className="eb-muted eb-tree-hint">{t("noMembers")}</p>;
+  }
+
+  const visible = nodes.slice(0, limit);
+  const remaining = nodes.length - visible.length;
+
   return (
     <div className="eb-tree">
-      {nodes.map((n) => (
-        <TreeRow key={n.key} node={n} depth={0} selected={selected} onToggleMember={onToggleMember} onToggleBranch={onToggleBranch} />
+      {visible.map((node) => (
+        <TreeRow
+          key={node.id}
+          node={node}
+          depth={0}
+          autoExpand={defaultOpenSingle && (nodes.length === 1 || !node.selectable)}
+          isSelected={isSelected}
+          onSelect={onSelect}
+          isBookmarked={isBookmarked}
+          onToggleBookmark={onToggleBookmark}
+          multiple={multiple}
+        />
       ))}
-    </div>
-  );
-}
-
-/** How many of the members below a node are in the selection. */
-function countSelected(node: HierNode, selected: string[]): { on: number; total: number } {
-  if (!node.children?.length) return { on: selected.includes(node.key) ? 1 : 0, total: 1 };
-  let on = 0;
-  let total = 0;
-  for (const c of node.children) {
-    const r = countSelected(c, selected);
-    on += r.on;
-    total += r.total;
-  }
-  return { on, total };
-}
-
-type TreeRowProps = {
-  node: HierNode;
-  depth: number;
-  selected: string[];
-  onToggleMember: (key: string) => void;
-  onToggleBranch: (node: HierNode) => void;
-};
-
-export function TreeRow({ node, depth, selected, onToggleMember, onToggleBranch }: TreeRowProps) {
-  const children = node.children ?? [];
-  const isBranch = children.length > 0;
-  // a top branch with a single child (one year) starts open; everything else closed
-  const [open, setOpen] = useState(isBranch && depth === 0 && children.length === 1);
-  const { on, total } = countSelected(node, selected);
-  const mark = !isBranch && selected.includes(node.key) ? "on" : isBranch && on === total && total > 0 ? "on" : on > 0 ? "some" : "";
-  return (
-    <div>
-      <div className={`eb-tree-row${mark === "on" ? " sel" : ""}`}>
-        {isBranch ? (
-          <button
-            type="button"
-            className="eb-tree-caret"
-            aria-expanded={open}
-            aria-label={open ? `Collapse ${node.label}` : `Expand ${node.label}`}
-            title={open ? "Collapse branch" : "Expand branch"}
-            onClick={() => setOpen(!open)}
-          >
-            <Icon name={open ? "caret" : "chevron"} />
-          </button>
-        ) : (
-          <span className="eb-tree-caret blank" aria-hidden="true" />
-        )}
-        <button
-          type="button"
-          className="eb-tree-label"
-          aria-pressed={isBranch ? mark === "on" : selected.includes(node.key)}
-          title={isBranch ? `${mark === "on" ? "Deselect" : "Select"} whole branch: ${node.label}` : undefined}
-          onClick={() => (isBranch ? onToggleBranch(node) : onToggleMember(node.key))}
-        >
-          <i className={`eb-tree-mark${mark ? ` ${mark}` : ""}`} aria-hidden="true">
-            {mark === "on" && <Icon name="check" />}
-          </i>
-          {node.label}
+      {remaining > 0 && (
+        <button type="button" className="eb-link-btn eb-tree-more" onClick={() => setLimit((n) => n + PAGE_SIZE)}>
+          {t("showMore", { count: remaining })}
         </button>
-        {isBranch && <span className="eb-tree-count">{on}/{total}</span>}
-      </div>
-      {isBranch && open && (
-        <div className="eb-tree-children">
-          {children.map((c) => (
-            <TreeRow key={c.key} node={c} depth={depth + 1} selected={selected} onToggleMember={onToggleMember} onToggleBranch={onToggleBranch} />
-          ))}
-        </div>
       )}
     </div>
   );
 }
 
-/**
- * One level of the time dimension ("Zeit") in the consolidated levels tree:
- * the caret opens the level's own tree (years → months → weeks → days, or the
- * flat member list), clicking the label selects or deselects the level's whole
- * member range at once, and "→ Zeilen" puts the level on the rows (only while
- * the level is not in a zone yet).
- */
-export function TimeLevelRow({
-  dim,
-  nodes,
-  selected,
-  inZone,
-  open,
-  onToggleOpen,
-  onToggleAll,
-  onToggleMember,
-  onToggleBranch,
-  onAddToRows,
-  action,
+function TreeRow({
+  node,
+  depth,
+  autoExpand,
+  isSelected,
+  onSelect,
+  isBookmarked,
+  onToggleBookmark,
+  multiple,
 }: {
-  dim: CubeDimension;
-  /** The tree of this level; undefined while the members are being loaded. */
-  nodes: HierNode[] | undefined;
-  /** The member selection of the level. */
-  selected: string[];
-  /** The level already sits in rows, columns or page filters. */
-  inZone: boolean;
-  open: boolean;
-  onToggleOpen: () => void;
-  onToggleAll: () => void;
-  onToggleMember: (key: string) => void;
-  onToggleBranch: (node: HierNode) => void;
-  onAddToRows: () => void;
-  /** Replaces "→ Rows": what the level's button does inside a zone tile (add to this zone, remove from it). */
-  action?: React.ReactNode;
+  node: HierarchyMemberNode;
+  depth: number;
+  autoExpand: boolean;
+  isSelected: (node: HierarchyMemberNode) => boolean;
+  onSelect: (node: HierarchyMemberNode) => void;
+  isBookmarked?: (node: HierarchyMemberNode) => boolean;
+  onToggleBookmark?: (node: HierarchyMemberNode) => void;
+  multiple: boolean;
 }) {
-  const total = nodes ? nodes.reduce((n, c) => n + countSelected(c, selected).total, 0) : 0;
-  const on = nodes ? nodes.reduce((n, c) => n + countSelected(c, selected).on, 0) : 0;
-  const allOn = total > 0 && on === total;
+  const t = useTranslations("reportBuilder.card");
+  const children = node.children ?? [];
+  const isBranch = children.length > 0;
+  const [open, setOpen] = useState(isBranch && autoExpand && depth === 0);
+  const [childLimit, setChildLimit] = useState(PAGE_SIZE);
+
+  const selected = node.selectable && isSelected(node);
+  const bookmarked = node.selectable && isBookmarked ? isBookmarked(node) : false;
+  const visibleChildren = open ? children.slice(0, childLimit) : [];
+  const remainingChildren = children.length - visibleChildren.length;
+
   return (
-    <div className="eb-levelrow">
-      <div className="eb-levelrow-head">
-        <div className={`eb-tree-row${allOn ? " sel" : ""}`}>
+    <div className="eb-tree-node">
+      <div className={`eb-tree-row${selected ? " sel" : ""}`}>
+        {isBranch ? (
           <button
             type="button"
             className="eb-tree-caret"
             aria-expanded={open}
-            aria-label={open ? `Collapse ${dim.label}` : `Expand ${dim.label}`}
-            title={open ? "Collapse level" : "Expand level"}
-            onClick={onToggleOpen}
+            aria-label={open ? t("collapse", { name: node.label }) : t("expand", { name: node.label })}
+            onClick={() => setOpen((o) => !o)}
           >
-            <Icon name={open ? "caret" : "chevron"} />
+            <Icon name={open ? "minus" : "plus"} />
           </button>
+        ) : (
+          <span className="eb-tree-caret blank" aria-hidden="true" />
+        )}
+
+        <button
+          type="button"
+          className="eb-tree-label"
+          aria-pressed={node.selectable ? selected : undefined}
+          onClick={() => (node.selectable ? onSelect(node) : setOpen((o) => !o))}
+        >
+          {node.selectable && multiple && (
+            <i className={`eb-tree-mark${selected ? " on" : ""}`} aria-hidden="true">
+              {selected && <Icon name="check" />}
+            </i>
+          )}
+          <span className="eb-tree-text">{node.label}</span>
+        </button>
+
+        {node.selectable && onToggleBookmark && (
           <button
             type="button"
-            className="eb-tree-label"
-            aria-pressed={allOn}
-            title={allOn ? `Deselect all members of “${dim.label}”` : `Select all members of “${dim.label}”`}
-            onClick={onToggleAll}
+            className={`eb-tree-bm${bookmarked ? " on" : ""}`}
+            aria-pressed={bookmarked}
+            aria-label={bookmarked ? t("bookmarkRemove", { name: node.label }) : t("bookmarkAdd", { name: node.label })}
+            title={bookmarked ? t("bookmarkRemove", { name: node.label }) : t("bookmarkAdd", { name: node.label })}
+            onClick={() => onToggleBookmark(node)}
           >
-            <i className={`eb-tree-mark${allOn ? " on" : on > 0 ? " some" : ""}`} aria-hidden="true">
-              {allOn && <Icon name="check" />}
-            </i>
-            {dim.label}
+            <Icon name="bookmark" />
           </button>
-          {total > 0 && <span className="eb-tree-count">{on}/{total}</span>}
-        </div>
-        {action ??
-          (!inZone && (
-            <button type="button" className="eb-level-add" title={`${dim.label} to rows`} onClick={onAddToRows}>
-              → Rows
-            </button>
-          ))}
+        )}
       </div>
-      {open && nodes && (
-        <div className="eb-tree eb-leveltree">
-          {nodes.map((n) => (
-            <TreeRow key={n.key} node={n} depth={0} selected={selected} onToggleMember={onToggleMember} onToggleBranch={onToggleBranch} />
+
+      {isBranch && open && (
+        <div className="eb-tree-children">
+          {visibleChildren.map((child) => (
+            <TreeRow
+              key={child.id}
+              node={child}
+              depth={depth + 1}
+              autoExpand={false}
+              isSelected={isSelected}
+              onSelect={onSelect}
+              isBookmarked={isBookmarked}
+              onToggleBookmark={onToggleBookmark}
+              multiple={multiple}
+            />
           ))}
+          {remainingChildren > 0 && (
+            <button
+              type="button"
+              className="eb-link-btn eb-tree-more"
+              onClick={() => setChildLimit((n) => n + PAGE_SIZE)}
+            >
+              {t("showMore", { count: remainingChildren })}
+            </button>
+          )}
         </div>
       )}
     </div>

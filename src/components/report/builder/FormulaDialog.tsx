@@ -1,43 +1,60 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import { useRef, useState } from "react";
 import { CALC_FUNC_NAMES } from "@/lib/cube/expr";
-import { extendCube, type CalculatedMeasure } from "@/lib/cube/query";
-import type { CubeDef } from "@/lib/cube/schema";
+import { CUBE_LIMITS, extendCube, type MeasureFormat } from "@/lib/cube/query";
+import {
+  cubeLogicalDimensions,
+  MEASURE_FORMAT_KINDS,
+  type CubeDef,
+  type MeasureFormatKind,
+} from "@/lib/cube/schema";
 import { Dialog } from "./Dialog";
-import { calculatedKey } from "./measures";
+import { calculatedKey, type CalculatedMeasureV2 } from "./measures";
 
 /**
- * "Define calculated member formula": a measure that only exists in this report,
- * as a formula over the measures of the cube (and over the other report-specific
- * measures). The formula language is the one of the data model: measure keys with
- * `+ - * /` and parentheses, see `expr.ts`.
- *
- * The formula is checked while typing with the same function the server uses
- * (`extendCube`), so "Create" is only possible for a formula that will run.
+ * Dialog for creating/editing a report-specific v2 calculated measure.
+ * Supports formulas up to 500 chars with comparisons, logic, `if`, `isEmpty`,
+ * `tuple`, `prevPeriod`, `shift`, `parent`, `cumulative`, `movingAvg`,
+ * all 9 `MEASURE_FORMAT_KINDS` formatting presets, live `extendCube` validation,
+ * and accessible inline delete confirmation (no `window.confirm`).
  */
 
-type Format = "default" | "integer" | "decimal" | "intPercent" | "decPercent";
+const MAX_LEN = CUBE_LIMITS.v2.maxExprLen;
+const OPERATORS = ["+", "-", "*", "/", "(", ")", "=", "!=", "<", "<=", ">", ">=", "and", "or", "not"] as const;
+const V2_SNIPPETS = [
+  { label: "if()", insert: "if(" },
+  { label: "isEmpty()", insert: "isEmpty(" },
+  { label: "tuple()", insert: "tuple(" },
+  { label: "prevPeriod()", insert: "prevPeriod(" },
+  { label: "shift()", insert: "shift(" },
+  { label: "parent()", insert: "parent(" },
+  { label: "cumulative()", insert: "cumulative(" },
+  { label: "movingAvg()", insert: "movingAvg(" },
+] as const;
 
-/**
- * The formats only say how a value is shown: unit and decimals. A percent format
- * does not scale: percentages are stored as 0–100 in this project (see the
- * measures "Schließquote" and "Reopen-Quote"), so the formula multiplies by 100.
- */
-const FORMATS: { id: Format; label: string; unit?: string; decimals?: number }[] = [
-  { id: "default", label: "default" },
-  { id: "integer", label: "Integer (#,###)", decimals: 0 },
-  { id: "decimal", label: "Decimal (#,###.##)", decimals: 2 },
-  { id: "intPercent", label: "Integer percentage (##%)", unit: "%", decimals: 0 },
-  { id: "decPercent", label: "Decimal percentage (##.##%)", unit: "%", decimals: 2 },
-];
+const PRESET_DEFAULTS: Record<MeasureFormatKind, { unit?: string; decimals?: number }> = {
+  default: {},
+  integer: { decimals: 0 },
+  decimal: { decimals: 2 },
+  intPercent: { unit: "%", decimals: 0 },
+  decPercent: { unit: "%", decimals: 2 },
+  durationHours: { unit: "h", decimals: 1 },
+  durationDays: { unit: "d", decimals: 1 },
+  durationHm: {},
+  date: {},
+};
 
-function formatOf(m: Pick<CalculatedMeasure, "unit" | "decimals"> | undefined): Format {
+function initialFormatKind(m: CalculatedMeasureV2 | undefined): MeasureFormatKind {
   if (!m) return "default";
-  return FORMATS.find((f) => f.id !== "default" && (f.unit ?? "") === (m.unit ?? "") && f.decimals === m.decimals)?.id ?? "default";
+  if (m.format?.kind) return m.format.kind;
+  if (m.unit === "%" && m.decimals === 0) return "intPercent";
+  if (m.unit === "%") return "decPercent";
+  if (m.decimals === 0 && !m.unit) return "integer";
+  if (m.decimals === 2 && !m.unit) return "decimal";
+  return "default";
 }
-
-const OPERATORS = ["+", "-", "*", "/", "(", ")"];
 
 export function FormulaDialog({
   cube,
@@ -47,59 +64,89 @@ export function FormulaDialog({
   onDelete,
   onClose,
 }: {
-  /** The cube without the report-specific measures. */
   cube: CubeDef;
-  /** All report-specific measures of the report. */
-  calculated: CalculatedMeasure[];
-  /** The measure to change; undefined = define a new one. */
-  editing?: CalculatedMeasure;
-  onSave: (measure: CalculatedMeasure) => void;
-  /** Returns a German message when the measure cannot be deleted. */
+  calculated: CalculatedMeasureV2[];
+  editing?: CalculatedMeasureV2;
+  onSave: (measure: CalculatedMeasureV2) => void;
   onDelete: (key: string) => string | null;
   onClose: () => void;
 }) {
+  const t = useTranslations("reportBuilder.formula");
+  const tCommon = useTranslations("common");
   const [name, setName] = useState(editing?.label ?? "");
   const [expr, setExpr] = useState(editing?.expr ?? "");
-  const [format, setFormat] = useState<Format>(formatOf(editing));
+  const [formatKind, setFormatKind] = useState<MeasureFormatKind>(initialFormatKind(editing));
+  const [unit, setUnit] = useState(editing?.format?.unit ?? editing?.unit ?? "");
+  const [decimals, setDecimals] = useState<string>(
+    editing?.format?.decimals !== undefined
+      ? String(editing.format.decimals)
+      : editing?.decimals !== undefined
+        ? String(editing.decimals)
+        : "",
+  );
+  const [confirmDelete, setConfirmDelete] = useState(false);
   const [deleteError, setDeleteError] = useState<string | null>(null);
   const area = useRef<HTMLTextAreaElement>(null);
   const gutter = useRef<HTMLDivElement>(null);
 
   const others = calculated.filter((c) => c.key !== editing?.key);
-  // The key is made from the name once, when the measure is created. Renaming
-  // keeps it: reports and other formulas refer to the key.
-  const key = editing?.key ?? calculatedKey(name, [...cube.measures.map((m) => m.key), ...cube.dimensions.map((d) => d.key), ...others.map((c) => c.key)]);
+  const key =
+    editing?.key ??
+    calculatedKey(name, [
+      ...cube.measures.map((m) => m.key),
+      ...cube.dimensions.map((d) => d.key),
+      ...others.map((c) => c.key),
+    ]);
 
-  const chosen = FORMATS.find((f) => f.id === format)!;
-  // "default" leaves a format alone that this dialog cannot express (set in the source)
-  const keepsOwn = format === "default" && editing && formatOf(editing) === "default";
-  const measure: CalculatedMeasure = {
+  const trimmedUnit = unit.trim();
+  const parsedDecimals = decimals === "" ? undefined : Number(decimals);
+  const validDecimals = parsedDecimals !== undefined && Number.isInteger(parsedDecimals) && parsedDecimals >= 0 && parsedDecimals <= 4 ? parsedDecimals : undefined;
+
+  const format: MeasureFormat | undefined =
+    formatKind !== "default" || trimmedUnit || validDecimals !== undefined
+      ? {
+          kind: formatKind,
+          ...(trimmedUnit ? { unit: trimmedUnit } : {}),
+          ...(validDecimals !== undefined ? { decimals: validDecimals } : {}),
+        }
+      : undefined;
+
+  const measure: CalculatedMeasureV2 = {
     key,
     label: name.trim(),
     expr: expr.trim(),
-    ...(keepsOwn ? (editing.unit !== undefined ? { unit: editing.unit } : {}) : chosen.unit ? { unit: chosen.unit } : {}),
-    ...(keepsOwn ? (editing.decimals !== undefined ? { decimals: editing.decimals } : {}) : chosen.decimals !== undefined ? { decimals: chosen.decimals } : {}),
+    ...(trimmedUnit ? { unit: trimmedUnit } : {}),
+    ...(validDecimals !== undefined ? { decimals: validDecimals } : {}),
+    ...(format ? { format } : {}),
   };
 
-  // Checked in place among the others, so a formula may refer to a measure defined
-  // after it and a circle is found.
   const list = editing ? calculated.map((c) => (c.key === editing.key ? measure : c)) : [...calculated, measure];
   const checked = extendCube(cube, { calculated: list });
-  const error = !measure.expr ? "A formula is required." : !measure.label ? "The calculated measure needs a name." : "error" in checked ? checked.error : null;
-  // an untouched new dialog is not an error yet
+  const error = !measure.label
+    ? t("errorNoName")
+    : !measure.expr
+      ? t("errorNoFormula")
+      : "error" in checked
+        ? checked.error
+        : null;
   const pristine = !editing && !name && !expr;
+  const lines = Math.max(1, expr.split("\n").length);
+  const dims = cubeLogicalDimensions(cube);
 
-  const lines = expr.split("\n").length;
+  function handleFormatChange(nextKind: MeasureFormatKind) {
+    setFormatKind(nextKind);
+    const preset = PRESET_DEFAULTS[nextKind];
+    setUnit(preset.unit ?? "");
+    setDecimals(preset.decimals !== undefined ? String(preset.decimals) : "");
+  }
 
-  /** Puts a measure key or an operator where the cursor is. */
   function insertText(text: string) {
     const el = area.current;
     const start = el?.selectionStart ?? expr.length;
     const end = el?.selectionEnd ?? expr.length;
     const before = expr.slice(0, start);
-    // keys and operators are separate words
-    const pad = before && !/[\s(]$/.test(before) && text !== ")" ? " " : "";
-    const next = `${before}${pad}${text}${expr.slice(end)}`.slice(0, 300);
+    const pad = before && !/[\s(,]$/.test(before) && text !== ")" ? " " : "";
+    const next = `${before}${pad}${text}${expr.slice(end)}`.slice(0, MAX_LEN);
     setExpr(next);
     const at = Math.min(next.length, start + pad.length + text.length);
     requestAnimationFrame(() => {
@@ -109,14 +156,28 @@ export function FormulaDialog({
   }
 
   return (
-    <Dialog title="Define calculated member formula" wide onClose={onClose} onSubmit={() => !error && onSave(measure)}>
+    <Dialog
+      title={editing ? t("titleEdit") : t("titleNew")}
+      wide
+      onClose={onClose}
+      onSubmit={() => !error && onSave(measure)}
+    >
       <div className="eb-formula">
         <div className="eb-formula-main">
           <label className="eb-formula-name">
             <span aria-hidden="true">[Measures].[</span>
-            <input className="eb-input" value={name} maxLength={60} aria-label="Name of the calculated measure" placeholder="Name" data-autofocus onChange={(e) => setName(e.target.value)} />
+            <input
+              className="eb-input"
+              value={name}
+              maxLength={60}
+              aria-label={t("name")}
+              placeholder={t("namePlaceholder")}
+              data-autofocus
+              onChange={(e) => setName(e.target.value)}
+            />
             <span aria-hidden="true">] =</span>
           </label>
+
           <div className="eb-code">
             <div className="eb-code-gutter" ref={gutter} aria-hidden="true">
               {Array.from({ length: lines }, (_, i) => (
@@ -126,87 +187,165 @@ export function FormulaDialog({
             <textarea
               ref={area}
               value={expr}
-              maxLength={300}
+              maxLength={MAX_LEN}
               rows={7}
               spellCheck={false}
-              aria-label="Formula"
+              aria-label={t("expression")}
+              placeholder={t("expressionPlaceholder")}
               onChange={(e) => setExpr(e.target.value)}
               onScroll={(e) => {
                 if (gutter.current) gutter.current.scrollTop = e.currentTarget.scrollTop;
               }}
-              // Enter is a line break here, not "submit"
               onKeyDown={(e) => e.key === "Enter" && e.stopPropagation()}
             />
           </div>
-          <label className="eb-field eb-formula-format">
-            Formatting
-            <select className="eb-input" value={format} onChange={(e) => setFormat(e.target.value as Format)}>
-              {FORMATS.map((f) => (
-                <option key={f.id} value={f.id}>
-                  {f.label}
-                </option>
-              ))}
-            </select>
-          </label>
-          <p className="eb-muted">Formula: measure keys with + - * /, parentheses and safe functions (abs, min, max, round, coalesce, nonzero, clamp).</p>
+
+          <div className="eb-formula-opts">
+            <label className="eb-field">
+              {t("format")}
+              <select className="eb-input" value={formatKind} onChange={(e) => handleFormatChange(e.target.value as MeasureFormatKind)}>
+                {MEASURE_FORMAT_KINDS.map((kind) => (
+                  <option key={kind} value={kind}>
+                    {t(`formatKinds.${kind}`)}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="eb-field">
+              {t("unit")}
+              <input
+                className="eb-input"
+                maxLength={12}
+                value={unit}
+                placeholder={t("unitPlaceholder")}
+                onChange={(e) => setUnit(e.target.value)}
+              />
+            </label>
+            <label className="eb-field">
+              {t("decimals")}
+              <select className="eb-input" value={decimals} onChange={(e) => setDecimals(e.target.value)}>
+                <option value="">{t("decimalsAuto")}</option>
+                <option value="0">0</option>
+                <option value="1">1</option>
+                <option value="2">2</option>
+                <option value="3">3</option>
+                <option value="4">4</option>
+              </select>
+            </label>
+          </div>
+
           <p className="eb-muted">
-            Key of this measure: <code>{key}</code>. Percent formats only change the display: multiply the value by <code>* 100</code> for a percentage share.
+            <code>{key}</code> · {expr.length}/{MAX_LEN}
           </p>
         </div>
-        <aside className="eb-formula-side" aria-label="Measures">
-          <h4>Measures</h4>
+
+        <aside className="eb-formula-side" aria-label={t("measures")}>
+          <h4>{t("measures")}</h4>
           <div className="eb-chips">
             {cube.measures
               .filter((m) => !m.hidden)
               .map((m) => (
-                <button key={m.key} type="button" className="eb-chip" title={`Insert ${m.key}`} onClick={() => insertText(m.key)}>
+                <button key={m.key} type="button" className="eb-chip" title={m.key} onClick={() => insertText(m.key)}>
                   {m.label}
                 </button>
               ))}
             {others.map((m) => (
-              <button key={m.key} type="button" className="eb-chip" title={`Insert ${m.key}`} onClick={() => insertText(m.key)}>
+              <button key={m.key} type="button" className="eb-chip" title={m.key} onClick={() => insertText(m.key)}>
                 {m.label}
-                <span className="eb-chip-calc">=</span>
+                <span className="eb-chip-calc" aria-hidden="true">
+                  =
+                </span>
               </button>
             ))}
           </div>
-          <h4>Operators</h4>
+
+          <h4>{t("operators")}</h4>
           <div className="eb-chips">
             {OPERATORS.map((o) => (
-              <button key={o} type="button" className="eb-chip op" aria-label={`Insert ${o}`} onClick={() => insertText(o)}>
+              <button key={o} type="button" className="eb-chip op" onClick={() => insertText(o)}>
                 {o}
               </button>
             ))}
           </div>
-          <h4>Functions</h4>
+
+          <h4>{t("mathFunctions")}</h4>
           <div className="eb-chips">
             {CALC_FUNC_NAMES.map((fn) => (
-              <button key={fn} type="button" className="eb-chip" title={`Insert ${fn}()`} onClick={() => insertText(`${fn}(`)}>
+              <button key={fn} type="button" className="eb-chip" onClick={() => insertText(`${fn}(`)}>
                 {fn}()
               </button>
             ))}
           </div>
+
+          <h4>{t("timeAndTuples")}</h4>
+          <div className="eb-chips">
+            {V2_SNIPPETS.map((s) => (
+              <button key={s.label} type="button" className="eb-chip" onClick={() => insertText(s.insert)}>
+                {s.label}
+              </button>
+            ))}
+          </div>
+
+          {dims.length > 0 && (
+            <>
+              <h4>{t("dimensions")}</h4>
+              <div className="eb-chips">
+                {dims.map((d) => (
+                  <button
+                    key={d.key}
+                    type="button"
+                    className="eb-chip"
+                    title={`${d.key}="..."`}
+                    onClick={() => insertText(`${d.key}=""`)}
+                  >
+                    {d.label}
+                  </button>
+                ))}
+              </div>
+            </>
+          )}
         </aside>
       </div>
+
+      {confirmDelete && editing && (
+        <div className="eb-confirm-bar" role="alert">
+          <span>{t("confirmDelete", { name: editing.label })}</span>
+          <span className="eb-dialog-buttons">
+            <button
+              type="button"
+              className="btn small danger"
+              onClick={() => {
+                const err = onDelete(editing.key);
+                if (err) {
+                  setDeleteError(err);
+                  setConfirmDelete(false);
+                }
+              }}
+            >
+              {t("confirmDeleteYes")}
+            </button>
+            <button type="button" className="btn small" onClick={() => setConfirmDelete(false)}>
+              {tCommon("cancel")}
+            </button>
+          </span>
+        </div>
+      )}
+
       <div className="eb-dialog-actions spread">
         <p className="eb-formula-error" role="alert">
           {deleteError ?? (pristine ? "" : error)}
         </p>
         <span className="eb-dialog-buttons">
           <button type="submit" className="btn small primary" disabled={error !== null}>
-            {editing ? "Update" : "Create"}
+            {tCommon("save")}
           </button>
-          {editing && (
-            <button
-              type="button"
-              className="btn small danger"
-              onClick={() => window.confirm(`Delete calculated measure “${editing.label}”?`) && setDeleteError(onDelete(editing.key))}
-            >
-              Delete
+          {editing && !confirmDelete && (
+            <button type="button" className="btn small danger" onClick={() => setConfirmDelete(true)}>
+              {tCommon("delete")}
             </button>
           )}
-          <button type="button" className="linkbtn" onClick={onClose}>
-            cancel
+          <button type="button" className="eb-link-btn" onClick={onClose}>
+            {tCommon("cancel")}
           </button>
         </span>
       </div>

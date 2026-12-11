@@ -22,6 +22,7 @@
 import { z } from "zod";
 import { dayLabel, monthOf, weekdayOf, weekOf } from "./dataset";
 import type { CubeDef, CubeDimension, CubeFact, CubeMeasure } from "./schema";
+import { buildLogicalDimensions } from "./schema";
 
 export type SourceRow = Record<string, unknown>;
 
@@ -95,7 +96,7 @@ export const columnMappingSchema = z.object({
   /** Optional dimension key this column is a descriptive property of (member property). */
   propertyOf: key.optional(),
   // measure
-  aggregate: z.enum(["sum", "avg", "min", "max"]).optional(),
+  aggregate: z.enum(["sum", "avg", "min", "max", "distinctCount"]).optional(),
   unit: z.string().max(12).optional(),
   decimals: z.number().int().min(0).max(4).optional(),
   /** Date column whose day the value is booked on (time series only). */
@@ -369,6 +370,7 @@ export function cubeFromDefinition(def: CubeDefinition, source?: { id: string; l
     label: def.label,
     description: def.description,
     dimensions,
+    logicalDimensions: buildLogicalDimensions(dimensions),
     measures,
     ...(def.columns.some((c) => c.role === "dimension" && c.personal) ? { perPerson: true } : {}),
     ...(source ? { source } : {}),
@@ -522,6 +524,15 @@ function passes(def: CubeDefinition, row: SourceRow): boolean {
 function ownsRow(def: CubeDefinition, row: SourceRow, teamColumn: string | undefined, teams?: readonly string[]): boolean {
   if (teamColumn && teams && !teams.includes(String(row[teamColumn] ?? ""))) return false;
   return passes(def, row);
+}
+
+/**
+ * Shared row-ownership check (team scope + cube `rowFilter`), reused by
+ * `fact-index.ts` so `CubeIndex` and `factsFromRows` always see the exact same rows.
+ */
+export function rowBelongsToCube(def: CubeDefinition, row: SourceRow, teams?: readonly string[]): boolean {
+  const teamColumn = def.columns.find((c) => c.role === "team")?.column;
+  return ownsRow(def, row, teamColumn, teams);
 }
 
 /** Member properties per dimension key → member key → property key → value. */

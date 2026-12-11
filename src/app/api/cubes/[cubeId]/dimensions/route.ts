@@ -1,7 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { getUser } from "@/lib/auth";
 import { getCube } from "@/lib/cube/cubes";
-import { dimensionInfo } from "@/lib/cube/api";
+import { dimensionInfo, logicalDimensionsInfo } from "@/lib/cube/api";
 
 import { ensureCubes } from "@/lib/cube/definition-store";
 
@@ -17,5 +17,10 @@ export async function GET(_req: NextRequest, ctx: { params: Promise<{ cubeId: st
   const cube = getCube(cubeId);
   if (!cube) return NextResponse.json({ error: `Unbekannter Cube „[${cubeId}]“.` }, { status: 404 });
 
-  return NextResponse.json({ id: cube.id, label: cube.label, dimensions: cube.dimensions.map(dimensionInfo) });
+  return NextResponse.json({
+    id: cube.id,
+    label: cube.label,
+    dimensions: cube.dimensions.map(dimensionInfo),
+    logicalDimensions: logicalDimensionsInfo(cube),
+  });
 }

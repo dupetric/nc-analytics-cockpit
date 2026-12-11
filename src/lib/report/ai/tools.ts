@@ -11,11 +11,19 @@ import "server-only";
 import { CUBES, getCube } from "@/lib/cube/cubes";
 import { factsFromRows } from "@/lib/cube/definition";
 import { loadDefinition, loadSourceTable } from "@/lib/cube/definition-store";
-import type { CubeDef, CubeDimension, CubeMeasure } from "@/lib/cube/schema";
+import {
+  cubeLogicalDimensions,
+  logicalDimension,
+  type CubeDef,
+  type CubeDimension,
+  type CubeMeasure,
+} from "@/lib/cube/schema";
+import { RELATIVE_TIME_PRESETS } from "@/lib/cube/time";
 import type { ToolDef, ToolProvider } from "@/lib/tidi/types";
 
 function stringArg(args: Record<string, unknown>, name: string): string {
-  return typeof args[name] === "string" ? (args[name] as string) : "";
+  const val = args[name];
+  return typeof val === "string" ? val : "";
 }
 
 function measureLine(m: CubeMeasure): Record<string, unknown> {
@@ -116,6 +124,7 @@ export function createReportAiTools(): ToolProvider {
           description: cube.description,
           measures: cube.measures.map(measureLine),
           dimensions: cube.dimensions.map(dimensionLine),
+          logicalDimensions: cubeLogicalDimensions(cube),
         });
       }
 
@@ -124,7 +133,10 @@ export function createReportAiTools(): ToolProvider {
         const dimKey = stringArg(args, "dimension");
         const cube = getCube(id);
         if (!cube) return unknownCube(id);
-        const dim = cube.dimensions.find((d) => d.key === dimKey);
+        const ld = logicalDimension(cube, dimKey);
+        const dim =
+          cube.dimensions.find((d) => d.key === dimKey) ??
+          (ld ? cube.dimensions.find((d) => d.key === ld.hierarchies[0]?.levels[0]?.key) : undefined);
         if (!dim) {
           return `Unbekannte Dimension "${dimKey}" im Cube "${cube.id}". Dimensionen: ${cube.dimensions.map((d) => d.key).join(", ")}.`;
         }
@@ -134,8 +146,9 @@ export function createReportAiTools(): ToolProvider {
         return JSON.stringify({
           cube: cube.id,
           dimension: dimKey,
-          label: dim.label,
+          label: ld?.label ?? dim.label,
           members: members.map(labelOf),
+          ...(ld?.kind === "time" ? { relativeMembers: RELATIVE_TIME_PRESETS } : {}),
           ...(members.length === 0 ? { note: "In den Daten wurden keine Mitglieder gefunden." } : {}),
         });
       }

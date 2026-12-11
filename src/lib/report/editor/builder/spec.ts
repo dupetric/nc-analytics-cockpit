@@ -16,7 +16,15 @@
 import { z } from "zod";
 import { getCube } from "../../../cube/cubes";
 import { parseMdx } from "../../../cube/mdx";
-import { cubeQueryError, fromMdx, parseQuerySpec, querySpec, type CubeQuery } from "../../../cube/query";
+import {
+  cubeQueryError,
+  fromMdx,
+  parseQuerySpec,
+  querySpec,
+  type AnyCubeQuery,
+  type CubeQuery,
+  type CubeQueryV2,
+} from "../../../cube/query";
 
 /**
  * The values of the `chart` attribute. They are stored in reports: a kind is only
@@ -45,8 +53,10 @@ export const CHART_LABEL: Record<ChartKind, string> = {
   radar: "Radar",
 };
 
+const CHART_KIND_SET: ReadonlySet<string> = new Set(CHART_KINDS);
+
 export function isChartKind(v: unknown): v is ChartKind {
-  return typeof v === "string" && (CHART_KINDS as readonly string[]).includes(v);
+  return typeof v === "string" && CHART_KIND_SET.has(v);
 }
 
 /** `chart` attribute → kind. "off" and "auto" are the values of the first builder. */
@@ -158,8 +168,13 @@ export type Analysis = {
   series?: SeriesStyles;
 };
 
+/** Stored analysis whose query may be either v1 (`CubeQuery`) or v2 (`CubeQueryV2`). */
+export type AnyAnalysis = Omit<Analysis, "query"> & { query: AnyCubeQuery };
+/** Builder analysis working exclusively on `CubeQueryV2` (`v: 2`). */
+export type AnalysisV2 = Omit<Analysis, "query"> & { query: CubeQueryV2 };
+
 /** German message when the analysis cannot be saved yet, or null. */
-export function analysisError(a: Analysis): string | null {
+export function analysisError(a: AnyAnalysis): string | null {
   const cube = getCube(a.cube);
   if (!cube) return "Wähle zuerst einen Cube.";
   if (a.query.measures.length === 0) return "Ziehe mindestens eine Kennzahl in „Werte“.";
@@ -176,8 +191,8 @@ function attr(body: string, name: string): string | undefined {
   return m ? m[1].slice(1, -1) : undefined;
 }
 
-/** The stored form of an analysis: exactly one `<QueryCube … />` tag. */
-export function analysisToMdx(a: Analysis): string {
+/** The stored form of an analysis (v1 or v2): exactly one `<QueryCube … />` tag. */
+export function analysisToMdx(a: AnyAnalysis): string {
   const parts = [`cube="${a.cube}"`, `spec='${querySpec(a.query)}'`, `chart="${a.chart}"`];
   if (a.title?.trim()) parts.push(`title="${attrText(a.title)}"`);
   if (a.description?.trim()) parts.push(`description="${attrText(a.description)}"`);
@@ -194,10 +209,10 @@ export function analysisToMdx(a: Analysis): string {
 }
 
 /**
- * Reads an analysis from a report body, or null when the body is not exactly one
- * `<QueryCube … />` the builder can show (hand-written reports stay in "Quelltext").
+ * Reads a v1 or v2 analysis from a report body, or null when the body is not
+ * a single valid `<QueryCube … />` tag.
  */
-export function analysisFromMdx(source: string): Analysis | null {
+export function anyAnalysisFromMdx(source: string): AnyAnalysis | null {
   if (typeof source !== "string") return null;
   const tag = /^\s*<QueryCube\b([^>]*?)\/?>\s*$/.exec(source);
   if (!tag) return null;
@@ -207,10 +222,10 @@ export function analysisFromMdx(source: string): Analysis | null {
   const cube = cubeId ? getCube(cubeId) : undefined;
   if (!cubeId || !cube) return null;
 
-  let query: CubeQuery;
+  let query: AnyCubeQuery;
   const spec = attr(body, "spec");
   if (spec) {
-    const parsed = parseQuerySpec(spec);
+    const parsed = parseQuerySpec(spec, { allowV2: true });
     if (!parsed.ok) return null;
     query = parsed.query;
   } else {
@@ -249,4 +264,13 @@ export function analysisFromMdx(source: string): Analysis | null {
     ...(axis ? { axis } : {}),
     ...(series ? { series } : {}),
   };
+}
+
+/**
+ * Reads a v1 or v2 analysis from a report body for the visual builder, or null
+ * when the body is not a single valid `<QueryCube … />` (hand-written MDX
+ * reports still open in "Source").
+ */
+export function analysisFromMdx(source: string): AnyAnalysis | null {
+  return anyAnalysisFromMdx(source);
 }

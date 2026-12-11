@@ -1978,83 +1978,85 @@ main.entering > :nth-child(n + 6) { animation-delay: 300ms; }
 :root[data-design="anexia"] .editor-pane-label { padding: 10px 16px; font-size: 12.5px; font-weight: 500; letter-spacing: 0.015em; background: var(--surface-2); }
 :root[data-design="anexia"] .mdx-textarea { padding: 16px; font-size: 13.5px; line-height: 1.6; }
 
-/* Visual report builder: one cohesive system for shelves, tiles, chips, popovers & dialogs */
+/* Visual report builder: one cohesive system for shelves, cards, chips, popovers & dialogs */
 :root[data-design="anexia"] .rb-card-head {
   padding: 12px 16px; font-size: 12.5px; font-weight: 500; letter-spacing: 0.015em;
-  color: var(--ink-3);
+  color: var(--ink-3); min-height: 44px;
 }
 :root[data-design="anexia"] .rb-dims-body { padding: 14px 16px 16px; }
-:root[data-design="anexia"] .eb-zone-tiles { padding: 12px 16px; gap: 8px; min-height: 56px; }
+:root[data-design="anexia"] .eb-zone-cards { padding: 12px 16px; gap: 10px; min-height: 64px; }
+:root[data-design="anexia"] .rb-dims.accepts,
 :root[data-design="anexia"] .eb-zone.accepts { border-color: var(--link); background: color-mix(in srgb, var(--link) 3%, var(--panel)); }
-:root[data-design="anexia"] .eb-zone.over .eb-zone-tiles { background: color-mix(in srgb, var(--link) 7%, transparent); }
-:root[data-design="anexia"] .eb-dimlist { gap: 8px; border-radius: var(--r-ctl); }
-
-/* Builder tiles: calm brand-blue tint for dimensions, emerald tint for measures */
-:root[data-design="anexia"] .eb-tile,
-:root[data-design="anexia"] .eb-tile.available,
-:root[data-design="anexia"] .eb-tile.in-zone {
-  border-radius: 10px; font-size: 13px; font-weight: 500;
-  background: color-mix(in srgb, var(--link) 9%, var(--panel));
+:root[data-design="anexia"] .eb-zone.over .eb-zone-cards { background: color-mix(in srgb, var(--link) 7%, transparent); }
+/* Dimension cards, the same in the strip and in the zones (Anexia: >= 40px hit targets, calm blue/emerald tints) */
+:root[data-design="anexia"] .eb-card {
+  border-radius: var(--r-ctl);
+  background: color-mix(in srgb, var(--link) 8%, var(--panel));
   box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--link) 28%, var(--line));
 }
-:root[data-design="anexia"] .eb-tile:hover,
-:root[data-design="anexia"] .eb-tile.available:hover,
-:root[data-design="anexia"] .eb-tile.in-zone:hover {
-  background: color-mix(in srgb, var(--link) 15%, var(--panel));
-  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--link) 45%, var(--line));
+:root[data-design="anexia"] .eb-card.open {
+  background: var(--panel);
+  box-shadow: inset 0 0 0 1px var(--link), var(--shadow);
 }
-:root[data-design="anexia"] .eb-tile.available.open,
-:root[data-design="anexia"] .eb-tile.in-zone.open {
-  background: color-mix(in srgb, var(--link) 18%, var(--panel));
-  box-shadow: inset 0 0 0 1px var(--link);
+:root[data-design="anexia"] .eb-card.open > .eb-card-head {
+  background: color-mix(in srgb, var(--link) 7%, var(--panel));
+  border-radius: var(--r-ctl) var(--r-ctl) 0 0;
 }
-:root[data-design="anexia"] .eb-tile.measures {
-  background: color-mix(in srgb, var(--good) 10%, var(--panel));
+:root[data-design="anexia"] .eb-card.measures {
+  background: color-mix(in srgb, var(--good) 9%, var(--panel));
   box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--good) 32%, var(--line));
 }
-:root[data-design="anexia"] .eb-tile.measures:hover {
-  background: color-mix(in srgb, var(--good) 16%, var(--panel));
-  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--good) 48%, var(--line));
+:root[data-design="anexia"] .eb-card.measures.open {
+  background: var(--panel);
+  box-shadow: inset 0 0 0 1px var(--good), var(--shadow);
 }
-:root[data-design="anexia"] .eb-tile.measures.open {
-  background: color-mix(in srgb, var(--good) 20%, var(--panel));
-  box-shadow: inset 0 0 0 1px var(--good);
+:root[data-design="anexia"] .eb-card.measures.open > .eb-card-head {
+  background: color-mix(in srgb, var(--good) 10%, var(--panel));
 }
+:root[data-design="anexia"] .eb-card-head { min-height: 44px; padding: 2px 6px; }
+:root[data-design="anexia"] .eb-card-grip,
+:root[data-design="anexia"] .eb-card-btn { min-width: 40px; min-height: 40px; border-radius: 10px; }
+:root[data-design="anexia"] .eb-card-toggle { min-height: 40px; border-radius: 10px; font-size: 13.5px; }
+:root[data-design="anexia"] .eb-card-body { padding: 14px 16px; gap: 14px; }
+:root[data-design="anexia"] .eb-level-btn,
+:root[data-design="anexia"] .eb-group-toggle,
+:root[data-design="anexia"] .eb-link-btn,
+:root[data-design="anexia"] .eb-switch,
+:root[data-design="anexia"] .eb-tree-caret,
+:root[data-design="anexia"] .eb-tree-label,
+:root[data-design="anexia"] .eb-tree-bm,
+:root[data-design="anexia"] .eb-chip-mini-x { min-height: 40px; }
+:root[data-design="anexia"] .eb-tree-bm,
+:root[data-design="anexia"] .eb-chip-mini-x,
+:root[data-design="anexia"] .eb-chip-x { min-width: 40px; min-height: 40px; }
+:root[data-design="anexia"] .eb-chip-grip { min-height: 40px; padding: 6px 8px 6px 12px; }
+:root[data-design="anexia"] .eb-level-btn { padding: 6px 12px; border-radius: 10px; font-size: 13px; }
+:root[data-design="anexia"] .eb-seg button { min-height: 36px; padding: 6px 12px; }
+:root[data-design="anexia"] .eb-seg button[aria-checked="true"] { background: var(--cta); color: var(--on-cta); }
 :root[data-design="anexia"] .eb-tile.ghost {
-  border-radius: 10px; background: var(--panel);
+  min-height: 40px; border-radius: var(--r-ctl); background: var(--panel);
   box-shadow: var(--shadow), inset 0 0 0 1px var(--link);
 }
-:root[data-design="anexia"] .eb-tile.over,
-:root[data-design="anexia"] .eb-tile.in-zone.over { box-shadow: inset 0 0 0 2px var(--link); }
-:root[data-design="anexia"] .eb-tile-caret { border-radius: 10px 0 0 10px; }
-:root[data-design="anexia"] .eb-tile-caret:hover { background: color-mix(in srgb, var(--link) 12%, transparent); }
-:root[data-design="anexia"] .eb-tile.available .eb-tile-main { border-radius: 0 10px 10px 0; font-weight: 500; }
-:root[data-design="anexia"] .eb-tile.in-zone .eb-tile-main { font-weight: 500; }
-:root[data-design="anexia"] .eb-tile-x { border-radius: 0 10px 10px 0; }
-:root[data-design="anexia"] .eb-tile b,
-:root[data-design="anexia"] .eb-tile-main b { font-weight: 600; }
 
 /* Builder chart picker, toolbar, inputs, chips, panels, popovers & dialogs */
 :root[data-design="anexia"] .rb-kinds {
   padding: 3px; border-radius: var(--r-ctl);
   border-color: var(--card-border); background: var(--surface-control); box-shadow: var(--shadow);
 }
-:root[data-design="anexia"] .rb-kinds button { padding: 6px 12px; border-radius: 10px; font-size: 13px; font-weight: 500; }
+:root[data-design="anexia"] .rb-kinds button { min-height: 40px; padding: 6px 12px; border-radius: 10px; font-size: 13px; font-weight: 500; }
 :root[data-design="anexia"] .rb-kinds button[aria-checked="true"] { background: var(--cta); color: var(--on-cta); font-weight: 600; }
 :root[data-design="anexia"] .rb-kinds .rb-kinds-more { border-radius: 10px; }
-:root[data-design="anexia"] .eb-iconbtn { width: 32px; height: 32px; border-radius: 10px; }
+:root[data-design="anexia"] .eb-iconbtn { min-width: 40px; min-height: 40px; border-radius: 10px; }
+:root[data-design="anexia"] .eb-csv { min-height: 40px; }
 :root[data-design="anexia"] .eb-input {
-  padding: 8px 12px; border-radius: 10px; font-size: 13.5px;
+  min-height: 40px; padding: 8px 12px; border-radius: 10px; font-size: 13.5px;
   border-color: var(--border-strong); background: var(--surface-control);
   transition: border-color var(--fast) var(--ease), box-shadow var(--fast) var(--ease);
 }
 :root[data-design="anexia"] .eb-input:hover:not(:disabled) { border-color: var(--border-hover); }
 :root[data-design="anexia"] .eb-opt-num .eb-input { padding: 6px 8px; }
-:root[data-design="anexia"] .eb-panel,
-:root[data-design="anexia"] .rb-card > .eb-panel { padding: 14px 16px; border-radius: var(--r-ctl); border-color: var(--line); }
-:root[data-design="anexia"] .eb-panel h4,
 :root[data-design="anexia"] .eb-formula-side h4 { font-size: 12.5px; font-weight: 600; letter-spacing: 0.01em; color: var(--ink-3); }
-:root[data-design="anexia"] .eb-chip { padding: 5px 11px; border-radius: 10px; font-size: 13px; }
+:root[data-design="anexia"] .eb-chip { min-height: 40px; padding: 6px 12px; border-radius: 10px; font-size: 13px; }
 :root[data-design="anexia"] .eb-chip[aria-pressed="true"] { background: color-mix(in srgb, var(--link) 11%, var(--panel)); }
 :root[data-design="anexia"] .eb-chip.selected {
   padding: 0;
@@ -2064,12 +2066,12 @@ main.entering > :nth-child(n + 6) { animation-delay: 300ms; }
 :root[data-design="anexia"] .eb-chip.selected.over { box-shadow: inset 0 0 0 2px var(--link); }
 :root[data-design="anexia"] .eb-pop { padding: 8px; }
 :root[data-design="anexia"] .eb-item,
-:root[data-design="anexia"] .eb-option { padding: 8px 10px; border-radius: 12px; font-size: 13.5px; }
+:root[data-design="anexia"] .eb-option { min-height: 40px; padding: 8px 10px; border-radius: 12px; font-size: 13.5px; }
 :root[data-design="anexia"] .eb-overlay { -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); }
 :root[data-design="anexia"] .eb-dialog { padding: 24px; gap: 16px; border-radius: var(--r-card); background: var(--surface-elevated); border-color: var(--dialog-border); box-shadow: var(--shadow-elevated); }
-:root[data-design="anexia"] .eb-page { padding: 6px 14px; font-size: 13px; font-weight: 500; border-color: var(--border-strong); background: var(--surface-control); }
+:root[data-design="anexia"] .eb-page { min-height: 40px; padding: 6px 14px; font-size: 13px; font-weight: 500; border-color: var(--border-strong); background: var(--surface-control); }
 :root[data-design="anexia"] .eb-page.set { border-color: var(--link); color: var(--link); background: color-mix(in srgb, var(--link) 9%, var(--surface-control)); font-weight: 600; }
-:root[data-design="anexia"] .eb-pagelist-foot button { border-radius: 8px; }
+:root[data-design="anexia"] .eb-pagelist-foot button { min-height: 40px; border-radius: 8px; }
 :root[data-design="anexia"] .eb-pagelist-foot button[aria-checked="true"] { background: var(--cta); border-color: var(--cta); color: var(--on-cta); }
 :root[data-design="anexia"] .eb-code { border-radius: var(--r-ctl); border-color: var(--border-strong); }
 :root[data-design="anexia"] .eb-code:focus-within { border-color: var(--focus); box-shadow: var(--ring); }
@@ -2382,8 +2384,11 @@ main.entering > :nth-child(n + 6) { animation-delay: 300ms; }
   outline: none; border-color: var(--focus); box-shadow: var(--ring);
 }
 :root[data-design="anexia"] :is(
-  .eb-item, .eb-chip, .eb-tile, .eb-tile-main, .eb-tile-caret, .eb-chip-grip,
-  .eb-switch, .eb-page, .eb-iconbtn, .eb-option, .eb-tree-caret, .eb-tree-label,
+  .eb-item, .eb-chip, .eb-chip-grip, .eb-chip-x, .eb-chip-mini-x,
+  .eb-card-grip, .eb-card-toggle, .eb-card-btn,
+  .eb-level-btn, .eb-group-toggle, .eb-link-btn, .eb-seg button,
+  .eb-switch, .eb-page, .eb-iconbtn, .eb-option,
+  .eb-tree-caret, .eb-tree-label, .eb-tree-bm,
   .dm-icon-btn, input[type="checkbox"], input[type="radio"], input[type="color"]
 ):focus-visible {
   outline: 2px solid var(--focus); outline-offset: 2px;

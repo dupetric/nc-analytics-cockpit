@@ -1,29 +1,29 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import { useRef, useState } from "react";
 import { CALC_FUNC_NAMES } from "@/lib/cube/expr";
 import { MdxQueryError } from "@/lib/cube/mdx";
-import { compileDimensionCalculatedMembers } from "@/lib/cube/member-expr";
-import type { CalculatedMember } from "@/lib/cube/query";
-import type { CubeDimension } from "@/lib/cube/schema";
+import { compileDimensionCalculatedMembers, type MemberDimLike } from "@/lib/cube/member-expr";
+import { CUBE_LIMITS } from "@/lib/cube/query";
+import { hierarchyOf, type CubeLogicalDimension } from "@/lib/cube/schema";
 import { Dialog } from "./Dialog";
-import { calculatedMemberKey } from "./measures";
+import { calculatedMemberKey, type CalculatedMemberV2 } from "./measures";
 import type { Member } from "./model";
 
 /**
- * Dialog for defining or editing a report-specific calculated member in a
- * dimension (e.g. "Urgent" = Aggregate(Kritisch, Hoch), or "Diff" = [technical] - [basic]).
- *
- * Validates live against `compileDimensionCalculatedMembers` (the exact same
- * parser/cycle-checker the server runs).
+ * Dialog for creating or editing a v2 report-specific calculated dimension member
+ * (`Aggregate` of selected members, or sandboxed v2 formula over `[member]` / `[ALL]`).
+ * Uses accessible inline delete confirmation instead of `window.confirm`.
  */
 
 type Mode = "aggregate" | "formula";
-
-const OPERATORS = ["+", "-", "*", "/", "(", ")"];
+const MAX_LEN = CUBE_LIMITS.v2.maxExprLen;
+const OPERATORS = ["+", "-", "*", "/", "(", ")", "=", "!=", "<", "<=", ">", ">=", "and", "or", "not"] as const;
 
 export function MemberFormulaDialog({
   dim,
+  hierarchy,
   knownMembers,
   existing,
   editing,
@@ -31,30 +31,42 @@ export function MemberFormulaDialog({
   onDelete,
   onClose,
 }: {
-  dim: CubeDimension;
-  /** Regular members observed in the cube for this dimension. */
+  dim: CubeLogicalDimension;
+  hierarchy?: string;
   knownMembers: Member[];
-  /** All calculated members already defined on this dimension. */
-  existing: CalculatedMember[];
-  editing?: CalculatedMember;
-  onSave: (cm: CalculatedMember) => void;
+  existing: CalculatedMemberV2[];
+  editing?: CalculatedMemberV2;
+  onSave: (cm: CalculatedMemberV2) => void;
   onDelete: (dimKey: string, key: string) => string | null;
   onClose: () => void;
 }) {
+  const t = useTranslations("reportBuilder.memberFormula");
+  const tCommon = useTranslations("common");
   const [name, setName] = useState(editing?.label ?? "");
   const [mode, setMode] = useState<Mode>(editing?.expr ? "formula" : "aggregate");
   const [picked, setPicked] = useState<string[]>(editing?.members ?? []);
   const [expr, setExpr] = useState(editing?.expr ?? "");
+  const [confirmDelete, setConfirmDelete] = useState(false);
   const [deleteError, setDeleteError] = useState<string | null>(null);
   const area = useRef<HTMLTextAreaElement>(null);
   const gutter = useRef<HTMLDivElement>(null);
 
+  const activeHierKey = editing?.hierarchy ?? hierarchy ?? dim.defaultHierarchy;
+  const activeHier = hierarchyOf(dim, activeHierKey) ?? dim.hierarchies[0];
+  const fixedMembers = activeHier?.levels.length === 1 ? activeHier.levels[0]?.members : undefined;
+  const dimLike: MemberDimLike = {
+    key: dim.key,
+    label: dim.label,
+    ...(fixedMembers?.length ? { members: fixedMembers } : {}),
+  };
+
   const others = existing.filter((c) => c.key !== editing?.key);
-  const takenKeys = [...(dim.members ?? []), ...knownMembers.map((m) => m.key), ...others.map((c) => c.key)];
+  const takenKeys = [...(fixedMembers ?? []), ...knownMembers.map((m) => m.key), ...others.map((c) => c.key)];
   const key = editing?.key ?? calculatedMemberKey(name, takenKeys);
 
-  const candidate: CalculatedMember = {
+  const candidate: CalculatedMemberV2 = {
     dim: dim.key,
+    ...(activeHierKey !== dim.defaultHierarchy ? { hierarchy: activeHierKey } : {}),
     key,
     label: name.trim(),
     ...(mode === "aggregate" ? { members: picked } : { expr: expr.trim() }),
@@ -65,16 +77,16 @@ export function MemberFormulaDialog({
   const list = editing ? existing.map((c) => (c.key === editing.key ? candidate : c)) : [...existing, candidate];
   let error: string | null = null;
   if (!candidate.label) {
-    error = "The calculated member needs a name.";
+    error = t("errorNoName");
   } else if (mode === "aggregate" && picked.length === 0) {
-    error = "Select at least one member to aggregate.";
+    error = t("errorNoMembers");
   } else if (mode === "formula" && !candidate.expr) {
-    error = "A formula is required.";
+    error = t("errorNoFormula");
   } else {
     try {
-      compileDimensionCalculatedMembers(dim, list);
+      compileDimensionCalculatedMembers(dimLike, list);
     } catch (e) {
-      error = e instanceof MdxQueryError ? e.message : "Invalid calculated member.";
+      error = e instanceof MdxQueryError ? e.message : t("errorNoFormula");
     }
   }
 
@@ -90,8 +102,8 @@ export function MemberFormulaDialog({
     const start = el?.selectionStart ?? expr.length;
     const end = el?.selectionEnd ?? expr.length;
     const before = expr.slice(0, start);
-    const pad = before && !/[\s(]$/.test(before) && text !== ")" ? " " : "";
-    const next = `${before}${pad}${text}${expr.slice(end)}`.slice(0, 300);
+    const pad = before && !/[\s(,]$/.test(before) && text !== ")" ? " " : "";
+    const next = `${before}${pad}${text}${expr.slice(end)}`.slice(0, MAX_LEN);
     setExpr(next);
     const at = Math.min(next.length, start + pad.length + text.length);
     requestAnimationFrame(() => {
@@ -101,7 +113,12 @@ export function MemberFormulaDialog({
   }
 
   return (
-    <Dialog title={`Calculated member in ${dim.label}`} wide onClose={onClose} onSubmit={() => !error && onSave(candidate)}>
+    <Dialog
+      title={editing ? t("titleEdit", { dim: dim.label }) : t("titleNew", { dim: dim.label })}
+      wide
+      onClose={onClose}
+      onSubmit={() => !error && onSave(candidate)}
+    >
       <div className="eb-formula">
         <div className="eb-formula-main">
           <label className="eb-formula-name">
@@ -110,105 +127,108 @@ export function MemberFormulaDialog({
               className="eb-input"
               value={name}
               maxLength={60}
-              aria-label="Name of the calculated member"
-              placeholder="Name"
+              aria-label={t("name")}
+              placeholder={t("namePlaceholder")}
               data-autofocus
               onChange={(e) => setName(e.target.value)}
             />
             <span aria-hidden="true">]</span>
           </label>
 
-          <div className="eb-opt-row eb-axis-radios" role="radiogroup" aria-label="Calculation type">
+          <div className="eb-opt-row eb-axis-radios" role="radiogroup" aria-label={t("mode")}>
             <label>
-              <input type="radio" name="cm-mode" checked={mode === "aggregate"} onChange={() => setMode("aggregate")} /> Aggregate members
+              <input type="radio" name="cm-mode" checked={mode === "aggregate"} onChange={() => setMode("aggregate")} />
+              <span>{t("modeAggregate")}</span>
             </label>
             <label>
-              <input type="radio" name="cm-mode" checked={mode === "formula"} onChange={() => setMode("formula")} /> Formula
+              <input type="radio" name="cm-mode" checked={mode === "formula"} onChange={() => setMode("formula")} />
+              <span>{t("modeFormula")}</span>
             </label>
           </div>
 
           {mode === "aggregate" ? (
-            <>
-              <p className="eb-muted">Combines the raw facts of the selected members (exact sums, averages and ratios).</p>
-              <div className="eb-chips">
-                {knownMembers.map((m) => (
-                  <button
-                    key={m.key}
-                    type="button"
-                    className="eb-chip"
-                    aria-pressed={picked.includes(m.key)}
-                    onClick={() => togglePick(m.key)}
-                  >
-                    {m.label}
-                  </button>
-                ))}
-                {knownMembers.length === 0 && <span className="eb-muted">No members loaded for this dimension.</span>}
-              </div>
-            </>
+            <div className="eb-chips">
+              {knownMembers.slice(0, 60).map((m) => (
+                <button
+                  key={m.key}
+                  type="button"
+                  className="eb-chip"
+                  aria-pressed={picked.includes(m.key)}
+                  onClick={() => togglePick(m.key)}
+                >
+                  {m.label}
+                </button>
+              ))}
+              {knownMembers.length === 0 && <span className="eb-muted">{t("noMembers")}</span>}
+            </div>
           ) : (
-            <>
-              <div className="eb-code">
-                <div className="eb-code-gutter" ref={gutter} aria-hidden="true">
-                  {Array.from({ length: lines }, (_, i) => (
-                    <span key={i}>{i + 1}</span>
-                  ))}
-                </div>
-                <textarea
-                  ref={area}
-                  value={expr}
-                  maxLength={300}
-                  rows={6}
-                  spellCheck={false}
-                  aria-label="Member formula"
-                  placeholder="e.g. [Kritisch] + [Hoch] or [technical] - [basic]"
-                  onChange={(e) => setExpr(e.target.value)}
-                  onScroll={(e) => {
-                    if (gutter.current) gutter.current.scrollTop = e.currentTarget.scrollTop;
-                  }}
-                  onKeyDown={(e) => e.key === "Enter" && e.stopPropagation()}
-                />
+            <div className="eb-code">
+              <div className="eb-code-gutter" ref={gutter} aria-hidden="true">
+                {Array.from({ length: lines }, (_, i) => (
+                  <span key={i}>{i + 1}</span>
+                ))}
               </div>
-              <p className="eb-muted">
-                Reference members in brackets like <code>[key]</code>, or <code>[ALL]</code> for the total across all members.
-              </p>
-            </>
+              <textarea
+                ref={area}
+                value={expr}
+                maxLength={MAX_LEN}
+                rows={6}
+                spellCheck={false}
+                aria-label={t("expression")}
+                placeholder={t("expressionPlaceholder")}
+                onChange={(e) => setExpr(e.target.value)}
+                onScroll={(e) => {
+                  if (gutter.current) gutter.current.scrollTop = e.currentTarget.scrollTop;
+                }}
+                onKeyDown={(e) => e.key === "Enter" && e.stopPropagation()}
+              />
+            </div>
           )}
+
           <p className="eb-muted">
-            Stable key: <code>{key}</code>
+            <code>{key}</code>
+            {mode === "formula" ? ` · ${expr.length}/${MAX_LEN}` : ""}
           </p>
         </div>
 
         {mode === "formula" && (
-          <aside className="eb-formula-side" aria-label="Members and operators">
-            <h4>Members</h4>
+          <aside className="eb-formula-side" aria-label={t("insertMembers")}>
+            <h4>{t("insertMembers")}</h4>
             <div className="eb-chips">
-              <button type="button" className="eb-chip" title="Insert [ALL] (total)" onClick={() => insertText("[ALL]")}>
+              <button type="button" className="eb-chip" onClick={() => insertText("[ALL]")}>
                 [ALL]
               </button>
               {knownMembers.slice(0, 30).map((m) => (
-                <button key={m.key} type="button" className="eb-chip" title={`Insert [${m.key}]`} onClick={() => insertText(`[${m.key}]`)}>
+                <button key={m.key} type="button" className="eb-chip" title={`[${m.key}]`} onClick={() => insertText(`[${m.key}]`)}>
                   {m.label}
                 </button>
               ))}
               {others.map((cm) => (
-                <button key={cm.key} type="button" className="eb-chip" title={`Insert [${cm.key}]`} onClick={() => insertText(`[${cm.key}]`)}>
+                <button key={cm.key} type="button" className="eb-chip" title={`[${cm.key}]`} onClick={() => insertText(`[${cm.key}]`)}>
                   {cm.label}
-                  <span className="eb-chip-calc">=</span>
+                  <span className="eb-chip-calc" aria-hidden="true">
+                    =
+                  </span>
                 </button>
               ))}
             </div>
-            <h4>Operators</h4>
+            <h4>{t("operators")}</h4>
             <div className="eb-chips">
               {OPERATORS.map((o) => (
-                <button key={o} type="button" className="eb-chip op" aria-label={`Insert ${o}`} onClick={() => insertText(o)}>
+                <button key={o} type="button" className="eb-chip op" onClick={() => insertText(o)}>
                   {o}
                 </button>
               ))}
+              <button type="button" className="eb-chip" onClick={() => insertText("if(")}>
+                if()
+              </button>
+              <button type="button" className="eb-chip" onClick={() => insertText("isEmpty(")}>
+                isEmpty()
+              </button>
             </div>
-            <h4>Functions</h4>
             <div className="eb-chips">
               {CALC_FUNC_NAMES.map((fn) => (
-                <button key={fn} type="button" className="eb-chip" title={`Insert ${fn}()`} onClick={() => insertText(`${fn}(`)}>
+                <button key={fn} type="button" className="eb-chip" onClick={() => insertText(`${fn}(`)}>
                   {fn}()
                 </button>
               ))}
@@ -217,25 +237,45 @@ export function MemberFormulaDialog({
         )}
       </div>
 
+      {confirmDelete && editing && (
+        <div className="eb-confirm-bar" role="alert">
+          <span>{t("confirmDelete", { name: editing.label })}</span>
+          <span className="eb-dialog-buttons">
+            <button
+              type="button"
+              className="btn small danger"
+              onClick={() => {
+                const err = onDelete(dim.key, editing.key);
+                if (err) {
+                  setDeleteError(err);
+                  setConfirmDelete(false);
+                }
+              }}
+            >
+              {t("confirmDeleteYes")}
+            </button>
+            <button type="button" className="btn small" onClick={() => setConfirmDelete(false)}>
+              {tCommon("cancel")}
+            </button>
+          </span>
+        </div>
+      )}
+
       <div className="eb-dialog-actions spread">
         <p className="eb-formula-error" role="alert">
           {deleteError ?? (pristine ? "" : error)}
         </p>
         <span className="eb-dialog-buttons">
           <button type="submit" className="btn small primary" disabled={error !== null}>
-            {editing ? "Update" : "Create"}
+            {tCommon("save")}
           </button>
-          {editing && (
-            <button
-              type="button"
-              className="btn small danger"
-              onClick={() => window.confirm(`Delete calculated member “${editing.label}”?`) && setDeleteError(onDelete(dim.key, editing.key))}
-            >
-              Delete
+          {editing && !confirmDelete && (
+            <button type="button" className="btn small danger" onClick={() => setConfirmDelete(true)}>
+              {tCommon("delete")}
             </button>
           )}
-          <button type="button" className="linkbtn" onClick={onClose}>
-            cancel
+          <button type="button" className="eb-link-btn" onClick={onClose}>
+            {tCommon("cancel")}
           </button>
         </span>
       </div>

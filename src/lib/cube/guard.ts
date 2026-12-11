@@ -53,7 +53,7 @@ export function queryCubeErrors(source: string): string | null {
     if (p.spec !== undefined && p.spec !== "") {
       const cube = getCube(p.cube);
       if (!cube) return `Unbekannter Cube „[${p.cube}]“. Bekannte Cubes: ${knownCubeList()}.`;
-      const parsed = parseQuerySpec(p.spec);
+      const parsed = parseQuerySpec(p.spec, { allowV2: true });
       const err = parsed.ok ? cubeQueryError(cube, parsed.query) : parsed.error;
       if (err) return `Ungültige Abfrage in „QueryCube cube=${p.cube}“: ${err}`;
       continue;
@@ -61,7 +61,7 @@ export function queryCubeErrors(source: string): string | null {
     if (p.query === undefined || p.query === "") {
       return 'Ein „QueryCube“ ohne „query=…“ (die MDX-Abfrage) ist nicht erlaubt.';
     }
-    const err = validateCubeQuery(p.cube!, p.query!);
+    const err = validateCubeQuery(p.cube, p.query);
     if (err) return `Ungültige Cube-Query in „QueryCube cube=${p.cube}“: ${err}`;
   }
   return null;

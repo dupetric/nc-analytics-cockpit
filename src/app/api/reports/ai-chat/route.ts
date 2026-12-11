@@ -6,7 +6,7 @@ import { ensureCubes } from "@/lib/cube/definition-store";
 import { canEditReportsIn } from "@/lib/roles";
 import { buildSystemPrompt } from "@/lib/report/ai/prompt";
 import { runAiChat } from "@/lib/report/ai/generate";
-import { analysisFromMdx } from "@/lib/report/editor/builder/spec";
+import { anyAnalysisFromMdx } from "@/lib/report/editor/builder/spec";
 import { loadReportDefinition, type EditorReportDef } from "@/lib/report/editor/store";
 
 export const runtime = "nodejs";
@@ -76,7 +76,7 @@ export async function POST(req: NextRequest) {
   await ensureCubes();
   const system = buildSystemPrompt(CUBES);
   // The current analysis of the report, when the slug's MDX is one the builder can show.
-  const current = def ? analysisFromMdx(def.mdx) : null;
+  const current = def ? anyAnalysisFromMdx(def.mdx) : null;
 
   console.info(JSON.stringify({ event: "ai_chat", sub: user.sub, slug: input.slug ?? null, messages: input.messages.length }));
 
