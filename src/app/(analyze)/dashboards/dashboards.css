@@ -13,11 +13,12 @@
 
 .db-grid { position: relative; }
 .db-cell { position: absolute; border-radius: 8px; background: var(--surface-2); border: 1px dashed var(--line); pointer-events: none; }
-.db-target { position: absolute; border-radius: var(--r-card); border: 2px dashed var(--link); background: color-mix(in srgb, var(--link) 12%, transparent); pointer-events: none; z-index: 1; transition: left var(--fast) var(--ease), top var(--fast) var(--ease), width var(--fast) var(--ease), height var(--fast) var(--ease); }
+.db-target { position: absolute; left: 0; top: 0; border-radius: var(--r-card); border: 2px dashed var(--link); background: color-mix(in srgb, var(--link) 12%, transparent); pointer-events: none; z-index: 1; transition: transform var(--dur-fast) var(--ease-out); }
 
-.db-tile { position: absolute; box-sizing: border-box; display: flex; flex-direction: column; overflow: hidden; z-index: 2; }
-.db-grid.ready .db-tile { transition: left var(--slow) var(--ease), top var(--slow) var(--ease), width var(--slow) var(--ease), height var(--slow) var(--ease), opacity var(--fast) var(--ease); }
+.db-tile { position: absolute; left: 0; top: 0; box-sizing: border-box; display: flex; flex-direction: column; overflow: hidden; z-index: 2; }
+.db-grid.ready .db-tile { transition: transform var(--dur-move) var(--ease-move), opacity var(--dur-fast) var(--ease-out); }
 .db-grid.ready.resizing .db-tile { transition: none; }
+.db-grid.measuring .db-tile { visibility: hidden; }
 .db-tile header { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; margin: -6px -8px 4px; padding: 6px 8px; border-radius: 10px; }
 .db-tile h3 { margin: 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .db-tile h3 a { color: var(--heading); text-decoration: none; }
@@ -53,17 +54,18 @@ html.db-full-open { overflow: hidden; }
 .db-grid.editing .db-content { pointer-events: none; }
 .db-remove { flex: none; }
 .db-resize { position: absolute; right: 2px; bottom: 2px; width: 18px; height: 18px; cursor: nwse-resize; touch-action: none; border-right: 3px solid var(--ink-3); border-bottom: 3px solid var(--ink-3); border-radius: 0 0 10px 0; opacity: 0.7; }
+.db-resize.db-resize-w { top: 50%; right: 3px; bottom: auto; width: 14px; height: 36px; transform: translateY(-50%); cursor: ew-resize; border-right: 3px solid var(--ink-3); border-bottom: 0; border-radius: 0 3px 3px 0; }
 .db-resize:hover { border-color: var(--link); opacity: 1; }
 
 /* while dragging: the tile follows the pointer, half-transparent, above the others */
 .db-grid.dragging { user-select: none; }
-.db-grid.ready.dragging .db-tile { transition: opacity var(--fast) var(--ease); }
+.db-grid.ready.dragging .db-tile { transition: opacity var(--dur-fast) var(--ease-out); }
 .db-tile.dragged { opacity: 0.5; z-index: 5; box-shadow: var(--lift-shadow); }
 .db-tile.dragged header { cursor: grabbing; }
 
 /* narrow screens: stacked, not arrangeable; uses the same 12px GAP as the 12-column grid */
 .db-grid.narrow { display: flex; flex-direction: column; gap: 12px; height: auto; }
-.db-grid.narrow .db-tile { position: static; height: 400px; }
+.db-grid.narrow .db-tile { position: static; width: 100%; height: 400px; transform: none; }
 
 @media print {
   .db-bar { display: none; }
@@ -312,10 +314,13 @@ html.home-editing-min { --home-side-space: var(--hb-rail-w); }
 .db-grid.narrow .db-widget { height: auto; }
 .db-grid.narrow .db-widget > .db-content { overflow: visible; }
 
-/* Start page grid (`noScroll`): tiles stay strictly inside their saved grid box
-   so content never bleeds into the 12px GAP or adjacent tiles; titles/descriptions
-   wrap and internal layouts adapt to container width. */
+/* Start page grid (`noScroll` + `packed`): widgets size cleanly to their content
+   with unclipped card shadows and exact 12px GAP spacing; report tiles keep their
+   user-chosen height; titles/descriptions wrap and internal layouts adapt to container width. */
 .db-grid.noscroll .db-tile { overflow: hidden; container-type: inline-size; }
+.db-grid.packed .db-tile.db-widget { height: auto; overflow: visible; }
+.db-grid.packed .db-tile.db-widget > .db-content { flex: none; overflow: visible; }
+.db-grid.packed .db-widget .card > p.empty:last-child { margin-bottom: 0; }
 .db-grid.noscroll .db-tile header { align-items: flex-start; }
 .db-grid.noscroll .db-tile h3 { overflow: visible; text-overflow: clip; white-space: normal; overflow-wrap: break-word; }
 .db-grid.noscroll .db-tile .sub { display: block; -webkit-line-clamp: unset; overflow: visible; overflow-wrap: break-word; }
@@ -324,10 +329,11 @@ html.home-editing-min { --home-side-space: var(--hb-rail-w); }
 .db-grid.noscroll .cube-tile .l { overflow: visible; text-overflow: clip; white-space: normal; overflow-wrap: break-word; }
 .db-grid.noscroll .db-content,
 .db-grid.noscroll .db-widget > .db-content { overflow: auto; }
-.db-grid.noscroll.narrow .db-tile { position: static; height: auto; overflow: visible; }
+.db-grid.noscroll.packed .db-tile.db-widget > .db-content { overflow: visible; }
+.db-grid.noscroll.narrow .db-tile { position: static; width: 100%; height: auto; overflow: visible; transform: none; }
 .db-grid.noscroll.narrow .db-content,
 .db-grid.noscroll.narrow .db-widget > .db-content { overflow: visible; }
-.db-grid.noscroll .tablewrap { overflow-x: visible; }
+.db-grid.noscroll .tablewrap { overflow-x: auto; }
 .db-grid.noscroll .home-table th { white-space: normal; }
 .db-grid.noscroll .home-table .loadcell { min-width: 0; }
 .db-grid.noscroll .home-table .bar { min-width: 56px; }
@@ -350,7 +356,7 @@ html.home-editing-min { --home-side-space: var(--hb-rail-w); }
   .db-grid.noscroll .qrow { grid-template-columns: 88px minmax(0, 1fr); }
   .db-grid.noscroll .qrow .c2 { grid-column: 1 / -1; text-align: left; margin-top: -6px; }
 }
-@container (max-width: 660px) {
+@container (max-width: 720px) {
   .db-grid.noscroll .home-table thead { display: none; }
   .db-grid.noscroll .home-table,
   .db-grid.noscroll .home-table tbody { display: block; width: 100%; }
@@ -429,7 +435,9 @@ html.home-editing-min { --home-side-space: var(--hb-rail-w); }
 }
 @media (prefers-reduced-motion: reduce) {
   .hb-side,
-  .hb-side-body { animation: none; transition: none; }
+  .hb-side-body,
+  .db-grid.ready .db-tile,
+  .db-target { animation: none; transition: none; }
 }
 
 /* the bar of a widget while editing: moves and removes it, the widget shows its own heading */

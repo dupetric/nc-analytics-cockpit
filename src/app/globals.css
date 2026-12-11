@@ -1740,6 +1740,7 @@ main.entering > :nth-child(n + 6) { animation-delay: 300ms; }
 :root[data-design="anexia"] .home-edit-btn.active:hover { background: color-mix(in srgb, var(--cta) 82%, var(--bg)); border-color: transparent; color: var(--on-cta); }
 :root[data-design="anexia"] .zone { margin-top: 28px; }
 :root[data-design="anexia"] .zone.hb { margin-top: 24px; }
+:root[data-design="anexia"] .db-widget .zone { margin-top: 0; }
 :root[data-design="anexia"] .zone-h { margin-bottom: 12px; gap: 16px; }
 :root[data-design="anexia"] .kpis { --kpi-gap: 16px; }
 :root[data-design="anexia"] .grid { gap: 16px; }
@@ -1881,6 +1882,7 @@ main.entering > :nth-child(n + 6) { animation-delay: 300ms; }
 :root[data-design="anexia"] .db-grid.editing .db-tile { border: 1px dashed color-mix(in srgb, var(--link) 50%, var(--border-strong)); }
 :root[data-design="anexia"] .db-grid.editing .db-tile header:hover { background: var(--hover); }
 :root[data-design="anexia"] .db-resize { right: 6px; bottom: 6px; width: 16px; height: 16px; border-right-width: 2.5px; border-bottom-width: 2.5px; border-radius: 0 0 8px 0; }
+:root[data-design="anexia"] .db-resize.db-resize-w { top: 50%; right: 4px; bottom: auto; width: 14px; height: 36px; border-bottom: 0; border-radius: 0 3px 3px 0; }
 :root[data-design="anexia"] .db-hint { place-items: start; text-align: left; padding: 32px; color: var(--ink-2); font-size: 15px; }
 :root[data-design="anexia"] .db-widget.editing { padding: 16px; border: 1px dashed var(--link); background: color-mix(in srgb, var(--panel) 45%, var(--bg)); }
 
