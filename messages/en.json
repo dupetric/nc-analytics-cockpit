@@ -200,6 +200,10 @@
         "fluss": "Ticket flow",
         "team": "Team stats"
       }
+    },
+    "tileGrid": {
+      "resizeTile": "Resize tile",
+      "resizeWidth": "Change width"
     }
   },
   "ask": {
