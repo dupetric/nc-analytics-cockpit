@@ -1,7 +1,7 @@
 import { cache } from "react";
 import type { User } from "@/lib/session";
 import { runCubeForViewer } from "@/lib/cube/resolve";
-import { analysisFromMdx, type ChartKind } from "@/lib/report/editor/builder/spec";
+import { anyAnalysisFromMdx, type ChartKind } from "@/lib/report/editor/builder/spec";
 import { loadViewReport } from "@/lib/report/reader";
 
 /** At most this many points per series and series per preview: enough for a shape. */
@@ -35,7 +35,7 @@ function sample<T>(items: T[], max: number): T[] {
 export const tilePreview = cache(async (user: User, slug: string): Promise<TilePreview> => {
   const report = await loadViewReport(user, slug);
   if (!report) return { kind: "empty" };
-  const analysis = analysisFromMdx(report.content);
+  const analysis = anyAnalysisFromMdx(report.content);
   if (!analysis) return { kind: "empty" };
   const run = await runCubeForViewer(user, analysis.cube, analysis.query);
   if (!run.ok || run.result.rows.length === 0) return { kind: "empty" };

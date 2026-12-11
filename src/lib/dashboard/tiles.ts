@@ -2,7 +2,7 @@ import "server-only";
 import type { AvailableReport, BoardTile } from "@/components/dashboard/TileGrid";
 import { ensureCubes } from "@/lib/cube/definition-store";
 import { runCubeForViewer } from "@/lib/cube/resolve";
-import { analysisFromMdx } from "@/lib/report/editor/builder/spec";
+import { anyAnalysisFromMdx } from "@/lib/report/editor/builder/spec";
 import { listReportsFor, loadViewReport } from "@/lib/report/reader";
 import type { User } from "@/lib/session";
 import { widgetOf } from "./home-sections";
@@ -24,7 +24,7 @@ export async function boardTilesFor(user: User, tiles: DashboardTile[]): Promise
       const report = await loadViewReport(user, tile.report);
       if (!report) return { ...tile, title: null };
       const base = { ...tile, title: report.meta.title, description: report.meta.description };
-      const analysis = analysisFromMdx(report.content);
+      const analysis = anyAnalysisFromMdx(report.content);
       if (!analysis) return { ...base, linkOnly: true };
       const run = await runCubeForViewer(user, analysis.cube, analysis.query);
       return run.ok ? { ...base, chart: analysis.chart, labels: analysis.labels, axis: analysis.axis, series: analysis.series, result: run.result } : { ...base, error: run.error };

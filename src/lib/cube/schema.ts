@@ -12,7 +12,133 @@
  * extractor (see `facts.ts`) – nothing else changes.
  */
 
-export type CubeAggregate = "sum" | "avg" | "min" | "max";
+export type CubeAggregate = "sum" | "avg" | "min" | "max" | "distinctCount";
+
+/** v2 display format presets for calculated measures. */
+export const MEASURE_FORMAT_KINDS = [
+  "default",
+  "integer",
+  "decimal",
+  "intPercent",
+  "decPercent",
+  "durationHours",
+  "durationDays",
+  "durationHm",
+  "date",
+] as const;
+export type MeasureFormatKind = (typeof MEASURE_FORMAT_KINDS)[number];
+
+/** Reserved logical dimension key for Measures (v2: Measures is a movable dimension). */
+export const MEASURES_DIM = "Measures";
+/** Logical dimension key of the unified v2 Time dimension. */
+export const TIME_DIM_KEY = "Time";
+/** Synthetic member key for the top-level All member of every hierarchy. */
+export const ALL_MEMBER_KEY = "__ALL__";
+/** Synthetic member key for missing/empty source dimension values (no silent data loss). */
+export const NONE_MEMBER_KEY = "__NONE__";
+/** Display label of the synthetic `(none)` branch. */
+export const NONE_MEMBER_LABEL = "(none)";
+/** Key prefix for report-specific calculated measures (avoids collisions with cube measures). */
+export const CALCULATED_KEY = /^calc_[a-z0-9_]{1,40}$/;
+/** Key prefix for report-specific calculated dimension members (avoids collisions with data values). */
+export const CALCULATED_MEMBER_KEY = /^cm_[a-z0-9_]{1,40}$/;
+
+/** One level inside a `CubeHierarchy` (coarsest to finest). */
+export interface CubeLevel {
+  /** Level key, e.g. "Jahr", "Quartal", "Monat", "Tag", "IsoJahr", "IsoWoche", "Queue". */
+  key: string;
+  /** Display label of the level. */
+  label: string;
+  /** Optional source column(s) backing this level. */
+  from?: string;
+  /** Optional fixed display order of members (e.g. Prioritaet, Wochentag). */
+  members?: string[];
+  /** Optional display labels for raw member keys. */
+  memberLabels?: Record<string, string>;
+  /** Optional descriptive attributes attached to members of this level. */
+  properties?: { key: string; label: string; from?: string }[];
+}
+
+/** One hierarchy of a logical dimension (below the implicit All member). */
+export interface CubeHierarchy {
+  /** Hierarchy key within its dimension: "default", "weekly", "weekday", "legacy_week". */
+  key: string;
+  /** Display label ("Default", "Weekly", "Weekday", ...). */
+  label: string;
+  /** Ordered levels from coarsest to finest. */
+  levels: CubeLevel[];
+  /** Display label of the synthetic All root member (e.g. "All Time", "All Queue"). */
+  allMemberLabel: string;
+  /** True for internal v1 compatibility bridges (e.g. `legacy_week`), hidden from UI pickers. */
+  hidden?: boolean;
+}
+
+/**
+ * Logical v2 dimension carrying one or more first-class hierarchies, levels,
+ * an All member and `(none)` branch metadata. Coexists alongside the legacy flat
+ * `CubeDimension[]` array during the 15b transition.
+ */
+export interface CubeLogicalDimension {
+  /** Logical dimension key, e.g. "Time", "Queue", "Team", "Person". */
+  key: string;
+  /** Display label of the logical dimension. */
+  label: string;
+  /** "time" for the unified Time dimension, "category" otherwise. */
+  kind: "category" | "time";
+  /** Optional visual heading/group in the builder. */
+  group?: string;
+  /** Optional help text. */
+  description?: string;
+  /** Key of the default hierarchy (typically "default"). */
+  defaultHierarchy: string;
+  /** Hierarchies of this dimension (default hierarchy first). */
+  hierarchies: CubeHierarchy[];
+  /** True when missing source values are grouped under `(none)` instead of dropped. */
+  hasNoneBranch: boolean;
+  /** Legacy flat dimension keys in `CubeDef.dimensions` that map into this logical dimension. */
+  legacyKeys: string[];
+}
+
+/** Fixed weekday member order shared by legacy `Wochentag` and v2 `Time/weekday`. */
+export const WEEKDAY_MEMBERS: readonly string[] = ["Mo", "Di", "Mi", "Do", "Fr", "Sa", "So"];
+
+/** Standard hierarchies of the unified v2 `Time` dimension. */
+export const TIME_HIERARCHY_DEFS: readonly CubeHierarchy[] = [
+  {
+    key: "default",
+    label: "Default",
+    allMemberLabel: "All Time",
+    levels: [
+      { key: "Jahr", label: "Jahr" },
+      { key: "Quartal", label: "Quartal" },
+      { key: "Monat", label: "Monat" },
+      { key: "Tag", label: "Tag" },
+    ],
+  },
+  {
+    key: "weekly",
+    label: "Weekly",
+    allMemberLabel: "All Time",
+    levels: [
+      { key: "IsoJahr", label: "ISO-Jahr" },
+      { key: "IsoWoche", label: "ISO-Woche" },
+      { key: "Tag", label: "Tag" },
+    ],
+  },
+  {
+    key: "weekday",
+    label: "Weekday",
+    allMemberLabel: "All Time",
+    levels: [{ key: "Wochentag", label: "Wochentag", members: [...WEEKDAY_MEMBERS] }],
+  },
+  {
+    key: "legacy_week",
+    label: "Calendar week (legacy)",
+    allMemberLabel: "All Time",
+    levels: [{ key: "Zeit", label: "Kalenderwoche" }],
+    hidden: true,
+  },
+];
 
 export interface CubeDimension {
   /** Identifier used in MDX, e.g. "Queue" → `[Queue]`. */
@@ -79,6 +205,8 @@ export interface CubeMeasure {
    * in the report builder.
    */
   hidden?: boolean;
+  /** Optional v2 display format preset (e.g. `durationHm`, `date`, `decPercent`). */
+  formatKind?: MeasureFormatKind;
 }
 
 export interface CubeDef {
@@ -88,6 +216,11 @@ export interface CubeDef {
   label: string;
   description: string;
   dimensions: CubeDimension[];
+  /**
+   * First-class v2 logical dimensions (hierarchies, levels, All member, `(none)`).
+   * Populated by `cubeFromDefinition`; hand-crafted cubes fall back via `cubeLogicalDimensions`.
+   */
+  logicalDimensions?: CubeLogicalDimension[];
   measures: CubeMeasure[];
   /**
    * The cube holds per-person data. It may only be queried by someone who may see
@@ -168,4 +301,152 @@ export function cubeField(cube: CubeDef, key: string): CubeField | undefined {
   if (!dim) return undefined;
   const head = levelsHead(cube, key);
   return { key, label: dim.label, dimension: head ? (head.group ?? head.label) : dim.label };
+}
+
+const LEGACY_TIME_KEYS = new Set(["Jahr", "Monat", "Zeit", "Tag", "Wochentag"]);
+
+function isLegacyTimeDim(d: CubeDimension): boolean {
+  return d.kind === "time" || d.group === "Zeit" || LEGACY_TIME_KEYS.has(d.key);
+}
+
+function levelFromDim(d: CubeDimension): CubeLevel {
+  return {
+    key: d.key,
+    label: d.label,
+    ...(d.from ? { from: d.from } : {}),
+    ...(d.members?.length ? { members: d.members } : {}),
+    ...(d.memberLabels ? { memberLabels: d.memberLabels } : {}),
+    ...(d.properties?.length ? { properties: d.properties } : {}),
+  };
+}
+
+/**
+ * Derives the v2 logical dimensions (with hierarchies and levels) from the flat
+ * `CubeDimension[]` list while keeping the legacy list untouched.
+ */
+export function buildLogicalDimensions(dimensions: readonly CubeDimension[]): CubeLogicalDimension[] {
+  const out: CubeLogicalDimension[] = [];
+  const consumed = new Set<string>();
+  const byKey = new Map<string, CubeDimension>(dimensions.map((d) => [d.key, d]));
+
+  const timeDims = dimensions.filter(isLegacyTimeDim);
+  let timeEmitted = false;
+
+  for (const d of dimensions) {
+    if (consumed.has(d.key)) continue;
+
+    if (isLegacyTimeDim(d)) {
+      if (!timeEmitted) {
+        timeEmitted = true;
+        const from = d.from;
+        out.push({
+          key: TIME_DIM_KEY,
+          label: TIME_DIM_KEY,
+          kind: "time",
+          description: "Zeitdimension mit Standard-, Wochen- und Wochentags-Hierarchie.",
+          defaultHierarchy: "default",
+          hierarchies: TIME_HIERARCHY_DEFS.map((h) => ({
+            ...h,
+            levels: h.levels.map((l) => ({ ...l, ...(from ? { from } : {}) })),
+          })),
+          hasNoneBranch: false,
+          legacyKeys: timeDims.map((t) => t.key),
+        });
+      }
+      consumed.add(d.key);
+      continue;
+    }
+
+    if (d.levels?.length) {
+      const dimKey = d.group?.trim() || d.key;
+      const dimLabel = d.group?.trim() || d.label;
+      const levels: CubeLevel[] = [];
+      const legacyKeys: string[] = [];
+      for (const l of d.levels) {
+        const sub = byKey.get(l.key);
+        levels.push(sub ? levelFromDim(sub) : { key: l.key, label: l.label });
+        legacyKeys.push(l.key);
+        consumed.add(l.key);
+      }
+      out.push({
+        key: dimKey,
+        label: dimLabel,
+        kind: "category",
+        ...(d.description ? { description: d.description } : {}),
+        defaultHierarchy: "default",
+        hierarchies: [
+          {
+            key: "default",
+            label: "Default",
+            allMemberLabel: `All ${dimLabel}`,
+            levels,
+          },
+        ],
+        hasNoneBranch: true,
+        legacyKeys,
+      });
+      continue;
+    }
+
+    consumed.add(d.key);
+    out.push({
+      key: d.key,
+      label: d.label,
+      kind: "category",
+      ...(d.group ? { group: d.group } : {}),
+      ...(d.description ? { description: d.description } : {}),
+      defaultHierarchy: "default",
+      hierarchies: [
+        {
+          key: "default",
+          label: "Default",
+          allMemberLabel: `All ${d.label}`,
+          levels: [levelFromDim(d)],
+        },
+      ],
+      hasNoneBranch: true,
+      legacyKeys: [d.key],
+    });
+  }
+
+  return out;
+}
+
+/** Returns the logical v2 dimensions of a cube (deriving them on the fly if absent). */
+export function cubeLogicalDimensions(cube: CubeDef): CubeLogicalDimension[] {
+  return cube.logicalDimensions ?? buildLogicalDimensions(cube.dimensions);
+}
+
+/** Looks up a logical v2 dimension by key (e.g. "Time", "Queue", "Person"). */
+export function logicalDimension(cube: CubeDef, key: string): CubeLogicalDimension | undefined {
+  return cubeLogicalDimensions(cube).find((d) => d.key === key);
+}
+
+/** Looks up a hierarchy on a logical dimension (defaulting to `dim.defaultHierarchy`). */
+export function hierarchyOf(dim: CubeLogicalDimension, hierarchyKey?: string): CubeHierarchy | undefined {
+  const target = hierarchyKey ?? dim.defaultHierarchy;
+  return dim.hierarchies.find((h) => h.key === target);
+}
+
+/**
+ * Resolves a legacy flat dimension key (e.g. "Zeit", "Monat", "Wochentag",
+ * "firstname", "Queue") or a v2 level key (e.g. "Quartal", "IsoWoche") to its
+ * logical dimension, hierarchy and level.
+ */
+export function resolveLegacyDim(
+  cube: CubeDef,
+  levelKey: string,
+): { dim: CubeLogicalDimension; hierarchy: CubeHierarchy; level: CubeLevel } | undefined {
+  const dims = cubeLogicalDimensions(cube);
+  // Check visible hierarchies first so e.g. "Tag" resolves to Time/default before Time/weekly
+  for (const passHidden of [false, true]) {
+    for (const dim of dims) {
+      for (const hierarchy of dim.hierarchies) {
+        if (Boolean(hierarchy.hidden) !== passHidden) continue;
+        const level = hierarchy.levels.find((l) => l.key === levelKey);
+        if (level) return { dim, hierarchy, level };
+      }
+    }
+  }
+  return undefined;
 }

@@ -5,10 +5,21 @@
  * from the `CUBES` registry (no team data involved) and hand it on to the
  * frontend / other apps without ever exposing internal DB structures. The
  * serializers live here so every route and the smoke tests in
- * `scripts/cube-check.ts` share exactly one implementation.
+ * `scripts/cube-check.ts` and `scripts/olap-v2-check.ts` share one implementation.
+ *
+ * PURE module: no `fs`, no `next/*`, importable from server routes and scripts.
  */
 
-import type { CubeDef, CubeDimension, CubeMeasure } from "./schema";
+import type { CubeIndex } from "./fact-index";
+import {
+  ALL_MEMBER_KEY,
+  cubeLogicalDimensions,
+  type CubeDef,
+  type CubeDimension,
+  type CubeLogicalDimension,
+  type CubeMeasure,
+} from "./schema";
+import { RELATIVE_TIME_PRESETS, type RelativeTimePreset } from "./time";
 
 export interface CubeListEntry {
   id: string;
@@ -37,7 +48,7 @@ export interface CubeMeasureInfo {
   label: string;
   aggregate?: string;
   decimals?: number;
-  /** Present only for calculated measures – the `+ - * /` expression (see schema.ts). */
+  /** Present only for calculated measures – the expression (see schema.ts). */
   calculated?: string;
   unit?: string;
   description?: string;
@@ -50,9 +61,40 @@ export interface CubeMetadataResponse {
   label: string;
   description: string;
   dimensions: CubeDimensionInfo[];
+  /** First-class v2 logical dimensions with hierarchies, levels and All/`(none)` metadata. */
+  logicalDimensions?: CubeLogicalDimension[];
+  /** Relative time member presets when the cube has a Time dimension. */
+  relativeTimePresets?: RelativeTimePreset[];
   measures: CubeMeasureInfo[];
   /** Per-person cube: only for people with the per-person right in the team. */
   perPerson?: boolean;
+}
+
+export interface LogicalDimensionLevelMembers {
+  key: string;
+  label: string;
+  memberCount: number;
+  members: string[];
+  memberLabels?: Record<string, string>;
+  hasNone?: boolean;
+}
+
+export interface LogicalDimensionHierarchyMembers {
+  key: string;
+  label: string;
+  allMemberKey: string;
+  allMemberLabel: string;
+  levels: LogicalDimensionLevelMembers[];
+}
+
+export interface LogicalDimensionMembersInfo {
+  key: string;
+  label: string;
+  kind: "category" | "time";
+  group?: string;
+  defaultHierarchy: string;
+  hierarchies: LogicalDimensionHierarchyMembers[];
+  relativeMembers?: RelativeTimePreset[];
 }
 
 export function dimensionInfo(d: CubeDimension): CubeDimensionInfo {
@@ -92,13 +134,60 @@ export function cubeListEntry(cube: CubeDef): CubeListEntry {
   };
 }
 
+/** v2 logical dimensions with hierarchies and levels for `/api/cubes/{cubeId}/dimensions`. */
+export function logicalDimensionsInfo(cube: CubeDef): CubeLogicalDimension[] {
+  return cubeLogicalDimensions(cube);
+}
+
+/**
+ * Builds per-logical-dimension hierarchy/level member lists, counts, All member
+ * metadata, `(none)` presence flags and relative time presets from `CubeIndex`.
+ */
+export function buildLogicalDimensionMembers(cube: CubeDef, index: CubeIndex): LogicalDimensionMembersInfo[] {
+  const logicalDims = cubeLogicalDimensions(cube);
+  return logicalDims.map((ld) => {
+    const hierarchies: LogicalDimensionHierarchyMembers[] = ld.hierarchies.map((h) => ({
+      key: h.key,
+      label: h.label,
+      allMemberKey: ALL_MEMBER_KEY,
+      allMemberLabel: h.allMemberLabel,
+      levels: h.levels.map((lvl) => {
+        const col = index.levels.get(lvl.key);
+        const members = col ? [...col.keys] : lvl.members ? [...lvl.members] : [];
+        const hasNone = col ? col.noneId >= 0 : false;
+        return {
+          key: lvl.key,
+          label: lvl.label,
+          memberCount: members.length,
+          members,
+          ...(lvl.memberLabels ? { memberLabels: lvl.memberLabels } : {}),
+          ...(hasNone ? { hasNone: true } : {}),
+        };
+      }),
+    }));
+    return {
+      key: ld.key,
+      label: ld.label,
+      kind: ld.kind,
+      ...(ld.group ? { group: ld.group } : {}),
+      defaultHierarchy: ld.defaultHierarchy,
+      hierarchies,
+      ...(ld.kind === "time" ? { relativeMembers: [...RELATIVE_TIME_PRESETS] } : {}),
+    };
+  });
+}
+
 /** Full schema for `GET /api/cubes/{cubeId}/metadata` (and the bare `{cubeId}` alias). */
 export function cubeMetadata(cube: CubeDef): CubeMetadataResponse {
+  const logicalDimensions = cubeLogicalDimensions(cube);
+  const hasTime = logicalDimensions.some((d) => d.kind === "time");
   return {
     id: cube.id,
     label: cube.label,
     description: cube.description,
     dimensions: cube.dimensions.map(dimensionInfo),
+    logicalDimensions,
+    ...(hasTime ? { relativeTimePresets: [...RELATIVE_TIME_PRESETS] } : {}),
     measures: cube.measures.map(measureInfo),
     ...(cube.perPerson ? { perPerson: true } : {}),
   };

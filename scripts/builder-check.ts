@@ -11,10 +11,10 @@ import { cleanDefinitionInput, cubeDefinitionSchema, cubeFromDefinition, definit
 import { executeQuery } from "../src/lib/cube/engine";
 import { sampleFacts } from "../src/lib/cube/facts";
 import { queryCubeErrors } from "../src/lib/cube/guard";
-import { CALC_FNS, calcKey, cubeQueryError, cubeQuerySchema, EMPTY_QUERY, extendCube, pageFilterLine, parseQuerySpec, querySpec, type CubeQuery } from "../src/lib/cube/query";
+import { CALC_FNS, calcKey, cubeQueryError, cubeQuerySchema, EMPTY_QUERY, extendCube, pageFilterLine, parseQuerySpec, querySpec, type AnyCubeQuery, type CubeQuery } from "../src/lib/cube/query";
 import type { CubeDef } from "../src/lib/cube/schema";
 import { analysisError, analysisFromMdx, analysisToMdx, CHART_KINDS, CHART_LABEL, chartKindOf, isChartKind, type Analysis } from "../src/lib/report/editor/builder/spec";
-import { dropTarget, isRefusal, moveDimension, moveDimensions, setMembers } from "../src/components/report/builder/model";
+import { axisDims, dimSpec, EMPTY_V2_QUERY, isRefusal, moveDimension, placeDimension, removeDimension, reorderInZone, selectPageMemberSingle, togglePageDimension, type Refusal } from "../src/components/report/builder/model";
 
 let failed = 0;
 function check(name: string, ok: boolean, detail = ""): void {
@@ -23,7 +23,7 @@ function check(name: string, ok: boolean, detail = ""): void {
 }
 
 const q = (input: Partial<CubeQuery> & { measures: string[] }): CubeQuery => cubeQuerySchema.parse(input);
-const run = (cubeId: string, query: CubeQuery, team: "basic" | "technical" = "technical") =>
+const run = (cubeId: string, query: AnyCubeQuery, team: "basic" | "technical" = "technical") =>
   executeQuery(getCube(cubeId)!, sampleFacts(cubeId, team), query);
 
 console.log("Engine gegen die Ticket-Tabelle");
@@ -715,44 +715,50 @@ console.log("\nFelder mit demselben Dimensionsnamen: eine Dimension mit Stufen")
   const cross = executeQuery(cube, facts, q({ measures: ["price"], rows: ["lastname"], columns: ["firstname"], totalColumn: true }));
   const crossSum = cross.rows.map((r) => r.label + "=" + (r.total ?? []).join("/")).join(",");
   check("eine Stufe auf den Zeilen, die andere auf den Spalten", crossSum === "Brown=1005,Smith=505", crossSum);
-  // the model of the editor treats a level like any dimension: one tile, one selection
-  const moved = moveDimension(EMPTY_QUERY, "firstname", "list", "rows");
-  check("Stufe auf die Zeilen legen", !isRefusal(moved) && moved.rows.join(",") === "firstname" && moved.filters.length === 0);
-  const withSel = !isRefusal(moved) ? setMembers(moved, "lastname", ["Brown"]) : moved;
-  const second = !isRefusal(withSel) ? moveDimension(withSel, "lastname", "list", "rows") : withSel;
-  check("zweite Stufe mit Auswahl dazu: Auswahl bleibt bei ihrer Stufe", !isRefusal(second) && second.rows.join(",") === "firstname,lastname" && JSON.stringify(second.filters) === JSON.stringify([{ dim: "lastname", members: ["Brown"] }]), JSON.stringify(second));
-  // a selection made before the level had a tile is a page filter: it stays one when the level also goes on the rows
-  check("die Auswahl vor dem Kärtchen ist ein Seitenfilter und bleibt einer", !isRefusal(second) && (second.pages ?? []).join(",") === "lastname");
-  const offRows = !isRefusal(second) ? moveDimension(second, "lastname", "rows", "list") : second;
-  check("Stufe von den Zeilen nehmen: Seitenfilter und Auswahl bleiben, die andere Stufe auch", !isRefusal(offRows) && offRows.rows.join(",") === "firstname" && (offRows.pages ?? []).join(",") === "lastname" && offRows.filters.length === 1, JSON.stringify(offRows));
-  const gone = !isRefusal(offRows) ? moveDimension(offRows, "lastname", "pages", "list") : offRows;
-  check("letztes Kärtchen der Stufe entfernen: ihre Auswahl geht mit", !isRefusal(gone) && gone.rows.join(",") === "firstname" && gone.filters.length === 0 && !gone.pages, JSON.stringify(gone));
+  // In v2 the editor model operates on ONE logical dimension card ("Person") with levels ("firstname", "lastname")
+  const baseV2 = { ...EMPTY_V2_QUERY, measures: ["price"] };
+  const placed = placeDimension(baseV2, "Person", "rows", undefined, cube);
+  check("Logische Dimension auf die Zeilen legen", !isRefusal(placed) && axisDims(placed, "rows").join(",") === "Person" && dimSpec(placed, "Person").mode === "all");
+  const dual = !isRefusal(placed) ? togglePageDimension(placed, "Person", cube) : placed;
+  const withPageSel = !isRefusal(dual) ? selectPageMemberSingle(dual, "Person", { t: "m", k: "Brown", l: "lastname" }) : dual;
+  check(
+    "Dimension gleichzeitig in Rows und Page filters mit eigener Seitenauswahl",
+    !isRefusal(withPageSel) &&
+      axisDims(withPageSel, "rows").join(",") === "Person" &&
+      axisDims(withPageSel, "pages").join(",") === "Person" &&
+      JSON.stringify(dimSpec(withPageSel, "Person").page?.members) === JSON.stringify([{ t: "m", k: "Brown", l: "lastname" }]),
+    JSON.stringify(withPageSel),
+  );
+  const offRows = !isRefusal(withPageSel) ? removeDimension(withPageSel, "Person", "rows", cube) : withPageSel;
+  check(
+    "Dimension von den Zeilen nehmen: Seitenfilter und Auswahl bleiben",
+    !isRefusal(offRows) &&
+      axisDims(offRows, "rows").length === 0 &&
+      axisDims(offRows, "pages").join(",") === "Person" &&
+      (dimSpec(offRows, "Person").page?.members.length ?? 0) === 1,
+    JSON.stringify(offRows),
+  );
+  const gone = !isRefusal(offRows) ? removeDimension(offRows, "Person", "pages", cube) : offRows;
+  check(
+    "Letztes Kärtchen der Dimension entfernen: ihr Eintrag geht mit",
+    !isRefusal(gone) && axisDims(gone, "pages").length === 0 && gone.dimensions.Person === undefined,
+    JSON.stringify(gone),
+  );
 
-  // In a zone a dimension with levels is ONE tile that stands for all its levels there:
-  // it moves completely or not at all, and never ends up between the levels of another tile.
-  const show = (x: CubeQuery | { refused: string }) => (isRefusal(x) ? "refused" : `rows=${x.rows.join(",")} cols=${x.columns.join(",")} pages=${(x.pages ?? []).join(",")}`);
-  const two = { ...EMPTY_QUERY, rows: ["firstname", "lastname"] };
-  check("Kärtchen mit einer Stufe verhält sich wie eine Dimension", show(moveDimensions({ ...EMPTY_QUERY, rows: ["firstname"] }, ["firstname"], "rows", "columns")) === "rows= cols=firstname pages=");
-  check("Kärtchen mit zwei Stufen: in die Spalten wird abgelehnt", isRefusal(moveDimensions(two, ["firstname", "lastname"], "rows", "columns")));
-  check("Kärtchen mit zwei Stufen: in die Seitenfilter, Reihenfolge bleibt", show(moveDimensions(two, ["firstname", "lastname"], "rows", "pages")) === "rows= cols= pages=firstname,lastname");
-  check("Kärtchen mit zwei Stufen: entfernen nimmt beide", show(moveDimensions(two, ["firstname", "lastname"], "rows", "list")) === "rows= cols= pages=");
-  const pagesTwo = { ...EMPTY_QUERY, rows: ["needs"], pages: ["firstname", "lastname"] };
-  check("zwei Stufen auf die Zeilen, wenn dort nur Platz für eine ist: nichts ändert sich", isRefusal(moveDimensions(pagesTwo, ["firstname", "lastname"], "pages", "rows")));
-  const three = { ...EMPTY_QUERY, pages: ["firstname", "lastname", "needs"] };
-  check("Block nach hinten: landet hinter dem Ziel", show(moveDimensions(three, ["firstname", "lastname"], "pages", "pages", "needs")) === "rows= cols= pages=needs,firstname,lastname");
-  const threeBack = { ...EMPTY_QUERY, pages: ["needs", "firstname", "lastname"] };
-  check("Block nach vorn: landet vor dem Ziel", show(moveDimensions(threeBack, ["firstname", "lastname"], "pages", "pages", "needs")) === "rows= cols= pages=firstname,lastname,needs");
-  check("Block auf sich selbst: keine Änderung", moveDimensions(three, ["firstname", "lastname"], "pages", "pages", "lastname") === three);
-  check("Block ohne Ziel: ans Ende", show(moveDimensions(three, ["firstname", "lastname"], "pages", "pages")) === "rows= cols= pages=needs,firstname,lastname");
-  // a single tile dropped on a tile with two levels never lands between them
-  const tile = ["firstname", "lastname"];
-  const t1 = dropTarget(threeBack.pages, ["needs"], "pages", "pages", tile);
-  check("einzelnes Kärtchen von vorn auf den Block: dahinter", show(moveDimension(threeBack, "needs", "pages", "pages", t1)) === "rows= cols= pages=firstname,lastname,needs", t1);
-  const t2 = dropTarget(three.pages, ["needs"], "pages", "pages", tile);
-  check("einzelnes Kärtchen von hinten auf den Block: davor", show(moveDimension(three, "needs", "pages", "pages", t2)) === "rows= cols= pages=needs,firstname,lastname", t2);
-  const fromRows = { ...EMPTY_QUERY, rows: ["needs"], pages: ["firstname", "lastname"] };
-  const t3 = dropTarget(fromRows.pages, ["needs"], "rows", "pages", tile);
-  check("Kärtchen aus einer anderen Zone auf den Block: davor", show(moveDimension(fromRows, "needs", "rows", "pages", t3)) === "rows= cols= pages=needs,firstname,lastname", t3);
+  // Moving and reordering logical dimension cards across zones (v2 allows up to 4 dims in Columns including Measures)
+  const showV2 = (x: typeof baseV2 | Refusal) =>
+    isRefusal(x) ? "refused" : `rows=${axisDims(x, "rows").join(",")} cols=${axisDims(x, "columns").join(",")} pages=${axisDims(x, "pages").join(",")}`;
+  const inRows = placeDimension(baseV2, "Person", "rows", undefined, cube);
+  const toCols = !isRefusal(inRows) ? moveDimension(inRows, "Person", "rows", "columns", 0, cube) : inRows;
+  check("Logische Dimension in die Spalten verschieben", showV2(toCols) === "rows= cols=Person,Measures pages=", showV2(toCols));
+  const withNeeds = !isRefusal(toCols) ? placeDimension(toCols, "needs", "columns", 1, cube) : toCols;
+  check("Zweite Dimension in die Spalten an Position 1 legen", showV2(withNeeds) === "rows= cols=Person,needs,Measures pages=", showV2(withNeeds));
+  const reordered = !isRefusal(withNeeds) ? reorderInZone(withNeeds, "columns", "needs", 0) : withNeeds;
+  check("Umsortieren innerhalb der Spalten", showV2(reordered) === "rows= cols=needs,Person,Measures pages=", showV2(reordered));
+  const toPages = !isRefusal(reordered) ? moveDimension(reordered, "Person", "columns", "pages", 0, cube) : reordered;
+  check("Aus den Spalten in die Seitenfilter verschieben", showV2(toPages) === "rows= cols=needs,Measures pages=Person", showV2(toPages));
+  const dropped = !isRefusal(toPages) ? moveDimension(toPages, "Person", "pages", "list", undefined, cube) : toPages;
+  check("Aus den Seitenfiltern in die Liste ziehen entfernt das Kärtchen", showV2(dropped) === "rows= cols=needs,Measures pages=", showV2(dropped));
 }
 
 console.log("\nSpeichern einer Zuordnung: leere Namen");

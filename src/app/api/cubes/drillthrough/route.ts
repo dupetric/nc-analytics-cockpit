@@ -2,7 +2,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { z } from "zod";
 import { getUser } from "@/lib/auth";
 import { DRILL_THROUGH_MAX_LIMIT } from "@/lib/cube/drillthrough";
-import { cubeQuerySchema } from "@/lib/cube/query";
+import { CUBE_LIMITS, cubeQueryAnySchema } from "@/lib/cube/query";
 import { drillThroughForViewer } from "@/lib/cube/resolve";
 
 export const runtime = "nodejs";
@@ -10,14 +10,16 @@ export const runtime = "nodejs";
 const coordSchema = z.object({
   dim: z.string().trim().min(1).max(80),
   member: z.string().min(1).max(200),
+  level: z.string().trim().min(1).max(80).optional(),
 });
 
 const bodySchema = z.object({
   cube: z.string().min(1).max(120),
-  query: cubeQuerySchema,
+  query: cubeQueryAnySchema,
   cell: z.object({
-    rows: z.array(coordSchema).max(2).optional(),
+    rows: z.array(coordSchema).max(CUBE_LIMITS.v2.axisDims).optional(),
     column: coordSchema.optional(),
+    columns: z.array(coordSchema).max(CUBE_LIMITS.v2.axisDims).optional(),
     measure: z.string().trim().min(1).max(120).optional(),
   }),
   limit: z.number().int().min(1).max(DRILL_THROUGH_MAX_LIMIT).optional(),

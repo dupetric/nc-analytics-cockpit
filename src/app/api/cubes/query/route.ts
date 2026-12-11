@@ -1,14 +1,14 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { z } from "zod";
 import { getUser } from "@/lib/auth";
-import { cubeQuerySchema } from "@/lib/cube/query";
+import { cubeQueryAnySchema } from "@/lib/cube/query";
 import { runCubeForViewer } from "@/lib/cube/resolve";
 
 export const runtime = "nodejs";
 
 const bodySchema = z.object({
   cube: z.string().min(1).max(120),
-  query: cubeQuerySchema,
+  query: cubeQueryAnySchema,
 });
 
 /**
@@ -34,5 +34,11 @@ export async function POST(req: NextRequest) {
   if (!answer.ok) return NextResponse.json({ error: answer.error }, { status: 400 });
 
   console.log(JSON.stringify({ event: "cube_query", sub: user.sub, cube, rows: answer.result.rows.length }));
-  return NextResponse.json({ result: answer.result, source: answer.source, sourceLabel: answer.sourceLabel, asOf: answer.asOf });
+  return NextResponse.json({
+    result: answer.result,
+    source: answer.source,
+    sourceLabel: answer.sourceLabel,
+    asOf: answer.asOf,
+    ...(answer.pageLine ? { pageLine: answer.pageLine } : {}),
+  });
 }

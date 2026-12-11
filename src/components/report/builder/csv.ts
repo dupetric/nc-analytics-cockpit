@@ -5,7 +5,7 @@
  */
 
 import type { CubeResult } from "@/lib/cube/engine";
-import { cubeTable } from "@/lib/cube/table";
+import { cubeTable, type TableRowHead } from "@/lib/cube/table";
 
 const number = new Intl.NumberFormat("de-DE", { useGrouping: false, maximumFractionDigits: 6 });
 
@@ -22,20 +22,37 @@ function value(v: number | null | undefined): string {
   return v === null || v === undefined ? "" : number.format(v);
 }
 
+function rowHeadText(h: TableRowHead): string {
+  return h.depth && h.depth > 0 ? `${"  ".repeat(h.depth)}${h.text}` : h.text;
+}
+
 /**
  * The table as shown in the editor – the same layout (`cubeTable`), written flat:
- * one header line, the row headers repeated on every line, the same total row and
- * total column. A column of a cross table names its dimension, its member and its
- * measure ("Priorität: Hoch · Offene Tickets"), so a line of the file is complete
- * without the header rows above it.
+ * one header line, the row headers repeated on every line (indented by hierarchy
+ * depth when expanded in v2), the same total row and total column. A column of a
+ * cross table names its dimension(s), member(s) and measure, so a line of the
+ * file is complete without the header rows above it.
  */
 export function resultCsv(result: CubeResult): string {
   const table = cubeTable(result);
+  const measuresOnRows = result.measuresAxis === "rows";
   const withUnit = (label: string, unit?: string) => (unit ? `${label} (${unit})` : label);
 
-  const lines: string[][] = [[...table.rowHeadLabels, ...table.leaves.map((l) => withUnit(l.label, result.columnMeta[l.column].unit))].map(text)];
-  for (const row of table.body) lines.push([...row.heads.map((h) => text(h.text)), ...row.cells.map(value)]);
-  if (table.foot) lines.push([text(table.foot.text), ...Array.from({ length: table.rowHeads - 1 }, () => ""), ...table.foot.cells.map(value)]);
+  const headerCells = [
+    ...table.rowHeadLabels,
+    ...table.leaves.map((l) => withUnit(l.label, measuresOnRows ? undefined : result.columnMeta[l.column]?.unit)),
+  ];
+  const lines: string[][] = [headerCells.map(text)];
+  for (const row of table.body) {
+    const heads = row.heads.map((h, i) => {
+      const base = rowHeadText(h);
+      return measuresOnRows && i === row.heads.length - 1 ? withUnit(base, row.unit) : base;
+    });
+    lines.push([...heads.map(text), ...row.cells.map(value)]);
+  }
+  if (table.foot) {
+    lines.push([text(table.foot.text), ...Array.from({ length: table.rowHeads - 1 }, () => ""), ...table.foot.cells.map(value)]);
+  }
   return lines.map((l) => l.join(";")).join("\r\n") + "\r\n";
 }
 

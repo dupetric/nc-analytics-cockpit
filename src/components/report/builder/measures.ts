@@ -1,10 +1,10 @@
 /**
- * Report editor: what the measures panel, the formula dialog and the header menus
- * of the result table do to the query. Pure, like `model.ts`.
+ * Report editor v2: pure measure, calculated-measure, calculated-member and
+ * result-table header-menu actions on `CubeQueryV2`.
  *
- * Several keys of a query point at a selected measure (`sort`, `rowFilters`,
- * `top`, `calcs`). The query is only valid while they do, so every change that
- * removes a measure removes what pointed at it (`pruneMeasureRefs`).
+ * Every change that removes a measure or calc column prunes dependent `sort`,
+ * `rowFilters`, `top`, `cellFormats` and `Measures` page references so the
+ * query always remains valid.
  */
 
 import { cubeColumnKey } from "@/components/report/CubeView";
@@ -14,57 +14,91 @@ import {
   CUBE_LIMITS,
   cubeQueryError,
   extendCube,
-  type CalcFn,
-  type CalculatedMeasure,
-  type CalculatedMember,
-  type CubeQuery,
-  type RowFilter,
-  type RowFilterOp,
-  type TopRows,
+  MEASURES_DIM,
+  type CalcFnV2,
+  type CubeQueryV2,
+  type MemberRef,
+  type RowFilterOpV2,
 } from "@/lib/cube/query";
 import type { CubeDef } from "@/lib/cube/schema";
-import { removeMember, selectMember, tidy, type Member, type Refusal } from "./model";
+import {
+  addBookmark,
+  dimSpec,
+  refuse,
+  setAxisMembers,
+  setMemberLabel,
+  tidy,
+  type Member,
+  type Refusal,
+} from "./model";
 
-export const MAX_MEASURES = CUBE_LIMITS.measures;
-const MAX_CALCS = CUBE_LIMITS.calcs;
-const MAX_ROW_FILTERS = CUBE_LIMITS.rowFilters;
-const MAX_CALCULATED = CUBE_LIMITS.calculated;
-const MAX_CALCULATED_MEMBERS = CUBE_LIMITS.calculatedMembers;
+export const MAX_MEASURES = CUBE_LIMITS.v2.measures;
+export const MAX_CALCS = CUBE_LIMITS.v2.calcs;
+export const MAX_ROW_FILTERS = CUBE_LIMITS.rowFilters;
+export const MAX_CALCULATED = CUBE_LIMITS.v2.calculated;
+export const MAX_CALCULATED_MEMBERS = CUBE_LIMITS.v2.calculatedMembers;
 
-/** Drops sorting, row filters, top n and calc columns of measures that are no longer selected. */
-function pruneMeasureRefs(q: CubeQuery): CubeQuery {
+export type CalculatedMeasureV2 = NonNullable<CubeQueryV2["calculated"]>[number];
+export type CalculatedMemberV2 = NonNullable<CubeQueryV2["calculatedMembers"]>[number];
+export type RowFilterV2 = NonNullable<CubeQueryV2["rowFilters"]>[number];
+export type TopRowsV2 = NonNullable<CubeQueryV2["top"]>;
+
+/** Drops sorting, row filters, top n, cellFormats, calc columns and page refs pointing at removed measures. */
+function pruneMeasureRefs(q: CubeQueryV2): CubeQueryV2 {
   const has = (k: string) => q.measures.includes(k);
   const calcs = q.calcs?.filter((c) => has(c.of));
   const calcKeys = new Set((calcs ?? []).map((c) => calcKey(c.of, c.fn)));
   const validCol = (k: string) => has(k) || calcKeys.has(k);
   const sortOk = q.sort && (q.sort.by === "label" || validCol(q.sort.by));
+
+  // Prune Measures page selection if Measures sits in pages
+  let dimensions = q.dimensions;
+  const mSpec = q.dimensions[MEASURES_DIM];
+  if (mSpec?.page?.members) {
+    const kept = mSpec.page.members.filter((r) => r.t !== "m" || has(r.k));
+    const nextSpec = { ...mSpec };
+    if (kept.length) nextSpec.page = { members: kept };
+    else delete nextSpec.page;
+    dimensions = { ...q.dimensions, [MEASURES_DIM]: nextSpec };
+  }
+
   return tidy({
     ...q,
+    dimensions,
     calcs,
     sort: sortOk ? q.sort : undefined,
-    rowFilters: q.rowFilters?.filter((f) => validCol(f.measure)),
+    rowFilters: q.rowFilters?.filter((f) => f.target === "label" || (f.measure !== undefined && validCol(f.measure))),
     top: q.top && validCol(q.top.measure) ? q.top : undefined,
+    cellFormats: q.cellFormats?.filter((cf) => validCol(cf.measure)),
   });
 }
 
-/** Click on a measure chip: select it (as the last column) or take it out. */
-export function toggleMeasure(q: CubeQuery, key: string): CubeQuery | Refusal {
+/** Click on a measure chip: select it (appended) or deselect it (never the last remaining measure). */
+export function toggleMeasure(q: CubeQueryV2, key: string): CubeQueryV2 | Refusal {
   if (q.measures.includes(key)) return removeMeasure(q, key);
-  if (q.measures.length >= MAX_MEASURES) return { refused: `A maximum of ${MAX_MEASURES} measures is allowed.` };
+  if (q.measures.length >= MAX_MEASURES) {
+    return refuse("maxMeasures", `A maximum of ${MAX_MEASURES} measures is allowed.`, { max: MAX_MEASURES });
+  }
   return { ...q, measures: [...q.measures, key] };
 }
 
-export function removeMeasure(q: CubeQuery, key: string): CubeQuery {
+/** Removes one measure from the report (refused if it is the last remaining measure). */
+export function removeMeasure(q: CubeQueryV2, key: string): CubeQueryV2 | Refusal {
+  if (q.measures.includes(key) && q.measures.length <= 1) {
+    return refuse("minOneMeasure", "A report needs at least one measure.");
+  }
   return pruneMeasureRefs({ ...q, measures: q.measures.filter((m) => m !== key) });
 }
 
 /** "Select this" on a measure header: keep only this measure. */
-export function onlyMeasure(q: CubeQuery, key: string): CubeQuery {
-  return pruneMeasureRefs({ ...q, measures: q.measures.filter((m) => m === key) });
+export function onlyMeasure(q: CubeQueryV2, key: string): CubeQueryV2 {
+  const kept = q.measures.filter((m) => m === key);
+  if (kept.length === 0) return q;
+  return pruneMeasureRefs({ ...q, measures: kept });
 }
 
 /** Dragging a selected measure onto another one: it takes that position. */
-export function reorderMeasure(q: CubeQuery, key: string, target: string): CubeQuery {
+export function reorderMeasure(q: CubeQueryV2, key: string, target: string): CubeQueryV2 {
   const at = q.measures.indexOf(target);
   if (at < 0 || !q.measures.includes(key) || key === target) return q;
   const rest = q.measures.filter((m) => m !== key);
@@ -73,44 +107,52 @@ export function reorderMeasure(q: CubeQuery, key: string, target: string): CubeQ
 
 // ── Header menus of the result table ─────────────────────────────────────────
 
-/** Everything a click in a header or member menu can ask for. */
 export type HeaderAction =
-  | { type: "toggleCalc"; of: string; fn: CalcFn }
+  | { type: "toggleCalc"; of: string; fn: CalcFnV2 }
   | { type: "selectMeasure"; key: string }
   | { type: "removeMeasure"; key: string }
-  /** `dir: null` = "No ordering". `by` is a measure key or the key of a calc column. */
-  | { type: "order"; by: string; member?: string; dir: "asc" | "desc" | null }
+  /** `dir: null` = "No ordering". `by` is a measure key, calc column key, or "label". */
+  | { type: "order"; by: string; colCoord?: string[]; dir: "asc" | "desc" | null }
   /** `top: null` = "Remove top/bottom". */
-  | { type: "top"; top: TopRows | null }
-  | { type: "filterRows"; filter: RowFilter }
-  | { type: "clearRowFilter"; measure: string; member?: string }
-  | { type: "selectMember"; dim: string; member: string }
-  | { type: "removeMember"; dim: string; member: string; known: Member[] }
-  | { type: "drillDown"; dim: string; member: string; targetLevel?: string }
-  | { type: "drillUp"; dim: string; targetLevel?: string }
-  | { type: "drillAcross"; dim: string; member: string; targetDim: string; targetAxis?: "rows" | "columns" }
+  | { type: "top"; top: TopRowsV2 | null }
+  | { type: "filterRows"; filter: RowFilterV2 }
+  | { type: "clearRowFilter"; measure: string; colCoord?: string[] }
+  | { type: "selectMember"; dim: string; member: string; level?: string }
+  | { type: "removeMember"; dim: string; member: string; known: Member[]; level?: string }
+  | { type: "bookmarkMember"; dim: string; member: string; level?: string }
+  | { type: "drillDown"; dim: string; member: string; targetLevel?: string; axis?: "rows" | "columns" }
+  | { type: "drillUp"; dim: string; targetLevel?: string; axis?: "rows" | "columns" }
+  | { type: "drillAcross"; dim: string; member: string; targetDim: string; axis?: "rows" | "columns"; targetAxis?: "rows" | "columns" }
   | { type: "renameMember"; dim: string; member: string; label: string | null };
 
-const sameColumn = (a: { measure: string; member?: string }, measure: string, member?: string) => a.measure === measure && a.member === member;
-
-/** The row filter set on a column from its header menu, if any. */
-export function rowFilterOf(q: CubeQuery, measure: string, member?: string): RowFilter | undefined {
-  return q.rowFilters?.find((f) => sameColumn(f, measure, member));
+function sameCoord(a: readonly string[] | undefined, b: readonly string[] | undefined): boolean {
+  if (!a?.length && !b?.length) return true;
+  if (!a || !b || a.length !== b.length) return false;
+  return a.every((v, i) => v === b[i]);
 }
 
-export function hasCalc(q: CubeQuery, of: string, fn: CalcFn): boolean {
+const sameColumn = (a: { measure?: string; colCoord?: string[] }, measure: string, colCoord?: string[]) =>
+  a.measure === measure && sameCoord(a.colCoord, colCoord);
+
+/** The measure row filter set on a column from its header menu, if any. */
+export function rowFilterOf(q: CubeQueryV2, measure: string, colCoord?: string[]): RowFilterV2 | undefined {
+  return q.rowFilters?.find((f) => f.target === "measure" && sameColumn(f, measure, colCoord));
+}
+
+export function hasCalc(q: CubeQueryV2, of: string, fn: CalcFnV2): boolean {
   return (q.calcs ?? []).some((c) => c.of === of && c.fn === fn);
 }
 
-export function applyHeaderAction(q: CubeQuery, action: HeaderAction, cube?: CubeDef): CubeQuery | Refusal {
+export function applyHeaderAction(q: CubeQueryV2, action: HeaderAction, cube?: CubeDef): CubeQueryV2 | Refusal {
   switch (action.type) {
     case "toggleCalc": {
       const calcs = q.calcs ?? [];
       if (hasCalc(q, action.of, action.fn)) {
-        // sorting, row filters and top-n referencing the removed calc column go with it
         return pruneMeasureRefs({ ...q, calcs: calcs.filter((c) => !(c.of === action.of && c.fn === action.fn)) });
       }
-      if (calcs.length >= MAX_CALCS) return { refused: `A maximum of ${MAX_CALCS} calculated columns is allowed.` };
+      if (calcs.length >= MAX_CALCS) {
+        return refuse("maxCalcs", `A maximum of ${MAX_CALCS} calculated columns is allowed.`, { max: MAX_CALCS });
+      }
       return { ...q, calcs: [...calcs, { of: action.of, fn: action.fn }] };
     }
     case "selectMeasure":
@@ -120,59 +162,105 @@ export function applyHeaderAction(q: CubeQuery, action: HeaderAction, cube?: Cub
     case "order":
       return tidy({
         ...q,
-        sort: action.dir === null ? undefined : { by: action.by, dir: action.dir, ...(action.member !== undefined ? { member: action.member } : {}) },
+        sort:
+          action.dir === null
+            ? undefined
+            : {
+                by: action.by,
+                dir: action.dir,
+                ...(action.colCoord?.length ? { colCoord: action.colCoord } : {}),
+              },
       });
     case "top":
       return tidy({ ...q, top: action.top ?? undefined });
     case "filterRows": {
       const f = action.filter;
       const filters = q.rowFilters ?? [];
-      // one filter per column: applying again replaces it
-      if (filters.some((x) => sameColumn(x, f.measure, f.member))) {
-        return { ...q, rowFilters: filters.map((x) => (sameColumn(x, f.measure, f.member) ? f : x)) };
+      if (f.target === "measure" && f.measure && filters.some((x) => x.target === "measure" && sameColumn(x, f.measure!, f.colCoord))) {
+        return {
+          ...q,
+          rowFilters: filters.map((x) => (x.target === "measure" && sameColumn(x, f.measure!, f.colCoord) ? f : x)),
+        };
       }
-      if (filters.length >= MAX_ROW_FILTERS) return { refused: `A maximum of ${MAX_ROW_FILTERS} row filters is allowed.` };
+      if (filters.length >= MAX_ROW_FILTERS) {
+        return refuse("maxRowFilters", `A maximum of ${MAX_ROW_FILTERS} row filters is allowed.`, { max: MAX_ROW_FILTERS });
+      }
       return { ...q, rowFilters: [...filters, f] };
     }
     case "clearRowFilter":
-      return tidy({ ...q, rowFilters: q.rowFilters?.filter((f) => !sameColumn(f, action.measure, action.member)) });
-    case "selectMember":
-      return selectMember(q, action.dim, action.member);
-    case "removeMember":
-      return removeMember(q, action.dim, action.member, action.known);
+      return tidy({
+        ...q,
+        rowFilters: q.rowFilters?.filter((f) => !(f.target === "measure" && sameColumn(f, action.measure, action.colCoord))),
+      });
+    case "selectMember": {
+      const ref: MemberRef = action.member.startsWith("cm_")
+        ? { t: "cm", k: action.member }
+        : { t: "m", k: action.member, ...(action.level ? { l: action.level } : {}) };
+      return setAxisMembers(q, action.dim, [ref], { level: action.level }, cube);
+    }
+    case "removeMember": {
+      const spec = dimSpec(q, action.dim);
+      const currentKeys =
+        spec.mode === "members" && spec.members?.length
+          ? spec.members
+          : action.known.map<MemberRef>((m) =>
+              m.key.startsWith("cm_") ? { t: "cm", k: m.key } : { t: "m", k: m.key, ...(action.level ? { l: action.level } : {}) },
+            );
+      const remaining = currentKeys.filter((r) => !((r.t === "m" || r.t === "cm") && r.k === action.member));
+      if (remaining.length === 0) {
+        return refuse("lastMember", "The last member cannot be removed. Select other members instead.");
+      }
+      return setAxisMembers(q, action.dim, remaining, { level: action.level }, cube);
+    }
+    case "bookmarkMember": {
+      const ref: MemberRef = action.member.startsWith("cm_")
+        ? { t: "cm", k: action.member }
+        : { t: "m", k: action.member, ...(action.level ? { l: action.level } : {}) };
+      return addBookmark(q, action.dim, ref, false);
+    }
     case "drillDown": {
-      if (!cube) return { refused: "No cube loaded." };
-      const res = drillDown(cube, q, "rows", action.dim, action.member, action.targetLevel);
-      return res.ok ? res.query : { refused: res.error };
+      if (!cube) return refuse("noCube", "No cube loaded.");
+      const res = drillDown(cube, q, action.axis ?? "rows", action.dim, action.member, action.targetLevel);
+      return res.ok ? tidy(res.query, cube) : refuse("engineError", res.error);
     }
     case "drillUp": {
-      if (!cube) return { refused: "No cube loaded." };
-      const res = drillUp(cube, q, "rows", action.dim, action.targetLevel);
-      return res.ok ? res.query : { refused: res.error };
+      if (!cube) return refuse("noCube", "No cube loaded.");
+      const res = drillUp(cube, q, action.axis ?? "rows", action.dim, action.targetLevel);
+      return res.ok ? tidy(res.query, cube) : refuse("engineError", res.error);
     }
     case "drillAcross": {
-      if (!cube) return { refused: "No cube loaded." };
-      const res = drillAcross(cube, q, "rows", action.dim, action.member, action.targetDim, action.targetAxis);
-      return res.ok ? res.query : { refused: res.error };
+      if (!cube) return refuse("noCube", "No cube loaded.");
+      const res = drillAcross(
+        cube,
+        q,
+        action.axis ?? "rows",
+        action.dim,
+        action.member,
+        action.targetDim,
+        action.targetAxis,
+      );
+      return res.ok ? tidy(res.query, cube) : refuse("engineError", res.error);
     }
-    case "renameMember": {
-      const prevMap = { ...(q.memberLabels?.[action.dim] ?? {}) };
-      const trimmed = action.label?.trim() ?? "";
-      if (trimmed) prevMap[action.member] = trimmed;
-      else delete prevMap[action.member];
-      const nextAll = { ...(q.memberLabels ?? {}) };
-      if (Object.keys(prevMap).length) nextAll[action.dim] = prevMap;
-      else delete nextAll[action.dim];
-      return tidy({ ...q, memberLabels: Object.keys(nextAll).length ? nextAll : undefined });
-    }
+    case "renameMember":
+      return setMemberLabel(q, action.dim, action.member, action.label);
   }
 }
 
 // ── Marks on the headers ─────────────────────────────────────────────────────
 
-const OP_SIGN: Record<Exclude<RowFilterOp, "between">, string> = { gt: ">", gte: "≥", eq: "=", ne: "≠", lt: "<", lte: "≤" };
-/** The operators in the order of the "Filter rows" select. */
-export const ROW_FILTER_CHOICES: { op: RowFilterOp; label: string }[] = [
+const OP_SIGN: Record<Exclude<RowFilterOpV2, "between" | "matches" | "notMatches">, string> = {
+  gt: ">",
+  gte: "≥",
+  eq: "=",
+  ne: "≠",
+  lt: "<",
+  lte: "≤",
+};
+
+export type NumericRowFilterOp = Exclude<RowFilterOpV2, "matches" | "notMatches">;
+
+/** The numeric operators in the order of the "Filter rows" select. */
+export const ROW_FILTER_CHOICES: { op: NumericRowFilterOp; label: string }[] = [
   { op: "gt", label: ">" },
   { op: "gte", label: "≥" },
   { op: "eq", label: "=" },
@@ -184,34 +272,40 @@ export const ROW_FILTER_CHOICES: { op: RowFilterOp; label: string }[] = [
 
 const plain = new Intl.NumberFormat("de-DE", { maximumFractionDigits: 6 });
 
-/** A row filter as short text: "> 10", "10 – 20". */
-export function rowFilterText(f: Pick<RowFilter, "op" | "value" | "value2">): string {
-  if (f.op === "between") return `${plain.format(f.value)} – ${plain.format(f.value2 ?? f.value)}`;
-  return `${OP_SIGN[f.op]} ${plain.format(f.value)}`;
+/** A row filter as short text: "> 10", "10 – 20", "~ foo". */
+export function rowFilterText(f: Pick<RowFilterV2, "op" | "value" | "value2" | "pattern">): string {
+  if (f.op === "matches") return `~ ${f.pattern ?? ""}`;
+  if (f.op === "notMatches") return `!~ ${f.pattern ?? ""}`;
+  const v = f.value ?? 0;
+  if (f.op === "between") return `${plain.format(v)} – ${plain.format(f.value2 ?? v)}`;
+  return `${OP_SIGN[f.op]} ${plain.format(v)}`;
 }
 
-export function topText(top: TopRows): string {
+export function topText(top: TopRowsV2): string {
   return `${top.dir === "top" ? "Top" : "Bottom"} ${top.n}`;
 }
 
+function colCoordKey(colCoord: readonly string[] | undefined): string | undefined {
+  if (!colCoord?.length) return undefined;
+  return colCoord.length === 1 ? colCoord[0] : colCoord.join("\u0001");
+}
+
 /** The badges of the table headers: which columns limit the rows ("Top 5", "> 10"). */
-export function columnMarks(q: CubeQuery): Record<string, string> {
+export function columnMarks(q: CubeQueryV2): Record<string, string> {
   const marks: Record<string, string> = {};
-  const add = (measure: string, member: string | undefined, text: string) => {
-    const key = cubeColumnKey(measure, member);
+  const add = (measure: string, colCoord: readonly string[] | undefined, text: string) => {
+    const key = cubeColumnKey(measure, colCoordKey(colCoord));
     marks[key] = marks[key] ? `${marks[key]} · ${text}` : text;
   };
-  if (q.top) add(q.top.measure, q.top.member, topText(q.top));
-  for (const f of q.rowFilters ?? []) add(f.measure, f.member, rowFilterText(f));
+  if (q.top) add(q.top.measure, q.top.colCoord, topText(q.top));
+  for (const f of q.rowFilters ?? []) {
+    if (f.target === "measure" && f.measure) add(f.measure, f.colCoord, rowFilterText(f));
+  }
   return marks;
 }
 
 // ── Report-specific calculated measures ──────────────────────────────────────
 
-/**
- * The key of a new report-specific measure, made from its name once. It is stored
- * in the report and in formulas of other measures, so it never changes afterwards.
- */
 export function calculatedKey(name: string, taken: Iterable<string>): string {
   const slug =
     name
@@ -232,34 +326,36 @@ export function calculatedKey(name: string, taken: Iterable<string>): string {
   return key;
 }
 
-/**
- * Adds a report-specific measure or replaces the one with the same key. A new one
- * is selected right away, like a measure the author clicked on. German error when
- * the formula does not fit the cube.
- */
-export function saveCalculated(q: CubeQuery, cube: CubeDef, measure: CalculatedMeasure): CubeQuery | Refusal {
+/** Adds or updates a report-specific calculated measure (supporting v2 formulas & `MeasureFormat`). */
+export function saveCalculated(q: CubeQueryV2, cube: CubeDef, measure: CalculatedMeasureV2): CubeQueryV2 | Refusal {
   const own = q.calculated ?? [];
   const exists = own.some((c) => c.key === measure.key);
-  if (!exists && own.length >= MAX_CALCULATED) return { refused: `A maximum of ${MAX_CALCULATED} calculated measures per report is allowed.` };
+  if (!exists && own.length >= MAX_CALCULATED) {
+    return refuse("maxCalculated", `A maximum of ${MAX_CALCULATED} calculated measures per report is allowed.`, { max: MAX_CALCULATED });
+  }
   const calculated = exists ? own.map((c) => (c.key === measure.key ? measure : c)) : [...own, measure];
   const checked = extendCube(cube, { calculated });
-  if ("error" in checked) return { refused: checked.error };
+  if ("error" in checked) return refuse("invalidFormula", checked.error);
   const next = { ...q, calculated };
-  if (exists || q.measures.length >= MAX_MEASURES) return next;
-  return { ...next, measures: [...q.measures, measure.key] };
+  if (exists || q.measures.length >= MAX_MEASURES) return tidy(next, cube);
+  return tidy({ ...next, measures: [...q.measures, measure.key] }, cube);
 }
 
-/** Deletes a report-specific measure. Refused while another formula of the report uses it. */
-export function deleteCalculated(q: CubeQuery, cube: CubeDef, key: string): CubeQuery | Refusal {
+/** Deletes a report-specific measure. Refused while another formula uses it or if it is the sole selected measure. */
+export function deleteCalculated(q: CubeQueryV2, cube: CubeDef, key: string): CubeQueryV2 | Refusal {
   const calculated = (q.calculated ?? []).filter((c) => c.key !== key);
   const checked = extendCube(cube, { calculated });
-  if ("error" in checked) return { refused: `The measure is still in use. ${checked.error}` };
-  return removeMeasure({ ...q, calculated }, key);
+  if ("error" in checked) {
+    return refuse("stillInUse", `The measure is still in use. ${checked.error}`);
+  }
+  if (q.measures.includes(key) && q.measures.length <= 1) {
+    return refuse("minOneMeasure", "A report needs at least one measure.");
+  }
+  return pruneMeasureRefs({ ...q, calculated, measures: q.measures.filter((m) => m !== key) });
 }
 
 // ── Report-specific calculated dimension members ─────────────────────────────
 
-/** Generates a stable `cm_<slug>` key for a new calculated member in a dimension. */
 export function calculatedMemberKey(name: string, taken: Iterable<string>): string {
   const slug =
     name
@@ -281,33 +377,50 @@ export function calculatedMemberKey(name: string, taken: Iterable<string>): stri
 }
 
 /** Adds or updates a report-specific calculated dimension member. */
-export function saveCalculatedMember(q: CubeQuery, cube: CubeDef, cm: CalculatedMember): CubeQuery | Refusal {
+export function saveCalculatedMember(q: CubeQueryV2, cube: CubeDef, cm: CalculatedMemberV2): CubeQueryV2 | Refusal {
   const own = q.calculatedMembers ?? [];
   const exists = own.some((c) => c.dim === cm.dim && c.key === cm.key);
   if (!exists && own.length >= MAX_CALCULATED_MEMBERS) {
-    return { refused: `A maximum of ${MAX_CALCULATED_MEMBERS} calculated members per report is allowed.` };
+    return refuse("maxCalculatedMembers", `A maximum of ${MAX_CALCULATED_MEMBERS} calculated members per report is allowed.`, { max: MAX_CALCULATED_MEMBERS });
   }
   const calculatedMembers = exists
     ? own.map((c) => (c.dim === cm.dim && c.key === cm.key ? cm : c))
     : [...own, cm];
-  const candidate = tidy({ ...q, calculatedMembers });
-  // Validate against cube when measures exist (otherwise validate member syntax on a dummy measure)
+  const candidate = tidy({ ...q, calculatedMembers }, cube);
   const checkQuery = candidate.measures.length ? candidate : { ...candidate, measures: [cube.measures[0]?.key ?? ""] };
   const err = checkQuery.measures[0] ? cubeQueryError(cube, checkQuery) : null;
-  if (err) return { refused: err };
+  if (err) return refuse("invalidFormula", err);
   return candidate;
 }
 
-/** Deletes a report-specific calculated member. Refused if another calculated member references it. */
-export function deleteCalculatedMember(q: CubeQuery, cube: CubeDef, dim: string, key: string): CubeQuery | Refusal {
+/** Deletes a report-specific calculated member and cleans up axis/bookmark/page references to it. */
+export function deleteCalculatedMember(q: CubeQueryV2, cube: CubeDef, dim: string, key: string): CubeQueryV2 | Refusal {
   const calculatedMembers = (q.calculatedMembers ?? []).filter((c) => !(c.dim === dim && c.key === key));
-  // Drop references in filters for that dimension
-  const filters = q.filters
-    .map((f) => (f.dim === dim ? { ...f, members: f.members.filter((m) => m !== key) } : f))
-    .filter((f) => f.members.length > 0);
-  const candidate = tidy({ ...q, calculatedMembers, filters });
+  const dimensions = { ...q.dimensions };
+  const spec = dimensions[dim];
+  if (spec) {
+    const nextSpec = { ...spec };
+    if (nextSpec.members) {
+      nextSpec.members = nextSpec.members.filter((r) => !(r.t === "cm" && r.k === key));
+      if (nextSpec.members.length === 0) {
+        nextSpec.mode = "all";
+        delete nextSpec.members;
+        delete nextSpec.level;
+      }
+    }
+    if (nextSpec.bookmarks) {
+      nextSpec.bookmarks = nextSpec.bookmarks.filter((r) => !(r.t === "cm" && r.k === key));
+    }
+    if (nextSpec.page?.members) {
+      const kept = nextSpec.page.members.filter((r) => !(r.t === "cm" && r.k === key));
+      if (kept.length) nextSpec.page = { members: kept };
+      else delete nextSpec.page;
+    }
+    dimensions[dim] = nextSpec;
+  }
+  const candidate = tidy({ ...q, calculatedMembers, dimensions }, cube);
   const checkQuery = candidate.measures.length ? candidate : { ...candidate, measures: [cube.measures[0]?.key ?? ""] };
   const err = checkQuery.measures[0] ? cubeQueryError(cube, checkQuery) : null;
-  if (err) return { refused: `The calculated member is still in use. ${err}` };
+  if (err) return refuse("stillInUse", `The calculated member is still in use. ${err}`);
   return candidate;
 }

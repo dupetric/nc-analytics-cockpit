@@ -1,60 +1,150 @@
 /**
- * Report editor: the pure part. What a drag, a click on a tile or a member
- * selection does to the query of the report.
+ * Report editor v2: the pure model (no React, no DOM).
  *
- * Every change is a function from the current query to the next one, or a
- * `Refusal` with a German hint when a limit would be exceeded. Nothing here knows
- * about React, so the rules can be read (and checked) in one place.
+ * Every interaction – placing a dimension into Page filters / Rows / Columns,
+ * moving or reordering cards, moving Measures (never removing it), switching
+ * hierarchies, selecting levels or individual chips, expanding/collapsing,
+ * filtering time, managing bookmarks or editing page filters – is a pure
+ * function from `CubeQueryV2` to `CubeQueryV2 | Refusal`.
  *
- * One rule runs through all of it: a dimension has ONE member selection, its entry
- * in `filters`. The zones only say where the dimension is shown: on the rows, on
- * the columns, or as a dropdown above the result (`pages`). The selection goes
- * away with the last tile of the dimension.
+ * All `CUBE_LIMITS.v2` bounds are enforced directly here before any state
+ * changes, returning a structured `Refusal` (`code` + `params` + fallback text)
+ * that the UI translates to German or English via `messages/*.json`.
+ *
+ * Stored v1 reports are upgraded on open via `upgradeQuery`, while untouched
+ * reports are never rewritten (`loadReportFromMdx` + `serializeIfChanged`).
  */
 
+import { getCube } from "@/lib/cube/cubes";
 import type { HierNode } from "@/lib/cube/definition";
-import { CUBE_LIMITS, EMPTY_QUERY, querySpec, type CubeQuery } from "@/lib/cube/query";
-import type { Analysis } from "@/lib/report/editor/builder/spec";
+import { toggleExpand } from "@/lib/cube/hierarchy";
+import {
+  ALL_MEMBER_KEY,
+  CUBE_LIMITS,
+  isCubeQueryV2,
+  MEASURES_DIM,
+  NONE_MEMBER_KEY,
+  querySpec,
+  TIME_DIM_KEY,
+  type AnyCubeQuery,
+  type AxisEntry,
+  type CubeQueryV2,
+  type DimensionSpec,
+  type MemberRef,
+} from "@/lib/cube/query";
+import {
+  hierarchyOf,
+  logicalDimension,
+  NONE_MEMBER_LABEL,
+  type CubeDef,
+  type CubeLogicalDimension,
+} from "@/lib/cube/schema";
+import {
+  parseIsoDay,
+  RELATIVE_TIME_PRESETS,
+  type RelativeTimeId,
+  type TimeFilter,
+} from "@/lib/cube/time";
+import { upgradeQuery } from "@/lib/cube/upgrade";
+import {
+  analysisFromMdx,
+  analysisToMdx,
+  type AnalysisV2,
+  type AnyAnalysis,
+} from "@/lib/report/editor/builder/spec";
 
-/** The three places a dimension tile can sit in. "list" is the row of unused dimensions. */
+/** The three zones a card can sit in. "list" is the top strip of unused dimensions. */
 export type Zone = "pages" | "rows" | "columns";
 export type Place = Zone | "list";
 
 export type Member = { key: string; label: string };
-/** Members per dimension key, as `/api/cubes/{id}/members` returns them. */
+/** Members per legacy/level key, as `/api/cubes/{id}/members` returns them. */
 export type Members = Record<string, Member[]>;
 /** A node of a dimension hierarchy: a branch (with children) or a real member (a leaf). */
 export type { HierNode };
-/** Hierarchies per dimension key, as `/api/cubes/{id}/members` returns them (time dimensions only). */
+/** Legacy time hierarchies per level key, as `/api/cubes/{id}/members` returns them. */
 export type Hierarchies = Record<string, HierNode[]>;
 
 /** A report folder as the editor needs it for "Move to". */
 export type EditorFolder = { id: string; cube: string; name: string };
 
-/** A change that was not made, with the reason for the author. */
-export type Refusal = { refused: string };
+/** Structured refusal reason codes translated in `messages/de.json` and `messages/en.json`. */
+export const ALL_REFUSAL_CODES = [
+  "maxAxisDims",
+  "maxPages",
+  "maxPlacedDims",
+  "maxMeasures",
+  "minOneMeasure",
+  "measuresNotRemovable",
+  "maxMembers",
+  "maxBookmarks",
+  "maxExpanded",
+  "maxCalcs",
+  "maxRowFilters",
+  "maxCalculated",
+  "maxCalculatedMembers",
+  "maxCellFormats",
+  "maxFormatRules",
+  "lastMember",
+  "unknownDimension",
+  "unknownHierarchy",
+  "unknownLevel",
+  "timeOnly",
+  "invalidTimeFilter",
+  "invalidFormula",
+  "stillInUse",
+  "noCube",
+  "engineError",
+] as const;
+export type RefusalCode = (typeof ALL_REFUSAL_CODES)[number];
+
+/** A change that was not made, with a structured reason code and fallback message. */
+export type Refusal = {
+  refused: string;
+  code?: RefusalCode;
+  params?: Record<string, string | number>;
+};
+
+export function refuse(code: RefusalCode, refused: string, params?: Record<string, string | number>): Refusal {
+  return params ? { refused, code, params } : { refused, code };
+}
 
 export function isRefusal(v: unknown): v is Refusal {
   return typeof v === "object" && v !== null && "refused" in v;
 }
 
-export const MAX_ROW_DIMS = CUBE_LIMITS.rows;
-export const MAX_PAGES = CUBE_LIMITS.pages;
-export const MAX_FILTERS = CUBE_LIMITS.filters;
-/** The members API lists at most this many members; a filter holds at most as many. */
+export const MAX_AXIS_DIMS = CUBE_LIMITS.v2.axisDims;
+export const MAX_PLACED_DIMS = CUBE_LIMITS.v2.totalPlacedDims;
+export const MAX_PAGES = CUBE_LIMITS.v2.pages;
 export const MAX_MEMBERS = CUBE_LIMITS.filterMembers;
+export const MAX_BOOKMARKS = CUBE_LIMITS.v2.maxBookmarks;
+export const MAX_EXPANDED = CUBE_LIMITS.v2.maxExpanded;
 
-export const EMPTY: Analysis = { cube: "", chart: "table", query: EMPTY_QUERY };
+export const EMPTY_V2_QUERY: CubeQueryV2 = {
+  v: 2,
+  measures: [],
+  rows: [],
+  columns: [{ dim: MEASURES_DIM }],
+  dimensions: {},
+};
 
-/** Ready-made starting points, shown while the report is still empty. */
-export const TEMPLATES: { title: string; text: string; analysis: Analysis }[] = [
+export const EMPTY: AnalysisV2 = { cube: "", chart: "table", query: EMPTY_V2_QUERY };
+
+/** Ready-made v2 starting points, shown while a fresh report has no cube yet. */
+export const TEMPLATES: { title: string; text: string; analysis: AnalysisV2 }[] = [
   {
     title: "Incoming and closed per week",
     text: "Is more coming in than gets closed?",
     analysis: {
       cube: "eingang",
       chart: "line",
-      query: { ...EMPTY_QUERY, measures: ["eingang", "geschlossen"], rows: ["Zeit"] },
+      query: {
+        v: 2,
+        measures: ["eingang", "geschlossen"],
+        rows: [{ dim: TIME_DIM_KEY }],
+        columns: [{ dim: MEASURES_DIM }],
+        dimensions: { [TIME_DIM_KEY]: { hierarchy: "weekly", mode: "level", level: "IsoWoche" } },
+      },
     },
   },
   {
@@ -63,7 +153,16 @@ export const TEMPLATES: { title: string; text: string; analysis: Analysis }[] = 
     analysis: {
       cube: "tickets",
       chart: "stacked",
-      query: { ...EMPTY_QUERY, measures: ["offene"], rows: ["Queue"], columns: ["Alter"] },
+      query: {
+        v: 2,
+        measures: ["offene"],
+        rows: [{ dim: "Queue" }],
+        columns: [{ dim: "Alter" }, { dim: MEASURES_DIM }],
+        dimensions: {
+          Queue: { mode: "level", level: "Queue" },
+          Alter: { mode: "level", level: "Alter" },
+        },
+      },
     },
   },
   {
@@ -72,7 +171,14 @@ export const TEMPLATES: { title: string; text: string; analysis: Analysis }[] = 
     analysis: {
       cube: "eingang",
       chart: "hbar",
-      query: { ...EMPTY_QUERY, measures: ["reopenquote"], rows: ["Queue"], sort: { by: "reopenquote", dir: "desc" } },
+      query: {
+        v: 2,
+        measures: ["reopenquote"],
+        rows: [{ dim: "Queue" }],
+        columns: [{ dim: MEASURES_DIM }],
+        dimensions: { Queue: { mode: "level", level: "Queue" } },
+        sort: { by: "reopenquote", dir: "desc" },
+      },
     },
   },
 ];
@@ -84,280 +190,1143 @@ export function isStarter(mdx: string): boolean {
 }
 
 /** Nothing chosen yet: switching the cube loses nothing. */
-export function isEmptyAnalysis(a: Analysis): boolean {
+export function isEmptyAnalysis(a: AnalysisV2): boolean {
   const q = a.query;
+  const nonMeasureCols = q.columns.filter((c) => c.dim !== MEASURES_DIM);
   return (
     q.measures.length === 0 &&
     q.rows.length === 0 &&
-    q.columns.length === 0 &&
-    q.filters.length === 0 &&
-    !q.pages?.length &&
-    !q.calculated?.length &&
-    !q.calculatedMembers?.length
+    nonMeasureCols.length === 0 &&
+    !(q.pages?.length) &&
+    !(q.calculated?.length) &&
+    !(q.calculatedMembers?.length)
   );
 }
 
-/** Two states of the editor are the same when they would be stored as the same text. */
-export function sameAnalysis(a: Analysis | null, b: Analysis | null): boolean {
+/** Two editor states are identical when they serialize to the exact same spec & options. */
+export function sameAnalysis(a: AnalysisV2 | null, b: AnalysisV2 | null): boolean {
   if (a === null || b === null) return a === b;
-  const text = (x: Analysis) => JSON.stringify([x.cube, x.chart, x.title ?? "", x.description ?? "", x.labels ? 1 : 0, x.axis ?? null, x.series ?? null, querySpec(x.query)]);
+  const text = (x: AnalysisV2) =>
+    JSON.stringify([
+      x.cube,
+      x.chart,
+      x.title ?? "",
+      x.description ?? "",
+      x.labels ? 1 : 0,
+      x.axis ?? null,
+      x.series ?? null,
+      querySpec(x.query),
+    ]);
   return a === b || text(a) === text(b);
 }
 
-/**
- * Optional keys are left out instead of stored empty or with their default value:
- * the schema only knows the non-default value of a flag, and the stored text of a
- * report must not change just because a list became empty again.
- */
-export function tidy(q: CubeQuery): CubeQuery {
-  const next: CubeQuery = { ...q };
-  if (!next.sort) delete next.sort;
-  if (!next.limit) delete next.limit;
-  if (!next.pages?.length) delete next.pages;
-  if (!next.showEmpty) delete next.showEmpty;
-  if (!next.rowFilters?.length) delete next.rowFilters;
-  if (!next.top) delete next.top;
-  if (!next.calcs?.length) delete next.calcs;
-  if (!next.calculated?.length) delete next.calculated;
-  if (next.totalRow !== false) delete next.totalRow;
-  if (!next.totalColumn) delete next.totalColumn;
-  if (!next.calculatedMembers?.length) delete next.calculatedMembers;
-  if (next.memberLabels) {
-    const cleaned: Record<string, Record<string, string>> = {};
-    for (const [d, map] of Object.entries(next.memberLabels)) {
-      const entries = Object.entries(map).filter(([, v]) => v.trim() !== "");
-      if (entries.length) cleaned[d] = Object.fromEntries(entries);
+// ── Reference & spec helpers ─────────────────────────────────────────────────
+
+export function sameMemberRef(a: MemberRef, b: MemberRef): boolean {
+  if (a.t !== b.t) return false;
+  switch (a.t) {
+    case "all":
+      return true;
+    case "m":
+      return b.t === "m" && a.k === b.k && (a.l ?? "") === (b.l ?? "");
+    case "cm":
+      return b.t === "cm" && a.k === b.k;
+    case "rel":
+      return b.t === "rel" && a.id === b.id;
+  }
+}
+
+export function dedupRefs(refs: readonly MemberRef[]): MemberRef[] {
+  const out: MemberRef[] = [];
+  for (const r of refs) {
+    if (!out.some((x) => sameMemberRef(x, r))) out.push(r);
+  }
+  return out;
+}
+
+function cleanDimensionSpec(spec: DimensionSpec, ld?: CubeLogicalDimension): DimensionSpec {
+  const next: DimensionSpec = { mode: spec.mode ?? "all" };
+  const defHier = ld?.defaultHierarchy ?? "default";
+  if (spec.hierarchy && spec.hierarchy !== defHier) next.hierarchy = spec.hierarchy;
+  if (next.mode === "level" && spec.level) next.level = spec.level;
+  if (next.mode === "members") {
+    if (spec.level) next.level = spec.level;
+    const members = dedupRefs(spec.members ?? []);
+    if (members.length === 0 || (members.length === 1 && members[0]?.t === "all")) {
+      next.mode = "all";
+      delete next.level;
+    } else {
+      next.members = members;
     }
-    if (Object.keys(cleaned).length) next.memberLabels = cleaned;
-    else delete next.memberLabels;
+  }
+  if (spec.drilledLevel) next.drilledLevel = spec.drilledLevel;
+  if (spec.expandAll) next.expandAll = true;
+  else if (spec.expanded?.length) next.expanded = [...new Set(spec.expanded)];
+  if (spec.hiddenParents?.length) next.hiddenParents = [...new Set(spec.hiddenParents)];
+  if (spec.bookmarks?.length) next.bookmarks = dedupRefs(spec.bookmarks);
+  if (spec.page?.members) {
+    const cleanedPage = dedupRefs(spec.page.members.filter((r) => r.t !== "all"));
+    if (cleanedPage.length > 0) next.page = { members: cleanedPage };
+  }
+  if (spec.timeFilter && (spec.timeFilter.from || spec.timeFilter.to)) {
+    next.timeFilter = {
+      ...(spec.timeFilter.from ? { from: spec.timeFilter.from } : {}),
+      ...(spec.timeFilter.to ? { to: spec.timeFilter.to } : {}),
+    };
   }
   return next;
 }
 
-/**
- * The dimensions shown as page filters: `pages` in their order, then every filter
- * on a dimension that is neither a page filter nor on the rows or columns. The
- * second part are reports stored before `pages` existed: their filters appear as
- * page filters without the report being rewritten. (Same rule as `pageFilterLine`.)
- */
-export function pageDims(q: CubeQuery): string[] {
-  const pages = q.pages ?? [];
-  const onAxis = new Set([...q.rows, ...q.columns]);
-  return [...new Set([...pages, ...q.filters.map((f) => f.dim).filter((d) => !onAxis.has(d))])];
-}
-
-/** The selected members of a dimension; empty = all. */
-export function selection(q: CubeQuery, dim: string): string[] {
-  return q.filters.find((f) => f.dim === dim)?.members ?? [];
-}
-
-/** Writes the page filters an old report only implies into `pages`, before they are changed. */
-function withPages(q: CubeQuery): CubeQuery {
-  return { ...q, pages: pageDims(q) };
+function isTrivialSpec(spec: DimensionSpec): boolean {
+  return (
+    spec.mode === "all" &&
+    spec.hierarchy === undefined &&
+    spec.level === undefined &&
+    spec.members === undefined &&
+    spec.drilledLevel === undefined &&
+    spec.expanded === undefined &&
+    spec.hiddenParents === undefined &&
+    spec.expandAll === undefined &&
+    spec.bookmarks === undefined &&
+    spec.page === undefined &&
+    spec.timeFilter === undefined
+  );
 }
 
 /**
- * Sorting, row filters and top n can name a member of the column dimension. When
- * that dimension goes or is replaced the member means nothing any more: sorting
- * falls back to the measure, the filters and top n on that column are dropped
- * (as a filter on the whole row they would be a different question).
+ * Strips default/empty optional keys and drops `dimensions[dim]` entries for
+ * dimensions no longer placed in any zone, so stored v2 JSON stays lean and
+ * canonical across round-trips.
  */
-function withoutColumnRefs(q: CubeQuery, keep?: (member: string) => boolean): CubeQuery {
-  const gone = (member: string | undefined) => member !== undefined && !keep?.(member);
-  const sortReset = q.sort && (gone(q.sort.member) || (!keep && q.sort.total));
-  return {
-    ...q,
-    sort: sortReset ? { by: q.sort!.by, dir: q.sort!.dir } : q.sort,
-    rowFilters: q.rowFilters?.filter((f) => !gone(f.member)),
-    top: q.top && gone(q.top.member) ? undefined : q.top,
+export function tidy(q: CubeQueryV2, cube?: CubeDef): CubeQueryV2 {
+  const used = new Set<string>([
+    ...q.rows.map((r) => r.dim),
+    ...q.columns.map((c) => c.dim),
+    ...(q.pages ?? []),
+  ]);
+
+  const dimensions: Record<string, DimensionSpec> = {};
+  for (const [dimKey, rawSpec] of Object.entries(q.dimensions ?? {})) {
+    if (!used.has(dimKey)) continue;
+    const ld = cube && dimKey !== MEASURES_DIM ? logicalDimension(cube, dimKey) : undefined;
+    const cleaned = cleanDimensionSpec(rawSpec, ld);
+    if (dimKey === MEASURES_DIM && !cleaned.page) continue;
+    if (!isTrivialSpec(cleaned)) {
+      dimensions[dimKey] = cleaned;
+    }
+  }
+
+  const next: CubeQueryV2 = {
+    v: 2,
+    measures: [...q.measures],
+    rows: q.rows.map((e) => (e.fixedLevel ? { dim: e.dim, fixedLevel: e.fixedLevel } : { dim: e.dim })),
+    columns: q.columns.map((e) => (e.fixedLevel ? { dim: e.dim, fixedLevel: e.fixedLevel } : { dim: e.dim })),
+    dimensions,
   };
+
+  if (q.pages?.length) next.pages = [...new Set(q.pages)];
+
+  if (q.nonEmpty) {
+    const ne: NonNullable<CubeQueryV2["nonEmpty"]> = {};
+    if (q.nonEmpty.rows === false) ne.rows = false;
+    if (q.nonEmpty.pages === true) ne.pages = true;
+    if (ne.rows !== undefined || ne.pages !== undefined) next.nonEmpty = ne;
+  }
+
+  if (q.hideEmpty) {
+    const he: NonNullable<CubeQueryV2["hideEmpty"]> = {};
+    if (q.hideEmpty.rows === true) he.rows = true;
+    if (q.hideEmpty.columns === true) he.columns = true;
+    if (he.rows !== undefined || he.columns !== undefined) next.hideEmpty = he;
+  }
+
+  if (q.totals) {
+    const tot: NonNullable<CubeQueryV2["totals"]> = {};
+    if (q.totals.rows === false) tot.rows = false;
+    if (q.totals.columns === true) tot.columns = true;
+    if (tot.rows !== undefined || tot.columns !== undefined) next.totals = tot;
+  }
+
+  if (q.rowFilters?.length) next.rowFilters = q.rowFilters;
+  if (q.top) next.top = q.top;
+  if (q.sort) next.sort = q.sort;
+  if (q.limit !== undefined) next.limit = q.limit;
+  if (q.calcs?.length) next.calcs = q.calcs;
+  if (q.calculated?.length) next.calculated = q.calculated;
+  if (q.calculatedMembers?.length) next.calculatedMembers = q.calculatedMembers;
+  if (q.cellFormats?.length) next.cellFormats = q.cellFormats;
+  if (q.memberLabels) {
+    const cleaned: Record<string, Record<string, string>> = {};
+    for (const [d, map] of Object.entries(q.memberLabels)) {
+      const entries = Object.entries(map).filter(([, v]) => v.trim() !== "");
+      if (entries.length) cleaned[d] = Object.fromEntries(entries);
+    }
+    if (Object.keys(cleaned).length) next.memberLabels = cleaned;
+  }
+  return next;
 }
 
-/** What every change of the zones ends with: the keys that depend on the column dimension. */
-function settle(before: CubeQuery, after: CubeQuery): CubeQuery {
-  let q = after;
-  if (before.columns[0] !== q.columns[0]) q = withoutColumnRefs(q);
-  if (q.columns.length === 0) q = { ...q, totalColumn: undefined };
-  return tidy(q);
-}
+// ── Opening v1/v2 reports without rewriting untouched reports ────────────────
 
-/** The selection of a dimension goes with its last tile. */
-function dropUnusedSelection(q: CubeQuery, dim: string): CubeQuery {
-  const used = q.rows.includes(dim) || q.columns.includes(dim) || (q.pages ?? []).includes(dim);
-  return used ? q : { ...q, filters: q.filters.filter((f) => f.dim !== dim) };
+function dedupAxisEntries(entries: readonly AxisEntry[]): AxisEntry[] {
+  const out: AxisEntry[] = [];
+  const seen = new Set<string>();
+  for (const e of entries) {
+    if (seen.has(e.dim)) continue;
+    seen.add(e.dim);
+    out.push({ dim: e.dim });
+  }
+  return out;
 }
 
 /**
- * `key` at the place of `target`. Inside one zone the dragged tile takes the
- * position of the tile it was dropped on; coming from elsewhere it is put in front
- * of it. Without a target it goes to the end.
+ * Upgrades any v1 or v2 query into a clean native v2 editor query (stripping
+ * `compat: "v1"` and legacy `fixedLevel`, ensuring `Measures` sits in one zone).
  */
-function insert(list: string[], key: string, target: string | undefined): string[] {
-  if (target === key && list.includes(key)) return list;
-  const rest = list.filter((d) => d !== key);
-  const at = target === undefined ? -1 : list.includes(key) ? list.indexOf(target) : rest.indexOf(target);
-  if (at < 0) return [...rest, key];
-  return [...rest.slice(0, at), key, ...rest.slice(at)];
+export function openQuery(cube: CubeDef, q: AnyCubeQuery): CubeQueryV2 {
+  const upgraded = isCubeQueryV2(q) ? q : upgradeQuery(cube, q);
+  const rows = dedupAxisEntries(upgraded.rows);
+  const cols = dedupAxisEntries(upgraded.columns);
+  const pages = [...new Set(upgraded.pages ?? [])];
+
+  // Guarantee Measures is placed in exactly one zone (default: end of columns)
+  const hasMeasures =
+    rows.some((e) => e.dim === MEASURES_DIM) ||
+    cols.some((e) => e.dim === MEASURES_DIM) ||
+    pages.includes(MEASURES_DIM);
+  if (!hasMeasures) cols.push({ dim: MEASURES_DIM });
+
+  const native: CubeQueryV2 = {
+    ...upgraded,
+    v: 2,
+    rows,
+    columns: cols,
+    ...(pages.length ? { pages } : {}),
+  };
+  delete native.compat;
+  return tidy(native, cube);
 }
 
-/** Takes a dimension out of one zone. */
-export function removeDimension(q0: CubeQuery, key: string, zone: Zone): CubeQuery {
-  let q = withPages(q0);
-  if (zone === "pages") q = { ...q, pages: (q.pages ?? []).filter((d) => d !== key) };
-  else if (zone === "rows") q = { ...q, rows: q.rows.filter((d) => d !== key) };
-  else q = { ...q, columns: q.columns.filter((d) => d !== key) };
-  return settle(q0, dropUnusedSelection(q, key));
+/** Upgrades a parsed v1 or v2 analysis into a native v2 editor analysis. */
+export function openAnalysis(a: AnyAnalysis, cube?: CubeDef): AnalysisV2 {
+  const resolved = cube ?? getCube(a.cube);
+  if (resolved) {
+    return { ...a, query: openQuery(resolved, a.query) };
+  }
+  if (isCubeQueryV2(a.query)) {
+    return { ...a, query: tidy(a.query) };
+  }
+  return { ...a, query: { ...EMPTY_V2_QUERY, measures: [...a.query.measures] } };
+}
+
+/** Snapshot captured when a report is opened from MDX so untouched v1 reports are never rewritten. */
+export interface LoadedReportState {
+  originalMdx: string;
+  analysis: AnalysisV2 | null;
+}
+
+/** Parses a stored report's MDX into the v2 editor state while preserving `originalMdx`. */
+export function loadReportFromMdx(
+  mdx: string,
+  cubes?: readonly CubeDef[],
+  initialCube?: string,
+): LoadedReportState {
+  const parsed = analysisFromMdx(mdx);
+  if (parsed) {
+    const cube = cubes?.find((c) => c.id === parsed.cube) ?? getCube(parsed.cube);
+    return { originalMdx: mdx, analysis: openAnalysis(parsed, cube) };
+  }
+  if (!isStarter(mdx)) {
+    return { originalMdx: mdx, analysis: null };
+  }
+  if (initialCube && (!cubes || cubes.some((c) => c.id === initialCube))) {
+    return { originalMdx: mdx, analysis: { ...EMPTY, cube: initialCube } };
+  }
+  return { originalMdx: mdx, analysis: EMPTY };
 }
 
 /**
- * Moves a dimension tile: from the list of unused dimensions or from a zone, to a
- * zone or back to the list. `target` is the tile it was dropped on, if any.
- *
- * - A dimension sits on the rows OR on the columns, never on both.
- * - It may be a page filter in addition (the "Page filters" button does that with
- *   `from: "list"`); dragging a tile from a zone moves it.
- * - The columns hold one dimension: a second one replaces it.
+ * Returns the MDX to persist for the current editor state:
+ * - if unchanged from `loaded.analysis`, returns `loaded.originalMdx` verbatim
+ *   so an opened-but-unedited v1 report is NEVER rewritten;
+ * - otherwise serializes `current` as Query v2 (`v: 2`).
  */
-export function moveDimension(q0: CubeQuery, key: string, from: Place, to: Place, target?: string): CubeQuery | Refusal {
-  if (to === "list") return from === "list" ? q0 : removeDimension(q0, key, from);
-  let q = withPages(q0);
-  const pages = q.pages ?? [];
+export function serializeIfChanged(current: AnalysisV2 | null, loaded: LoadedReportState): string | null {
+  if (!current) return null;
+  if (sameAnalysis(current, loaded.analysis)) return loaded.originalMdx;
+  return analysisToMdx(current);
+}
+
+// ── Inspection helpers ───────────────────────────────────────────────────────
+
+export function axisDims(q: CubeQueryV2, zone: Zone): string[] {
+  if (zone === "pages") return [...(q.pages ?? [])];
+  return q[zone].map((e) => e.dim);
+}
+
+export function measuresZone(q: CubeQueryV2): Zone {
+  if (q.rows.some((e) => e.dim === MEASURES_DIM)) return "rows";
+  if ((q.pages ?? []).includes(MEASURES_DIM)) return "pages";
+  return "columns";
+}
+
+export function placedDimensions(q: CubeQueryV2): Set<string> {
+  return new Set<string>([
+    ...q.rows.map((e) => e.dim),
+    ...q.columns.map((e) => e.dim),
+    ...(q.pages ?? []),
+  ]);
+}
+
+export function dimSpec(q: CubeQueryV2, dim: string): DimensionSpec {
+  return q.dimensions[dim] ?? { mode: "all" };
+}
+
+export function pageSelection(q: CubeQueryV2, dim: string): MemberRef[] {
+  return q.dimensions[dim]?.page?.members ?? [];
+}
+
+function defaultSpecForAxis(cube: CubeDef | undefined, dim: string, existing?: DimensionSpec): DimensionSpec {
+  if (existing && existing.mode !== "all") return existing;
+  if (cube && dim !== MEASURES_DIM) {
+    const ld = logicalDimension(cube, dim);
+    const hier = ld ? hierarchyOf(ld, existing?.hierarchy) : undefined;
+    if (hier && hier.levels.length === 1 && hier.levels[0]) {
+      return { ...(existing ?? { mode: "all" }), mode: "level", level: hier.levels[0].key };
+    }
+  }
+  return existing ?? { mode: "all" };
+}
+
+function nonMeasureColDims(q: CubeQueryV2): string[] {
+  return q.columns.filter((c) => c.dim !== MEASURES_DIM).map((c) => c.dim);
+}
+
+function clearColumnRefs(q: CubeQueryV2): CubeQueryV2 {
+  const nextSort =
+    q.sort && (q.sort.colCoord !== undefined || q.sort.total)
+      ? { by: q.sort.by, dir: q.sort.dir }
+      : q.sort;
+  const nextRowFilters = q.rowFilters?.filter((f) => f.colCoord === undefined);
+  const nextTop = q.top && q.top.colCoord !== undefined ? undefined : q.top;
+  const nextCellFormats = q.cellFormats?.filter((cf) => cf.colCoord === undefined);
+  const next: CubeQueryV2 = { ...q };
+  if (nextSort) next.sort = nextSort;
+  else delete next.sort;
+  if (nextRowFilters?.length) next.rowFilters = nextRowFilters;
+  else delete next.rowFilters;
+  if (nextTop) next.top = nextTop;
+  else delete next.top;
+  if (nextCellFormats?.length) next.cellFormats = nextCellFormats;
+  else delete next.cellFormats;
+  return next;
+}
+
+function settle(before: CubeQueryV2, after: CubeQueryV2, cube?: CubeDef): CubeQueryV2 {
+  const prevCols = nonMeasureColDims(before);
+  const nextCols = nonMeasureColDims(after);
+  const colsChanged = prevCols.length !== nextCols.length || prevCols.some((d, i) => d !== nextCols[i]);
+  let q = colsChanged ? clearColumnRefs(after) : after;
+  if (nextCols.length === 0 && q.totals?.columns) {
+    q = { ...q, totals: { ...q.totals, columns: undefined } };
+  }
+  return tidy(q, cube);
+}
+
+function insertAt<T>(list: readonly T[], item: T, index?: number): T[] {
+  if (index === undefined) return [...list, item];
+  const at = Math.max(0, Math.min(index, list.length));
+  return [...list.slice(0, at), item, ...list.slice(at)];
+}
+
+function updateDimSpec(q: CubeQueryV2, dim: string, spec: DimensionSpec, cube?: CubeDef): CubeQueryV2 {
+  return tidy(
+    {
+      ...q,
+      dimensions: {
+        ...q.dimensions,
+        [dim]: spec,
+      },
+    },
+    cube,
+  );
+}
+
+// ── Zone actions: place, move, reorder, remove, togglePageDimension ──────────
+
+/** Places a dimension (or Measures) into `to` at optional `index`, checking all v2 limits. */
+export function placeDimension(
+  q0: CubeQueryV2,
+  dim: string,
+  to: Zone,
+  index?: number,
+  cube?: CubeDef,
+): CubeQueryV2 | Refusal {
+  if (dim === MEASURES_DIM) {
+    return moveDimension(q0, MEASURES_DIM, measuresZone(q0), to, index, cube);
+  }
+  if (cube && !logicalDimension(cube, dim)) {
+    return refuse("unknownDimension", `Unknown dimension “${dim}”.`, { dim });
+  }
+
+  let rows = [...q0.rows];
+  let columns = [...q0.columns];
+  let pages = [...(q0.pages ?? [])];
+  const dimensions: Record<string, DimensionSpec> = { ...q0.dimensions };
 
   if (to === "pages") {
-    if (!pages.includes(key) && pages.length >= MAX_PAGES) return { refused: `A maximum of ${MAX_PAGES} page filters is allowed.` };
-    if (from === "rows") q = { ...q, rows: q.rows.filter((d) => d !== key) };
-    if (from === "columns") q = { ...q, columns: q.columns.filter((d) => d !== key) };
-    q = { ...q, pages: insert(pages, key, target) };
-  } else {
-    if (to === "rows") {
-      if (!q.rows.includes(key) && q.rows.length >= MAX_ROW_DIMS) return { refused: `A maximum of ${MAX_ROW_DIMS} row dimensions is allowed.` };
-      q = { ...q, rows: insert(q.rows, key, target), columns: q.columns.filter((d) => d !== key) };
-    } else {
-      const replaced = q.columns.find((d) => d !== key);
-      q = { ...q, rows: q.rows.filter((d) => d !== key), columns: [key] };
-      // the dimension that was on the columns goes back to the list
-      if (replaced !== undefined) q = dropUnusedSelection(q, replaced);
+    if (!pages.includes(dim)) {
+      if (pages.length >= MAX_PAGES) {
+        return refuse("maxPages", `A maximum of ${MAX_PAGES} page filters is allowed.`, { max: MAX_PAGES });
+      }
+      const nextPlaced = new Set<string>([...rows.map((r) => r.dim), ...columns.map((c) => c.dim), ...pages, dim]);
+      if (nextPlaced.size > MAX_PLACED_DIMS) {
+        return refuse("maxPlacedDims", `A maximum of ${MAX_PLACED_DIMS} placed dimensions is allowed.`, { max: MAX_PLACED_DIMS });
+      }
+      pages = insertAt(pages, dim, index);
+    } else if (index !== undefined) {
+      pages = insertAt(pages.filter((d) => d !== dim), dim, index);
     }
-    if (from === "pages") q = { ...q, pages: pages.filter((d) => d !== key) };
+    if (!dimensions[dim]) dimensions[dim] = { mode: "all" };
+  } else {
+    const other: Zone = to === "rows" ? "columns" : "rows";
+    const targetList = to === "rows" ? rows : columns;
+    const otherList = other === "rows" ? rows : columns;
+    const alreadyOnTarget = targetList.some((e) => e.dim === dim);
+    if (!alreadyOnTarget && targetList.length >= MAX_AXIS_DIMS) {
+      return refuse("maxAxisDims", `A maximum of ${MAX_AXIS_DIMS} dimensions per axis is allowed.`, { max: MAX_AXIS_DIMS });
+    }
+    const nextOther = otherList.filter((e) => e.dim !== dim);
+    const cleanedTarget = targetList.filter((e) => e.dim !== dim);
+    // Default insertion on Columns puts a regular dimension right before Measures if Measures is last
+    let insertIdx = index;
+    if (insertIdx === undefined && to === "columns") {
+      const mIdx = cleanedTarget.findIndex((e) => e.dim === MEASURES_DIM);
+      if (mIdx >= 0 && mIdx === cleanedTarget.length - 1) insertIdx = mIdx;
+    }
+    const nextTarget = insertAt(cleanedTarget, { dim }, insertIdx);
+    const nextPlaced = new Set<string>([
+      ...(to === "rows" ? nextTarget : nextOther).map((e) => e.dim),
+      ...(to === "columns" ? nextTarget : nextOther).map((e) => e.dim),
+      ...pages,
+    ]);
+    if (nextPlaced.size > MAX_PLACED_DIMS) {
+      return refuse("maxPlacedDims", `A maximum of ${MAX_PLACED_DIMS} placed dimensions is allowed.`, { max: MAX_PLACED_DIMS });
+    }
+    if (to === "rows") {
+      rows = nextTarget;
+      columns = nextOther;
+    } else {
+      columns = nextTarget;
+      rows = nextOther;
+    }
+    dimensions[dim] = defaultSpecForAxis(cube, dim, dimensions[dim]);
   }
-  return settle(q0, q);
+
+  return settle(q0, { ...q0, rows, columns, pages, dimensions }, cube);
+}
+
+/** Reorders a card within its current zone (`0..len-1`). */
+export function reorderInZone(q0: CubeQueryV2, zone: Zone, dim: string, toIndex?: number): CubeQueryV2 {
+  const list = axisDims(q0, zone);
+  const curIdx = list.indexOf(dim);
+  if (curIdx < 0) return q0;
+  const rest = list.filter((d) => d !== dim);
+  const clamped = toIndex === undefined ? rest.length : Math.max(0, Math.min(toIndex, rest.length));
+  if (clamped === curIdx) return q0;
+  const nextKeys = [...rest.slice(0, clamped), dim, ...rest.slice(clamped)];
+  if (zone === "pages") return tidy({ ...q0, pages: nextKeys });
+  const nextEntries = nextKeys.map((k) => ({ dim: k }));
+  return settle(q0, zone === "rows" ? { ...q0, rows: nextEntries } : { ...q0, columns: nextEntries });
+}
+
+/** Removes a dimension from ONE zone (`Measures` can NEVER be removed). */
+export function removeDimension(
+  q0: CubeQueryV2,
+  dim: string,
+  zone: Zone,
+  cube?: CubeDef,
+): CubeQueryV2 | Refusal {
+  if (dim === MEASURES_DIM) {
+    return refuse("measuresNotRemovable", "Measures cannot be removed. A report needs at least one measure.");
+  }
+  let rows = [...q0.rows];
+  let columns = [...q0.columns];
+  let pages = [...(q0.pages ?? [])];
+  const dimensions: Record<string, DimensionSpec> = { ...q0.dimensions };
+
+  if (zone === "pages") {
+    pages = pages.filter((d) => d !== dim);
+    if (dimensions[dim]?.page) {
+      const copy = { ...dimensions[dim] };
+      delete copy.page;
+      dimensions[dim] = copy;
+    }
+  } else if (zone === "rows") {
+    rows = rows.filter((e) => e.dim !== dim);
+  } else {
+    columns = columns.filter((e) => e.dim !== dim);
+  }
+
+  return settle(q0, { ...q0, rows, columns, pages, dimensions }, cube);
 }
 
 /**
- * Moves the tile of a dimension with levels: in a zone such a dimension is ONE
- * tile that stands for all its levels there (`keys`, in zone order). The tile
- * moves as a whole, and it moves completely or not at all:
- *
- * - one level behaves exactly like `moveDimension`;
- * - the columns hold one level, so a tile with several levels is refused there;
- * - inside its zone the block of levels takes the position of the tile it was
- *   dropped on and keeps its inner order;
- * - to another zone or back to the list the levels follow one another in order;
- *   if one of them is refused (e.g. the row limit), nothing changes.
+ * Moves a dimension (or `Measures`) from `from` (`"list"` or a `Zone`) to `to`
+ * (`"list"` or a `Zone`), optionally at `targetIndex`.
  */
-export function moveDimensions(q0: CubeQuery, keys: string[], from: Place, to: Place, target?: string): CubeQuery | Refusal {
-  if (keys.length === 0) return q0;
-  if (keys.length === 1) return moveDimension(q0, keys[0], from, to, target);
-  if (target !== undefined && keys.includes(target)) return q0;
-  if (to === "columns") return { refused: "The columns hold one level of a dimension. Remove the other levels from the tile first." };
-  if (from === to && (to === "rows" || to === "pages")) {
-    let q = withPages(q0);
-    const list = to === "rows" ? q.rows : q.pages ?? [];
-    const rest = list.filter((k) => !keys.includes(k));
-    let at = rest.length;
-    if (target !== undefined && rest.includes(target)) {
-      // coming from the front the block lands behind the target, from behind in front of it
-      const fromFront = list.indexOf(keys[0]) < list.indexOf(target);
-      at = rest.indexOf(target) + (fromFront ? 1 : 0);
+export function moveDimension(
+  q0: CubeQueryV2,
+  dim: string,
+  from: Place,
+  to: Place,
+  targetIndex?: number,
+  cube?: CubeDef,
+): CubeQueryV2 | Refusal {
+  if (to === "list") {
+    if (dim === MEASURES_DIM) {
+      return refuse("measuresNotRemovable", "Measures cannot be removed. A report needs at least one measure.");
     }
-    const next = [...rest.slice(0, at), ...keys, ...rest.slice(at)];
-    q = to === "rows" ? { ...q, rows: next } : { ...q, pages: next };
-    return settle(q0, q);
+    if (from === "list") return q0;
+    return removeDimension(q0, dim, from, cube);
+  }
+
+  if (from === "list") {
+    return placeDimension(q0, dim, to, targetIndex, cube);
+  }
+
+  if (from === to) {
+    return reorderInZone(q0, to, dim, targetIndex);
+  }
+
+  // Moving `Measures` between two different zones (always sits in exactly one zone)
+  if (dim === MEASURES_DIM) {
+    let rows = q0.rows.filter((e) => e.dim !== MEASURES_DIM);
+    let columns = q0.columns.filter((e) => e.dim !== MEASURES_DIM);
+    let pages = (q0.pages ?? []).filter((d) => d !== MEASURES_DIM);
+    const dimensions: Record<string, DimensionSpec> = { ...q0.dimensions };
+    if (from === "pages" && dimensions[MEASURES_DIM]) {
+      delete dimensions[MEASURES_DIM];
+    }
+    if (to === "rows") {
+      if (rows.length >= MAX_AXIS_DIMS) {
+        return refuse("maxAxisDims", `A maximum of ${MAX_AXIS_DIMS} dimensions per axis is allowed.`, { max: MAX_AXIS_DIMS });
+      }
+      rows = insertAt(rows, { dim: MEASURES_DIM }, targetIndex);
+    } else if (to === "columns") {
+      if (columns.length >= MAX_AXIS_DIMS) {
+        return refuse("maxAxisDims", `A maximum of ${MAX_AXIS_DIMS} dimensions per axis is allowed.`, { max: MAX_AXIS_DIMS });
+      }
+      columns = insertAt(columns, { dim: MEASURES_DIM }, targetIndex);
+    } else {
+      if (pages.length >= MAX_PAGES) {
+        return refuse("maxPages", `A maximum of ${MAX_PAGES} page filters is allowed.`, { max: MAX_PAGES });
+      }
+      pages = insertAt(pages, MEASURES_DIM, targetIndex);
+    }
+    return settle(q0, { ...q0, rows, columns, pages, dimensions }, cube);
+  }
+
+  // Moving a regular dimension between two different zones
+  let rows = [...q0.rows];
+  let columns = [...q0.columns];
+  let pages = [...(q0.pages ?? [])];
+  const dimensions: Record<string, DimensionSpec> = { ...q0.dimensions };
+
+  // Remove from source zone
+  if (from === "rows") rows = rows.filter((e) => e.dim !== dim);
+  else if (from === "columns") columns = columns.filter((e) => e.dim !== dim);
+  else if (from === "pages") {
+    pages = pages.filter((d) => d !== dim);
+    if (dimensions[dim]?.page) {
+      const copy = { ...dimensions[dim] };
+      delete copy.page;
+      dimensions[dim] = copy;
+    }
+  }
+
+  // Insert into target zone (checking target limit)
+  if (to === "pages") {
+    const restPages = pages.filter((d) => d !== dim);
+    if (!pages.includes(dim) && restPages.length >= MAX_PAGES) {
+      return refuse("maxPages", `A maximum of ${MAX_PAGES} page filters is allowed.`, { max: MAX_PAGES });
+    }
+    pages = insertAt(restPages, dim, targetIndex);
+    if (!dimensions[dim]) dimensions[dim] = { mode: "all" };
+  } else {
+    const dest = to === "rows" ? rows : columns;
+    const other = to === "rows" ? columns : rows;
+    if (!dest.some((e) => e.dim === dim) && dest.length >= MAX_AXIS_DIMS) {
+      return refuse("maxAxisDims", `A maximum of ${MAX_AXIS_DIMS} dimensions per axis is allowed.`, { max: MAX_AXIS_DIMS });
+    }
+    const nextDest = insertAt(dest.filter((e) => e.dim !== dim), { dim }, targetIndex);
+    const nextOther = other.filter((e) => e.dim !== dim);
+    if (to === "rows") {
+      rows = nextDest;
+      columns = nextOther;
+    } else {
+      columns = nextDest;
+      rows = nextOther;
+    }
+    dimensions[dim] = defaultSpecForAxis(cube, dim, dimensions[dim]);
+  }
+
+  const nextPlaced = new Set<string>([...rows.map((r) => r.dim), ...columns.map((c) => c.dim), ...pages]);
+  if (nextPlaced.size > MAX_PLACED_DIMS) {
+    return refuse("maxPlacedDims", `A maximum of ${MAX_PLACED_DIMS} placed dimensions is allowed.`, { max: MAX_PLACED_DIMS });
+  }
+
+  return settle(q0, { ...q0, rows, columns, pages, dimensions }, cube);
+}
+
+/** Card footer toggle: adds or removes the dimension as an additional page filter (keeps it on its axis). */
+export function togglePageDimension(q0: CubeQueryV2, dim: string, cube?: CubeDef): CubeQueryV2 | Refusal {
+  if (dim === MEASURES_DIM) {
+    return moveDimension(q0, MEASURES_DIM, measuresZone(q0), "pages", undefined, cube);
+  }
+  const inPages = (q0.pages ?? []).includes(dim);
+  if (inPages) return removeDimension(q0, dim, "pages", cube);
+  return placeDimension(q0, dim, "pages", undefined, cube);
+}
+
+// ── Dimension card selection actions (modes, levels, members, expand, hierarchy)
+
+/** Switches hierarchy on a dimension, clearing incompatible axis/page selections while keeping `timeFilter`. */
+export function switchHierarchy(
+  q0: CubeQueryV2,
+  dim: string,
+  hierarchyKey: string,
+  cube?: CubeDef,
+): CubeQueryV2 | Refusal {
+  const ld = cube ? logicalDimension(cube, dim) : undefined;
+  if (cube) {
+    if (!ld) return refuse("unknownDimension", `Unknown dimension “${dim}”.`, { dim });
+    if (!hierarchyOf(ld, hierarchyKey)) {
+      return refuse("unknownHierarchy", `Unknown hierarchy “${hierarchyKey}”.`, { hierarchy: hierarchyKey });
+    }
+  }
+  const prev = dimSpec(q0, dim);
+  const currentKey = prev.hierarchy ?? ld?.defaultHierarchy ?? "default";
+  if (currentKey === hierarchyKey) return q0;
+
+  const nextSpec: DimensionSpec = {
+    mode: "all",
+    ...(hierarchyKey !== (ld?.defaultHierarchy ?? "default") ? { hierarchy: hierarchyKey } : {}),
+    ...(prev.timeFilter ? { timeFilter: prev.timeFilter } : {}),
+  };
+  return updateDimSpec(q0, dim, nextSpec, cube);
+}
+
+/** Directly sets a dimension's axis mode (`all` | `level` | `members`). */
+export function setDimensionMode(
+  q0: CubeQueryV2,
+  dim: string,
+  mode: "all" | "level" | "members",
+  opts?: { level?: string; members?: MemberRef[] },
+  cube?: CubeDef,
+): CubeQueryV2 | Refusal {
+  const prev = dimSpec(q0, dim);
+  if (mode === "members" && (opts?.members?.length ?? 0) > MAX_MEMBERS) {
+    return refuse("maxMembers", `A maximum of ${MAX_MEMBERS} members can be selected individually.`, { max: MAX_MEMBERS });
+  }
+  if (cube && opts?.level) {
+    const ld = logicalDimension(cube, dim);
+    const hier = ld ? hierarchyOf(ld, prev.hierarchy) : undefined;
+    if (hier && !hier.levels.some((l) => l.key === opts.level)) {
+      return refuse("unknownLevel", `Unknown level “${opts.level}”.`, { level: opts.level });
+    }
+  }
+  const preserved: Partial<DimensionSpec> = {
+    ...(prev.hierarchy ? { hierarchy: prev.hierarchy } : {}),
+    ...(prev.bookmarks?.length ? { bookmarks: prev.bookmarks } : {}),
+    ...(prev.page ? { page: prev.page } : {}),
+    ...(prev.timeFilter ? { timeFilter: prev.timeFilter } : {}),
+  };
+  let nextSpec: DimensionSpec;
+  if (mode === "all") {
+    nextSpec = { ...preserved, mode: "all" };
+  } else if (mode === "level") {
+    nextSpec = { ...preserved, mode: "level", ...(opts?.level ? { level: opts.level } : {}) };
+  } else {
+    const deduped = dedupRefs(opts?.members ?? []);
+    nextSpec =
+      deduped.length === 0
+        ? { ...preserved, mode: "all" }
+        : { ...preserved, mode: "members", ...(opts?.level ? { level: opts.level } : {}), members: deduped };
+  }
+  return updateDimSpec(q0, dim, nextSpec, cube);
+}
+
+/** Section 3 ("All hierarchy level members"): replaces current selection with all members at `levelKey`. */
+export function selectLevel(
+  q0: CubeQueryV2,
+  dim: string,
+  levelKey: string,
+  hierarchyKey?: string,
+  cube?: CubeDef,
+): CubeQueryV2 | Refusal {
+  const ld = cube ? logicalDimension(cube, dim) : undefined;
+  const prev = dimSpec(q0, dim);
+  const targetHierKey = hierarchyKey ?? prev.hierarchy ?? ld?.defaultHierarchy ?? "default";
+
+  if (cube) {
+    if (!ld) return refuse("unknownDimension", `Unknown dimension “${dim}”.`, { dim });
+    const hier = hierarchyOf(ld, targetHierKey);
+    if (!hier) return refuse("unknownHierarchy", `Unknown hierarchy “${targetHierKey}”.`, { hierarchy: targetHierKey });
+    if (!hier.levels.some((l) => l.key === levelKey)) {
+      return refuse("unknownLevel", `Unknown level “${levelKey}”.`, { level: levelKey });
+    }
+  }
+
+  const currentHierKey = prev.hierarchy ?? ld?.defaultHierarchy ?? "default";
+  const switchedHier = targetHierKey !== currentHierKey;
+  const nextSpec: DimensionSpec = {
+    mode: "level",
+    level: levelKey,
+    ...(targetHierKey !== (ld?.defaultHierarchy ?? "default") ? { hierarchy: targetHierKey } : {}),
+    ...(!switchedHier && prev.bookmarks?.length ? { bookmarks: prev.bookmarks } : {}),
+    ...(!switchedHier && prev.page ? { page: prev.page } : {}),
+    ...(prev.timeFilter ? { timeFilter: prev.timeFilter } : {}),
+  };
+  return updateDimSpec(q0, dim, nextSpec, cube);
+}
+
+/**
+ * Section 2 ("Select individual members"): additive chip toggle.
+ * - Picking a chip in a different hierarchy switches to that hierarchy.
+ * - Deselecting an expanded `All` parent hides only the `All` row (`hiddenParents`)
+ *   and keeps its expanded children visible (eazyBI Section 2 rule).
+ */
+export function toggleAxisMember(
+  q0: CubeQueryV2,
+  dim: string,
+  ref: MemberRef,
+  opts?: { hierarchyKey?: string },
+  cube?: CubeDef,
+): CubeQueryV2 | Refusal {
+  const ld = cube ? logicalDimension(cube, dim) : undefined;
+  const prev = dimSpec(q0, dim);
+  const currentHier = prev.hierarchy ?? ld?.defaultHierarchy ?? "default";
+  const targetHier = opts?.hierarchyKey ?? currentHier;
+
+  // Cross-hierarchy chip click: switch hierarchy and select this chip
+  if (targetHier !== currentHier) {
+    const switched = switchHierarchy(q0, dim, targetHier, cube);
+    if (isRefusal(switched)) return switched;
+    if (ref.t === "all") return switched;
+    return setDimensionMode(switched, dim, "members", { members: [ref] }, cube);
+  }
+
+  // Special eazyBI rule: deselecting expanded All hides only the All parent row
+  const allExpanded = Boolean(prev.expandAll || prev.expanded?.includes(ALL_MEMBER_KEY));
+  if (ref.t === "all" && allExpanded && (prev.mode === "all" || (prev.mode === "members" && prev.members?.some((m) => m.t === "all")))) {
+    const hidden = prev.hiddenParents ?? [];
+    const nextHidden = hidden.includes(ALL_MEMBER_KEY)
+      ? hidden.filter((p) => p !== ALL_MEMBER_KEY)
+      : [...hidden, ALL_MEMBER_KEY];
+    const nextSpec: DimensionSpec = { ...prev };
+    if (nextHidden.length) nextSpec.hiddenParents = nextHidden;
+    else delete nextSpec.hiddenParents;
+    return updateDimSpec(q0, dim, nextSpec, cube);
+  }
+
+  // From mode === "level": clicking any individual chip replaces the level with that chip
+  if (prev.mode === "level") {
+    if (ref.t === "all") return setDimensionMode(q0, dim, "all", undefined, cube);
+    return setDimensionMode(q0, dim, "members", { members: [ref] }, cube);
+  }
+
+  // From mode === "all": clicking All is a no-op; clicking another chip toggles it on additively
+  if (prev.mode === "all") {
+    if (ref.t === "all") return q0;
+    return setDimensionMode(q0, dim, "members", { members: [{ t: "all" }, ref] }, cube);
+  }
+
+  // From mode === "members": toggle additively
+  const current = prev.members ?? [];
+  const exists = current.some((m) => sameMemberRef(m, ref));
+  if (exists) {
+    const remaining = current.filter((m) => !sameMemberRef(m, ref));
+    if (remaining.length === 0) {
+      return setDimensionMode(q0, dim, "all", undefined, cube);
+    }
+    return setDimensionMode(q0, dim, "members", { level: prev.level, members: remaining }, cube);
+  }
+
+  if (current.length >= MAX_MEMBERS) {
+    return refuse("maxMembers", `A maximum of ${MAX_MEMBERS} members can be selected individually.`, { max: MAX_MEMBERS });
+  }
+  return setDimensionMode(q0, dim, "members", { level: prev.level, members: [...current, ref] }, cube);
+}
+
+/** Replaces the axis member selection with an explicit list of `MemberRef`s. */
+export function setAxisMembers(
+  q0: CubeQueryV2,
+  dim: string,
+  refs: MemberRef[],
+  opts?: { level?: string; hierarchyKey?: string },
+  cube?: CubeDef,
+): CubeQueryV2 | Refusal {
+  if (refs.length > MAX_MEMBERS) {
+    return refuse("maxMembers", `A maximum of ${MAX_MEMBERS} members can be selected individually.`, { max: MAX_MEMBERS });
   }
   let q = q0;
-  for (const k of keys) {
-    const next = moveDimension(q, k, from, to, target);
-    if (isRefusal(next)) return next;
-    q = next;
+  if (opts?.hierarchyKey) {
+    const switched = switchHierarchy(q, dim, opts.hierarchyKey, cube);
+    if (isRefusal(switched)) return switched;
+    q = switched;
+  }
+  const deduped = dedupRefs(refs);
+  if (deduped.length === 0 || (deduped.length === 1 && deduped[0]?.t === "all")) {
+    return setDimensionMode(q, dim, "all", undefined, cube);
+  }
+  return setDimensionMode(q, dim, "members", { level: opts?.level, members: deduped }, cube);
+}
+
+// ── Expand, Collapse & Drill into level ──────────────────────────────────────
+
+export function setExpanded(q0: CubeQueryV2, dim: string, expanded: string[]): CubeQueryV2 | Refusal {
+  const unique = [...new Set(expanded)];
+  if (unique.length > MAX_EXPANDED) {
+    return refuse("maxExpanded", `A maximum of ${MAX_EXPANDED} expanded elements per dimension is allowed.`, { max: MAX_EXPANDED });
+  }
+  const prev = dimSpec(q0, dim);
+  const nextSpec: DimensionSpec = { ...prev };
+  delete nextSpec.expandAll;
+  if (unique.length) nextSpec.expanded = unique;
+  else delete nextSpec.expanded;
+  return updateDimSpec(q0, dim, nextSpec);
+}
+
+function isExpandedChildPath(candidate: string, parentPath: string): boolean {
+  if (parentPath === ALL_MEMBER_KEY) return true;
+  return candidate === parentPath || candidate.startsWith(`${parentPath}/`);
+}
+
+export function toggleExpandedPath(
+  q0: CubeQueryV2,
+  dim: string,
+  path: string,
+  cube?: CubeDef,
+): CubeQueryV2 | Refusal {
+  if (cube) {
+    const res = toggleExpand(cube, q0, dim, path);
+    if (!res.ok) {
+      return res.error.includes("aufgeklappte")
+        ? refuse("maxExpanded", res.error, { max: MAX_EXPANDED })
+        : refuse("engineError", res.error);
+    }
+    return tidy(res.query, cube);
+  }
+  const prev = dimSpec(q0, dim);
+  const current = prev.expanded ?? [];
+  if (current.includes(path)) {
+    const remaining = current.filter((p) => !isExpandedChildPath(p, path));
+    const remainingHidden = (prev.hiddenParents ?? []).filter((p) => !isExpandedChildPath(p, path));
+    const nextSpec: DimensionSpec = { ...prev };
+    delete nextSpec.expandAll;
+    if (remaining.length) nextSpec.expanded = remaining;
+    else delete nextSpec.expanded;
+    if (remainingHidden.length) nextSpec.hiddenParents = remainingHidden;
+    else delete nextSpec.hiddenParents;
+    return updateDimSpec(q0, dim, nextSpec);
+  }
+  if (current.length >= MAX_EXPANDED) {
+    return refuse("maxExpanded", `A maximum of ${MAX_EXPANDED} expanded elements per dimension is allowed.`, { max: MAX_EXPANDED });
+  }
+  return updateDimSpec(q0, dim, { ...prev, expanded: [...current, path] });
+}
+
+export function setExpandAll(q0: CubeQueryV2, dim: string, active: boolean): CubeQueryV2 {
+  const prev = dimSpec(q0, dim);
+  const nextSpec: DimensionSpec = { ...prev };
+  delete nextSpec.expanded;
+  if (active) {
+    nextSpec.expandAll = true;
+  } else {
+    delete nextSpec.expandAll;
+    delete nextSpec.hiddenParents;
+    delete nextSpec.drilledLevel;
+  }
+  return updateDimSpec(q0, dim, nextSpec);
+}
+
+export function setDrilledLevel(
+  q0: CubeQueryV2,
+  dim: string,
+  levelKey: string | undefined,
+  cube?: CubeDef,
+): CubeQueryV2 | Refusal {
+  const prev = dimSpec(q0, dim);
+  if (levelKey && cube) {
+    const ld = logicalDimension(cube, dim);
+    const hier = ld ? hierarchyOf(ld, prev.hierarchy) : undefined;
+    if (hier && !hier.levels.some((l) => l.key === levelKey)) {
+      return refuse("unknownLevel", `Unknown level “${levelKey}”.`, { level: levelKey });
+    }
+  }
+  const nextSpec: DimensionSpec = { ...prev };
+  delete nextSpec.expanded;
+  delete nextSpec.expandAll;
+  delete nextSpec.hiddenParents;
+  if (levelKey && !(prev.mode === "level" && prev.level === levelKey)) {
+    nextSpec.drilledLevel = levelKey;
+  } else {
+    delete nextSpec.drilledLevel;
+  }
+  return updateDimSpec(q0, dim, nextSpec, cube);
+}
+
+// ── Page filter selection (single & multiple, independent of axis) ───────────
+
+export function setPageMembers(q0: CubeQueryV2, dim: string, refs: MemberRef[]): CubeQueryV2 | Refusal {
+  const cleaned = dedupRefs(refs.filter((r) => r.t !== "all"));
+  if (cleaned.length > MAX_MEMBERS) {
+    return refuse("maxMembers", `A maximum of ${MAX_MEMBERS} members can be selected individually.`, { max: MAX_MEMBERS });
+  }
+  const prev = dimSpec(q0, dim);
+  const nextSpec: DimensionSpec = { ...prev };
+  if (cleaned.length === 0) {
+    delete nextSpec.page;
+  } else {
+    nextSpec.page = { members: cleaned };
+  }
+  return updateDimSpec(q0, dim, nextSpec);
+}
+
+export function selectPageMemberSingle(q0: CubeQueryV2, dim: string, ref: MemberRef | null): CubeQueryV2 | Refusal {
+  if (ref === null || ref.t === "all") return setPageMembers(q0, dim, []);
+  return setPageMembers(q0, dim, [ref]);
+}
+
+export function togglePageMemberMulti(q0: CubeQueryV2, dim: string, ref: MemberRef): CubeQueryV2 | Refusal {
+  if (ref.t === "all") return setPageMembers(q0, dim, []);
+  const current = pageSelection(q0, dim);
+  const exists = current.some((m) => sameMemberRef(m, ref));
+  const next = exists ? current.filter((m) => !sameMemberRef(m, ref)) : [...current, ref];
+  return setPageMembers(q0, dim, next);
+}
+
+// ── Time filter & Bookmarks ──────────────────────────────────────────────────
+
+function validTimeBound(b: NonNullable<TimeFilter["from"]>): boolean {
+  if (b.kind === "exact") return parseIsoDay(b.day) !== null;
+  return Number.isInteger(b.offset) && b.offset >= -3650 && b.offset <= 3650;
+}
+
+export function setTimeFilter(
+  q0: CubeQueryV2,
+  filter: TimeFilter | null,
+  dim = TIME_DIM_KEY,
+  cube?: CubeDef,
+): CubeQueryV2 | Refusal {
+  if (cube) {
+    const ld = logicalDimension(cube, dim);
+    if (!ld || ld.kind !== "time") {
+      return refuse("timeOnly", "Time filter can only be set on the Time dimension.");
+    }
+  } else if (dim !== TIME_DIM_KEY) {
+    return refuse("timeOnly", "Time filter can only be set on the Time dimension.");
+  }
+
+  const prev = dimSpec(q0, dim);
+  const nextSpec: DimensionSpec = { ...prev };
+  if (!filter || (!filter.from && !filter.to)) {
+    delete nextSpec.timeFilter;
+    return updateDimSpec(q0, dim, nextSpec, cube);
+  }
+  if ((filter.from && !validTimeBound(filter.from)) || (filter.to && !validTimeBound(filter.to))) {
+    return refuse("invalidTimeFilter", "Invalid date or offset in time filter.");
+  }
+  nextSpec.timeFilter = {
+    ...(filter.from ? { from: filter.from } : {}),
+    ...(filter.to ? { to: filter.to } : {}),
+  };
+  return updateDimSpec(q0, dim, nextSpec, cube);
+}
+
+export function addBookmark(
+  q0: CubeQueryV2,
+  dim: string,
+  ref: MemberRef,
+  alsoSelect = true,
+): CubeQueryV2 | Refusal {
+  if (ref.t === "all") return q0;
+  const prev = dimSpec(q0, dim);
+  const existing = prev.bookmarks ?? [];
+  const hasBm = existing.some((b) => sameMemberRef(b, ref));
+  if (!hasBm && existing.length >= MAX_BOOKMARKS) {
+    return refuse("maxBookmarks", `A maximum of ${MAX_BOOKMARKS} bookmarks per dimension is allowed.`, { max: MAX_BOOKMARKS });
+  }
+  const bookmarks = hasBm ? existing : [...existing, ref];
+  let q = updateDimSpec(q0, dim, { ...prev, bookmarks });
+  if (alsoSelect) {
+    const curSpec = dimSpec(q, dim);
+    const alreadySelected =
+      curSpec.mode === "members" && (curSpec.members ?? []).some((m) => sameMemberRef(m, ref));
+    if (!alreadySelected) {
+      if (curSpec.mode === "members") {
+        if ((curSpec.members?.length ?? 0) >= MAX_MEMBERS) {
+          return refuse("maxMembers", `A maximum of ${MAX_MEMBERS} members can be selected individually.`, { max: MAX_MEMBERS });
+        }
+        q = updateDimSpec(q, dim, { ...curSpec, members: [...(curSpec.members ?? []), ref] });
+      } else {
+        q = updateDimSpec(q, dim, { ...curSpec, mode: "members", members: [ref] });
+      }
+    }
   }
   return q;
 }
 
-/**
- * The key a tile is really dropped on when the tile under the pointer stands for
- * several levels (`tileKeys`, in zone order): a tile that comes from the front of
- * the same zone goes behind the whole tile, every other one in front of it. So a
- * drop never lands between the levels of one dimension.
- */
-export function dropTarget(list: string[], moving: string[], from: Place, zone: Place, tileKeys: string[]): string {
-  const fromFront = from === zone && list.indexOf(moving[0]) >= 0 && list.indexOf(moving[0]) < list.indexOf(tileKeys[0]);
-  return fromFront ? tileKeys[tileKeys.length - 1] : tileKeys[0];
-}
-
-/** Sets the member selection of a dimension; an empty list means "all". */
-export function setMembers(q0: CubeQuery, dim: string, members: string[]): CubeQuery | Refusal {
-  if (members.length > MAX_MEMBERS) return { refused: `A maximum of ${MAX_MEMBERS} members can be selected individually.` };
-  // an implied page filter would vanish with its last member: make it a real one first
-  let q = withPages(q0);
-  const others = q.filters.filter((f) => f.dim !== dim);
-  if (members.length === 0) {
-    q = { ...q, filters: others };
-  } else if (q.filters.some((f) => f.dim === dim)) {
-    // in place: the order of the filters is part of the stored text
-    let done = false;
-    q = {
-      ...q,
-      filters: q.filters.flatMap((f) => {
-        if (f.dim !== dim) return [f];
-        if (done) return [];
-        done = true;
-        return [{ dim, members }];
-      }),
-    };
-  } else {
-    if (others.length >= MAX_FILTERS) return { refused: `A maximum of ${MAX_FILTERS} dimensions can be limited at the same time.` };
-    q = { ...q, filters: [...others, { dim, members }] };
+export function removeBookmark(
+  q0: CubeQueryV2,
+  dim: string,
+  ref: MemberRef,
+  alsoDeselect = true,
+): CubeQueryV2 | Refusal {
+  const prev = dimSpec(q0, dim);
+  const bookmarks = (prev.bookmarks ?? []).filter((b) => !sameMemberRef(b, ref));
+  const nextSpec: DimensionSpec = { ...prev };
+  if (bookmarks.length) nextSpec.bookmarks = bookmarks;
+  else delete nextSpec.bookmarks;
+  if (alsoDeselect && nextSpec.mode === "members" && nextSpec.members) {
+    const remaining = nextSpec.members.filter((m) => !sameMemberRef(m, ref));
+    if (remaining.length === 0) {
+      nextSpec.mode = "all";
+      delete nextSpec.members;
+      delete nextSpec.level;
+    } else {
+      nextSpec.members = remaining;
+    }
   }
-  // columns that are no longer selected cannot be sorted or filtered by
-  if (dim === q.columns[0] && members.length > 0) q = withoutColumnRefs(q, (m) => members.includes(m));
-  return tidy(q);
+  return updateDimSpec(q0, dim, nextSpec);
 }
 
-/** "Select this" on a row member: only this member of the dimension. */
-export function selectMember(q: CubeQuery, dim: string, member: string): CubeQuery | Refusal {
-  return setMembers(q, dim, [member]);
+// ── Zone flags & display aliases ─────────────────────────────────────────────
+
+export function setNonEmpty(q0: CubeQueryV2, target: "rows" | "pages", enabled: boolean): CubeQueryV2 {
+  const cur = q0.nonEmpty ?? {};
+  const next: NonNullable<CubeQueryV2["nonEmpty"]> = {
+    ...cur,
+    [target]: enabled,
+  };
+  return tidy({ ...q0, nonEmpty: next });
 }
 
-/**
- * "Remove" on a row member: every member but this one. With a selection the member
- * is taken out of it; without one all other known members are selected.
- */
-export function removeMember(q: CubeQuery, dim: string, member: string, known: Member[]): CubeQuery | Refusal {
-  const current = selection(q, dim);
-  const next = (current.length ? current : known.map((m) => m.key)).filter((k) => k !== member);
-  if (next.length === 0) return { refused: "The last member cannot be removed. Select other members instead." };
-  return setMembers(q, dim, next);
+export function setHideEmpty(q0: CubeQueryV2, target: "rows" | "columns", enabled: boolean): CubeQueryV2 {
+  const cur = q0.hideEmpty ?? {};
+  const next: NonNullable<CubeQueryV2["hideEmpty"]> = {
+    ...cur,
+    [target]: enabled ? true : undefined,
+  };
+  return tidy({ ...q0, hideEmpty: next });
 }
 
-/** The selectable member keys of a hierarchy node: its leaves, or itself. */
-export function subtreeKeys(node: HierNode): string[] {
-  return node.children?.length ? node.children.flatMap(subtreeKeys) : [node.key];
+export function setTotals(q0: CubeQueryV2, target: "rows" | "columns", enabled: boolean): CubeQueryV2 {
+  const cur = q0.totals ?? {};
+  const next: NonNullable<CubeQueryV2["totals"]> = {
+    ...cur,
+    [target]: enabled,
+  };
+  return tidy({ ...q0, totals: next });
 }
 
-/** Clicking one element of the dimension tree: toggles it in the selection. */
-export function toggleMember(q: CubeQuery, dim: string, member: string): CubeQuery | Refusal {
-  const current = selection(q, dim);
-  return setMembers(q, dim, current.includes(member) ? current.filter((k) => k !== member) : [...current, member]);
+export function setMemberLabel(q0: CubeQueryV2, dim: string, memberKey: string, label: string | null): CubeQueryV2 {
+  const prevMap = { ...(q0.memberLabels?.[dim] ?? {}) };
+  const trimmed = label?.trim() ?? "";
+  if (trimmed) prevMap[memberKey] = trimmed;
+  else delete prevMap[memberKey];
+  const nextAll = { ...(q0.memberLabels ?? {}) };
+  if (Object.keys(prevMap).length) nextAll[dim] = prevMap;
+  else delete nextAll[dim];
+  return tidy({ ...q0, memberLabels: Object.keys(nextAll).length ? nextAll : undefined });
 }
 
-/**
- * Clicking a branch of the dimension tree (a year or a month): if the branch is
- * selected completely it is taken out of the selection, otherwise all its members
- * are selected (on top of what is already selected).
- */
-export function toggleBranch(q: CubeQuery, dim: string, node: HierNode): CubeQuery | Refusal {
-  const current = selection(q, dim);
-  const keys = subtreeKeys(node);
-  const allIn = current.length > 0 && keys.every((k) => current.includes(k));
-  return setMembers(q, dim, allIn ? current.filter((k) => !keys.includes(k)) : [...new Set([...current, ...keys])]);
+// ── Collapsed card summary ───────────────────────────────────────────────────
+
+const REL_LABEL_MAP = new Map<RelativeTimeId, string>(RELATIVE_TIME_PRESETS.map((p) => [p.id, p.label]));
+
+export interface DimensionSummary {
+  mode: "all" | "level" | "members" | "drilled";
+  hierarchyLabel?: string;
+  levelLabel?: string;
+  count?: number;
+  singleLabel?: string;
+  allLabel: string;
+  hasTimeFilter: boolean;
+}
+
+/** Computes structured metadata for the collapsed card summary (localized by the UI). */
+export function summarizeDimension(
+  q: CubeQueryV2,
+  ld: CubeLogicalDimension,
+  memberLabel?: (key: string, level?: string) => string,
+): DimensionSummary {
+  const spec = dimSpec(q, ld.key);
+  const hier = hierarchyOf(ld, spec.hierarchy) ?? ld.hierarchies[0];
+  const allLabel = hier?.allMemberLabel ?? `All ${ld.label}`;
+  const hierarchyLabel = hier && hier.key !== ld.defaultHierarchy ? hier.label : undefined;
+  const hasTimeFilter = Boolean(spec.timeFilter && (spec.timeFilter.from || spec.timeFilter.to));
+
+  const labelOfRef = (r: MemberRef): string => {
+    if (r.t === "all") return allLabel;
+    if (r.t === "rel") return REL_LABEL_MAP.get(r.id) ?? r.id;
+    if (r.t === "cm") {
+      return (
+        q.memberLabels?.[ld.key]?.[r.k] ??
+        q.calculatedMembers?.find((c) => c.dim === ld.key && c.key === r.k)?.label ??
+        r.k
+      );
+    }
+    if (r.k === NONE_MEMBER_KEY) return NONE_MEMBER_LABEL;
+    return q.memberLabels?.[ld.key]?.[r.k] ?? memberLabel?.(r.k, r.l) ?? r.k;
+  };
+
+  if (spec.drilledLevel) {
+    const lvl = hier?.levels.find((l) => l.key === spec.drilledLevel);
+    return {
+      mode: "drilled",
+      hierarchyLabel,
+      levelLabel: lvl?.label ?? spec.drilledLevel,
+      allLabel,
+      hasTimeFilter,
+    };
+  }
+
+  if (spec.mode === "level") {
+    const lvlKey = spec.level ?? hier?.levels[0]?.key;
+    const lvl = hier?.levels.find((l) => l.key === lvlKey);
+    return {
+      mode: "level",
+      hierarchyLabel,
+      levelLabel: lvl?.label ?? lvlKey,
+      allLabel,
+      hasTimeFilter,
+    };
+  }
+
+  if (spec.mode === "members") {
+    const refs = spec.members ?? [];
+    const regularLevels = new Set(
+      refs.filter((r): r is Extract<MemberRef, { t: "m" }> => r.t === "m" && Boolean(r.l)).map((r) => r.l!),
+    );
+    const levelKey = spec.level ?? (regularLevels.size === 1 ? [...regularLevels][0] : undefined);
+    const lvl = levelKey ? hier?.levels.find((l) => l.key === levelKey) : undefined;
+    return {
+      mode: "members",
+      hierarchyLabel,
+      levelLabel: lvl?.label,
+      count: refs.length,
+      singleLabel: refs.length === 1 && refs[0] ? labelOfRef(refs[0]) : undefined,
+      allLabel,
+      hasTimeFilter,
+    };
+  }
+
+  return {
+    mode: "all",
+    hierarchyLabel,
+    allLabel,
+    hasTimeFilter,
+  };
 }

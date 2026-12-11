@@ -4,7 +4,7 @@ import { ensureCubes } from "@/lib/cube/definition-store";
 import { loadReport } from "@/lib/report/mdx/load";
 import { listReportsFor } from "@/lib/report/reader";
 import { loadReportDefinition } from "@/lib/report/editor/store";
-import { analysisFromMdx } from "@/lib/report/editor/builder/spec";
+import { anyAnalysisFromMdx } from "@/lib/report/editor/builder/spec";
 
 export const runtime = "nodejs";
 
@@ -33,7 +33,7 @@ export async function GET(req: NextRequest) {
         ? (await loadReportDefinition(card.slug))?.mdx
         : (await loadReport(card.slug))?.content;
     if (mdx === undefined) continue;
-    const analysis = analysisFromMdx(mdx);
+    const analysis = anyAnalysisFromMdx(mdx);
     reports.push({
       slug: card.slug,
       title: card.title,

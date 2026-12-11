@@ -6,7 +6,8 @@
  * disagree about a number.
  */
 
-import { executeQuery, type CubeResult, type CubeResultRow } from "./engine";
+import { executeQuery, type CubeResult, type CubeResultRow, type ExecuteQueryOptions } from "./engine";
+import type { CubeIndex } from "./fact-index";
 import type { MdxQuery } from "./mdx";
 import { fromMdx } from "./query";
 import type { CubeDef, CubeFact } from "./schema";
@@ -14,6 +15,11 @@ import type { CubeDef, CubeFact } from "./schema";
 export type { CubeResult, CubeResultRow };
 
 /** Validates the query against the cube schema and runs it. Throws `MdxQueryError`. */
-export function executeMdx(cube: CubeDef, facts: CubeFact[], q: MdxQuery): CubeResult {
-  return executeQuery(cube, facts, fromMdx(q));
+export function executeMdx(
+  cube: CubeDef,
+  data: CubeIndex | readonly CubeFact[],
+  q: MdxQuery,
+  opts?: ExecuteQueryOptions,
+): CubeResult {
+  return executeQuery(cube, data, fromMdx(q), opts);
 }

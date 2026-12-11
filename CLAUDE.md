@@ -582,13 +582,20 @@ Do not assume answers for anything this file does not cover. Ask first. Known op
 
 Read `docs/datenmodell.md` first. In short:
 
-- One chain: source table → column mapping (`definition.ts`) → cube → structured
-  query (`query.ts`) → engine (`engine.ts`) → `CubeView.tsx`. Do not add a second
-  way to compute a number.
+- One chain: source table → column mapping (`definition.ts`) → cube (`schema.ts`,
+  logical dimensions & hierarchies) → columnar `CubeIndex` (`fact-index.ts`, LRU-cached
+  in `live-facts.ts`) → structured query (`query.ts`, v1 or v2 `v: 2`, unified via
+  `upgradeQuery` in `upgrade.ts`) → modular OLAP engine (`axes.ts`, `eval-cell.ts`,
+  `postprocess.ts`, orchestrated by `engine.ts`) → `table.ts` → `CubeView.tsx`. Do not
+  add a second way to compute a number.
 - Cubes are data, not code: a cube definition maps source columns to dimension,
-  measure, date or team. `cubeFromDefinition` builds the schema, `factsFromRows` the
-  facts. The built-in cubes are definitions too (`builtin.ts`). Never write
-  per-cube extraction code.
+  measure (including `distinctCount`), date or team. `cubeFromDefinition` builds the
+  schema (including logical dimensions & `Time` hierarchies `default`, `weekly`,
+  `weekday`, `legacy_week`), `buildCubeIndex` builds the dictionary-encoded columnar
+  index with CSR inverted indexes, precomputed hierarchy trees (`__ALL__` root) and
+  explicit `(none)` (`__NONE__`) branches (`factsFromRows` remains for legacy callers).
+  The built-in cubes are definitions too (`builtin.ts`). Never write per-cube
+  extraction code.
 - Sources are flat tables: the sample ticket table (`dataset.ts`) and uploaded CSV
   files. Sources and custom definitions are stored as files in `DATA_MODEL_DIR`
   (`definition-store.ts`). A real source becomes another table in `loadSourceTable`.
@@ -604,37 +611,49 @@ Read `docs/datenmodell.md` first. In short:
   viewer may see (`cubeScope` in `resolve.ts`): per-person cubes return only rows
   of teams in which the viewer has the per-person right, admins all. The `team`
   field of a stored report still decides who may see and edit it; it is not shown.
-- Queries are JSON (`CubeQuery`), validated with zod and against the cube schema in a
-  single pass (`prepareCubeQuery` in `query.ts`; shared limits in `CUBE_LIMITS`).
-  The MDX-subset text (`mdx.ts`) only exists for old reports and is mapped onto the
-  same query (`fromMdx`). Do not extend the MDX grammar.
-- Calculated measures (`expr.ts`) support `+ - * /`, parentheses, unary `+/-` and a
-  fixed allowlist of pure functions (`abs`, `min`, `max`, `round`, `coalesce`,
-  `nonzero`, `clamp`), sandboxed without `eval`. Calculated dimension members
-  (`calculatedMembers`, keys `cm_*`, `member-expr.ts`) add synthetic members to row or
-  column dimensions as either raw-fact aggregates (`members`, exact `avg`/`min`/`max`/
-  ratios) or bracketed formulas (`[member]` / `[ALL]`), without double-counting
-  `totals`, `grandTotal` or `% of total`.
-- Hierarchy navigation (`hierarchy.ts`): `drillDown`, `drillUp` and `drillAcross`
-  transform `CubeQuery` cleanly along drillable hierarchy levels (excluding cyclic
-  `Wochentag` from time drill chains while keeping `levels` unchanged) and record the
-  parent member in `filters` + `pages`.
+- Queries are JSON (`CubeQuery` v1 or `CubeQueryV2` with `v: 2`, union `AnyCubeQuery`),
+  validated with zod and against the cube schema in a single pass (`prepareCubeQuery` in
+  `query.ts`, running `upgradeQuery` from `upgrade.ts`; shared limits in `CUBE_LIMITS`
+  and `CUBE_LIMITS.v2`: up to 12 measures, 4 dims per axis, 8 placed dims, 80 column
+  tuples, 40,000 cells, 50,000 tuple lookups, AST depth 16, ReDoS-checked regexes).
+  `Measures` is a first-class v2 axis/page dimension (`"Measures"` on Columns, Rows or
+  Pages). Legacy MDX text (`mdx.ts`) only exists for old reports and maps onto the same
+  query (`fromMdx`). Do not extend the MDX grammar.
+- Calculated measures (`expr.ts`) support `+ - * /`, unary `+/-`, comparisons
+  (`= <> < <= > >=`), boolean logic (`and`/`or`/`not`), `if(cond, a, b)`, `isEmpty`,
+  `abs`, `min`, `max`, `round`, `floor`, `ceil`, `coalesce`, `nonzero`, `clamp`,
+  `tuple(expr, Dim="val"|ALL)`, `prevPeriod`, `shift`, `parent`, `cumulative`, and
+  `movingAvg`, sandboxed without `eval` and bounded by AST depth and tuple-lookup
+  budget, plus `MeasureFormat` presets (`durationHm`, `date`, …). Calculated dimension
+  members (`calculatedMembers`, keys `cm_*`, `member-expr.ts`) add synthetic members
+  as raw-fact aggregates (`members`) or bracketed formulas (`[member]` / `[ALL]`),
+  working on axes AND in page filters without double-counting totals.
+- Hierarchy navigation (`hierarchy.ts`): v1 `drillDown`, `drillUp` and `drillAcross`
+  keep their exact level-replacement behavior; v2 adds in-place `toggleExpand`,
+  `expandAll`, `collapseAll`, `drillIntoLevel` (`drilledLevel`), `drillLevelsV2`, and
+  v2 overloads of `drillDown`/`drillUp`/`drillAcross` (preserving `Measures`).
 - Drill-through (`drillthrough.ts`, `drillThroughForViewer` in `resolve.ts`,
-  `POST /api/cubes/drillthrough`): returns the mapped source rows matching a cell
-  (same `ownsRow`, filters, cell coordinates and measure booking date as the engine),
-  strictly bounded by `cubeScope` and excluding `ignore` columns.
+  `POST /api/cubes/drillthrough`): supports both v1 and v2 (multi-dim rows/columns,
+  `timeFilter`, `(none)`, relative time `rel:*`, `Measures` on any axis,
+  `distinctCount`), strictly bounded by `cubeScope` and excluding `ignore` columns.
 - Member properties (`propertyOf` in `definition.ts`, `properties` on `CubeDimension`
-  and in `/api/cubes/[cubeId]/members`) and report-local display aliases
-  (`memberLabels` on `CubeQuery`) keep underlying member keys stable.
-- `engine.ts` computes totals after `rowFilters`/`top` (which also accept `calcs`
-  columns) via associative `Agg` monoid merges instead of a second fact scan, memoizes
-  calculated measures per cell, normalizes `-0` to `0`, keeps time/fixed-member
-  `sort.by === "label"` in dimension order, supports `sort.total` on cross tables, and
-  reports `hiddenColumns` when truncated at `CUBE_LIMITS.maxColumnMembers`.
-  `definition.ts` parses both German and English thousands/decimal numbers in
-  `toNumber`, rejects impossible calendar dates and converts timezone-qualified ISO
-  timestamps to `Europe/Berlin` in `toDay`, and extracts facts/days/properties in a
-  single pass (`extractCubeData`, cached with LRU bound in `live-facts.ts`).
+  and in `/api/cubes/[cubeId]/members`), report-local display aliases (`memberLabels`),
+  logical dimension/hierarchy metadata (`/api/cubes/[cubeId]/metadata|dimensions|members`),
+  relative time presets (`time.ts`: 9 presets + `timeFilter`), and cascading Nonempty
+  page options (`cascadingPageMembers`, exposed via `GET`/`POST /api/cubes/[cubeId]/members`)
+  keep underlying member keys stable. `/api/cubes/query`, `/api/mdx/execute`,
+  `queryCubeErrors` (`guard.ts`), `anyAnalysisFromMdx` (`spec.ts`), dashboards/exports
+  and the AI chat (`src/lib/report/ai/*`) all accept both v1 and v2 while keeping v1
+  byte-for-byte compatible (`golden:v1`).
+- The modular v2 engine (`axes.ts` → `eval-cell.ts` → `postprocess.ts` → `engine.ts`)
+  executes the eazyBI evaluation order (Pages & `timeFilter` → Axis cross-join &
+  Nonempty → Cell evaluation & Row/Label filters → `hideEmpty` rows/columns → Top/Bottom N
+  with deduplicated `"All others"`, Sort, Limit → visible-scoped `calcs` incl.
+  `monthAgo*`/`yearAgo*`/`stat*`/`linearTrend`/`emptyAsZero` → deduplicated Totals with
+  full formula re-evaluation → theme-token-only `cellFormats`), while preserving exact
+  v1 Golden-Master parity under `compat: "v1"`. `definition.ts` parses German/English
+  numbers in `toNumber`, validates dates/timezones in `toDay`, and `live-facts.ts`
+  caches columnar `CubeIndex` instances with LRU bound 32.
 - Cube queries run on the server with the viewer's rights (`src/lib/cube/resolve.ts`,
   `cubeScope`). Cubes marked `perPerson` need `canSeePerPersonIn` for the team.
   Never ship raw facts or unauthorized per-person rows to the browser, only result
@@ -685,22 +704,22 @@ Read `docs/datenmodell.md` first. In short:
   below 1180px (focus opens the field over the menu, the user button stays put),
   and the brand keeps only its mark below 900px. Phones: three lines (brand and
   user icon, menu, search). Do not size anything in the bar with `vw`.
-- Result table (since 2026-12-03): the engine result names the fields on its axes
-  (`rowFields`, `columnField`: key, label, dimension). ONE rule for what a field is
-  called, without an exception: its own label. For a level that is the label of the
-  LEVEL ("Firstname", "Depositpaid"), also when it is the only level of its
-  dimension – never the name of the dimension ("Deposit Paid"), which is context
-  only (tooltip of the header cell, tile in the builder). Table header, page filter,
-  member menu and CSV all show that label; do not add a special case. (eazyBI
-  leaves the header above row members empty by default and can show the dimension
-  name there, because one column holds members of several levels; here every level
-  is its own column.) `cubeTable` (`src/lib/cube/table.ts`, pure) is the ONE layout
-  of the grid: header rows with spans (cross table: label of the column field, its
-  members, the measures), row headers (an outer member covers the rows it groups),
-  total row and total column. `CubeTable` only draws that layout, `resultCsv` writes
-  it flat. Never build header rows, row headers or totals in a component. The table
-  is a real grid (`.cube-table`): shaded header cells and row headers, a line around
-  every cell, as wide as its content. Check: `npm run table:check`.
+- Result table (since 2026-12-03, N-level v2 since 2026-12-11): the engine result names
+  the fields on its axes (`rowFields`, `columnField`, and v2 `columnFields` /
+  `measuresAxis`). For single-level selections and all v1 reports, ONE rule holds: a
+  field is called by its level label ("Firstname", "Depositpaid", "Monat"); when a v2
+  column holds mixed hierarchy levels (expanded tree), it carries the logical dimension
+  label ("Time", "Person"). `cubeTable` (`src/lib/cube/table.ts`, pure) is the ONE
+  layout of the grid: v1 keeps its exact 1-row/3-row layout, while v2 builds N-level
+  column header groups (including `Measures` at any column position, on rows or on
+  pages), hierarchy indentation & inline `+`/`−` metadata (`dim`/`depth`/`path`/
+  `expandable`/`expanded`), `"All others"`, conditional `cellFormats` (CSS tokens +
+  `color-mix`, zero hex), and `formatCellValue` (`durationHm`, `date`, …). `CubeTable`
+  only draws that layout (with optional `onToggleExpand`), `resultCsv` writes it flat
+  (with depth indentation). Never build header rows, row headers or totals in a
+  component. The table is a real grid (`.cube-table`): shaded header cells and row
+  headers, a line around every cell, as wide as its content. Check: `npm run table:check`
+  and `npm run olap2:check`.
 - The builder sections Dimensions, Page filters, Rows and Columns are cards with a
   title bar like the tables of the Reports page (`.rb-card`/`.rb-card-head` share their
   rules with `.rp-table`/`.rp-head`). Every dimension tile (unused, time group, page
@@ -741,8 +760,8 @@ Read `docs/datenmodell.md` first. In short:
   sources without settings (sample data, CSV files) and is titled by the source.
 - After changes to the engine, cubes or the storage format run
   `npm run builder:check`, `npm run engine:check`, `npm run cube:check`,
-  `npm run guard:check`, `npm run table:check`, `npm run olap:check` and
-  `npm run time:check`.
+  `npm run guard:check`, `npm run table:check`, `npm run olap:check`,
+  `npm run time:check`, `npm run olap2:check` and `npm run golden:v1`.
 - **The whole report editor is English** (decided 2026-11-30, like eazyBI): builder,
   source editor, their dialogs, hints and error texts shown in the editor. This
   overrides the general "UI text German" rule for the editor only; the other pages

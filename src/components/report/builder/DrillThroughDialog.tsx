@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { fmt } from "@/components/format";
 import type { DrillThroughCell, DrillThroughResult } from "@/lib/cube/drillthrough";
-import type { CubeQuery } from "@/lib/cube/query";
+import type { AnyCubeQuery } from "@/lib/cube/query";
 import { download, fileName } from "./csv";
 import { Dialog } from "./Dialog";
 
@@ -20,7 +20,7 @@ export function DrillThroughDialog({
   onClose,
 }: {
   cubeId: string;
-  query: CubeQuery;
+  query: AnyCubeQuery;
   cell: DrillThroughCell;
   title: string;
   onClose: () => void;

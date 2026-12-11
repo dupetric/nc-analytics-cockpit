@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { analysisToMdx, type Analysis } from "@/lib/report/editor/builder/spec";
+import { analysisToMdx, type AnyAnalysis } from "@/lib/report/editor/builder/spec";
 import "./report-chat.css";
 
 /**
@@ -42,17 +42,17 @@ export type ReportChatProps =
       mode: "edit";
       slug: string;
       /** The shell applies the analysis (+ title/description when present); its auto-save persists. */
-      onApply: (analysis: Analysis, metaPatch?: { title?: string; description?: string }) => void;
+      onApply: (analysis: AnyAnalysis, metaPatch?: { title?: string; description?: string }) => void;
     };
 
-type ChatResponse = { reply?: string; analysis?: Analysis; error?: string };
+type ChatResponse = { reply?: string; analysis?: AnyAnalysis; error?: string };
 
 /**
  * Create mode, response with `analysis`: draft first (POST /api/reports –
  * `title` only when present, team defaults server-side), then the analysis
  * (PUT /api/reports/<slug> with `mdx` + title/description when present).
  */
-async function saveCreated(a: Analysis): Promise<{ slug?: string; error?: string }> {
+async function saveCreated(a: AnyAnalysis): Promise<{ slug?: string; error?: string }> {
   try {
     const res = await fetch("/api/reports", {
       method: "POST",

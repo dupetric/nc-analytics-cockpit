@@ -9,10 +9,10 @@
  */
 import "server-only";
 import { CUBES, getCube } from "@/lib/cube/cubes";
-import { cubeQueryError, parseCubeQuery } from "@/lib/cube/query";
+import { cubeQueryError, parseAnyCubeQuery } from "@/lib/cube/query";
 import { getConfig } from "@/lib/config";
 import { parseJsonObject, runAgent } from "@/lib/llm";
-import { CHART_KINDS, isChartKind, type Analysis } from "@/lib/report/editor/builder/spec";
+import { CHART_KINDS, isChartKind, type AnyAnalysis } from "@/lib/report/editor/builder/spec";
 import { createReportAiTools } from "./tools";
 
 export type AiChatMessage = { role: "user" | "assistant"; content: string };
@@ -20,16 +20,16 @@ export type AiChatMessage = { role: "user" | "assistant"; content: string };
 export type AiChatResult = {
   /** German answer for the chat. */
   reply: string;
-  /** Present only when a (re)generated, fully validated analysis belongs to the answer. */
-  analysis?: Analysis;
+  /** Present only when a (re)generated, fully validated analysis (v1 or v2) belongs to the answer. */
+  analysis?: AnyAnalysis;
 };
 
 type Interpretation =
-  | { ok: true; reply: string; analysis?: Analysis }
+  | { ok: true; reply: string; analysis?: AnyAnalysis }
   | { ok: false; errors: string[] };
 
 /** The user messages (+ the current analysis, when the route was given a slug). */
-function conversationPrompt(messages: AiChatMessage[], current: Analysis | null | undefined): string {
+function conversationPrompt(messages: AiChatMessage[], current: AnyAnalysis | null | undefined): string {
   const lines: string[] = ["Konversation mit dem Nutzer (fortlaufend):"];
   for (const m of messages) lines.push(`${m.role === "user" ? "Nutzer" : "Assistent"}: ${m.content}`);
   if (current) {
@@ -49,7 +49,7 @@ function conversationPrompt(messages: AiChatMessage[], current: Analysis | null 
  * must be a known `ChartKind`, the query must parse as `CubeQuery` and must fit
  * the cube (`cubeQueryError` null). German error, or the normalized analysis.
  */
-function validateAnalysis(a: Record<string, unknown>): { analysis?: Analysis; error?: string } {
+function validateAnalysis(a: Record<string, unknown>): { analysis?: AnyAnalysis; error?: string } {
   const cubeId = typeof a.cube === "string" ? a.cube : "";
   if (!cubeId) return { error: 'Die Analyse braucht das Feld "cube" (ein Cube-Schlüssel aus der Liste).' };
   const cube = getCube(cubeId);
@@ -60,7 +60,7 @@ function validateAnalysis(a: Record<string, unknown>): { analysis?: Analysis; er
     return { error: `Unbekannter Chart-Typ "${chart}". Mögliche Werte: ${CHART_KINDS.join(", ")}.` };
   }
 
-  const q = parseCubeQuery(a.query);
+  const q = parseAnyCubeQuery(a.query);
   if (!q.ok) return { error: `Die Abfrage (query) ist ungültig: ${q.error}` };
   const queryError = cubeQueryError(cube, q.query);
   if (queryError) return { error: `Die Abfrage passt nicht zum Cube "${cube.id}": ${queryError}` };
@@ -87,7 +87,7 @@ function interpretAnswer(raw: string): Interpretation {
   const errors: string[] = [];
   if (!reply) errors.push('Das Feld "reply" fehlt oder ist leer (Antwort auf Deutsch).');
 
-  let analysis: Analysis | undefined;
+  let analysis: AnyAnalysis | undefined;
   if (o.analysis != null) {
     if (typeof o.analysis !== "object" || o.analysis === null || Array.isArray(o.analysis)) {
       errors.push('Das Feld "analysis" muss ein Objekt mit cube, query und chart sein (oder null für eine reine Antwort).');
@@ -126,7 +126,7 @@ export async function runAiChat(o: {
   /** The conversation, last message from the user. */
   messages: AiChatMessage[];
   /** The current analysis of the report (when a slug was given and parseable). */
-  current?: Analysis | null;
+  current?: AnyAnalysis | null;
 }): Promise<AiChatResult> {
   const cfg = getConfig();
   const tools = createReportAiTools();

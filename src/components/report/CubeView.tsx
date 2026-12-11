@@ -1,12 +1,15 @@
 "use client";
 
+import type { CSSProperties } from "react";
 import { useCallback, useMemo } from "react";
 import { EChart, type ChartOption, type ChartTheme } from "@/components/EChart";
 import { useBalancedRows } from "@/components/Kpis";
 import { barData } from "@/components/bars";
 import { fmt, keepUnits } from "@/components/format";
-import type { CubeResult, CubeResultColumn, CubeResultRow } from "@/lib/cube/engine";
-import { cubeTable, TOTAL_LABEL, type TableHeadCell, type TableLeaf, type TableRowHead } from "@/lib/cube/table";
+import type { CellFormatStyle, CubeResult, CubeResultColumn, CubeResultRow } from "@/lib/cube/engine";
+import type { FormatTone } from "@/lib/cube/query";
+import type { MeasureFormatKind } from "@/lib/cube/schema";
+import { cubeTable, formatCellValue, TOTAL_LABEL, type TableBodyRow, type TableHeadCell, type TableLeaf, type TableRowHead } from "@/lib/cube/table";
 import type { AxisOptions, ChartKind, SeriesColor, SeriesStyles } from "@/lib/report/editor/builder/spec";
 
 /**
@@ -34,6 +37,8 @@ export type CubeTableInteraction = {
   onRowMember?: (dimIndex: number, memberKey: string, memberLabel: string, anchor: DOMRect) => void;
   /** Click on a value cell to drill through to the underlying source rows (builder only). */
   onCellDrillThrough?: (row: CubeResultRow, column: CubeResultColumn) => void;
+  /** v2: Click on an inline `+` / `−` hierarchy toggle in a row or column header. */
+  onToggleExpand?: (dim: string, path: string) => void;
   /**
    * The column the rows are ordered by: a measure key, a calc column key or
    * "label". Without `member` the first column of the measure is marked – the
@@ -66,9 +71,43 @@ function num(v: number, decimals = 0): string {
   return nf.format(v);
 }
 
-function value(v: number | null, unit?: string, decimals?: number): string {
-  if (v === null) return "–";
-  return unit ? `${num(v, decimals)}\u00A0${unit}` : num(v, decimals);
+function value(v: number | null, unit?: string, decimals?: number, format?: MeasureFormatKind): string {
+  return formatCellValue(v, { unit, decimals, format });
+}
+
+function toneCssVar(tone: FormatTone): string {
+  switch (tone) {
+    case "good":
+      return "var(--good)";
+    case "warn":
+      return "var(--warn)";
+    case "bad":
+      return "var(--bad)";
+    case "accent":
+      return "var(--accent)";
+    case "muted":
+      return "var(--ink-3)";
+    case "bold":
+      return "var(--ink)";
+  }
+}
+
+function cellFormatProps(fmtStyle: CellFormatStyle | null | undefined): { cls: string; style?: CSSProperties } {
+  if (!fmtStyle) return { cls: "" };
+  if (fmtStyle.intensity !== undefined) {
+    const t = Math.max(0, Math.min(1, fmtStyle.intensity));
+    const mixPct = Math.round(t * 100);
+    const alphaPct = Math.round(10 + t * 26);
+    const lowVar = toneCssVar(fmtStyle.lowTone ?? "muted");
+    const highVar = toneCssVar(fmtStyle.highTone ?? fmtStyle.tone);
+    return {
+      cls: " cube-heat",
+      style: {
+        backgroundColor: `color-mix(in srgb, color-mix(in srgb, ${highVar} ${mixPct}%, ${lowVar}) ${alphaPct}%, transparent)`,
+      },
+    };
+  }
+  return { cls: ` cube-tone-${fmtStyle.tone}` };
 }
 
 /** Member names come from the data; in a chart tooltip they would be rendered as HTML. */
@@ -476,8 +515,8 @@ function KpiTiles({ result }: { result: CubeResult }) {
   const single = result.rowFields.length === 0;
   const first = result.columnMeta[0];
   const tiles = single
-    ? result.columnMeta.map((c, i) => ({ key: c.label, label: c.label, v: result.rows[0].values[i], unit: c.unit, decimals: c.decimals }))
-    : result.rows.slice(0, MAX_TILES).map((r) => ({ key: r.key, label: r.label, v: r.values[0], unit: first?.unit, decimals: first?.decimals }));
+    ? result.columnMeta.map((c, i) => ({ key: c.label, label: c.label, v: result.rows[0].values[i], unit: c.unit, decimals: c.decimals, format: c.format }))
+    : result.rows.slice(0, MAX_TILES).map((r) => ({ key: r.key, label: r.label, v: r.values[0], unit: r.unit ?? first?.unit, decimals: r.decimals ?? first?.decimals, format: r.format ?? first?.format }));
   const [ref, spans] = useBalancedRows(tiles.length);
   return (
     <>
@@ -486,8 +525,14 @@ function KpiTiles({ result }: { result: CubeResult }) {
           <div className="cube-tile" key={tile.key} style={spans ? ({ "--kpi-span": spans[i] } as React.CSSProperties) : undefined}>
             <div className="l">{keepUnits(tile.label)}</div>
             <div className="v">
-              {tile.v === null ? "–" : num(tile.v, tile.decimals)}
-              {tile.unit && tile.v !== null && <em>{"\u00A0"}{tile.unit}</em>}
+              {tile.v === null
+                ? "–"
+                : tile.format === "durationHm" || tile.format === "date"
+                  ? formatCellValue(tile.v, { format: tile.format })
+                  : num(tile.v, tile.decimals)}
+              {tile.unit && tile.v !== null && tile.format !== "durationHm" && tile.format !== "date" && (
+                <em>{"\u00A0"}{tile.unit}</em>
+              )}
             </div>
           </div>
         ))}
@@ -576,9 +621,18 @@ export function CubeView({
  * `cubeTable` in the cube layer. This component only draws that layout and adds
  * what the report builder needs: header and member menus, sort mark, badges.
  */
-export function CubeTable({ result, onMeasureHeader, onRowMember, onCellDrillThrough, sortMark, marks }: { result: CubeResult } & CubeTableInteraction) {
+export function CubeTable({
+  result,
+  onMeasureHeader,
+  onRowMember,
+  onCellDrillThrough,
+  onToggleExpand,
+  sortMark,
+  marks,
+}: { result: CubeResult } & CubeTableInteraction) {
   const table = useMemo(() => cubeTable(result), [result]);
   const cols = result.columnMeta;
+  const measuresOnRows = result.measuresAxis === "rows";
 
   const sortedByLabel = sortMark?.key === "label";
   const sorted = sortMark && !sortedByLabel ? cols.findIndex((c) => c.measure === sortMark.key && (sortMark.member === undefined || c.member === sortMark.member)) : -1;
@@ -592,22 +646,30 @@ export function CubeTable({ result, onMeasureHeader, onRowMember, onCellDrillThr
   /** Numbers stand right; a derived column steps back; the total column is set off by a strong line. */
   const leafClass = (leaf: TableLeaf) => {
     if (leaf.kind === "total") return `n cube-total${leaf.starts ? " cube-edge" : ""}`;
-    return `n${cols[leaf.column].calc ? " calc" : ""}`;
-  };
-  const valueCell = (v: number | null, i: number, rawRow?: CubeResultRow) => {
-    const leaf = table.leaves[i];
     const col = cols[leaf.column];
-    const formatted = value(v, col.unit, col.decimals);
-    const canDrill = Boolean(onCellDrillThrough && rawRow && v !== null && leaf.kind === "value");
+    return `n${col?.calc ? " calc" : ""}${leaf.starts && (table.columnLevels ?? 0) >= 2 ? " cube-group-start" : ""}`;
+  };
+  const valueCell = (v: number | null, i: number, bodyRow?: TableBodyRow, rawRow?: CubeResultRow) => {
+    const leaf = table.leaves[i];
+    if (!leaf) return <td key={i} className="n">–</td>;
+    const col = cols[leaf.column];
+    if (!col) return <td key={i} className="n">–</td>;
+    const unit = bodyRow?.unit ?? (measuresOnRows ? undefined : col.unit);
+    const decimals = bodyRow?.decimals ?? col.decimals;
+    const format = bodyRow?.format ?? col.format;
+    const formatted = value(v, unit, decimals, format);
+    const tone = cellFormatProps(bodyRow?.formats?.[i]);
+    const drillHandler = onCellDrillThrough;
+    const canDrill = Boolean(drillHandler && rawRow && !rawRow.isOthers && v !== null && leaf.kind === "value");
     return (
-      <td key={i} className={leafClass(leaf)} data-label={leaf.label}>
-        {canDrill ? (
+      <td key={i} className={`${leafClass(leaf)}${tone.cls}`} style={tone.style} data-label={leaf.label}>
+        {canDrill && drillHandler && rawRow ? (
           <button
             type="button"
             className="cube-cellbtn"
             title="Drill through to source rows"
-            aria-label={`${rawRow!.label}, ${leaf.label}: ${formatted} – show source rows`}
-            onClick={() => onCellDrillThrough!(rawRow!, col)}
+            aria-label={`${rawRow.label}, ${leaf.label}: ${formatted} – show source rows`}
+            onClick={() => drillHandler(rawRow, col)}
           >
             {formatted}
           </button>
@@ -615,6 +677,22 @@ export function CubeTable({ result, onMeasureHeader, onRowMember, onCellDrillThr
           formatted
         )}
       </td>
+    );
+  };
+
+  const expandBtn = (dim: string | undefined, path: string | undefined, expandable: boolean | undefined, expanded: boolean | undefined, label: string) => {
+    if (!onToggleExpand || !expandable || !dim || !path) return null;
+    const isExp = Boolean(expanded);
+    return (
+      <button
+        type="button"
+        className="cube-exp"
+        aria-expanded={isExp}
+        aria-label={`${isExp ? "Zuklappen" : "Aufklappen"}: ${label}`}
+        onClick={() => onToggleExpand(dim, path)}
+      >
+        {isExp ? "−" : "+"}
+      </button>
     );
   };
 
@@ -632,24 +710,40 @@ export function CubeTable({ result, onMeasureHeader, onRowMember, onCellDrillThr
       );
     }
     if (c.kind === "columnField" || c.kind === "member" || c.kind === "total") {
-      const cls = c.kind === "columnField" ? "cube-across cube-field" : c.kind === "total" ? "cube-across cube-total cube-edge" : "cube-across";
+      const cls =
+        c.kind === "columnField"
+          ? "cube-across cube-field"
+          : c.kind === "total"
+            ? "cube-across cube-total cube-edge"
+            : `cube-across${c.starts && (c.level ?? 0) === 0 ? " cube-group-start" : ""}`;
+      const toggle = c.kind === "member" ? expandBtn(c.dim, c.path, c.expandable, c.expanded, c.text) : null;
       return (
         <th key={key} scope="colgroup" className={cls} title={c.hint} {...span}>
-          {c.text}
+          {toggle ? (
+            <span className="cube-colmember-in">
+              {toggle}
+              <span>{c.text}</span>
+            </span>
+          ) : (
+            c.text
+          )}
         </th>
       );
     }
     const leaf = table.leaves[c.index ?? 0];
+    if (!leaf) return <th key={key} scope="col" {...span}>{c.text}</th>;
     const col = cols[leaf.column];
+    if (!col) return <th key={key} scope="col" className={leafClass(leaf)} {...span}>{c.text}</th>;
     if (leaf.kind === "total") {
       return (
-        <th key={key} scope="col" className={leafClass(leaf)}>
+        <th key={key} scope="col" className={leafClass(leaf)} {...span}>
           {c.text}
           {badge(cubeColumnKey(col.measure))}
         </th>
       );
     }
     const isSorted = leaf.index === sorted;
+    const toggle = expandBtn(c.dim, c.path, c.expandable, c.expanded, c.text);
     const content = (
       <>
         {c.text}
@@ -657,14 +751,22 @@ export function CubeTable({ result, onMeasureHeader, onRowMember, onCellDrillThr
         {badge(cubeColumnKey(col.measure, col.member))}
       </>
     );
+    const inner = onMeasureHeader ? (
+      <button type="button" className="cube-head" aria-haspopup="menu" onClick={(e) => onMeasureHeader(col, e.currentTarget.getBoundingClientRect())}>
+        {content}
+      </button>
+    ) : (
+      content
+    );
     return (
-      <th key={key} scope="col" className={leafClass(leaf)} aria-sort={isSorted ? ariaSort : undefined}>
-        {onMeasureHeader ? (
-          <button type="button" className="cube-head" aria-haspopup="menu" onClick={(e) => onMeasureHeader(col, e.currentTarget.getBoundingClientRect())}>
-            {content}
-          </button>
+      <th key={key} scope="col" className={leafClass(leaf)} aria-sort={isSorted ? ariaSort : undefined} {...span}>
+        {toggle ? (
+          <span className="cube-colmember-in">
+            {toggle}
+            {inner}
+          </span>
         ) : (
-          content
+          inner
         )}
       </th>
     );
@@ -674,18 +776,31 @@ export function CubeTable({ result, onMeasureHeader, onRowMember, onCellDrillThr
     // covered by the cell of the same member in a row above
     if (h.span === 0) return null;
     const member = h.member;
+    const depth = h.depth ?? 0;
+    const toggle = expandBtn(h.dim, h.path, h.expandable, h.expanded, h.text);
+    const labelNode =
+      onRowMember && member !== undefined ? (
+        <button type="button" className="cube-member" aria-haspopup="menu" onClick={(e) => onRowMember(h.field, member, h.text, e.currentTarget.getBoundingClientRect())}>
+          {h.text}
+        </button>
+      ) : (
+        h.text
+      );
     return (
       <th key={key} scope="row" className="cube-rowhead" data-label={table.rowHeadLabels[h.field] || undefined} rowSpan={h.span > 1 ? h.span : undefined}>
-        {onRowMember && member !== undefined ? (
-          <button type="button" className="cube-member" aria-haspopup="menu" onClick={(e) => onRowMember(h.field, member, h.text, e.currentTarget.getBoundingClientRect())}>
-            {h.text}
-          </button>
+        {depth > 0 || toggle ? (
+          <span className="cube-rowhead-in" style={depth > 0 ? { paddingLeft: `${depth * 16}px` } : undefined}>
+            {toggle}
+            {labelNode}
+          </span>
         ) : (
-          h.text
+          labelNode
         )}
       </th>
     );
   };
+
+  const hiddenCols = result.hiddenColumns ?? 0;
 
   return (
     <div className="tablewrap cube-table">
@@ -697,9 +812,9 @@ export function CubeTable({ result, onMeasureHeader, onRowMember, onCellDrillThr
         </thead>
         <tbody>
           {table.body.map((row, ri) => (
-            <tr key={row.key}>
+            <tr key={row.key} className={row.isOthers ? "cube-others" : undefined}>
               {row.heads.map(rowHead)}
-              {row.cells.map((v, ci) => valueCell(v, ci, result.rows[ri]))}
+              {row.cells.map((v, ci) => valueCell(v, ci, row, result.rows[ri]))}
             </tr>
           ))}
         </tbody>
@@ -715,7 +830,7 @@ export function CubeTable({ result, onMeasureHeader, onRowMember, onCellDrillThr
         )}
       </table>
       {result.hiddenRows > 0 && <p className="cube-note">{fmt(result.hiddenRows)} weitere Zeilen sind ausgeblendet (Begrenzung).</p>}
-      {(result.hiddenColumns ?? 0) > 0 && <p className="cube-note">{fmt(result.hiddenColumns!)} weitere Spalten sind ausgeblendet (Begrenzung).</p>}
+      {hiddenCols > 0 && <p className="cube-note">{fmt(hiddenCols)} weitere Spalten sind ausgeblendet (Begrenzung).</p>}
     </div>
   );
 }
