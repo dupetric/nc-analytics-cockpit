@@ -998,32 +998,39 @@ td.name button:hover { color: var(--link); }
 .back-link:hover { color: var(--accent); }
 .settings-title-row { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
 .settings-title { margin: 0; font-size: 24px; font-weight: 700; color: var(--title); }
-.settings-page { display: flex; align-items: flex-start; gap: 24px; }
+.settings-page { display: flex; align-items: flex-start; gap: 28px; }
 .settings-nav {
-  flex: 0 0 244px; position: sticky; top: calc(var(--nav-h, 62px) + 16px);
-  display: flex; flex-direction: column; gap: 10px;
+  flex: 0 0 240px; position: sticky; top: calc(var(--nav-h, 62px) + 16px);
+  display: flex; flex-direction: column;
 }
 @media (max-height: 760px) and (min-width: 901px) {
-  .settings-nav { max-height: calc(100dvh - var(--nav-h, 62px) - 32px); overflow-y: auto; }
+  .settings-nav { max-height: calc(100dvh - var(--nav-h, 62px) - 32px); overflow-y: auto; padding: 2px 4px 2px 2px; }
 }
 .settings-nav-trigger { display: none; }
-.settings-nav-panel { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
-.settings-nav-group {
-  display: flex; flex-direction: column; gap: 4px;
-  background: var(--panel); border: 1px solid var(--card-border); border-radius: var(--r-card);
-  padding: 10px; box-shadow: var(--shadow);
+.settings-nav-panel { display: flex; flex-direction: column; gap: 18px; min-width: 0; }
+.settings-nav-group { display: flex; flex-direction: column; gap: 5px; min-width: 0; }
+.settings-nav-admin { display: flex; flex-direction: column; gap: 12px; margin-top: 4px; min-width: 0; }
+.settings-nav-admin-groups { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+.settings-nav-items {
+  list-style: none; margin: 0 0 0 6px; padding: 0 0 0 10px;
+  border-left: 1px solid var(--line);
+  display: flex; flex-direction: column; gap: 2px; min-width: 0;
 }
-.settings-nav-admin { display: flex; flex-direction: column; gap: 8px; margin-top: 4px; min-width: 0; }
-.settings-nav-admin-groups { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
-.settings-nav-items { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }
+.settings-nav-items > li { min-width: 0; }
 .settings-nav-scope {
   display: flex; align-items: center; gap: 10px;
-  font-size: 11.5px; font-weight: 700; color: var(--ink-3); padding: 0 6px; margin: 0;
+  font-size: 12px; font-weight: 700; line-height: 1.3; color: var(--ink-2);
+  padding: 0 6px; margin: 0;
 }
 .settings-nav-scope::after { content: ""; flex: 1; height: 1px; background: var(--line); }
 .nav-group { display: flex; flex-direction: column; gap: 3px; }
 .nav-group-label {
-  font-size: 12px; font-weight: 700; line-height: 1.3; color: var(--heading); padding: 2px 10px 4px;
+  margin: 0; padding: 0 6px;
+  font-size: 11.5px; font-weight: 600; line-height: 1.3; color: var(--ink-3);
+}
+/* Ensure WCAG AA (>= 4.5:1) contrast for muted navigation labels in netcup light mode */
+:root[data-theme="light"]:not([data-design="anexia"]) .settings-nav :is(.nav-group-label, .settings-nav-trigger-meta) {
+  color: color-mix(in srgb, var(--ink-3) 60%, var(--ink-2));
 }
 .nav-item {
   appearance: none; display: flex; align-items: center; justify-content: space-between;
@@ -1366,17 +1373,12 @@ td.name button:hover { color: var(--link); }
   }
   .settings-nav-panel { display: none; }
   .settings-nav.open .settings-nav-panel {
-    display: flex; padding: 12px; gap: 10px;
+    display: flex; padding: 14px 12px; gap: 16px;
     border-top: 1px solid var(--line);
-    max-height: min(62vh, 480px); overflow-y: auto; overscroll-behavior: contain;
+    max-height: min(65dvh, 480px); overflow-y: auto; overscroll-behavior: contain;
   }
-  .settings-nav .settings-nav-group {
-    background: var(--surface-2); border: 1px solid var(--line); border-radius: var(--r-ctl);
-    padding: 8px; box-shadow: none;
-  }
-  .settings-nav .settings-nav-admin { margin-top: 2px; gap: 8px; }
-  .settings-nav .settings-nav-admin-groups { gap: 8px; }
-  .settings-nav .settings-nav-scope { padding: 0 4px; }
+  .settings-nav .settings-nav-admin { margin-top: 2px; gap: 12px; }
+  .settings-nav .settings-nav-admin-groups { gap: 14px; }
   .settings-nav .nav-item { padding: 9px 11px; min-height: 40px; }
 }
 @media (max-width: 760px) {
@@ -2231,20 +2233,20 @@ main.entering > :nth-child(n + 6) { animation-delay: 300ms; }
 /* ── 8. Settings, Login & Denied ──────────────────────────────────────────────── */
 :root[data-design="anexia"] .settings-shell { padding: 28px 32px 56px; }
 :root[data-design="anexia"] .settings-head { margin-bottom: 24px; }
-:root[data-design="anexia"] .settings-page { gap: 28px; }
+:root[data-design="anexia"] .settings-page { gap: 32px; }
 :root[data-design="anexia"] .settings-nav {
-  flex: 0 0 252px; top: calc(var(--nav-h, 64px) + 20px); padding: 0; gap: 12px;
+  flex: 0 0 248px; top: calc(var(--nav-h, 64px) + 20px); padding: 0;
   background: transparent; border: 0; box-shadow: none;
 }
 @media (max-height: 760px) and (min-width: 901px) {
-  :root[data-design="anexia"] .settings-nav { max-height: calc(100dvh - var(--nav-h, 64px) - 36px); overflow-y: auto; }
+  :root[data-design="anexia"] .settings-nav { max-height: calc(100dvh - var(--nav-h, 64px) - 36px); overflow-y: auto; padding: 2px 4px 2px 2px; }
 }
-:root[data-design="anexia"] .settings-nav-panel { gap: 12px; }
-:root[data-design="anexia"] .settings-nav-group { padding: 10px; gap: 4px; border-color: var(--card-border); box-shadow: var(--shadow); }
-:root[data-design="anexia"] .settings-nav-admin { gap: 8px; margin-top: 4px; }
-:root[data-design="anexia"] .settings-nav-admin-groups { gap: 12px; }
-:root[data-design="anexia"] .settings-nav-scope { font-size: 11.5px; font-weight: 600; color: var(--ink-3); padding: 0 8px; }
-:root[data-design="anexia"] .settings-nav .nav-group-label { font-size: 12px; font-weight: 600; letter-spacing: 0.01em; color: var(--heading); padding: 2px 12px 4px; }
+:root[data-design="anexia"] .settings-nav-panel { gap: 20px; }
+:root[data-design="anexia"] .settings-nav-group { gap: 6px; }
+:root[data-design="anexia"] .settings-nav-admin { gap: 14px; margin-top: 4px; }
+:root[data-design="anexia"] .settings-nav-admin-groups { gap: 18px; }
+:root[data-design="anexia"] .settings-nav-scope { font-size: 12px; font-weight: 600; color: var(--ink-2); padding: 0 6px; }
+:root[data-design="anexia"] .settings-nav .nav-group-label { font-size: 11.5px; font-weight: 500; color: var(--ink-3); padding: 0 6px; }
 :root[data-design="anexia"] .settings-nav .nav-item { border-radius: 12px; padding: 7px 12px; font-size: 13.5px; line-height: 1.35; font-weight: 500; color: var(--ink-2); }
 :root[data-design="anexia"] .settings-nav .nav-item:hover { background: color-mix(in srgb, var(--ink) 6%, transparent); color: var(--ink); }
 :root[data-design="anexia"] .settings-nav .nav-item.active {
@@ -2311,12 +2313,9 @@ main.entering > :nth-child(n + 6) { animation-delay: 300ms; }
   :root[data-design="anexia"] .settings-nav-trigger:hover { background: color-mix(in srgb, var(--ink) 5%, transparent); }
   :root[data-design="anexia"] .settings-nav-trigger-meta { font-size: 12px; font-weight: 500; }
   :root[data-design="anexia"] .settings-nav-trigger-value { font-size: 15px; font-weight: 500; }
-  :root[data-design="anexia"] .settings-nav.open .settings-nav-panel { padding: 12px 14px 14px; gap: 10px; }
-  :root[data-design="anexia"] .settings-nav .settings-nav-group {
-    background: var(--surface-2); border: 1px solid var(--line); border-radius: var(--r-ctl);
-    padding: 8px; box-shadow: none;
-  }
-  :root[data-design="anexia"] .settings-nav .settings-nav-admin-groups { gap: 8px; }
+  :root[data-design="anexia"] .settings-nav.open .settings-nav-panel { padding: 14px 16px 16px; gap: 16px; }
+  :root[data-design="anexia"] .settings-nav .settings-nav-admin { margin-top: 2px; gap: 12px; }
+  :root[data-design="anexia"] .settings-nav .settings-nav-admin-groups { gap: 14px; }
   :root[data-design="anexia"] .settings-nav .nav-item { padding: 9px 12px; min-height: 40px; }
 }
 @media (max-width: 640px) {

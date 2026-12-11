@@ -211,10 +211,10 @@ export function SettingsPage({
   const renderGroup = ({ group, items }: (typeof groups)[number]) => {
     const labelId = `${panelId}-group-${group.id}`;
     return (
-      <div key={group.id} className="settings-nav-group" role="group" aria-labelledby={labelId}>
-        <div id={labelId} className="nav-group-label">
+      <div key={group.id} className="settings-nav-group">
+        <p id={labelId} className="nav-group-label">
           {t(`groups.${group.id}`)}
-        </div>
+        </p>
         <ul className="settings-nav-items" aria-labelledby={labelId}>
           {items.map((item) => (
             <li key={item.id}>
@@ -271,9 +271,9 @@ export function SettingsPage({
 
           {isAdmin && adminGroups.length > 0 && (
             <div className="settings-nav-admin" role="group" aria-labelledby={adminScopeId}>
-              <div id={adminScopeId} className="settings-nav-scope">
+              <p id={adminScopeId} className="settings-nav-scope">
                 {t("adminSettingsTitle")}
-              </div>
+              </p>
               <div className="settings-nav-admin-groups">{adminGroups.map(renderGroup)}</div>
             </div>
           )}

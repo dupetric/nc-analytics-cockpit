@@ -294,7 +294,7 @@ function BrandIdentityCard() {
   );
 }
 
-/** Combined Branding & Design settings section (Corporate Design, Brand Identity, Brand Colors). */
+/** Combined Theme settings section (Corporate Design, Brand Identity, Brand Colors). */
 export function DesignSection() {
   const t = useTranslations("settings.design");
   const tErr = useTranslations("settings.loadError");
