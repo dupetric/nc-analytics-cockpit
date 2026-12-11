@@ -1,6 +1,6 @@
 # Datenmodell und Report-Baukasten
 
-Stand: 23.11.2026. Beschreibt, wie Auswertungen im Cockpit entstehen. Im Moment gibt es nur Beispieldaten und hochgeladene CSV-Dateien.
+Stand: 11.12.2026. Beschreibt, wie Auswertungen im Cockpit entstehen. Im Moment gibt es Beispieldaten, hochgeladene CSV-Dateien und angebundene API-Quellen.
 
 ## Die Kette in einem Bild
 
@@ -40,7 +40,8 @@ Dazu kommen pro Cube:
 
 - **Welche Zeilen zählen:** alle, oder nur Zeilen, in denen eine Spalte leer, gefüllt oder gleich einem Wert ist (Ticketbestand = Zeilen ohne Abschlussdatum).
 - **Zeilen zählen als Kennzahl:** für Cubes ohne Datum (z. B. „Aktive Tickets“).
-- **Berechnete Kennzahlen:** Formel aus anderen Kennzahlen mit `+ - * /`, z. B. `wiedereroeffnet / geschlossen * 100`. Sie werden nach dem Zusammenfassen berechnet, nie als Durchschnitt von Quoten.
+- **Berechnete Kennzahlen:** Formel aus anderen Kennzahlen mit `+ - * /`, Klammern, unärem `+/-` und sicheren Funktionen (`abs`, `min`, `max`, `round`, `coalesce`, `nonzero`, `clamp`), z. B. `wiedereroeffnet / geschlossen * 100`. Sie werden nach dem Zusammenfassen berechnet, nie als Durchschnitt von Quoten.
+- **Eigenschaften von Dimensionswerten (Properties):** Spalten mit `propertyOf` hängen fachliche Attribute an die Mitglieder einer Dimension (z. B. Kategorie oder SLA-Ziel je Queue). Darüber hinaus können Autoren im Report eigene Beschriftungen (`memberLabels`, Captions/Aliase) je Mitglied vergeben, während der darunterliegende Schlüssel stabil bleibt.
 
 So werden aus Zeilen Zahlen: Hat ein Cube Datumsspalten, ist jedes Datum einer Zeile ein Ereignis an diesem Tag. Ein Ticket zählt also am Eingangstag bei „Eingang“ und am Abschlusstag bei „Geschlossen“. Die Lösungszeit wird nach dem Abschlussdatum gebucht.
 
@@ -68,8 +69,12 @@ Eine Abfrage ist ein kleines, geprüftes Objekt, kein Text:
   "sort": { "by": "offene", "dir": "desc" }, "limit": 10 }
 ```
 
-- bis zu 8 Kennzahlen, 2 Zeilen-Dimensionen, 1 Spalten-Dimension (Kreuztabelle), 8 Filter
-- die Abfrage läuft immer auf dem Server mit den Rechten der Person, die den Report ansieht (`resolve.ts`); in den Browser geht nur das Ergebnis
+- bis zu 8 Kennzahlen, 2 Zeilen-Dimensionen, 1 Spalten-Dimension (Kreuztabelle), 8 Filter, 8 Seitenfilter, 8 Zeilenfilter (auch auf abgeleitete Spalten wie `% of total` oder Vorperioden-Änderung), Top/Bottom n, bis zu 8 report-spezifische berechnete Kennzahlen (`calc_*`) und bis zu 16 **berechnete Mitglieder** (`cm_*`) pro Report
+- **Berechnete Mitglieder (`member-expr.ts`)**: neue Werte direkt in einer Zeilen- oder Spaltendimension – entweder als **Aggregat** über mehrere Mitglieder (kombiniert die Rohfakten, sodass Summen, Durchschnitte, Min/Max und Quoten exakt bleiben) oder als **Formel** über `[Mitglied]`-Referenzen und `[ALL]` (z. B. `[technical] - [basic]`, `[Kritisch] / [ALL] * 100`). Berechnete Mitglieder verfälschen weder `totals` noch `grandTotal` oder `% of total`.
+- **Hierarchien & Drill-Navigation (`hierarchy.ts`)**: Zeit- und Gruppenhierarchien (z. B. Jahr → Monat → Kalenderwoche → Tag; ohne das zyklische Attribut Wochentag) unterstützen direktes **Drill-down** (eine Ebene tiefer mit gesetztem Seitenfilter), **Drill-up** (eine Ebene höher) und **Drill-across** (Aufschlüsselung eines Mitglieds nach einer anderen Dimension auf Zeilen oder Spalten).
+- **Drill-through (`drillthrough.ts`, `POST /api/cubes/drillthrough`)**: liefert für eine angeklickte Ergebniszelle oder Zeile die exakt passenden gemappten Quellzeilen (inkl. Buchungsdatum der Kennzahl und `cubeScope`-Rechteprüfung auf dem Server). Nicht gemappte Spalten (`ignore`) verlassen den Server nie.
+- **Ein Durchlauf, exakte Monoid-Totals**: `executeQuery` validiert und kompiliert Formeln genau einmal, memoisiert verkettete Berechnungen pro Zelle und berechnet Summen nach Zeilenfiltern/Top-n direkt durch Zusammenführen der voraggregierten `Agg`-Zustände (kein zweiter Scan über alle Fakten). `toNumber` verarbeitet deutsche und englische Tausender-/Dezimalformate eindeutig; `toDay` weist ungültige Kalenderdaten ab und rechnet ISO-Zeitstempel mit Zeitzonen-Offset auf `Europe/Berlin` um.
+- die Abfrage läuft immer auf dem Server mit den Rechten der Person, die den Report ansieht (`resolve.ts`); in den Browser geht nur das Ergebnis (bzw. beim Drill-through die berechtigten gemappten Detailzeilen)
 - alte Reports mit MDX-Text (`SELECT … FROM [cube]`) laufen weiter: der Text wird in dieselbe Abfrage übersetzt
 
 ### Ergebnis als Tabelle (`table.ts`)
@@ -113,12 +118,14 @@ Der Server schränkt nur ein, was jemand überhaupt sehen darf: Personenbezogene
 ## Offen
 
 - Speicherung in PostgreSQL statt in Dateien, sobald der Historienspeicher Pflicht ist
+- Drill-through zu externen Zielen (z. B. Deep-Links ins Ticketsystem)
 - Der ältere Datenquellen-Assistent in den Einstellungen (`source-facts.ts`) ist noch nicht an dieses Modell angeschlossen und sollte darin aufgehen
-- Hierarchien (z. B. Jahr → Monat → Tag als eine Dimension) und Eigenschaften von Dimensionswerten
 - Aktualisieren einer CSV-Quelle durch erneutes Hochladen
 
 ## Prüfen
 
 - `npm run builder:check`: zählt Ergebnisse der Engine an der Ticket-Tabelle nach, prüft Zuordnung und Speicherformat
+- `npm run engine:check`: prüft berechnete Mitglieder, Hierarchie-Navigation (Drill-down/-up/-across), Drill-through, Member-Properties/Aliases, erweiterte Formelfunktionen, Grenzfälle (Zahlen, Daten/TZ, leere Daten, > 40 Spalten) und das Home-Tile-Raster
 - `npm run cube:check`, `npm run guard:check`: alte MDX-Abfragen und der Veröffentlichungs-Schutz
 - `npm run table:check`: Beschriftung der Felder und Aufbau der Ergebnistabelle in allen Kombinationen aus Zeilen, Spalten, Kennzahlen und Summen
+- `npm run olap:check`, `npm run time:check`: Zeit-Hierarchie und Ebenen-Aufwärtssummen

@@ -92,6 +92,8 @@ export const columnMappingSchema = z.object({
   memberLabels: z.record(z.string().max(120)).optional(),
   /** The values identify a person: the cube is then only for team leads and management. */
   personal: z.boolean().optional(),
+  /** Optional dimension key this column is a descriptive property of (member property). */
+  propertyOf: key.optional(),
   // measure
   aggregate: z.enum(["sum", "avg", "min", "max"]).optional(),
   unit: z.string().max(12).optional(),
@@ -254,6 +256,21 @@ export function definitionError(def: CubeDefinition, sourceColumns?: string[]): 
     const e = claim(c.key, `berechnete Kennzahl „${c.label}“`);
     if (e) return e;
   }
+  const dimKeys = new Set<string>();
+  if (dates.length) for (const part of def.timeParts ?? TIME_PARTS) dimKeys.add(part);
+  for (const c of def.columns) {
+    if (c.role === "team") dimKeys.add(TEAM_KEY);
+    else if (c.role === "dimension" && c.key) dimKeys.add(c.key);
+  }
+  for (const c of def.columns) {
+    if (c.role === "ignore" || !c.propertyOf) continue;
+    if (!dimKeys.has(c.propertyOf)) {
+      return `Die Spalte „${c.column}“ ist eine Eigenschaft der unbekannten Dimension „${c.propertyOf}“.`;
+    }
+    if (c.key && c.propertyOf === c.key) {
+      return `Die Spalte „${c.column}“ kann keine Eigenschaft von sich selbst sein.`;
+    }
+  }
   if (def.columns.filter((c) => c.role === "team").length > 1) return "Es kann nur eine Team-Spalte geben.";
   if (measures === 0) return "Der Cube braucht mindestens eine Kennzahl (Kennzahl-Spalte, gezähltes Datum oder Zeilenzähler).";
   return null;
@@ -323,6 +340,18 @@ export function cubeFromDefinition(def: CubeDefinition, source?: { id: string; l
     const head = dimensions.find((d) => d.key === cols[0].key);
     if (head) head.levels = cols.map((c) => ({ key: c.key!, label: c.label ?? c.key! }));
   }
+  // Attach declarative member properties (columns with `propertyOf`) to their target dimension
+  const propsByDim = new Map<string, { key: string; label: string; from?: string }[]>();
+  for (const c of def.columns) {
+    if (c.role === "ignore" || !c.propertyOf || !c.key) continue;
+    const list = propsByDim.get(c.propertyOf) ?? [];
+    list.push({ key: c.key, label: c.label ?? c.key, from: c.column });
+    propsByDim.set(c.propertyOf, list);
+  }
+  for (const [dimKey, props] of propsByDim) {
+    const target = dimensions.find((d) => d.key === dimKey);
+    if (target && props.length) target.properties = props;
+  }
   for (const c of def.calculated) {
     measures.push({
       key: c.key,
@@ -352,29 +381,54 @@ export function isEmpty(v: unknown): boolean {
   return v === null || v === undefined || (typeof v === "string" && v.trim() === "");
 }
 
-/** A number from a cell: 12, "12", "1.234,5", "12,5", "12.5". */
-export function toNumber(v: unknown): number | null {
-  if (typeof v === "number") return Number.isFinite(v) ? v : null;
-  if (typeof v !== "string") return null;
-  let s = v.trim().replace(/\s/g, "");
-  if (!/^[-+]?[\d.,]+$/.test(s)) return null;
-  if (s.includes(",")) s = s.replace(/\./g, "").replace(",", ".");
-  const n = Number(s);
-  return Number.isFinite(n) ? n : null;
+/** True when parts look like valid thousands grouping: 1–3 leading digits followed by 3-digit groups. */
+function isThousandsGrouped(parts: string[]): boolean {
+  return parts.length >= 2 && /^\d{1,3}$/.test(parts[0]) && parts.slice(1).every((p) => /^\d{3}$/.test(p));
 }
 
-/** The day "YYYY-MM-DD" of a cell: ISO dates and "TT.MM.JJJJ". */
-export function toDay(v: unknown): string | null {
+/**
+ * A number from a cell: 12, "12", "1.234,5", "1,234.56", "1.234.567", "1,234,567", "12,5", "12.5".
+ * Handles both German and English thousands/decimal formats without silent mis-scaling.
+ */
+export function toNumber(v: unknown): number | null {
+  if (typeof v === "number") return Number.isFinite(v) ? (v === 0 ? 0 : v) : null;
   if (typeof v !== "string") return null;
-  const s = v.trim();
-  let m = /^(\d{4})-(\d{2})-(\d{2})/.exec(s);
-  if (!m) {
-    const g = /^(\d{1,2})\.(\d{1,2})\.(\d{4})/.exec(s);
-    if (g) m = [s, g[3], g[2].padStart(2, "0"), g[1].padStart(2, "0")] as unknown as RegExpExecArray;
+  const s = v.trim().replace(/[\s\u00A0]/g, "");
+  if (!s || !/^[-+]?[\d.,]+$/.test(s)) return null;
+  const sign = s[0] === "-" ? -1 : 1;
+  const body = s[0] === "-" || s[0] === "+" ? s.slice(1) : s;
+  if (!body || !/\d/.test(body)) return null;
+
+  const dots = (body.match(/\./g) ?? []).length;
+  const commas = (body.match(/,/g) ?? []).length;
+  let normalized: string;
+
+  if (dots > 0 && commas > 0) {
+    const lastDot = body.lastIndexOf(".");
+    const lastComma = body.lastIndexOf(",");
+    if (lastComma > lastDot) {
+      // German: 1.234,56
+      if (commas > 1 || !isThousandsGrouped(body.slice(0, lastComma).split("."))) return null;
+      normalized = `${body.slice(0, lastComma).replace(/\./g, "")}.${body.slice(lastComma + 1)}`;
+    } else {
+      // English: 1,234.56
+      if (dots > 1 || !isThousandsGrouped(body.slice(0, lastDot).split(","))) return null;
+      normalized = `${body.slice(0, lastDot).replace(/,/g, "")}.${body.slice(lastDot + 1)}`;
+    }
+  } else if (dots > 1) {
+    if (!isThousandsGrouped(body.split("."))) return null;
+    normalized = body.replace(/\./g, "");
+  } else if (commas > 1) {
+    if (!isThousandsGrouped(body.split(","))) return null;
+    normalized = body.replace(/,/g, "");
+  } else if (commas === 1) {
+    normalized = body.replace(",", ".");
+  } else {
+    normalized = body;
   }
-  if (!m) return null;
-  const day = `${m[1]}-${m[2]}-${m[3]}`;
-  return Number.isNaN(Date.parse(`${day}T00:00:00Z`)) ? null : day;
+
+  const n = sign * Number(normalized);
+  return Number.isFinite(n) ? (n === 0 ? 0 : n) : null;
 }
 
 const berlinDay = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Berlin", year: "numeric", month: "2-digit", day: "2-digit" });
@@ -383,6 +437,27 @@ function validDay(y: string, m: string, d: string): string | null {
   const day = `${y}-${m.padStart(2, "0")}-${d.padStart(2, "0")}`;
   const t = Date.parse(`${day}T00:00:00Z`);
   return Number.isNaN(t) || new Date(t).toISOString().slice(0, 10) !== day ? null : day;
+}
+
+/**
+ * The day "YYYY-MM-DD" of a cell: ISO dates, ISO timestamps (converted to
+ * Europe/Berlin when an explicit timezone offset is present) and "TT.MM.JJJJ".
+ * Rejects impossible calendar dates such as "2026-02-31".
+ */
+export function toDay(v: unknown): string | null {
+  if (typeof v !== "string") return null;
+  const s = v.trim();
+  if (/^\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?:Z|[+-]\d{2}:?\d{2})$/i.test(s)) {
+    const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(s)!;
+    if (!validDay(m[1], m[2], m[3])) return null;
+    const t = Date.parse(s.replace(" ", "T"));
+    return Number.isNaN(t) ? null : berlinDay.format(new Date(t));
+  }
+  const iso = /^(\d{4})-(\d{2})-(\d{2})(?:$|[T ]\d{2}:\d{2})/.exec(s);
+  if (iso) return validDay(iso[1], iso[2], iso[3]);
+  const de = /^(\d{1,2})\.(\d{1,2})\.(\d{4})(?:$|\s)/.exec(s);
+  if (de) return validDay(de[3], de[2], de[1]);
+  return null;
 }
 
 /** The day of a cell in a given format (Unix timestamps as Berlin days); without a format `toDay`. */
@@ -449,20 +524,54 @@ function ownsRow(def: CubeDefinition, row: SourceRow, teamColumn: string | undef
   return passes(def, row);
 }
 
+/** Member properties per dimension key → member key → property key → value. */
+export type MemberPropertiesMap = Record<string, Record<string, Record<string, string>>>;
+
+export interface ExtractedCubeData {
+  facts: CubeFact[];
+  days: string[];
+  memberProperties: MemberPropertiesMap;
+}
+
 /**
- * The facts of a cube from the rows of its source. With `teams` only the rows of
- * those teams count (when the definition has a team column); the caller derives
- * that from the rights of the viewer.
+ * Single-pass extraction of facts, distinct days (for time hierarchies) and
+ * member properties from source rows. Caches `timeDims(day)` per call so large
+ * tables do not allocate redundant Date objects for repeated days.
  */
-export function factsFromRows(def: CubeDefinition, rows: SourceRow[], teams?: readonly string[]): CubeFact[] {
+export function extractCubeData(def: CubeDefinition, rows: SourceRow[], teams?: readonly string[]): ExtractedCubeData {
   const teamColumn = def.columns.find((c) => c.role === "team")?.column;
   const dims = def.columns.filter((c) => c.role === "dimension" && c.key);
   const measures = def.columns.filter((c) => c.role === "measure" && c.key);
   const dates = dateColumns(def);
   const parts = def.timeParts ?? TIME_PARTS;
+  const propCols = def.columns.filter((c) => c.role !== "ignore" && c.propertyOf && c.key);
 
   const plain: CubeFact[] = [];
   const dated: { day: string; fact: CubeFact }[] = [];
+  const daySet = new Set<string>();
+  const timeCache = new Map<string, Record<string, string>>();
+  const memberProperties: MemberPropertiesMap = {};
+
+  const cachedTimeDims = (day: string): Record<string, string> => {
+    let hit = timeCache.get(day);
+    if (!hit) {
+      hit = timeDims(day, parts);
+      timeCache.set(day, hit);
+    }
+    return hit;
+  };
+
+  const recordProps = (base: Record<string, string>, row: SourceRow): void => {
+    for (const p of propCols) {
+      const targetKey = base[p.propertyOf!];
+      if (!targetKey) continue;
+      const val = readText(row[p.column], p.textPart);
+      if (val === null) continue;
+      const byMember = memberProperties[p.propertyOf!] ?? (memberProperties[p.propertyOf!] = {});
+      const bag = byMember[targetKey] ?? (byMember[targetKey] = {});
+      if (!(p.key! in bag)) bag[p.key!] = val;
+    }
+  };
 
   for (const row of rows) {
     if (!ownsRow(def, row, teamColumn, teams)) continue;
@@ -473,6 +582,7 @@ export function factsFromRows(def: CubeDefinition, rows: SourceRow[], teams?: re
       const v = readText(row[d.column], d.textPart);
       if (v !== null) base[d.key!] = v;
     }
+    if (propCols.length) recordProps(base, row);
 
     if (dates.length === 0) {
       if (def.rowCount) plain.push({ dims: base, measure: def.rowCount.key, value: 1 });
@@ -486,7 +596,8 @@ export function factsFromRows(def: CubeDefinition, rows: SourceRow[], teams?: re
     for (const d of dates) {
       const day = readDay(row[d.column], d.dateFormat);
       if (!day) continue;
-      const at = { ...base, ...timeDims(day, parts) };
+      daySet.add(day);
+      const at = { ...base, ...cachedTimeDims(day) };
       if (d.key) dated.push({ day, fact: { dims: at, measure: d.key, value: 1 } });
       for (const m of measures) {
         if (m.bookedBy !== d.column) continue;
@@ -498,7 +609,20 @@ export function factsFromRows(def: CubeDefinition, rows: SourceRow[], teams?: re
 
   // chronological, so the time dimensions come out in order
   dated.sort((a, b) => (a.day < b.day ? -1 : a.day > b.day ? 1 : 0));
-  return dates.length ? dated.map((d) => d.fact) : plain;
+  return {
+    facts: dates.length ? dated.map((d) => d.fact) : plain,
+    days: [...daySet],
+    memberProperties,
+  };
+}
+
+/**
+ * The facts of a cube from the rows of its source. With `teams` only the rows of
+ * those teams count (when the definition has a team column); the caller derives
+ * that from the rights of the viewer.
+ */
+export function factsFromRows(def: CubeDefinition, rows: SourceRow[], teams?: readonly string[]): CubeFact[] {
+  return extractCubeData(def, rows, teams).facts;
 }
 
 /**
@@ -517,6 +641,11 @@ export function daysFromRows(def: CubeDefinition, rows: SourceRow[], teams?: rea
     }
   }
   return [...out];
+}
+
+/** Extracts declarative member properties (columns with `propertyOf`) for each dimension member. */
+export function dimensionMemberProperties(def: CubeDefinition, rows: SourceRow[], teams?: readonly string[]): MemberPropertiesMap {
+  return extractCubeData(def, rows, teams).memberProperties;
 }
 
 /** A node of a dimension hierarchy: a branch (with children) or a real member (a leaf). */

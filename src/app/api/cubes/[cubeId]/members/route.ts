@@ -17,5 +17,5 @@ export async function GET(_req: NextRequest, ctx: { params: Promise<{ cubeId: st
   const { cubeId } = await ctx.params;
   const answer = await cubeMembersForViewer(user, cubeId);
   if (!answer.ok) return NextResponse.json({ error: answer.error }, { status: 400 });
-  return NextResponse.json({ members: answer.members, hierarchies: answer.hierarchies });
+  return NextResponse.json({ members: answer.members, hierarchies: answer.hierarchies, properties: answer.properties });
 }

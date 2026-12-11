@@ -3,7 +3,8 @@ import { canSeePerPersonIn } from "@/lib/roles";
 import type { User } from "@/lib/session";
 import { getCube } from "./cubes";
 import { timeHierarchies, type TimePart } from "./definition";
-import { ensureCubes } from "./definition-store";
+import { ensureCubes, loadDefinition, loadSourceTable } from "./definition-store";
+import { drillThroughRows, type DrillThroughCell, type DrillThroughResult } from "./drillthrough";
 import { dimensionMembers } from "./engine";
 import { queryCubeProps } from "./guard";
 import { loadCubeFacts, type CubeFacts } from "./live-facts";
@@ -103,10 +104,41 @@ export async function cubeMembersForViewer(user: Viewer, cubeId: string) {
       ok: true as const,
       members: dimensionMembers(cube, data.facts),
       hierarchies: data.days.length > 0 ? timeHierarchies(data.days, parts) : {},
+      properties: data.memberProperties,
     };
   } catch (err) {
     console.error(JSON.stringify({ event: "cube_facts_failed", cube: cubeId, error: String(err) }));
     return { ok: false as const, error: "Die Daten sind gerade nicht erreichbar." };
+  }
+}
+
+/**
+ * Drill-through for the viewer: returns the underlying source rows matching a
+ * clicked cell of a cube query, strictly enforced by `cubeScope` (per-person
+ * cubes return only rows of teams where the viewer has the per-person right).
+ */
+export async function drillThroughForViewer(
+  user: Viewer,
+  cubeId: string,
+  query: CubeQuery,
+  cell: DrillThroughCell,
+  limit?: number,
+): Promise<{ ok: true; result: DrillThroughResult; sourceLabel: string } | { ok: false; error: string }> {
+  await ensureCubes();
+  const scope = cubeScope(user, cubeId);
+  if ("error" in scope) return { ok: false, error: scope.error };
+  try {
+    const def = await loadDefinition(cubeId);
+    const table = def ? await loadSourceTable(def.source) : null;
+    if (!def || !table) {
+      return { ok: false, error: "Die Datenquelle für diesen Cube ist nicht verfügbar." };
+    }
+    const res = drillThroughRows(def, table.rows, query, cell, scope.teams ?? undefined, limit, getCube(cubeId));
+    if (!res.ok) return res;
+    return { ok: true, result: res.result, sourceLabel: table.info.label };
+  } catch (err) {
+    console.error(JSON.stringify({ event: "cube_drillthrough_failed", cube: cubeId, error: String(err) }));
+    return { ok: false, error: "Die Detaildaten sind gerade nicht erreichbar." };
   }
 }
 

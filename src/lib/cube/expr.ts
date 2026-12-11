@@ -1,22 +1,43 @@
 /**
  * Arithmetic expression parser for calculated measures.
  *
- * Sandbox-only by construction: there is NO `eval`, no function calls, no
- * member access – only numeric literals, measure references, `+ - * /`,
- * parentheses and unary minus. Any other token is rejected with a German
- * `MdxQueryError`, so a calculated measure can never execute code or reach
- * beyond the cube schema. This parser is also used by the publish guard
- * (it validates names against the cube's measures during parsing).
+ * Sandbox-only by construction: there is NO `eval`, no arbitrary function calls,
+ * no member access – only numeric literals, measure references, `+ - * /`,
+ * parentheses, unary `+/-` and a small fixed allowlist of pure math helpers
+ * (`abs`, `min`, `max`, `round`, `coalesce`, `nonzero`, `clamp`). Any other
+ * token is rejected with a German `MdxQueryError`, so a calculated measure can
+ * never execute code or reach beyond the cube schema. This parser is also used
+ * by the publish guard (it validates names against the cube's measures during
+ * parsing).
  */
 
 import { MdxQueryError } from "./mdx";
 import type { CubeDef } from "./schema";
 
+/** Pure sandboxed functions allowed in calculated-measure and calculated-member formulas. */
+export const CALC_FUNC_NAMES = ["abs", "min", "max", "round", "coalesce", "nonzero", "clamp"] as const;
+export type CalcFuncName = (typeof CALC_FUNC_NAMES)[number];
+
+const FUNC_ARITY: Record<CalcFuncName, { min: number; max: number }> = {
+  abs: { min: 1, max: 1 },
+  min: { min: 2, max: 8 },
+  max: { min: 2, max: 8 },
+  round: { min: 1, max: 2 },
+  coalesce: { min: 2, max: 8 },
+  nonzero: { min: 1, max: 1 },
+  clamp: { min: 3, max: 3 },
+};
+
+export function isCalcFuncName(name: string): name is CalcFuncName {
+  return (CALC_FUNC_NAMES as readonly string[]).includes(name);
+}
+
 export type ExprNode =
   | { type: "num"; value: number }
   | { type: "ref"; key: string }
   | { type: "neg"; arg: ExprNode }
-  | { type: "bin"; op: "+" | "-" | "*" | "/"; left: ExprNode; right: ExprNode };
+  | { type: "bin"; op: "+" | "-" | "*" | "/"; left: ExprNode; right: ExprNode }
+  | { type: "call"; fn: CalcFuncName; args: ExprNode[] };
 
 const OPS = new Set(["+", "-", "*", "/"]);
 
@@ -53,7 +74,7 @@ function tokenize(src: string): string[] {
       tokens.push(id);
       continue;
     }
-    if (OPS.has(ch) || ch === "(" || ch === ")") {
+    if (OPS.has(ch) || ch === "(" || ch === ")" || ch === ",") {
       tokens.push(ch);
       i++;
       continue;
@@ -100,13 +121,16 @@ class Parser {
     return left;
   }
 
-  /** factor := '-' factor | number | measure | '(' expr ')' */
+  /** factor := ('-' | '+') factor | number | func '(' args ')' | measure | '(' expr ')' */
   private parseFactor(): ExprNode {
     const t = this.next();
     if (t === undefined) throw new MdxQueryError(`Unvollständige Berechnung für „${this.expr}“.`);
 
     if (t === "-") {
       return { type: "neg", arg: this.parseFactor() };
+    }
+    if (t === "+") {
+      return this.parseFactor();
     }
     if (t === "(") {
       const inner = this.parseExpr();
@@ -115,6 +139,7 @@ class Parser {
       return inner;
     }
     if (t === ")") throw new MdxQueryError("Unerwartete schließende Klammer „)“.");
+    if (t === ",") throw new MdxQueryError("Unerwartetes Komma „,“ in der Berechnung.");
 
     if (/^[0-9.]/.test(t)) {
       const v = Number(t);
@@ -123,6 +148,31 @@ class Parser {
     }
 
     if (/^[A-Za-z_]/.test(t)) {
+      if (this.peek() === "(") {
+        const lower = t.toLowerCase();
+        if (!isCalcFuncName(lower)) {
+          throw new MdxQueryError(
+            `Unbekannte Funktion „${t}“ in der Berechnung. Erlaubte Funktionen: ${CALC_FUNC_NAMES.join(", ")}.`,
+          );
+        }
+        this.next(); // consume "("
+        const args: ExprNode[] = [];
+        if (this.peek() !== ")") {
+          args.push(this.parseExpr());
+          while (this.peek() === ",") {
+            this.next();
+            args.push(this.parseExpr());
+          }
+        }
+        const close = this.next();
+        if (close !== ")") throw new MdxQueryError(`Schließende Klammer „)“ für „${lower}(…)“ fehlt.`);
+        const arity = FUNC_ARITY[lower];
+        if (args.length < arity.min || args.length > arity.max) {
+          const expected = arity.min === arity.max ? `${arity.min}` : `${arity.min}–${arity.max}`;
+          throw new MdxQueryError(`Funktion „${lower}“ erwartet ${expected} Argumente (erhalten: ${args.length}).`);
+        }
+        return { type: "call", fn: lower, args };
+      }
       if (!this.cube.measures.some((m) => m.key === t)) {
         throw new MdxQueryError(
           `Unbekanntes Measure „${t}“ in der Berechnung des Cubes „[${this.cube.id}]“. Bekannte Measures: ${this.cube.measures.map((m) => m.key).join(", ")}.`,
@@ -143,6 +193,47 @@ class Parser {
   }
 }
 
+/** Evaluates a whitelisted pure math function over already-evaluated nullable arguments. */
+export function evalCalcFunc(fn: CalcFuncName, values: (number | null)[]): number | null {
+  switch (fn) {
+    case "abs":
+      return values[0] === null ? null : Math.abs(values[0]);
+    case "nonzero":
+      return values[0] === null || values[0] === 0 ? null : values[0];
+    case "coalesce": {
+      for (const v of values) {
+        if (v !== null && Number.isFinite(v)) return v;
+      }
+      return null;
+    }
+    case "min": {
+      if (values.some((v) => v === null)) return null;
+      return Math.min(...(values as number[]));
+    }
+    case "max": {
+      if (values.some((v) => v === null)) return null;
+      return Math.max(...(values as number[]));
+    }
+    case "round": {
+      const v = values[0];
+      if (v === null) return null;
+      const d = values.length === 2 ? values[1] : 0;
+      if (d === null || !Number.isFinite(d)) return null;
+      const clamped = Math.min(6, Math.max(0, Math.trunc(d)));
+      const f = 10 ** clamped;
+      const out = Math.round(v * f) / f;
+      return out === 0 ? 0 : out;
+    }
+    case "clamp": {
+      const [v, lo, hi] = values;
+      if (v === null || lo === null || hi === null) return null;
+      const low = Math.min(lo, hi);
+      const high = Math.max(lo, hi);
+      return Math.min(high, Math.max(low, v));
+    }
+  }
+}
+
 /** Parses + validates a calculated-measure expression against the cube's measures. */
 export function parseCalcExpr(src: string, cube: CubeDef): ExprNode {
   return new Parser(tokenize(src), cube, src).parse();
@@ -157,6 +248,8 @@ export function calcRefs(node: ExprNode): string[] {
     else if (n.type === "bin") {
       walk(n.left);
       walk(n.right);
+    } else if (n.type === "call") {
+      for (const arg of n.args) walk(arg);
     }
   };
   walk(node);
@@ -199,21 +292,23 @@ export function parseCalculatedMeasures(cube: CubeDef): Map<string, ExprNode> {
 
 /**
  * Evaluates an AST with a row-level resolver for measure values.
- * Returns null when any dependency has no data; division by zero → null.
+ * `raw` is true inside `coalesce(...)` so missing sum measures stay `null` and
+ * fall through to the next argument instead of being coerced to `0`.
+ * Returns null when any dependency has no data (except `coalesce`); division by zero → null.
  */
-export function evalCalcExpr(node: ExprNode, resolve: (key: string) => number | null): number | null {
+export function evalCalcExpr(node: ExprNode, resolve: (key: string, raw?: boolean) => number | null, raw = false): number | null {
   switch (node.type) {
     case "num":
       return node.value;
     case "ref":
-      return resolve(node.key);
+      return resolve(node.key, raw);
     case "neg": {
-      const v = evalCalcExpr(node.arg, resolve);
-      return v === null ? null : -v;
+      const v = evalCalcExpr(node.arg, resolve, raw);
+      return v === null ? null : v === 0 ? 0 : -v;
     }
     case "bin": {
-      const l = evalCalcExpr(node.left, resolve);
-      const r = evalCalcExpr(node.right, resolve);
+      const l = evalCalcExpr(node.left, resolve, raw);
+      const r = evalCalcExpr(node.right, resolve, raw);
       if (l === null || r === null) return null;
       switch (node.op) {
         case "+":
@@ -226,6 +321,16 @@ export function evalCalcExpr(node: ExprNode, resolve: (key: string) => number | 
           return r === 0 ? null : l / r;
       }
     }
+    case "call": {
+      if (node.fn === "coalesce") {
+        for (const arg of node.args) {
+          const v = evalCalcExpr(arg, resolve, true);
+          if (v !== null && Number.isFinite(v)) return v;
+        }
+        return null;
+      }
+      const vals = node.args.map((a) => evalCalcExpr(a, resolve, raw));
+      return evalCalcFunc(node.fn, vals);
+    }
   }
-  return null;
 }

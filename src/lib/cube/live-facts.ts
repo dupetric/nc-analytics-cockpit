@@ -1,6 +1,6 @@
 import "server-only";
 import { ensureCubes, loadSourceTable } from "./definition-store";
-import { daysFromRows, factsFromRows } from "./definition";
+import { extractCubeData, type MemberPropertiesMap } from "./definition";
 import type { CubeFact } from "./schema";
 
 /**
@@ -15,27 +15,52 @@ export type CubeFacts = {
   facts: CubeFact[];
   /** The distinct days of the date columns – the basis of the time hierarchies. */
   days: string[];
+  /** Declarative member properties per dimension → member → property. */
+  memberProperties: MemberPropertiesMap;
   /** "sample" = generated sample data, "csv" = uploaded file, "api" = API source. */
   source: "sample" | "csv" | "api";
   sourceLabel: string;
   asOf: string;
 };
 
-const cache = new Map<string, { stamp: string; facts: CubeFact[]; days: string[] }>();
+const MAX_CACHE_ENTRIES = 32;
+const cache = new Map<string, { stamp: string; facts: CubeFact[]; days: string[]; memberProperties: MemberPropertiesMap }>();
+
+function cacheSet(key: string, value: { stamp: string; facts: CubeFact[]; days: string[]; memberProperties: MemberPropertiesMap }): void {
+  if (cache.has(key)) cache.delete(key);
+  cache.set(key, value);
+  while (cache.size > MAX_CACHE_ENTRIES) {
+    const oldest = cache.keys().next().value;
+    if (oldest !== undefined) cache.delete(oldest);
+  }
+}
 
 export async function loadCubeFacts(cubeId: string, teams: readonly string[] | null): Promise<CubeFacts> {
   const defs = await ensureCubes();
   const def = defs.find((d) => d.id === cubeId);
   const table = def ? await loadSourceTable(def.source) : null;
-  if (!def || !table) return { facts: [], days: [], source: "sample", sourceLabel: "–", asOf: new Date().toISOString() };
+  if (!def || !table) {
+    return { facts: [], days: [], memberProperties: {}, source: "sample", sourceLabel: "–", asOf: new Date().toISOString() };
+  }
 
   // recompute only when the definition or the source changed
   const key = `${cubeId}:${teams ? [...teams].sort().join(",") : "*"}`;
   const stamp = `${def.updatedAt ?? "builtin"}|${table.info.asOf}|${table.info.rowCount}`;
   let hit = cache.get(key);
   if (!hit || hit.stamp !== stamp) {
-    hit = { stamp, facts: factsFromRows(def, table.rows, teams ?? undefined), days: daysFromRows(def, table.rows, teams ?? undefined) };
-    cache.set(key, hit);
+    const extracted = extractCubeData(def, table.rows, teams ?? undefined);
+    hit = { stamp, ...extracted };
+    cacheSet(key, hit);
+  } else {
+    // refresh LRU position
+    cacheSet(key, hit);
   }
-  return { facts: hit.facts, days: hit.days, source: table.info.kind, sourceLabel: table.info.label, asOf: table.info.asOf };
+  return {
+    facts: hit.facts,
+    days: hit.days,
+    memberProperties: hit.memberProperties,
+    source: table.info.kind,
+    sourceLabel: table.info.label,
+    asOf: table.info.asOf,
+  };
 }

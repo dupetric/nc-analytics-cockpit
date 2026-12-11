@@ -25,6 +25,7 @@ export interface CubeDimensionInfo {
   label: string;
   members?: string[];
   memberLabels?: Record<string, string>;
+  properties?: { key: string; label: string; from?: string }[];
   kind?: "category" | "time";
   description?: string;
   /** Time hierarchy: the levels of the group, on the coarsest level only. */
@@ -60,6 +61,7 @@ export function dimensionInfo(d: CubeDimension): CubeDimensionInfo {
     label: d.label,
     ...(d.members ? { members: d.members } : {}),
     ...(d.memberLabels ? { memberLabels: d.memberLabels } : {}),
+    ...(d.properties?.length ? { properties: d.properties } : {}),
     ...(d.kind ? { kind: d.kind } : {}),
     ...(d.description ? { description: d.description } : {}),
     ...(d.levels ? { levels: d.levels } : {}),

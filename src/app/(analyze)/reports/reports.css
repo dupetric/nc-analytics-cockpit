@@ -306,6 +306,7 @@ main .preview-error { margin: 0; max-width: none; }
 .rb-dims .rb-fieldlist { max-height: 320px; }
 .rb-card > .eb-panel { margin: 0 16px 16px; }
 .rb-card > .eb-panel { background: var(--surface-2); box-shadow: none; border-radius: 10px; }
+.rb-dimtree-calcs { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; border-top: 1px solid var(--line); margin-top: 6px; padding-top: 8px; }
 .rb-dimtree-foot { display: flex; align-items: center; gap: 6px 14px; flex-wrap: wrap; border-top: 1px solid var(--line); margin-top: 6px; padding-top: 8px; }
 /* Left: page filters and rows, each its own panel. Sticky, so they stay in view
    next to a long result. */
@@ -385,6 +386,8 @@ main .preview-error { margin: 0; max-width: none; }
 .eb-filterform-row { display: flex; align-items: center; gap: 6px; }
 .eb-filterform select.eb-input { width: 140px; }
 .eb-filterform input.eb-input { width: 80px; }
+.eb-filterform input.eb-rename-input { width: 100%; min-width: 170px; }
+.eb-drill-wrap { max-height: 55vh; overflow: auto; }
 
 /* Chart options of the builder: data labels and the axes (eazyBI "Customize chart") */
 .eb-chartopts { min-width: 264px; }
@@ -608,6 +611,9 @@ main .preview-error { margin: 0; max-width: none; }
 .cube-head, .cube-member { display: inline-flex; align-items: center; max-width: calc(100% + 12px); border: 0; background: none; color: inherit; font: inherit; padding: 2px 6px; margin: -2px -6px; border-radius: 6px; cursor: pointer; transition: background-color var(--fast) var(--ease), color var(--fast) var(--ease); }
 .cube-member { text-align: left; }
 .cube-head:hover, .cube-member:hover { background: var(--hover); color: var(--link); }
+.cube-cellbtn { display: inline-flex; align-items: center; justify-content: flex-end; border: 0; background: none; color: inherit; font: inherit; font-variant-numeric: tabular-nums; padding: 2px 6px; margin: -2px -6px; border-radius: 6px; cursor: pointer; transition: background-color var(--fast) var(--ease), color var(--fast) var(--ease); }
+.cube-cellbtn:hover { background: var(--hover); color: var(--link); }
+.cube-cellbtn:focus-visible { outline: 2px solid var(--link); outline-offset: 1px; }
 .cube-sort { color: var(--link); font-weight: 700; margin-left: 5px; }
 .cube-mark { display: inline-block; margin-left: 6px; padding: 0 7px; border-radius: 999px; background: color-mix(in srgb, var(--link) 16%, transparent); color: var(--link); font-size: 10.5px; font-weight: 700; line-height: 1.6; white-space: nowrap; }
 /* the page-filter selection of a finished report, read-only */

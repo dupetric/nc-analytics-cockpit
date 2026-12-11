@@ -604,12 +604,41 @@ Read `docs/datenmodell.md` first. In short:
   viewer may see (`cubeScope` in `resolve.ts`): per-person cubes return only rows
   of teams in which the viewer has the per-person right, admins all. The `team`
   field of a stored report still decides who may see and edit it; it is not shown.
-- Queries are JSON (`CubeQuery`), validated with zod and against the cube schema.
+- Queries are JSON (`CubeQuery`), validated with zod and against the cube schema in a
+  single pass (`prepareCubeQuery` in `query.ts`; shared limits in `CUBE_LIMITS`).
   The MDX-subset text (`mdx.ts`) only exists for old reports and is mapped onto the
   same query (`fromMdx`). Do not extend the MDX grammar.
+- Calculated measures (`expr.ts`) support `+ - * /`, parentheses, unary `+/-` and a
+  fixed allowlist of pure functions (`abs`, `min`, `max`, `round`, `coalesce`,
+  `nonzero`, `clamp`), sandboxed without `eval`. Calculated dimension members
+  (`calculatedMembers`, keys `cm_*`, `member-expr.ts`) add synthetic members to row or
+  column dimensions as either raw-fact aggregates (`members`, exact `avg`/`min`/`max`/
+  ratios) or bracketed formulas (`[member]` / `[ALL]`), without double-counting
+  `totals`, `grandTotal` or `% of total`.
+- Hierarchy navigation (`hierarchy.ts`): `drillDown`, `drillUp` and `drillAcross`
+  transform `CubeQuery` cleanly along drillable hierarchy levels (excluding cyclic
+  `Wochentag` from time drill chains while keeping `levels` unchanged) and record the
+  parent member in `filters` + `pages`.
+- Drill-through (`drillthrough.ts`, `drillThroughForViewer` in `resolve.ts`,
+  `POST /api/cubes/drillthrough`): returns the mapped source rows matching a cell
+  (same `ownsRow`, filters, cell coordinates and measure booking date as the engine),
+  strictly bounded by `cubeScope` and excluding `ignore` columns.
+- Member properties (`propertyOf` in `definition.ts`, `properties` on `CubeDimension`
+  and in `/api/cubes/[cubeId]/members`) and report-local display aliases
+  (`memberLabels` on `CubeQuery`) keep underlying member keys stable.
+- `engine.ts` computes totals after `rowFilters`/`top` (which also accept `calcs`
+  columns) via associative `Agg` monoid merges instead of a second fact scan, memoizes
+  calculated measures per cell, normalizes `-0` to `0`, keeps time/fixed-member
+  `sort.by === "label"` in dimension order, supports `sort.total` on cross tables, and
+  reports `hiddenColumns` when truncated at `CUBE_LIMITS.maxColumnMembers`.
+  `definition.ts` parses both German and English thousands/decimal numbers in
+  `toNumber`, rejects impossible calendar dates and converts timezone-qualified ISO
+  timestamps to `Europe/Berlin` in `toDay`, and extracts facts/days/properties in a
+  single pass (`extractCubeData`, cached with LRU bound in `live-facts.ts`).
 - Cube queries run on the server with the viewer's rights (`src/lib/cube/resolve.ts`,
-  `cubeAccessError`). Cubes marked `perPerson` need `canSeePerPersonIn` for the team.
-  Never ship facts or per-person rows to the browser, only result grids.
+  `cubeScope`). Cubes marked `perPerson` need `canSeePerPersonIn` for the team.
+  Never ship raw facts or unauthorized per-person rows to the browser, only result
+  grids (or authorized, mapped drill-through rows).
 - Cube, dimension and measure keys are stored in reports: never rename one. Add a
   new key and mark the old one `hidden`.
 - A builder report is exactly one `<QueryCube cube spec chart … />` tag
@@ -711,7 +740,9 @@ Read `docs/datenmodell.md` first. In short:
   `loadMappingData` in `src/lib/cube/mapping-data.ts`); `/data/[id]` is only for
   sources without settings (sample data, CSV files) and is titled by the source.
 - After changes to the engine, cubes or the storage format run
-  `npm run builder:check`, `npm run cube:check` and `npm run guard:check`.
+  `npm run builder:check`, `npm run engine:check`, `npm run cube:check`,
+  `npm run guard:check`, `npm run table:check`, `npm run olap:check` and
+  `npm run time:check`.
 - **The whole report editor is English** (decided 2026-11-30, like eazyBI): builder,
   source editor, their dialogs, hints and error texts shown in the editor. This
   overrides the general "UI text German" rule for the editor only; the other pages

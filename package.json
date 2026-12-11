@@ -13,6 +13,7 @@
     "cube:check": "tsx scripts/cube-check.ts",
     "guard:check": "tsx scripts/guard-check.ts",
     "builder:check": "tsx scripts/builder-check.ts",
+    "engine:check": "tsx scripts/engine-check.ts",
     "time:check": "tsx scripts/time-check.ts",
     "olap:check": "tsx scripts/olap-check.ts",
     "table:check": "tsx scripts/table-check.ts",

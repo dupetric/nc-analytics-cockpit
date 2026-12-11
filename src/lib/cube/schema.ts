@@ -27,6 +27,8 @@ export interface CubeDimension {
   members?: string[];
   /** Optional display labels for member ids that differ from the raw id. */
   memberLabels?: Record<string, string>;
+  /** Optional descriptive attributes attached to members of this dimension (e.g. category, SLA). */
+  properties?: { key: string; label: string; from?: string }[];
   /** Where the values come from: the source column(s). Shown in the builder and the data model. */
   from?: string;
   /** Heading under which the report builder lists the dimension, e.g. "Zeit". */

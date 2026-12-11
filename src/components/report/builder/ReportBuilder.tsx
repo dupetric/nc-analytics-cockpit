@@ -14,8 +14,9 @@ import { ChartIcon } from "@/components/report/ChartIcon";
 import { cubeColumnKey, CubeView } from "@/components/report/CubeView";
 import { fmt } from "@/components/format";
 import { getCube, registerCubes } from "@/lib/cube/cubes";
-import type { CubeResult, CubeResultColumn } from "@/lib/cube/engine";
-import type { CalculatedMeasure, CubeQuery } from "@/lib/cube/query";
+import type { DrillThroughCell } from "@/lib/cube/drillthrough";
+import type { CubeResult, CubeResultColumn, CubeResultRow } from "@/lib/cube/engine";
+import type { CalculatedMeasure, CalculatedMember, CubeQuery } from "@/lib/cube/query";
 import type { CubeDef, CubeDimension } from "@/lib/cube/schema";
 import {
   analysisError,
@@ -47,10 +48,21 @@ import {
   type DropData,
 } from "./DimensionTile";
 import { DimensionTree, TimeLevelRow } from "./DimensionTree";
+import { DrillThroughDialog } from "./DrillThroughDialog";
 import { FormulaDialog } from "./FormulaDialog";
 import { HeaderMenu, type MenuTarget } from "./HeaderMenu";
 import { Icon } from "./icons";
-import { applyHeaderAction, columnMarks, deleteCalculated, reorderMeasure, saveCalculated, toggleMeasure } from "./measures";
+import { MemberFormulaDialog } from "./MemberFormulaDialog";
+import {
+  applyHeaderAction,
+  columnMarks,
+  deleteCalculated,
+  deleteCalculatedMember,
+  reorderMeasure,
+  saveCalculated,
+  saveCalculatedMember,
+  toggleMeasure,
+} from "./measures";
 import {
   EMPTY,
   TEMPLATES,
@@ -170,6 +182,8 @@ export function ReportBuilder({
   const [dimAnchor, setDimAnchor] = useState<DOMRect | null>(null);
   const [menu, setMenu] = useState<MenuTarget | null>(null);
   const [formula, setFormula] = useState<{ editing?: CalculatedMeasure } | null>(null);
+  const [memberFormula, setMemberFormula] = useState<{ dim: CubeDimension; editing?: CalculatedMember } | null>(null);
+  const [drillThrough, setDrillThrough] = useState<{ cell: DrillThroughCell; title: string } | null>(null);
   /** The "Diagramm-Optionen" menu: data labels and the axes of the chart. */
   const chartOpts = useDropdown();
   // eazyBI: a click on a legend entry opens the settings of that series
@@ -503,6 +517,7 @@ export function ReportBuilder({
    */
   const memberTree = (d: CubeDimension, onClose: () => void, actions?: React.ReactNode) => {
     const tree = treeOf(d);
+    const dimCalcs = (q.calculatedMembers ?? []).filter((cm) => cm.dim === d.key);
     return (
       <div className="rb-dimtree">
         <div className="rb-dimtree-head">
@@ -524,6 +539,43 @@ export function ReportBuilder({
             onToggleBranch={(n) => apply(toggleBranch(q, d.key, n))}
           />
         )}
+        <div className="rb-dimtree-calcs">
+          {dimCalcs.map((cm) => (
+            <span key={cm.key} className="eb-chip-pair">
+              <button
+                type="button"
+                className="eb-chip"
+                aria-pressed={selection(q, d.key).includes(cm.key)}
+                title={cm.expr ? `= ${cm.expr}` : `Aggregate(${(cm.members ?? []).join(", ")})`}
+                onClick={() => apply(toggleMember(q, d.key, cm.key))}
+              >
+                {cm.label}
+                <span className="eb-chip-calc">=</span>
+              </button>
+              <button
+                type="button"
+                className="linkbtn"
+                aria-label={`Edit ${cm.label}`}
+                onClick={() => {
+                  onClose();
+                  setMemberFormula({ dim: d, editing: cm });
+                }}
+              >
+                edit
+              </button>
+            </span>
+          ))}
+          <button
+            type="button"
+            className="linkbtn"
+            onClick={() => {
+              onClose();
+              setMemberFormula({ dim: d });
+            }}
+          >
+            + Calculated member
+          </button>
+        </div>
         {actions && <div className="rb-dimtree-foot">{actions}</div>}
       </div>
     );
@@ -695,6 +747,20 @@ export function ReportBuilder({
       const r = result?.result;
       if (!r) return;
       setMenu({ kind: "member", dim: r.rowFields[dimIndex].key, dimLabel: r.rowFields[dimIndex].label, member: memberKey, memberLabel, anchor });
+    },
+    onCellDrillThrough: (row: CubeResultRow, column: CubeResultColumn) => {
+      const r = result?.result;
+      if (!r) return;
+      const rows = r.rowFields.map((f, i) => ({ dim: f.key, member: row.keys[i] })).filter((x) => x.member !== undefined);
+      const col = r.columnField && column.member !== undefined ? { dim: r.columnField.key, member: column.member } : undefined;
+      setDrillThrough({
+        cell: {
+          ...(rows.length ? { rows } : {}),
+          ...(col ? { column: col } : {}),
+          measure: column.measure,
+        },
+        title: `${row.label} · ${column.label}`,
+      });
     },
     sortMark,
     marks: columnMarks(q),
@@ -1079,10 +1145,12 @@ export function ReportBuilder({
         cube && (
           <HeaderMenu
             target={menu}
+            cube={cube}
             query={q}
             timeAgo={timeAgo}
             known={menu.kind === "member" ? members[menu.dim] : undefined}
-            onAction={(action) => apply(applyHeaderAction(q, action))}
+            onAction={(action) => apply(applyHeaderAction(q, action, cube))}
+            onDrillThrough={(dim, member, label) => setDrillThrough({ cell: { rows: [{ dim, member }] }, title: label })}
             onClose={() => setMenu(null)}
           />
         )}
@@ -1105,6 +1173,38 @@ export function ReportBuilder({
               return null;
             }}
             onClose={() => setFormula(null)}
+          />
+        )}
+      {memberFormula &&
+        cube && (
+          <MemberFormulaDialog
+            dim={memberFormula.dim}
+            knownMembers={members[memberFormula.dim.key] ?? []}
+            existing={(q.calculatedMembers ?? []).filter((cm) => cm.dim === memberFormula.dim.key)}
+            editing={memberFormula.editing}
+            onSave={(cm) => {
+              const r = saveCalculatedMember(q, cube, cm);
+              apply(r);
+              if (!isRefusal(r)) setMemberFormula(null);
+            }}
+            onDelete={(dimKey, key) => {
+              const r = deleteCalculatedMember(q, cube, dimKey, key);
+              if (isRefusal(r)) return r.refused;
+              apply(r);
+              setMemberFormula(null);
+              return null;
+            }}
+            onClose={() => setMemberFormula(null)}
+          />
+        )}
+      {drillThrough &&
+        cube && (
+          <DrillThroughDialog
+            cubeId={cube.id}
+            query={q}
+            cell={drillThrough.cell}
+            title={drillThrough.title}
+            onClose={() => setDrillThrough(null)}
           />
         )}
     </DndContext>

@@ -40,7 +40,8 @@ export function placeTiles(tiles: DashboardTile[]): PlacedTile[] {
   let rowH = 0;
   for (const t of tiles) {
     if (t.x !== undefined && t.y !== undefined && t.w !== undefined && t.h !== undefined) {
-      placed.push({ id: t.id, report: t.report, x: Math.min(t.x, GRID.columns - t.w), y: t.y, w: t.w, h: t.h });
+      const w = Math.min(t.w, GRID.columns);
+      placed.push({ id: t.id, report: t.report, x: Math.max(0, Math.min(t.x, GRID.columns - w)), y: t.y, w, h: t.h });
       continue;
     }
     const w = t.width === "full" ? GRID.columns : GRID.defaultW;

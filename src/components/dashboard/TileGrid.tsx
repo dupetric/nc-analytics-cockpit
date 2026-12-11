@@ -4,23 +4,42 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { ChartIcon } from "@/components/report/ChartIcon";
 import { CubeView } from "@/components/report/CubeView";
 import type { CubeResult } from "@/lib/cube/engine";
+import {
+  bottomOf,
+  compact,
+  GRID_METRICS,
+  gridColWidth,
+  gridHeightPx,
+  NEW_TILE,
+  newTileId,
+  reflowForWidth,
+  settle,
+  tileBoxPx,
+  tileMinCols,
+  type Box,
+  type Placed,
+  type TileWidthHint,
+} from "@/lib/dashboard/grid";
+import { widgetOf, type HomeSectionKey } from "@/lib/dashboard/home-sections";
 import type { AxisOptions, ChartKind, SeriesStyles } from "@/lib/report/editor/builder/spec";
 import { renderMarkdown } from "@/lib/report/markdown";
-import { widgetOf, type HomeSectionKey } from "@/lib/dashboard/home-sections";
+
+export { bottomOf, compact, NEW_TILE, newTileId, settle, type Box, type Placed };
 
 /**
  * The tile grid of the dashboards and of the personal start page: saved reports
- * placed on 12 columns.
+ * and widgets placed on a strict 12-column grid (`ROW = 72`, `GAP = 12`).
  *
- * While editing, the grid cells appear behind the tiles, a tile is moved by
- * dragging its title bar and resized by dragging its lower right corner. While
- * dragged a tile is half-transparent and an outline shows where it will land;
- * tiles in the way move down. A report dragged in from outside (the start page
- * sidebar, `REPORT_DRAG`) lands on the cell under the pointer. On the start page
- * a tile may also be a widget (`report: "@<key>"`, content from `widgets`).
- * Every change goes to `onLayout` at once; the owner saves it.
+ * Saved layout === rendered layout: neither normal view nor edit mode alters
+ * stored tile positions or heights (`fitLayout` and the full-width `lift`/`slack`
+ * offset were removed so every tile stays strictly on the grid rhythm and
+ * adjacent tiles always have exactly `GAP` px between them). Empty grid cells
+ * (holes) stay in place without pulling neighbours off their rows.
  *
- * On narrow screens the tiles are stacked in reading order and cannot be arranged.
+ * On narrow screens (`< 760px`) tiles stack in reading order with the same
+ * `GAP`; between 760px and full desktop width, `reflowForWidth` wraps tiles
+ * only when a tile would fall below its minimum readable width, using the exact
+ * same grid units.
  */
 
 export type BoardTile = {
@@ -49,92 +68,21 @@ export type BoardTile = {
 
 export type AvailableReport = { slug: string; title: string; chart?: ChartKind; cubeLabel?: string };
 
-export type Box = { x: number; y: number; w: number; h: number };
-export type Placed = Box & { id: string; report: string };
-/** `minW`/`minH`: smallest grid span so the tile stays readable without scrolling (resize only). */
+/** `minW`/`minH`: smallest grid span while resizing. */
 type Drag = { id: string; mode: "move" | "resize"; startX: number; startY: number; from: Box; to: Box; dx: number; dy: number; minW: number; minH: number };
 
 /** The data type of a report dragged from a list onto the grid (its slug). */
 export const REPORT_DRAG = "application/x-cockpit-report";
 
-const COLS = 12;
-const ROW = 72;
-const GAP = 12;
-const MIN_W = 3;
-const MIN_H = 2;
-const NARROW = 760;
-/** Minimum readable chart area (220px tall, 280px wide plus card padding). */
-const CHART_MIN_PX = 220;
-const CHART_MIN_W_PX = 328;
-/** Report views with their own, natural height (they would scroll in a smaller tile). */
-const NATURAL_KINDS: ChartKind[] = ["table", "kpi", "hbar", "gauge"];
-/** Size of a newly added tile. */
-export const NEW_TILE = { w: 6, h: 4 };
+const COLS = GRID_METRICS.cols;
+const ROW = GRID_METRICS.row;
+const GAP = GRID_METRICS.gap;
+const MIN_W = GRID_METRICS.minW;
+const MIN_H = GRID_METRICS.minH;
+const NARROW = GRID_METRICS.narrow;
+const CHART_MIN_PX = GRID_METRICS.chartMinPx;
 
-/** Smallest readable pixel width of a tile by widget or report kind. */
-function tileMinPxW(place: Placed, tile: BoardTile | undefined): number {
-  const widget = widgetOf(place.report);
-  if (widget) return widget.minPxW;
-  if (!tile?.chart || tile.linkOnly || tile.error || tile.title === null) return 260;
-  if (tile.chart === "kpi") return 260;
-  if (tile.chart === "gauge") return 300;
-  if (tile.chart === "table") return Math.min(640, Math.max(320, (tile.result?.columnMeta.length ?? 2) * 95 + 120));
-  return CHART_MIN_W_PX;
-}
-
-/** Smallest column span on the 12-column grid for a tile at the current column width. */
-function tileMinCols(place: Placed, tile: BoardTile | undefined, colWidth: number): number {
-  const widget = widgetOf(place.report);
-  const base = widget ? widget.minW : MIN_W;
-  if (colWidth <= 0) return base;
-  const byPx = Math.ceil((tileMinPxW(place, tile) + GAP) / (colWidth + GAP));
-  return Math.min(COLS, Math.max(MIN_W, base, byPx));
-}
-
-/**
- * Reflows tiles into fewer columns when the viewport gets too narrow to keep a
- * tile above its minimum readable width, without mutating the saved layout.
- */
-function reflowForWidth(layout: Placed[], byId: Map<string, BoardTile>, colWidth: number): Placed[] {
-  if (colWidth <= 0) return layout;
-  let needsReflow = false;
-  const widened = layout.map((place) => {
-    const minCols = tileMinCols(place, byId.get(place.id), colWidth);
-    if (place.w >= minCols) return place;
-    needsReflow = true;
-    // snap awkward spans so fewer columns fill the row evenly (e.g. 3 -> 2 -> 1)
-    const w = minCols > 6 ? COLS : minCols === 5 ? 6 : minCols;
-    return { ...place, w, x: Math.min(place.x, COLS - w) };
-  });
-  if (!needsReflow) return layout;
-  const placed: Placed[] = [];
-  for (const t of [...widened].sort((a, b) => a.y - b.y || a.x - b.x)) {
-    // find the highest row where this widened tile fits cleanly
-    const next = { ...t, x: Math.min(t.x, COLS - t.w), y: 0 };
-    if (t.w < COLS) {
-      // try placing left-to-right on the earliest row with space
-      let found = false;
-      for (let y = 0; !found; y++) {
-        for (let x = 0; x <= COLS - t.w; x++) {
-          const candidate = { ...next, x, y };
-          if (!placed.some((p) => overlaps(p, candidate))) {
-            next.x = x;
-            next.y = y;
-            found = true;
-            break;
-          }
-        }
-      }
-    } else {
-      next.x = 0;
-      next.y = bottomOf(placed);
-    }
-    placed.push(next);
-  }
-  return compact(widened.map((t) => placed.find((p) => p.id === t.id)!));
-}
-
-/** Measures the vertical chrome (padding, borders, header, subtitle) of a tile without reading content height. */
+/** Measures the vertical chrome (padding, borders, header, subtitle) of a report tile so charts fill the remaining height cleanly. */
 function measureChrome(el: HTMLElement): number {
   const cs = getComputedStyle(el);
   let chrome =
@@ -148,73 +96,6 @@ function measureChrome(el: HTMLElement): number {
     chrome += child.getBoundingClientRect().height + parseFloat(ccs.marginTop) + parseFloat(ccs.marginBottom);
   }
   return Math.ceil(chrome);
-}
-
-function overlaps(a: Box, b: Box): boolean {
-  return a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
-}
-
-/** Puts `moved` where it was dropped and moves every tile in its way further down. */
-export function settle(tiles: Placed[], moved: Placed): Placed[] {
-  const done: Placed[] = [moved];
-  const rest = tiles.filter((t) => t.id !== moved.id).sort((a, b) => a.y - b.y || a.x - b.x);
-  for (const t of rest) {
-    const next = { ...t };
-    while (done.some((d) => overlaps(d, next))) next.y++;
-    done.push(next);
-  }
-  return compact(tiles.map((t) => done.find((d) => d.id === t.id)!));
-}
-
-/**
- * Lets every tile rise as far as it can without overlapping another (top to
- * bottom), so the board never shows empty rows between tiles. Returns `tiles`
- * itself when nothing moved.
- */
-export function compact(tiles: Placed[]): Placed[] {
-  const done: Placed[] = [];
-  let moved = false;
-  for (const t of [...tiles].sort((a, b) => a.y - b.y || a.x - b.x)) {
-    const next = { ...t };
-    while (next.y > 0 && !done.some((d) => overlaps(d, { ...next, y: next.y - 1 }))) next.y--;
-    if (next.y !== t.y) moved = true;
-    done.push(next);
-  }
-  return moved ? tiles.map((t) => done.find((d) => d.id === t.id)!) : tiles;
-}
-
-/**
- * Sizes the tiles to their content (`needs`: rows per tile id, measured):
- * a widget gets exactly the rows it needs, a report at least that many (it may
- * be larger, never so small that its content scrolls). Then closes the gaps.
- */
-function fitLayout(layout: Placed[], needs: Record<string, number>): Placed[] {
-  let changed = false;
-  let next = layout;
-  for (const place of layout) {
-    const need = needs[place.id];
-    if (!need) continue;
-    const h = widgetOf(place.report) ? need : Math.max(place.h, need);
-    if (h === place.h) continue;
-    changed = true;
-    const current = next.find((t) => t.id === place.id)!;
-    // tiles below move by the same amount, so the arrangement keeps its shape
-    const bottom = current.y + current.h;
-    next = next.map((t) => (t.id === place.id ? { ...t, h } : t.y >= bottom ? { ...t, y: t.y + h - current.h } : t));
-    next = settle(next, next.find((t) => t.id === place.id)!);
-  }
-  const packed = compact(next);
-  return changed || packed !== layout ? packed : layout;
-}
-
-/** A new tile id (`dashboardTileSchema`: 4–16 lowercase letters and digits). */
-export function newTileId(): string {
-  return Math.random().toString(36).slice(2, 10).padEnd(4, "0");
-}
-
-/** The first free row below every tile: where an added report goes. */
-export function bottomOf(layout: Box[]): number {
-  return layout.reduce((m, t) => Math.max(m, t.y + t.h), 0);
 }
 
 /**
@@ -252,7 +133,7 @@ export function TileGrid({
   emptyHint: string;
   /** The start page widgets, rendered by the page; a tile with `report: "@<key>"` shows one. */
   widgets?: Partial<Record<HomeSectionKey, React.ReactNode>>;
-  /** Start page mode: tiles never show internal scrollbars and break into fewer columns when tight. */
+  /** Start page mode: adapts responsive card internals and wraps into fewer columns when tight. */
   noScroll?: boolean;
 }) {
   const [drag, setDrag] = useState<Drag | null>(null);
@@ -261,6 +142,7 @@ export function TileGrid({
   /** The full screen is shrinking back into its tile before it is removed. */
   const [closing, setClosing] = useState(false);
   const fullCard = useRef<HTMLElement>(null);
+  const tileEls = useRef(new Map<string, HTMLElement>());
 
   /**
    * The full screen grows out of its tile and shrinks back into it (FLIP): the
@@ -353,91 +235,59 @@ export function TileGrid({
   }, []);
 
   const narrow = width > 0 && width < NARROW;
-  const col = width > 0 ? (width - GAP * (COLS - 1)) / COLS : 0;
-  const px = (b: Box) => ({ left: b.x * (col + GAP), top: b.y * (ROW + GAP), width: b.w * col + (b.w - 1) * GAP, height: b.h * ROW + (b.h - 1) * GAP });
+  const col = gridColWidth(width);
+  const px = (b: Box) => tileBoxPx(b, col);
   const byId = useMemo(() => new Map(tiles.map((t) => [t.id, t])), [tiles]);
-  const target = drag?.to ?? incoming;
-  // the measured rows each tile needs for its content (see minRows) and its measured chrome px
-  const [needs, setNeeds] = useState<Record<string, number>>({});
-  const [chromes, setChromes] = useState<Record<string, number>>({});
-  // outside the edit mode the board breaks into fewer columns if tight (noScroll) and fits to its content
-  const baseLayout = !editing && !drag && noScroll && !narrow ? reflowForWidth(layout, byId, col) : layout;
-  const shown = editing || drag ? layout : fitLayout(baseLayout, needs);
-  // Rows come in steps of ROW + GAP, so a widget is up to one step taller than its
-  // content. Outside the edit mode a full-width widget is drawn at its content
-  // height and everything below it moves up by the rest (`lift`), so no strip of
-  // empty space shows under it. Full width only: then nothing can overlap.
-  const [contentPx, setContentPx] = useState<Record<string, number>>({});
-  const lift = new Map<string, number>();
-  if (!editing && !drag) {
-    const slack = shown
-      .filter((t) => t.w === COLS && widgetOf(t.report) && contentPx[t.id])
-      .map((t) => ({ bottom: t.y + t.h, px: Math.max(0, t.h * ROW + (t.h - 1) * GAP - contentPx[t.id]) }));
-    for (const t of shown) lift.set(t.id, slack.filter((s) => s.bottom <= t.y).reduce((sum, s) => sum + s.px, 0));
-  }
-  const slackOf = (t: Placed) => (lift.size && t.w === COLS && widgetOf(t.report) && contentPx[t.id] ? Math.max(0, t.h * ROW + (t.h - 1) * GAP - contentPx[t.id]) : 0);
-  const totalLift = shown.reduce((m, t) => (t.y + t.h === bottomOf(shown) ? Math.max(m, (lift.get(t.id) ?? 0) + slackOf(t)) : m), 0);
-  const rows = Math.max(bottomOf(shown), target ? target.y + target.h : 0) + (editing ? 3 : 0);
+  const widthHints = useMemo(() => {
+    const m = new Map<string, TileWidthHint>();
+    for (const t of tiles) {
+      m.set(t.id, { chart: t.chart, linkOnly: t.linkOnly, error: t.error, title: t.title, columnCount: t.result?.columnMeta.length });
+    }
+    return m;
+  }, [tiles]);
 
-  // ── The smallest height a tile may have: its content must never scroll ─────
-  // Flexible charts need at least CHART_MIN_PX (220px) plus tile chrome;
-  // widgets, tables, KPI tiles, gauges and horizontal bars need their natural content height.
-  const tileEls = useRef(new Map<string, HTMLElement>());
-  const rowsFor = (pxVal: number) => Math.max(MIN_H, Math.ceil((pxVal + GAP) / (ROW + GAP)));
-  function measureTile(place: Placed): { rows: number; chrome: number; totalPx: number } {
-    const el = tileEls.current.get(place.id);
-    const tile = byId.get(place.id);
-    const widget = widgetOf(place.report);
-    if (!el) return { rows: MIN_H, chrome: tile?.description ? 150 : 116, totalPx: 0 };
-    const chrome = measureChrome(el);
-    if (!widget && tile?.chart && !NATURAL_KINDS.includes(tile.chart)) {
-      const total = chrome + CHART_MIN_PX;
-      return { rows: rowsFor(total), chrome, totalPx: total };
-    }
-    const innerEl = el.querySelector<HTMLElement>(".db-inner");
-    let natural = innerEl ? Math.ceil(innerEl.getBoundingClientRect().height) : 0;
-    // a horizontal bar chart is at least as tall as its bars need (see CubeView)
-    if (tile?.chart === "hbar" && tile.result) {
-      natural = Math.max(natural, Math.max(CHART_MIN_PX, Math.min(tile.result.rows.length, 30) * 30 + 60));
-    }
-    const total = chrome + natural;
-    return { rows: rowsFor(total), chrome, totalPx: total };
-  }
+  const target = drag?.to ?? incoming;
+  // Measured header/subtitle chrome (px) for sizing ECharts inside report tiles only; never alters tile grid geometry.
+  const [chromes, setChromes] = useState<Record<string, number>>({});
+
+  // Saved layout === rendered layout at desktop width.
+  // Only when tight (below a tile's min readable width, `noScroll`, outside edit mode) does `reflowForWidth`
+  // wrap into fewer columns on the exact same ROW/GAP grid.
+  const shown = !editing && !drag && noScroll && !narrow ? reflowForWidth(layout, widthHints, col) : layout;
+
+  // Same row count in edit and normal view (at rest); only while actively dragging/dropping does the board
+  // expand below `target` so tiles can be dropped onto new rows at the bottom.
+  const rows = Math.max(bottomOf(shown), target ? target.y + target.h : 0, drag || incoming ? bottomOf(shown) + 2 : 0, 1);
 
   // ── Dragging a tile: move by the title bar, resize by the corner ──────────
   function begin(e: React.PointerEvent, tile: Placed, mode: Drag["mode"]) {
     if (!editing || narrow || e.button !== 0) return;
     e.preventDefault();
     const from = { x: tile.x, y: tile.y, w: tile.w, h: tile.h };
-    const minW = mode === "resize" ? tileMinCols(tile, byId.get(tile.id), col) : MIN_W;
-    const minH = mode === "resize" ? measureTile(tile).rows : MIN_H;
-    setDrag({ id: tile.id, mode, startX: e.clientX, startY: e.clientY, from, to: from, dx: 0, dy: 0, minW, minH });
+    const minW = mode === "resize" ? tileMinCols(tile, widthHints.get(tile.id), col) : MIN_W;
+    setDrag({ id: tile.id, mode, startX: e.clientX, startY: e.clientY, from, to: from, dx: 0, dy: 0, minW, minH: MIN_H });
   }
 
-  // Measures what each tile needs and re-measures whenever inner content changes
-  // (range switch, font load, responsive card wrapping). Observing `.db-inner`
-  // avoids any ResizeObserver feedback loop with the outer `.db-tile` height.
+  // Measure only report-tile chrome (title bar + description + padding) so charts fill the tile height accurately.
+  // Never resizes tiles and never calls `onLayout`.
   useEffect(() => {
     if (narrow || drag || width === 0) return;
     let raf = 0;
     let dead = false;
     const run = () => {
       if (dead) return;
-      const measured: Record<string, number> = {};
       const nextChromes: Record<string, number> = {};
-      const nextPx: Record<string, number> = {};
       for (const place of layout) {
-        const m = measureTile(place);
-        measured[place.id] = m.rows;
-        nextChromes[place.id] = m.chrome;
-        if (widgetOf(place.report) && m.totalPx > 0) nextPx[place.id] = m.totalPx;
+        if (widgetOf(place.report)) continue;
+        const el = tileEls.current.get(place.id);
+        const tile = byId.get(place.id);
+        nextChromes[place.id] = el ? measureChrome(el) : tile?.description ? 150 : 116;
       }
-      setChromes((prev) => (layout.every((p) => prev[p.id] === nextChromes[p.id]) && Object.keys(prev).length === layout.length ? prev : nextChromes));
-      setContentPx((prev) => (Object.keys(nextPx).every((k) => prev[k] === nextPx[k]) && Object.keys(prev).length === Object.keys(nextPx).length ? prev : nextPx));
-      setNeeds((prev) => (layout.every((p) => prev[p.id] === measured[p.id]) && Object.keys(prev).length === layout.length ? prev : measured));
-      if (!editing) return;
-      const next = fitLayout(layout, measured);
-      if (next !== layout) onLayout(next, false);
+      setChromes((prev) =>
+        Object.keys(nextChromes).every((k) => prev[k] === nextChromes[k]) && Object.keys(prev).length === Object.keys(nextChromes).length
+          ? prev
+          : nextChromes,
+      );
     };
     const schedule = () => {
       cancelAnimationFrame(raf);
@@ -448,12 +298,9 @@ export function TileGrid({
     const ro = typeof ResizeObserver !== "undefined" ? new ResizeObserver(schedule) : null;
     if (ro) {
       for (const place of layout) {
+        if (widgetOf(place.report)) continue;
         const el = tileEls.current.get(place.id);
         if (!el) continue;
-        const innerEl = el.querySelector<HTMLElement>(".db-inner");
-        if (innerEl) ro.observe(innerEl);
-        // Report tile titles and descriptions wrap instead of truncating on the start page:
-        // observe them too so chrome height updates cleanly when wrapping changes.
         for (const child of Array.from(el.children) as HTMLElement[]) {
           if (child.tagName === "HEADER" || child.classList.contains("sub")) ro.observe(child);
         }
@@ -466,8 +313,7 @@ export function TileGrid({
       cancelAnimationFrame(raf);
       ro?.disconnect();
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- measured after arrangement, width or widget updates
-  }, [editing, narrow, drag, width, layout, tiles, widgets]);
+  }, [editing, narrow, drag, width, layout, byId]);
 
   useEffect(() => {
     if (!drag) return;
@@ -546,7 +392,7 @@ export function TileGrid({
     <div
       ref={grid}
       className={`db-grid${noScroll ? " noscroll" : ""}${editing ? " editing" : ""}${narrow ? " narrow" : ""}${drag ? " dragging" : ""}${incoming ? " receiving" : ""}${ready ? " ready" : ""}`}
-      style={narrow ? undefined : { height: Math.max(rows, 1) * (ROW + GAP) - GAP - totalLift }}
+      style={narrow ? undefined : { height: gridHeightPx(rows) }}
       onDragOver={onDragOver}
       onDragLeave={onDragLeave}
       onDrop={onDrop}
@@ -564,8 +410,8 @@ export function TileGrid({
         // nothing can be placed before the width of the grid is known
         if (width === 0) return null;
         const dragged = drag?.id === place.id ? drag : null;
-        const raw = px(dragged && dragged.mode === "resize" ? dragged.to : place);
-        const box = { ...raw, top: raw.top - (lift.get(place.id) ?? 0), height: raw.height - slackOf(place) };
+        // Exact grid box: no lift/slack deviation in any mode
+        const box = px(dragged && dragged.mode === "resize" ? dragged.to : place);
         const style = narrow ? undefined : dragged && dragged.mode === "move" ? { ...box, transform: `translate(${dragged.dx}px, ${dragged.dy}px)` } : box;
         const remove = (label: string) =>
           editing && (
@@ -602,7 +448,7 @@ export function TileGrid({
           );
         }
 
-        // room for the content inside the tile: its height minus measured title bar, description and padding
+        // room for the content inside the tile: its grid height minus measured title bar, description and padding
         const chrome = chromes[place.id] ?? (tile?.description ? 150 : 116);
         const inner = narrow ? 240 : Math.max(CHART_MIN_PX, Math.floor(box.height - chrome));
         // a tile that was just dropped is computed by the server after the save

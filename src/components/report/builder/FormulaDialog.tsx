@@ -1,6 +1,7 @@
 "use client";
 
 import { useRef, useState } from "react";
+import { CALC_FUNC_NAMES } from "@/lib/cube/expr";
 import { extendCube, type CalculatedMeasure } from "@/lib/cube/query";
 import type { CubeDef } from "@/lib/cube/schema";
 import { Dialog } from "./Dialog";
@@ -147,7 +148,7 @@ export function FormulaDialog({
               ))}
             </select>
           </label>
-          <p className="eb-muted">Formula: measure keys with + - * / and parentheses.</p>
+          <p className="eb-muted">Formula: measure keys with + - * /, parentheses and safe functions (abs, min, max, round, coalesce, nonzero, clamp).</p>
           <p className="eb-muted">
             Key of this measure: <code>{key}</code>. Percent formats only change the display: multiply the value by <code>* 100</code> for a percentage share.
           </p>
@@ -174,6 +175,14 @@ export function FormulaDialog({
             {OPERATORS.map((o) => (
               <button key={o} type="button" className="eb-chip op" aria-label={`Insert ${o}`} onClick={() => insertText(o)}>
                 {o}
+              </button>
+            ))}
+          </div>
+          <h4>Functions</h4>
+          <div className="eb-chips">
+            {CALC_FUNC_NAMES.map((fn) => (
+              <button key={fn} type="button" className="eb-chip" title={`Insert ${fn}()`} onClick={() => insertText(`${fn}(`)}>
+                {fn}()
               </button>
             ))}
           </div>

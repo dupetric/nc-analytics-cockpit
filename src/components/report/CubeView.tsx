@@ -32,6 +32,8 @@ export type CubeTableInteraction = {
   onMeasureHeader?: (column: CubeResultColumn, anchor: DOMRect) => void;
   /** Click on a row member; `dimIndex` is the position of its dimension on the rows. */
   onRowMember?: (dimIndex: number, memberKey: string, memberLabel: string, anchor: DOMRect) => void;
+  /** Click on a value cell to drill through to the underlying source rows (builder only). */
+  onCellDrillThrough?: (row: CubeResultRow, column: CubeResultColumn) => void;
   /**
    * The column the rows are ordered by: a measure key, a calc column key or
    * "label". Without `member` the first column of the measure is marked – the
@@ -135,8 +137,8 @@ export function cubeChartOption(result: CubeResult, chart: ChartKind, t: ChartTh
   const all: Plotted[] = result.columnMeta.map((c, index) => ({ ...c, index }));
 
   if (chart === "pie") {
-    const col = all.find((c) => !c.calc) ?? all[0];
-    const rows = result.rows.filter((r) => (r.values[col.index] ?? 0) > 0).slice(0, MAX_PIE);
+    const col = all.find((c) => !c.calc && !c.calculatedMember) ?? all[0];
+    const rows = result.rows.filter((r) => !r.calculated && (r.values[col.index] ?? 0) > 0).slice(0, MAX_PIE);
     return {
       color: colors,
       tooltip: {
@@ -271,7 +273,7 @@ export function cubeChartOption(result: CubeResult, chart: ChartKind, t: ChartTh
     } as ChartOption;
   }
 
-  const cols = chart === "stacked" ? all.filter((c) => !c.calc) : all;
+  const cols = chart === "stacked" ? all.filter((c) => !c.calc && !c.calculatedMember) : all;
   const horizontal = chart === "hbar";
   // "timeline" is a line chart with a range selector below it
   const zoom = chart === "timeline";
@@ -546,6 +548,13 @@ export function CubeView({
   if (chart === "radar" && result.rows.length < 3) {
     return <p className="empty cube-empty">Für ein Netzdiagramm werden mindestens drei Zeilen benötigt.</p>;
   }
+  if (chart === "pie") {
+    const col = result.columnMeta.findIndex((c) => !c.calc && !c.calculatedMember);
+    const ci = col >= 0 ? col : 0;
+    if (!result.rows.some((r) => !r.calculated && (r.values[ci] ?? 0) > 0)) {
+      return <p className="empty cube-empty">Für ein Kreisdiagramm werden positive Werte benötigt.</p>;
+    }
+  }
 
   return (
     <EChart
@@ -567,7 +576,7 @@ export function CubeView({
  * `cubeTable` in the cube layer. This component only draws that layout and adds
  * what the report builder needs: header and member menus, sort mark, badges.
  */
-export function CubeTable({ result, onMeasureHeader, onRowMember, sortMark, marks }: { result: CubeResult } & CubeTableInteraction) {
+export function CubeTable({ result, onMeasureHeader, onRowMember, onCellDrillThrough, sortMark, marks }: { result: CubeResult } & CubeTableInteraction) {
   const table = useMemo(() => cubeTable(result), [result]);
   const cols = result.columnMeta;
 
@@ -585,11 +594,26 @@ export function CubeTable({ result, onMeasureHeader, onRowMember, sortMark, mark
     if (leaf.kind === "total") return `n cube-total${leaf.starts ? " cube-edge" : ""}`;
     return `n${cols[leaf.column].calc ? " calc" : ""}`;
   };
-  const valueCell = (v: number | null, i: number) => {
+  const valueCell = (v: number | null, i: number, rawRow?: CubeResultRow) => {
     const leaf = table.leaves[i];
+    const col = cols[leaf.column];
+    const formatted = value(v, col.unit, col.decimals);
+    const canDrill = Boolean(onCellDrillThrough && rawRow && v !== null && leaf.kind === "value");
     return (
       <td key={i} className={leafClass(leaf)} data-label={leaf.label}>
-        {value(v, cols[leaf.column].unit, cols[leaf.column].decimals)}
+        {canDrill ? (
+          <button
+            type="button"
+            className="cube-cellbtn"
+            title="Drill through to source rows"
+            aria-label={`${rawRow!.label}, ${leaf.label}: ${formatted} – show source rows`}
+            onClick={() => onCellDrillThrough!(rawRow!, col)}
+          >
+            {formatted}
+          </button>
+        ) : (
+          formatted
+        )}
       </td>
     );
   };
@@ -672,10 +696,10 @@ export function CubeTable({ result, onMeasureHeader, onRowMember, sortMark, mark
           ))}
         </thead>
         <tbody>
-          {table.body.map((row) => (
+          {table.body.map((row, ri) => (
             <tr key={row.key}>
               {row.heads.map(rowHead)}
-              {row.cells.map(valueCell)}
+              {row.cells.map((v, ci) => valueCell(v, ci, result.rows[ri]))}
             </tr>
           ))}
         </tbody>
@@ -685,12 +709,13 @@ export function CubeTable({ result, onMeasureHeader, onRowMember, sortMark, mark
               <th scope="row" className="cube-rowhead" colSpan={table.rowHeads > 1 ? table.rowHeads : undefined}>
                 {table.foot.text}
               </th>
-              {table.foot.cells.map(valueCell)}
+              {table.foot.cells.map((v, ci) => valueCell(v, ci))}
             </tr>
           </tfoot>
         )}
       </table>
       {result.hiddenRows > 0 && <p className="cube-note">{fmt(result.hiddenRows)} weitere Zeilen sind ausgeblendet (Begrenzung).</p>}
+      {(result.hiddenColumns ?? 0) > 0 && <p className="cube-note">{fmt(result.hiddenColumns!)} weitere Spalten sind ausgeblendet (Begrenzung).</p>}
     </div>
   );
 }

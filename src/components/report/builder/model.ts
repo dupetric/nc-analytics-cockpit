@@ -13,7 +13,7 @@
  */
 
 import type { HierNode } from "@/lib/cube/definition";
-import { EMPTY_QUERY, querySpec, type CubeQuery } from "@/lib/cube/query";
+import { CUBE_LIMITS, EMPTY_QUERY, querySpec, type CubeQuery } from "@/lib/cube/query";
 import type { Analysis } from "@/lib/report/editor/builder/spec";
 
 /** The three places a dimension tile can sit in. "list" is the row of unused dimensions. */
@@ -38,11 +38,11 @@ export function isRefusal(v: unknown): v is Refusal {
   return typeof v === "object" && v !== null && "refused" in v;
 }
 
-export const MAX_ROW_DIMS = 2;
-export const MAX_PAGES = 8;
-export const MAX_FILTERS = 8;
+export const MAX_ROW_DIMS = CUBE_LIMITS.rows;
+export const MAX_PAGES = CUBE_LIMITS.pages;
+export const MAX_FILTERS = CUBE_LIMITS.filters;
 /** The members API lists at most this many members; a filter holds at most as many. */
-export const MAX_MEMBERS = 300;
+export const MAX_MEMBERS = CUBE_LIMITS.filterMembers;
 
 export const EMPTY: Analysis = { cube: "", chart: "table", query: EMPTY_QUERY };
 
@@ -86,7 +86,15 @@ export function isStarter(mdx: string): boolean {
 /** Nothing chosen yet: switching the cube loses nothing. */
 export function isEmptyAnalysis(a: Analysis): boolean {
   const q = a.query;
-  return q.measures.length === 0 && q.rows.length === 0 && q.columns.length === 0 && q.filters.length === 0 && !q.pages?.length && !q.calculated?.length;
+  return (
+    q.measures.length === 0 &&
+    q.rows.length === 0 &&
+    q.columns.length === 0 &&
+    q.filters.length === 0 &&
+    !q.pages?.length &&
+    !q.calculated?.length &&
+    !q.calculatedMembers?.length
+  );
 }
 
 /** Two states of the editor are the same when they would be stored as the same text. */
@@ -113,6 +121,16 @@ export function tidy(q: CubeQuery): CubeQuery {
   if (!next.calculated?.length) delete next.calculated;
   if (next.totalRow !== false) delete next.totalRow;
   if (!next.totalColumn) delete next.totalColumn;
+  if (!next.calculatedMembers?.length) delete next.calculatedMembers;
+  if (next.memberLabels) {
+    const cleaned: Record<string, Record<string, string>> = {};
+    for (const [d, map] of Object.entries(next.memberLabels)) {
+      const entries = Object.entries(map).filter(([, v]) => v.trim() !== "");
+      if (entries.length) cleaned[d] = Object.fromEntries(entries);
+    }
+    if (Object.keys(cleaned).length) next.memberLabels = cleaned;
+    else delete next.memberLabels;
+  }
   return next;
 }
 
@@ -146,9 +164,10 @@ function withPages(q: CubeQuery): CubeQuery {
  */
 function withoutColumnRefs(q: CubeQuery, keep?: (member: string) => boolean): CubeQuery {
   const gone = (member: string | undefined) => member !== undefined && !keep?.(member);
+  const sortReset = q.sort && (gone(q.sort.member) || (!keep && q.sort.total));
   return {
     ...q,
-    sort: q.sort && gone(q.sort.member) ? { by: q.sort.by, dir: q.sort.dir } : q.sort,
+    sort: sortReset ? { by: q.sort!.by, dir: q.sort!.dir } : q.sort,
     rowFilters: q.rowFilters?.filter((f) => !gone(f.member)),
     top: q.top && gone(q.top.member) ? undefined : q.top,
   };

@@ -61,8 +61,8 @@ html.db-full-open { overflow: hidden; }
 .db-tile.dragged { opacity: 0.5; z-index: 5; box-shadow: var(--lift-shadow); }
 .db-tile.dragged header { cursor: grabbing; }
 
-/* narrow screens: stacked, not arrangeable */
-.db-grid.narrow { display: flex; flex-direction: column; gap: 14px; height: auto; }
+/* narrow screens: stacked, not arrangeable; uses the same 12px GAP as the 12-column grid */
+.db-grid.narrow { display: flex; flex-direction: column; gap: 12px; height: auto; }
 .db-grid.narrow .db-tile { position: static; height: 400px; }
 
 @media print {
@@ -312,9 +312,10 @@ html.home-editing-min { --home-side-space: var(--hb-rail-w); }
 .db-grid.narrow .db-widget { height: auto; }
 .db-grid.narrow .db-widget > .db-content { overflow: visible; }
 
-/* Start page grid (`noScroll`): tiles grow with their content, never show
-   internal scrollbars, never truncate titles/descriptions, and adapt to tile width. */
-.db-grid.noscroll .db-tile { overflow: visible; container-type: inline-size; }
+/* Start page grid (`noScroll`): tiles stay strictly inside their saved grid box
+   so content never bleeds into the 12px GAP or adjacent tiles; titles/descriptions
+   wrap and internal layouts adapt to container width. */
+.db-grid.noscroll .db-tile { overflow: hidden; container-type: inline-size; }
 .db-grid.noscroll .db-tile header { align-items: flex-start; }
 .db-grid.noscroll .db-tile h3 { overflow: visible; text-overflow: clip; white-space: normal; overflow-wrap: break-word; }
 .db-grid.noscroll .db-tile .sub { display: block; -webkit-line-clamp: unset; overflow: visible; overflow-wrap: break-word; }
@@ -322,8 +323,10 @@ html.home-editing-min { --home-side-space: var(--hb-rail-w); }
 .db-grid.noscroll .cube-gauge figcaption,
 .db-grid.noscroll .cube-tile .l { overflow: visible; text-overflow: clip; white-space: normal; overflow-wrap: break-word; }
 .db-grid.noscroll .db-content,
-.db-grid.noscroll .db-widget > .db-content { overflow: visible; }
-.db-grid.noscroll.narrow .db-tile { position: static; height: auto; }
+.db-grid.noscroll .db-widget > .db-content { overflow: auto; }
+.db-grid.noscroll.narrow .db-tile { position: static; height: auto; overflow: visible; }
+.db-grid.noscroll.narrow .db-content,
+.db-grid.noscroll.narrow .db-widget > .db-content { overflow: visible; }
 .db-grid.noscroll .tablewrap { overflow-x: visible; }
 .db-grid.noscroll .home-table th { white-space: normal; }
 .db-grid.noscroll .home-table .loadcell { min-width: 0; }

@@ -124,10 +124,12 @@ export function cubeTable(result: CubeResult): CubeTableLayout {
     label: column ? `${column.label}: ${c.memberLabel ?? c.member ?? ""} · ${c.measureLabel}` : c.label,
   }));
   if (column && result.show.totalColumn) {
-    // one cell per selected measure, in the order of the query: the base columns of any one member
+    // one cell per selected measure, in the order of the query: prefer a regular member
+    // so the total column inherits the measure's own unit/decimals (not a calculated member's override)
+    const sampleMember = (cols.find((c) => !c.calc && !c.calculatedMember) ?? cols[0]).member;
     let n = 0;
     cols.forEach((c, i) => {
-      if (c.calc || c.member !== cols[0].member) return;
+      if (c.calc || c.member !== sampleMember) return;
       leaves.push({ kind: "total", column: i, index: n, starts: n === 0, label: `${TOTAL_LABEL} · ${c.measureLabel}` });
       n++;
     });

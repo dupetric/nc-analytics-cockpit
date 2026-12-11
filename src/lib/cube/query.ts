@@ -10,13 +10,33 @@
  */
 
 import { z } from "zod";
-import { parseCalcExpr, parseCalculatedMeasures } from "./expr";
+import { parseCalcExpr, parseCalculatedMeasures, type ExprNode } from "./expr";
 import { ALL_ROWS_DIM, MdxQueryError, type MdxQuery } from "./mdx";
+import { compileDimensionCalculatedMembers, type CompiledCalculatedMembers } from "./member-expr";
 import type { CubeDef, CubeMeasure } from "./schema";
 import { cubeDimension, cubeMeasure } from "./schema";
 
+/** Shared query and result limits (single source of truth across schema, engine and builder). */
+export const CUBE_LIMITS = {
+  measures: 8,
+  rows: 2,
+  columns: 1,
+  filters: 8,
+  filterMembers: 300,
+  pages: 8,
+  rowFilters: 8,
+  calcs: 8,
+  calculated: 8,
+  calculatedMembers: 16,
+  memberLabels: 100,
+  limit: 500,
+  maxRows: 1000,
+  maxColumnMembers: 40,
+  maxSpecLen: 12_000,
+} as const;
+
 const key = z.string().trim().min(1).max(80);
-/** A member of the column dimension; "" is not a member (the engine uses it for "all columns"). */
+/** A member of a dimension; "" is not a member (the engine uses it for "all columns"). */
 const member = z.string().min(1).max(200);
 
 /** Columns derived from a selected measure after aggregation ("Add calculated" in the builder). */
@@ -33,6 +53,12 @@ export type RowFilterOp = (typeof ROW_FILTER_OPS)[number];
 export const CALCULATED_KEY = /^calc_[a-z0-9_]{1,40}$/;
 
 /**
+ * Keys of report-specific calculated dimension members carry a fixed prefix so
+ * they can never collide with real data values of the dimension.
+ */
+export const CALCULATED_MEMBER_KEY = /^cm_[a-z0-9_]{1,40}$/;
+
+/**
  * All keys after `limit` are optional and absent by default: a query stored
  * before they existed parses to the same object and serializes to the same text.
  * Flags only have the non-default value (`showEmpty: true`, `totalRow: false`,
@@ -40,33 +66,41 @@ export const CALCULATED_KEY = /^calc_[a-z0-9_]{1,40}$/;
  */
 export const cubeQuerySchema = z.object({
   /** Measure keys; with a column dimension every member gets one column per measure. */
-  measures: z.array(key).min(1, "Mindestens eine Kennzahl wählen.").max(8),
+  measures: z.array(key).min(1, "Mindestens eine Kennzahl wählen.").max(CUBE_LIMITS.measures),
   /** 0–2 dimensions on the rows; without one the result is a single total row. */
-  rows: z.array(key).max(2).default([]),
+  rows: z.array(key).max(CUBE_LIMITS.rows).default([]),
   /** 0–1 dimension across the columns (cross table). */
-  columns: z.array(key).max(1).default([]),
+  columns: z.array(key).max(CUBE_LIMITS.columns).default([]),
   /** Only facts whose dimension value is one of the members are counted. */
   filters: z
-    .array(z.object({ dim: key, members: z.array(z.string().max(200)).min(1).max(300) }))
-    .max(8)
+    .array(z.object({ dim: key, members: z.array(z.string().max(200)).min(1).max(CUBE_LIMITS.filterMembers) }))
+    .max(CUBE_LIMITS.filters)
     .default([]),
   /**
    * Sort rows by a measure key, the key of a calc column (`calcKey`) or by "label";
-   * default is the dimension's own order. `member` picks the column of a cross table.
+   * default is the dimension's own order. `member` picks the column of a cross table;
+   * `total: true` sorts by the row total of that measure across all columns.
    */
-  sort: z.object({ by: key, dir: z.enum(["asc", "desc"]), member: member.optional() }).optional(),
+  sort: z
+    .object({
+      by: key,
+      dir: z.enum(["asc", "desc"]),
+      member: member.optional(),
+      total: z.literal(true).optional(),
+    })
+    .optional(),
   /** Keep only the first N rows after sorting. */
-  limit: z.number().int().min(1).max(500).optional(),
+  limit: z.number().int().min(1).max(CUBE_LIMITS.limit).optional(),
   /**
    * Dimensions shown as page-filter dropdowns above the result. The selection
    * itself lives in `filters` (a dimension has ONE member selection); a dimension
    * may be on the rows or columns and a page filter at once.
    */
-  pages: z.array(key).max(8).optional(),
+  pages: z.array(key).max(CUBE_LIMITS.pages).optional(),
   /** "Nonempty" switched off: also list members of the row dimension that have no data. */
   showEmpty: z.literal(true).optional(),
   /**
-   * Keep only rows whose value of a selected measure passes (all filters must pass).
+   * Keep only rows whose value of a selected measure or calc column passes (all filters must pass).
    * In a cross table `member` picks the column; without it the row total counts.
    */
   rowFilters: z
@@ -80,12 +114,19 @@ export const cubeQuerySchema = z.object({
         value2: z.number().finite().optional(),
       }),
     )
-    .max(8)
+    .max(CUBE_LIMITS.rowFilters)
     .optional(),
-  /** Keep the n rows with the largest ("top") or smallest ("bottom") value of a selected measure. */
-  top: z.object({ measure: key, member: member.optional(), n: z.number().int().min(1).max(500), dir: z.enum(["top", "bottom"]) }).optional(),
+  /** Keep the n rows with the largest ("top") or smallest ("bottom") value of a selected measure or calc column. */
+  top: z
+    .object({
+      measure: key,
+      member: member.optional(),
+      n: z.number().int().min(1).max(CUBE_LIMITS.limit),
+      dir: z.enum(["top", "bottom"]),
+    })
+    .optional(),
   /** Extra columns derived from a selected measure; each sits right after that measure. */
-  calcs: z.array(z.object({ of: key, fn: z.enum(CALC_FNS) })).max(8).optional(),
+  calcs: z.array(z.object({ of: key, fn: z.enum(CALC_FNS) })).max(CUBE_LIMITS.calcs).optional(),
   /** Report-specific calculated measures: formulas over the cube's measures, see `extendCube`. */
   calculated: z
     .array(
@@ -97,12 +138,32 @@ export const cubeQuerySchema = z.object({
         decimals: z.number().int().min(0).max(4).optional(),
       }),
     )
-    .max(8)
+    .max(CUBE_LIMITS.calculated)
     .optional(),
   /** `false` hides the total row. */
   totalRow: z.literal(false).optional(),
   /** `true` adds a total column to a cross table. */
   totalColumn: z.literal(true).optional(),
+  /**
+   * Report-specific calculated dimension members: either an aggregate of raw facts
+   * (`members`) or an arithmetic formula over `[member]` refs (`expr`).
+   */
+  calculatedMembers: z
+    .array(
+      z.object({
+        dim: key,
+        key: z.string().regex(CALCULATED_MEMBER_KEY, "Schlüssel eines berechneten Mitglieds: „cm_“ und danach Kleinbuchstaben, Ziffern oder _."),
+        label: z.string().trim().min(1, "Das berechnete Mitglied braucht einen Namen.").max(60),
+        members: z.array(member).min(1).max(100).optional(),
+        expr: z.string().trim().min(1).max(300).optional(),
+        unit: z.string().max(12).optional(),
+        decimals: z.number().int().min(0).max(4).optional(),
+      }),
+    )
+    .max(CUBE_LIMITS.calculatedMembers)
+    .optional(),
+  /** Report-local display aliases (captions) per dimension key → member key → label. Underlying keys stay stable. */
+  memberLabels: z.record(key, z.record(member, z.string().trim().min(1).max(80))).optional(),
 });
 
 export type CubeQuery = z.infer<typeof cubeQuerySchema>;
@@ -110,10 +171,11 @@ export type RowFilter = NonNullable<CubeQuery["rowFilters"]>[number];
 export type TopRows = NonNullable<CubeQuery["top"]>;
 export type QueryCalc = NonNullable<CubeQuery["calcs"]>[number];
 export type CalculatedMeasure = NonNullable<CubeQuery["calculated"]>[number];
+export type CalculatedMember = NonNullable<CubeQuery["calculatedMembers"]>[number];
 
 export const EMPTY_QUERY: CubeQuery = { measures: [], rows: [], columns: [], filters: [] };
 
-/** Column key of a calc column: what `sort.by` and the result's `columnMeta[i].measure` carry. */
+/** Column key of a calc column: what `sort.by`, `rowFilters.measure`, `top.measure` and `columnMeta[i].measure` carry. */
 export function calcKey(of: string, fn: CalcFn): string {
   return `${of}~${fn}`;
 }
@@ -129,7 +191,7 @@ export function calcKey(of: string, fn: CalcFn): string {
  * circle. All keys are registered before the first formula is parsed, so a measure
  * may refer to one that is defined after it. Never throws.
  */
-export function extendCube(cube: CubeDef, q: Pick<CubeQuery, "calculated">): { cube: CubeDef } | { error: string } {
+export function extendCube(cube: CubeDef, q: Pick<CubeQuery, "calculated">): { cube: CubeDef; ast?: Map<string, ExprNode> } | { error: string } {
   const own = q.calculated ?? [];
   if (own.length === 0) return { cube };
   try {
@@ -161,66 +223,138 @@ export function extendCube(cube: CubeDef, q: Pick<CubeQuery, "calculated">): { c
         return { error: `Formel der Kennzahl „${c.label}“: ${e instanceof MdxQueryError ? e.message : "Die Formel ist ungültig."}` };
       }
     }
-    parseCalculatedMeasures(extended); // throws on a circle
-    return { cube: extended };
+    const ast = parseCalculatedMeasures(extended); // throws on a circle
+    return { cube: extended, ast };
   } catch (e) {
     return { error: e instanceof MdxQueryError ? e.message : "Die berechneten Kennzahlen des Reports sind ungültig." };
   }
 }
 
-/** The checks of `cubeQueryError` against the already extended cube. */
-function queryErrorOn(cube: CubeDef, q: CubeQuery): string | null {
-  if (q.measures.length === 0) return "Mindestens eine Kennzahl wählen.";
-  for (const m of q.measures) {
-    if (!cubeMeasure(cube, m)) return `Unbekanntes Measure „{Measures.${m}}“ im Cube „[${cube.id}]“.`;
-  }
-  const used = new Set<string>();
-  for (const d of [...q.rows, ...q.columns]) {
-    const dim = cubeDimension(cube, d);
-    if (!dim) return `Unbekannte Dimension „[${d}]“ im Cube „[${cube.id}]“.`;
-    if (used.has(d)) return `Die Dimension „${dim.label}“ ist doppelt verwendet.`;
-    used.add(d);
-  }
-  for (const f of q.filters) {
-    const dim = cubeDimension(cube, f.dim);
-    if (!dim) return `Unbekannte Dimension „[${f.dim}]“ im WHERE.`;
-    if (dim.members) {
-      const unknown = f.members.find((m) => !dim.members!.includes(m));
-      if (unknown !== undefined) return `Unbekanntes Mitglied „[${dim.key}].[${unknown}]“.`;
-    }
-  }
-  const pages = new Set<string>();
-  for (const p of q.pages ?? []) {
-    const dim = cubeDimension(cube, p);
-    if (!dim) return `Unbekannte Dimension „[${p}]“ in den Seitenfiltern.`;
-    if (pages.has(p)) return `Die Dimension „${dim.label}“ ist doppelt in den Seitenfiltern.`;
-    pages.add(p);
-  }
+export interface PreparedCubeQuery {
+  cube: CubeDef;
+  calc: Map<string, ExprNode>;
+  calcMembers: Map<string, CompiledCalculatedMembers>;
+}
 
-  const crossTable = q.columns.length > 0;
-  const calcKeys = new Set<string>();
-  for (const c of q.calcs ?? []) {
-    if (!q.measures.includes(c.of)) return `Eine berechnete Spalte bezieht sich auf die nicht gewählte Kennzahl „${c.of}“.`;
-    const k = calcKey(c.of, c.fn);
-    if (calcKeys.has(k)) return `Die berechnete Spalte „${k}“ ist doppelt.`;
-    calcKeys.add(k);
-  }
-  if (q.sort) {
-    if (q.sort.by !== "label" && !q.measures.includes(q.sort.by) && !calcKeys.has(q.sort.by)) {
-      return "Sortiert werden kann nur nach einer gewählten Kennzahl.";
+/**
+ * Validates a query against `source` and returns the extended cube plus compiled
+ * ASTs in a single pass (so the engine does not parse formulas three times).
+ * Never throws; returns `{ error }` with a German message on any invalid query.
+ */
+export function prepareCubeQuery(source: CubeDef, q: CubeQuery): { ok: true; prepared: PreparedCubeQuery } | { ok: false; error: string } {
+  try {
+    const extended = extendCube(source, q);
+    if ("error" in extended) return { ok: false, error: extended.error };
+    const cube = extended.cube;
+
+    if (q.measures.length === 0) return { ok: false, error: "Mindestens eine Kennzahl wählen." };
+    for (const m of q.measures) {
+      if (!cubeMeasure(cube, m)) return { ok: false, error: `Unbekanntes Measure „{Measures.${m}}“ im Cube „[${cube.id}]“.` };
     }
-    if (q.sort.member !== undefined && !crossTable) return "Die Sortierung nach einer Spalte braucht eine Spalten-Dimension.";
+
+    // Validate & compile calculated dimension members before filter checks (filters may select a cm_* key)
+    const calcMembers = new Map<string, CompiledCalculatedMembers>();
+    const calcMemberKeysByDim = new Map<string, Set<string>>();
+    if (q.calculatedMembers?.length) {
+      const byDim = new Map<string, CalculatedMember[]>();
+      for (const cm of q.calculatedMembers) {
+        const dim = cubeDimension(cube, cm.dim);
+        if (!dim) return { ok: false, error: `Unbekannte Dimension „[${cm.dim}]“ im berechneten Mitglied „${cm.label}“.` };
+        if (!CALCULATED_MEMBER_KEY.test(cm.key)) return { ok: false, error: `Ungültiger Schlüssel „${cm.key}“ eines berechneten Mitglieds.` };
+        const list = byDim.get(cm.dim) ?? [];
+        list.push(cm);
+        byDim.set(cm.dim, list);
+      }
+      for (const [dimKey, items] of byDim) {
+        const dim = cubeDimension(cube, dimKey)!;
+        try {
+          calcMembers.set(dimKey, compileDimensionCalculatedMembers(dim, items));
+          calcMemberKeysByDim.set(dimKey, new Set(items.map((x) => x.key)));
+        } catch (e) {
+          return { ok: false, error: e instanceof MdxQueryError ? e.message : "Die berechneten Mitglieder sind ungültig." };
+        }
+      }
+    }
+
+    const used = new Set<string>();
+    for (const d of [...q.rows, ...q.columns]) {
+      const dim = cubeDimension(cube, d);
+      if (!dim) return { ok: false, error: `Unbekannte Dimension „[${d}]“ im Cube „[${cube.id}]“.` };
+      if (used.has(d)) return { ok: false, error: `Die Dimension „${dim.label}“ ist doppelt verwendet.` };
+      used.add(d);
+    }
+    for (const f of q.filters) {
+      const dim = cubeDimension(cube, f.dim);
+      if (!dim) return { ok: false, error: `Unbekannte Dimension „[${f.dim}]“ im WHERE.` };
+      if (dim.members) {
+        const cmKeys = calcMemberKeysByDim.get(dim.key);
+        const unknown = f.members.find((m) => !dim.members!.includes(m) && !cmKeys?.has(m));
+        if (unknown !== undefined) return { ok: false, error: `Unbekanntes Mitglied „[${dim.key}].[${unknown}]“.` };
+      }
+    }
+    const pages = new Set<string>();
+    for (const p of q.pages ?? []) {
+      const dim = cubeDimension(cube, p);
+      if (!dim) return { ok: false, error: `Unbekannte Dimension „[${p}]“ in den Seitenfiltern.` };
+      if (pages.has(p)) return { ok: false, error: `Die Dimension „${dim.label}“ ist doppelt in den Seitenfiltern.` };
+      pages.add(p);
+    }
+
+    if (q.memberLabels) {
+      let count = 0;
+      for (const [dimKey, map] of Object.entries(q.memberLabels)) {
+        if (!cubeDimension(cube, dimKey)) {
+          return { ok: false, error: `Unbekannte Dimension „[${dimKey}]“ in den Mitglieder-Beschriftungen.` };
+        }
+        count += Object.keys(map).length;
+      }
+      if (count > CUBE_LIMITS.memberLabels) {
+        return { ok: false, error: `Maximal ${CUBE_LIMITS.memberLabels} eigene Mitglieder-Beschriftungen sind erlaubt.` };
+      }
+    }
+
+    const crossTable = q.columns.length > 0;
+    const calcKeys = new Set<string>();
+    for (const c of q.calcs ?? []) {
+      if (!q.measures.includes(c.of)) return { ok: false, error: `Eine berechnete Spalte bezieht sich auf die nicht gewählte Kennzahl „${c.of}“.` };
+      const k = calcKey(c.of, c.fn);
+      if (calcKeys.has(k)) return { ok: false, error: `Die berechnete Spalte „${k}“ ist doppelt.` };
+      calcKeys.add(k);
+    }
+    if (q.sort) {
+      if (q.sort.by !== "label" && !q.measures.includes(q.sort.by) && !calcKeys.has(q.sort.by)) {
+        return { ok: false, error: "Sortiert werden kann nur nach einer gewählten Kennzahl." };
+      }
+      if (q.sort.member !== undefined && !crossTable) {
+        return { ok: false, error: "Die Sortierung nach einer Spalte braucht eine Spalten-Dimension." };
+      }
+      if (q.sort.total) {
+        if (!crossTable) return { ok: false, error: "Die Sortierung nach der Summenspalte braucht eine Spalten-Dimension." };
+        if (q.sort.member !== undefined) return { ok: false, error: "Sortierung nach Spalte und Summenspalte schließen sich aus." };
+        if (!q.measures.includes(q.sort.by)) return { ok: false, error: "Die Summenspalte kann nur nach einer gewählten Kennzahl sortiert werden." };
+      }
+    }
+    for (const f of q.rowFilters ?? []) {
+      if (!q.measures.includes(f.measure) && !calcKeys.has(f.measure)) {
+        return { ok: false, error: `Ein Zeilenfilter bezieht sich auf die nicht gewählte Kennzahl „${f.measure}“.` };
+      }
+      if (f.op === "between" && f.value2 === undefined) return { ok: false, error: "Der Zeilenfilter „zwischen“ braucht zwei Werte." };
+      if (f.member !== undefined && !crossTable) return { ok: false, error: "Ein Zeilenfilter auf eine Spalte braucht eine Spalten-Dimension." };
+    }
+    if (q.top) {
+      if (!q.measures.includes(q.top.measure) && !calcKeys.has(q.top.measure)) {
+        return { ok: false, error: `Die Auswahl der obersten/untersten Zeilen bezieht sich auf die nicht gewählte Kennzahl „${q.top.measure}“.` };
+      }
+      if (q.top.member !== undefined && !crossTable) {
+        return { ok: false, error: "Die Auswahl der obersten/untersten Zeilen nach einer Spalte braucht eine Spalten-Dimension." };
+      }
+    }
+
+    const calc = extended.ast ?? parseCalculatedMeasures(cube);
+    return { ok: true, prepared: { cube, calc, calcMembers } };
+  } catch (e) {
+    return { ok: false, error: e instanceof MdxQueryError ? e.message : "Ungültige Abfrage." };
   }
-  for (const f of q.rowFilters ?? []) {
-    if (!q.measures.includes(f.measure)) return `Ein Zeilenfilter bezieht sich auf die nicht gewählte Kennzahl „${f.measure}“.`;
-    if (f.op === "between" && f.value2 === undefined) return "Der Zeilenfilter „zwischen“ braucht zwei Werte.";
-    if (f.member !== undefined && !crossTable) return "Ein Zeilenfilter auf eine Spalte braucht eine Spalten-Dimension.";
-  }
-  if (q.top) {
-    if (!q.measures.includes(q.top.measure)) return `Die Auswahl der obersten/untersten Zeilen bezieht sich auf die nicht gewählte Kennzahl „${q.top.measure}“.`;
-    if (q.top.member !== undefined && !crossTable) return "Die Auswahl der obersten/untersten Zeilen nach einer Spalte braucht eine Spalten-Dimension.";
-  }
-  return null;
 }
 
 /**
@@ -230,13 +364,8 @@ function queryErrorOn(cube: CubeDef, q: CubeQuery): string | null {
  * whatever a stored report contains.
  */
 export function cubeQueryError(cube: CubeDef, q: CubeQuery): string | null {
-  try {
-    const extended = extendCube(cube, q);
-    if ("error" in extended) return extended.error;
-    return queryErrorOn(extended.cube, q);
-  } catch {
-    return "Ungültige Abfrage.";
-  }
+  const res = prepareCubeQuery(cube, q);
+  return res.ok ? null : res.error;
 }
 
 /** More selected members than this are counted instead of listed in `pageFilterLine`. */
@@ -261,7 +390,20 @@ export function pageFilterLine(cube: CubeDef, q: CubeQuery): string | undefined 
   for (const k of new Set(keys)) {
     const dim = cubeDimension(cube, k);
     if (!dim) continue;
-    const labels = (q.filters.find((f) => f.dim === k)?.members ?? []).map((m) => dim.memberLabels?.[m] ?? m);
+    // Match engine semantics when multiple filter entries exist for the same dimension: intersect them
+    const matching = q.filters.filter((f) => f.dim === k);
+    let selected: string[] = [];
+    if (matching.length === 1) {
+      selected = matching[0].members;
+    } else if (matching.length > 1) {
+      selected = matching[0].members.filter((m) => matching.slice(1).every((f) => f.members.includes(m)));
+    }
+    const labelOf = (m: string) =>
+      q.memberLabels?.[k]?.[m] ??
+      q.calculatedMembers?.find((cm) => cm.dim === k && cm.key === m)?.label ??
+      dim.memberLabels?.[m] ??
+      m;
+    const labels = selected.map(labelOf);
     const selection =
       labels.length === 0
         ? "alle"
@@ -307,7 +449,14 @@ export function querySpec(q: CubeQuery): string {
   if (q.rows.length) lean.rows = q.rows;
   if (q.columns.length) lean.columns = q.columns;
   if (q.filters.length) lean.filters = q.filters;
-  if (q.sort) lean.sort = q.sort;
+  if (q.sort) {
+    lean.sort = {
+      by: q.sort.by,
+      dir: q.sort.dir,
+      ...(q.sort.member !== undefined ? { member: q.sort.member } : {}),
+      ...(q.sort.total ? { total: true } : {}),
+    };
+  }
   if (q.limit) lean.limit = q.limit;
   if (q.pages?.length) lean.pages = q.pages;
   if (q.showEmpty) lean.showEmpty = true;
@@ -333,11 +482,30 @@ export function querySpec(q: CubeQuery): string {
   }
   if (q.totalRow === false) lean.totalRow = false;
   if (q.totalColumn) lean.totalColumn = true;
+  if (q.calculatedMembers?.length) {
+    lean.calculatedMembers = q.calculatedMembers.map((cm) => ({
+      dim: cm.dim,
+      key: cm.key,
+      label: cm.label,
+      ...(cm.members?.length ? { members: cm.members } : {}),
+      ...(cm.expr !== undefined ? { expr: cm.expr } : {}),
+      ...(cm.unit !== undefined ? { unit: cm.unit } : {}),
+      ...(cm.decimals !== undefined ? { decimals: cm.decimals } : {}),
+    }));
+  }
+  if (q.memberLabels) {
+    const clean: Record<string, Record<string, string>> = {};
+    for (const [dimKey, map] of Object.entries(q.memberLabels)) {
+      const entries = Object.entries(map).filter(([, label]) => label.trim() !== "");
+      if (entries.length) clean[dimKey] = Object.fromEntries(entries);
+    }
+    if (Object.keys(clean).length) lean.memberLabels = clean;
+  }
   return JSON.stringify(lean).replace(/[<>'&`]/g, (c) => "\\u" + c.charCodeAt(0).toString(16).padStart(4, "0"));
 }
 
 export function parseQuerySpec(spec: string): { ok: true; query: CubeQuery } | { ok: false; error: string } {
-  if (spec.length > 8000) return { ok: false, error: "Die Abfrage ist zu lang." };
+  if (spec.length > CUBE_LIMITS.maxSpecLen) return { ok: false, error: "Die Abfrage ist zu lang." };
   let raw: unknown;
   try {
     raw = JSON.parse(spec);
