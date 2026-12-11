@@ -2,11 +2,12 @@
  * Pure 12-column tile grid geometry and layout rules shared by `TileGrid`
  * (dashboards and personal start page) and check scripts.
  *
- * Invariant: every tile occupies exact integer grid cells `(x, y, w, h)` on a
- * single uniform grid (`COLS = 12`, `ROW = 72`, `GAP = 12`). There is no
- * content-driven height mutation and no lift/slack offset: saved layout ===
- * rendered layout at desktop width, and adjacent tiles always have exactly
- * `GAP` px between them horizontally and vertically.
+ * Two layout modes share the same 12-column coordinates (`COLS = 12`, `ROW = 72`,
+ * `GAP = 12`) and `v: 3` storage format:
+ * - `"grid"` (dashboards): strict integer cells `(x, y, w, h)` via `tileBoxPx`.
+ * - `"packed"` (start page): widgets size to their measured content height while
+ *   report tiles keep their user-chosen `h`, and `packTilesPx` packs every column
+ *   with exact `GAP` spacing vertically and horizontally.
  *
  * PURE module: no React, no DOM.
  */
@@ -15,6 +16,16 @@ import { widgetOf } from "./home-sections";
 
 export type Box = { x: number; y: number; w: number; h: number };
 export type Placed = Box & { id: string; report: string };
+export type TileRect = { left: number; top: number; width: number; height: number };
+export type PackedTile = Placed & TileRect & {
+  /** Whether height comes from measured content (widgets) rather than `h` grid rows. */
+  autoHeight: boolean;
+};
+export type PackedLayout = {
+  tiles: PackedTile[];
+  /** Total pixel height of the packed board (0 when empty). */
+  height: number;
+};
 
 export const GRID_METRICS = {
   cols: 12,
@@ -22,6 +33,8 @@ export const GRID_METRICS = {
   gap: 12,
   minW: 3,
   minH: 2,
+  maxH: 24,
+  maxY: 500,
   narrow: 760,
   chartMinPx: 220,
   chartMinWPx: 328,
@@ -30,14 +43,30 @@ export const GRID_METRICS = {
 /** Size of a newly added tile. */
 export const NEW_TILE = { w: 6, h: 4 } as const;
 
+/** Left pixel offset of column `x` on the 12-column grid. */
+export function tileLeftPx(x: number, colWidth: number): number {
+  return x * (colWidth + GRID_METRICS.gap);
+}
+
+/** Pixel width of a tile spanning `w` columns. */
+export function tileWidthPx(w: number, colWidth: number): number {
+  return w * colWidth + (w - 1) * GRID_METRICS.gap;
+}
+
+/** Pixel height of a tile spanning `h` grid rows. */
+export function tileHeightPx(h: number): number {
+  const rows = Math.max(1, h);
+  return rows * GRID_METRICS.row + (rows - 1) * GRID_METRICS.gap;
+}
+
 /** Pixel rectangle of a tile on the 12-column grid (single source of truth). */
-export function tileBoxPx(b: Box, colWidth: number): { left: number; top: number; width: number; height: number } {
+export function tileBoxPx(b: Box, colWidth: number): TileRect {
   const { row, gap } = GRID_METRICS;
   return {
-    left: b.x * (colWidth + gap),
+    left: tileLeftPx(b.x, colWidth),
     top: b.y * (row + gap),
-    width: b.w * colWidth + (b.w - 1) * gap,
-    height: b.h * row + (b.h - 1) * gap,
+    width: tileWidthPx(b.w, colWidth),
+    height: tileHeightPx(b.h),
   };
 }
 
@@ -55,6 +84,236 @@ export function gridHeightPx(rows: number): number {
 
 export function overlaps(a: Box, b: Box): boolean {
   return a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
+}
+
+/** Whether two pixel rectangles overlap (touching edges do not overlap). */
+export function rectsOverlap(a: TileRect, b: TileRect): boolean {
+  return a.left < b.left + b.width && b.left < a.left + a.width && a.top < b.top + b.height && b.top < a.top + a.height;
+}
+
+/** Start-page widgets size to their content; report tiles keep their user-chosen `h`. */
+export function isAutoHeightTile(tile: Pick<Placed, "report">): boolean {
+  return widgetOf(tile.report) !== undefined;
+}
+
+/**
+ * Effective pixel height of a tile in packed mode:
+ * - auto-height widgets use their measured height when present, falling back to `tileHeightPx(tile.h)`;
+ * - report tiles always keep their explicit grid height `tileHeightPx(tile.h)`.
+ */
+export function effectiveTileHeightPx(tile: Placed, measuredHeights: ReadonlyMap<string, number>): number {
+  if (isAutoHeightTile(tile)) {
+    const measured = measuredHeights.get(tile.id);
+    if (measured !== undefined && Number.isFinite(measured) && measured > 0) return measured;
+  }
+  return tileHeightPx(tile.h);
+}
+
+/** Visual reading order (top to bottom, left to right), stable on ties. */
+export function readingOrder(tiles: readonly Placed[]): Placed[] {
+  return tiles
+    .map((tile, index) => ({ tile, index }))
+    .sort((a, b) => a.tile.y - b.tile.y || a.tile.x - b.tile.x || a.index - b.index)
+    .map((entry) => entry.tile);
+}
+
+/**
+ * Converts an ordered list of tiles (preserving each tile's `x`, `w`, `h`) into
+ * non-overlapping integer grid coordinates compatible with `dashboardTileSchema`
+ * (`y` in 0..500, `h` in 2..24) while preserving relative order across overlapping
+ * columns. Complexity: O(N * COLS).
+ */
+export function assignGridRows(ordered: readonly Placed[]): Placed[] {
+  const { cols, minH, maxH, maxY } = GRID_METRICS;
+  const skyline = new Array<number>(cols).fill(0);
+  return ordered.map((t) => {
+    const w = Math.max(2, Math.min(cols, Math.round(t.w)));
+    const x = Math.max(0, Math.min(cols - w, Math.round(t.x)));
+    const h = Math.max(minH, Math.min(maxH, Math.round(t.h)));
+    let y = 0;
+    for (let c = x; c < x + w; c++) {
+      if (skyline[c] > y) y = skyline[c];
+    }
+    const clampedY = Math.min(maxY, y);
+    for (let c = x; c < x + w; c++) {
+      skyline[c] = clampedY + h;
+    }
+    return { ...t, x, y: clampedY, w, h };
+  });
+}
+
+/**
+ * Packs tiles column-wise with exact `GAP` spacing vertically and horizontally,
+ * preserving each tile's column span `(x, w)` and relative order `(y, x)`.
+ *
+ * Complexity: O(N log N + N * COLS) with COLS = 12.
+ * Guarantees: zero overlaps, exact `GAP` between vertical column neighbors,
+ * deterministic output, and idempotency when applied twice (directly or after
+ * `assignGridRows`). Preserves the input array order in `tiles`.
+ */
+export function packTilesPx(
+  tiles: readonly Placed[],
+  measuredHeights: ReadonlyMap<string, number>,
+  colWidth: number,
+): PackedLayout {
+  const { cols, gap } = GRID_METRICS;
+  if (tiles.length === 0) return { tiles: [], height: 0 };
+
+  const indexed = tiles.map((tile, index) => ({ tile, index }));
+  indexed.sort((a, b) => a.tile.y - b.tile.y || a.tile.x - b.tile.x || a.index - b.index);
+
+  const skyline = new Array<number>(cols).fill(-1);
+  const result = new Array<PackedTile>(tiles.length);
+
+  for (const { tile, index } of indexed) {
+    const w = Math.max(1, Math.min(cols, Math.round(tile.w)));
+    const x = Math.max(0, Math.min(cols - w, Math.round(tile.x)));
+    let base = -1;
+    for (let c = x; c < x + w; c++) {
+      if (skyline[c] > base) base = skyline[c];
+    }
+    const top = base < 0 ? 0 : base + gap;
+    const height = effectiveTileHeightPx(tile, measuredHeights);
+    const bottom = top + height;
+    for (let c = x; c < x + w; c++) {
+      skyline[c] = bottom;
+    }
+    result[index] = {
+      ...tile,
+      x,
+      w,
+      left: tileLeftPx(x, colWidth),
+      top,
+      width: tileWidthPx(w, colWidth),
+      height,
+      autoHeight: isAutoHeightTile(tile),
+    };
+  }
+
+  let totalHeight = 0;
+  for (let c = 0; c < cols; c++) {
+    if (skyline[c] > totalHeight) totalHeight = skyline[c];
+  }
+
+  return { tiles: result, height: totalHeight };
+}
+
+/**
+ * Reorders tiles after dragging `movedId` to column `targetX` and visual top
+ * `targetTopPx` (delta `dy` from drag start) in packed mode, returning updated
+ * non-overlapping `Placed[]` that preserves the new visual arrangement.
+ */
+export function moveInPackedLayout(
+  tiles: readonly Placed[],
+  measuredHeights: ReadonlyMap<string, number>,
+  colWidth: number,
+  movedId: string,
+  targetX: number,
+  targetTopPx: number,
+  dy: number,
+): Placed[] {
+  const current = tiles.find((t) => t.id === movedId);
+  if (!current) return [...tiles];
+
+  const packed = packTilesPx(tiles, measuredHeights, colWidth);
+  const movedBox = packed.tiles.find((t) => t.id === movedId);
+  if (!movedBox) return [...tiles];
+
+  const w = Math.max(2, Math.min(GRID_METRICS.cols, Math.round(current.w)));
+  const x = Math.max(0, Math.min(GRID_METRICS.cols - w, Math.round(targetX)));
+  const sameSpan = x < current.x + w && current.x < x + w;
+
+  // Compare the moved tile's leading edge against stationary tile midlines:
+  // moving up -> top edge; moving down in overlapping columns -> bottom edge;
+  // moving into a disjoint column -> top edge.
+  const movedKey =
+    sameSpan && dy > 0
+      ? targetTopPx + movedBox.height
+      : sameSpan && dy === 0
+        ? movedBox.top + movedBox.height / 2
+        : targetTopPx;
+
+  const entries = packed.tiles.map((t, index) => {
+    if (t.id === movedId) {
+      return { tile: { ...current, x, w }, sortY: movedKey, sortX: x, index };
+    }
+    return { tile: tiles[index], sortY: t.top + t.height / 2, sortX: t.x, index };
+  });
+
+  entries.sort((a, b) => a.sortY - b.sortY || a.sortX - b.sortX || a.index - b.index);
+  const assigned = assignGridRows(entries.map((e) => e.tile));
+  const byId = new Map(assigned.map((t) => [t.id, t]));
+  return tiles.map((t) => byId.get(t.id) ?? t);
+}
+
+/**
+ * Resizes a tile in packed mode: auto-height widgets change width `w` only;
+ * report tiles update both `w` and `h` (clamped to schema bounds).
+ */
+export function resizeInPackedLayout(
+  tiles: readonly Placed[],
+  resizedId: string,
+  nextW: number,
+  nextH?: number,
+): Placed[] {
+  const { cols, minW, minH, maxH } = GRID_METRICS;
+  const ordered = readingOrder(tiles).map((t) => {
+    if (t.id !== resizedId) return t;
+    const w = Math.max(minW, Math.min(cols - t.x, Math.round(nextW)));
+    const h =
+      nextH !== undefined && !isAutoHeightTile(t)
+        ? Math.max(minH, Math.min(maxH, Math.round(nextH)))
+        : t.h;
+    return { ...t, w, h };
+  });
+  const assigned = assignGridRows(ordered);
+  const byId = new Map(assigned.map((t) => [t.id, t]));
+  return tiles.map((t) => byId.get(t.id) ?? t);
+}
+
+/**
+ * Inserts a newly dropped tile (from the sidebar) into a packed layout at its
+ * column `newTile.x` and visual vertical drop coordinate `targetTopPx`.
+ */
+export function insertInPackedLayout(
+  tiles: readonly Placed[],
+  measuredHeights: ReadonlyMap<string, number>,
+  colWidth: number,
+  newTile: Placed,
+  targetTopPx: number,
+): Placed[] {
+  const packed = packTilesPx(tiles, measuredHeights, colWidth);
+  const w = Math.max(2, Math.min(GRID_METRICS.cols, Math.round(newTile.w)));
+  const x = Math.max(0, Math.min(GRID_METRICS.cols - w, Math.round(newTile.x)));
+  const clamped: Placed = { ...newTile, x, w };
+
+  const entries = packed.tiles.map((t, index) => ({
+    tile: tiles[index],
+    sortY: t.top + t.height / 2,
+    sortX: t.x,
+    index,
+  }));
+  entries.push({ tile: clamped, sortY: Math.max(0, targetTopPx), sortX: x, index: tiles.length });
+  entries.sort((a, b) => a.sortY - b.sortY || a.sortX - b.sortX || a.index - b.index);
+  const assigned = assignGridRows(entries.map((e) => e.tile));
+  const byId = new Map(assigned.map((t) => [t.id, t]));
+  return [...tiles, clamped].map((t) => byId.get(t.id) ?? t);
+}
+
+/** Whether two layouts render identically in packed mode (same column, span, h, and pixel top). */
+export function samePackedLayout(
+  a: readonly Placed[],
+  b: readonly Placed[],
+  measuredHeights: ReadonlyMap<string, number>,
+  colWidth: number,
+): boolean {
+  if (a.length !== b.length) return false;
+  const pa = packTilesPx(a, measuredHeights, colWidth).tiles;
+  const pb = new Map(packTilesPx(b, measuredHeights, colWidth).tiles.map((t) => [t.id, t]));
+  return pa.every((ta) => {
+    const tb = pb.get(ta.id);
+    return tb !== undefined && ta.x === tb.x && ta.w === tb.w && ta.h === tb.h && Math.abs(ta.top - tb.top) < 0.5;
+  });
 }
 
 /** The first free row below every tile: where an added tile goes. */

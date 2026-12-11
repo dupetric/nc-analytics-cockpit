@@ -6,7 +6,7 @@ import { useTranslations } from "next-intl";
 import { ChartIcon } from "@/components/report/ChartIcon";
 import { HOME_SECTIONS, widgetRef, type HomeSectionKey } from "@/lib/dashboard/home-sections";
 import { useHomeEdit } from "./HomeEdit";
-import { NEW_TILE, REPORT_DRAG, TileGrid, bottomOf, newTileId, useBoardLayout, type AvailableReport, type BoardTile, type Placed } from "./TileGrid";
+import { NEW_TILE, REPORT_DRAG, TileGrid, assignGridRows, newTileId, readingOrder, useBoardLayout, type AvailableReport, type BoardTile, type Placed } from "./TileGrid";
 
 type SideTab = "reports" | "widgets";
 
@@ -82,12 +82,14 @@ export function HomeBoard({
   }
 
   function add(report: string) {
-    void arrange([...layout, { id: newTileId(), report, x: 0, y: bottomOf(layout), ...NEW_TILE }], true);
+    const tile: Placed = { id: newTileId(), report, x: 0, y: 0, ...NEW_TILE };
+    void arrange(assignGridRows([...readingOrder(layout), tile]), true);
   }
 
   function addWidget(key: HomeSectionKey) {
     const h = HOME_SECTIONS.find((s) => s.key === key)?.h ?? NEW_TILE.h;
-    void arrange([...layout, { id: newTileId(), report: widgetRef(key), x: 0, y: bottomOf(layout), w: 12, h }], true);
+    const tile: Placed = { id: newTileId(), report: widgetRef(key), x: 0, y: 0, w: 12, h };
+    void arrange(assignGridRows([...readingOrder(layout), tile]), true);
   }
 
   function onTabKeyDown(e: React.KeyboardEvent) {
@@ -164,6 +166,7 @@ export function HomeBoard({
         onLayout={arrange}
         widgets={widgets}
         noScroll
+        layoutMode="packed"
         emptyHint={t("emptyGridHint")}
       />
 
