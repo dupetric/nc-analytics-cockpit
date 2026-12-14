@@ -1,5 +1,5 @@
 import "server-only";
-import { mkdir, readdir, readFile, unlink } from "node:fs/promises";
+import { mkdir, readdir, readFile, stat, unlink } from "node:fs/promises";
 import { writeFileAtomic } from "@/lib/atomic-write";
 import path from "node:path";
 import { z } from "zod";
@@ -204,6 +204,28 @@ export async function listSourceTables(): Promise<SourceInfo[]> {
 export async function loadSourceTable(id: string): Promise<{ info: SourceInfo; rows: SourceRow[] } | null> {
   if (id === SAMPLE_SOURCE.id) return { info: SAMPLE_INFO(), rows: sampleRows() };
   return storedTable(id);
+}
+
+/** Size of a stored source JSON file in bytes, or undefined if it does not exist on disk. */
+export async function sourceFileSize(id: string): Promise<number | undefined> {
+  const file = fileFor("sources", id);
+  if (!file) return undefined;
+  try {
+    return (await stat(file)).size;
+  } catch {
+    return undefined;
+  }
+}
+
+/** Clears all rows of a stored source table while preserving its columns, connection and metadata. */
+export async function emptySourceTable(id: string): Promise<boolean> {
+  const raw = await readJson("sources", id);
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return false;
+  const csv = storedSourceSchema.safeParse(raw);
+  const api = csv.success ? null : storedApiSourceSchema.safeParse(raw);
+  if (!csv.success && !api?.success) return false;
+  await writeJson("sources", id, { ...(raw as Record<string, unknown>), rows: [] });
+  return true;
 }
 
 export async function saveCsvSource(input: { id: string; label: string; columns: string[]; rows: SourceRow[]; uploadedBy?: string }): Promise<void> {
