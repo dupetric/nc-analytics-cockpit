@@ -882,6 +882,7 @@ td.name button:hover { color: var(--link); }
  * Buttons (single source, see docs/ui-redesign.md). Like netcup: 8px radius.
  * .btn           neutral, outlined – every ordinary action
  * .btn.primary   filled brand color – the ONE main action of a view
+ * .btn.accent    tinted brand color – main action of a section (lighter than .primary)
  * .btn.danger    outlined in --bad – triggers a delete
  * .btn.primary.danger  filled --bad – the confirmation in a dialog
  * .btn.quiet     no frame – tertiary ("Abbrechen")
@@ -898,6 +899,16 @@ td.name button:hover { color: var(--link); }
 .btn:active { background: var(--track); }
 .btn.primary { background: var(--cta); border-color: var(--cta); color: var(--on-cta); }
 .btn.primary:hover { background: color-mix(in srgb, var(--cta) 86%, var(--heading)); border-color: transparent; color: var(--on-cta); }
+.btn.accent {
+  --btn-accent-ink: var(--link);
+  background: color-mix(in srgb, var(--link) 13%, transparent);
+  border-color: color-mix(in srgb, var(--link) 46%, transparent);
+  color: var(--btn-accent-ink);
+}
+/* Ensure WCAG AA (>= 4.5:1) contrast for tinted accent text in netcup light mode */
+:root[data-theme="light"]:not([data-design="anexia"]) .btn.accent { --btn-accent-ink: color-mix(in srgb, var(--link) 72%, var(--ink)); }
+.btn.accent:hover { background: var(--link); border-color: var(--link); color: var(--on-link); }
+.btn.accent:active { background: color-mix(in srgb, var(--link) 86%, var(--heading)); border-color: transparent; color: var(--on-link); }
 .btn.danger { color: var(--bad); border-color: color-mix(in srgb, var(--bad) 45%, transparent); }
 .btn.danger:hover { background: color-mix(in srgb, var(--bad) 12%, transparent); border-color: var(--bad); color: var(--bad); }
 .btn.primary.danger { background: var(--bad); border-color: var(--bad); color: var(--bg); }
@@ -909,6 +920,12 @@ td.name button:hover { color: var(--link); }
 .btn:disabled { opacity: 0.5; cursor: not-allowed; }
 .btn:disabled:hover { background: transparent; border-color: var(--border-strong); color: var(--ink); }
 .btn.primary:disabled:hover { background: var(--cta); border-color: var(--cta); color: var(--on-cta); }
+.btn.accent:disabled:hover,
+.btn.accent:disabled:active {
+  background: color-mix(in srgb, var(--link) 13%, transparent);
+  border-color: color-mix(in srgb, var(--link) 46%, transparent);
+  color: var(--btn-accent-ink);
+}
 .btn.danger:disabled:hover { background: transparent; border-color: color-mix(in srgb, var(--bad) 45%, transparent); color: var(--bad); }
 .btn.quiet:disabled:hover { border-color: transparent; color: var(--ink-2); }
 .btn[aria-disabled="true"] { opacity: 0.5; cursor: not-allowed; pointer-events: none; }
@@ -1686,14 +1703,28 @@ main.entering > :nth-child(n + 6) { animation-delay: 300ms; }
   transition: background-color var(--fast) var(--ease), border-color var(--fast) var(--ease), color var(--fast) var(--ease), opacity var(--fast) var(--ease);
 }
 :root[data-design="anexia"] .btn.primary { font-weight: 600; }
+:root[data-design="anexia"] .btn.accent {
+  font-weight: 600;
+  background: color-mix(in srgb, var(--link) 12%, transparent);
+  border-color: color-mix(in srgb, var(--link) 42%, transparent);
+  color: var(--link);
+}
 :root[data-design="anexia"] .btn.small { padding: 6px 12px; font-size: 13px; border-radius: 10px; }
-:root[data-design="anexia"] .btn:not(.primary, .danger, .quiet) { border-color: color-mix(in srgb, var(--ink) 38%, transparent); }
-:root[data-design="anexia"] .btn:not(.primary, .danger, .quiet):hover { background: color-mix(in srgb, var(--ink) 8%, transparent); border-color: var(--ink); }
-:root[data-design="anexia"] .btn:not(.primary, .danger, .quiet):active { background: color-mix(in srgb, var(--ink) 14%, transparent); }
-:root[data-design="anexia"] .btn:not(.primary, .danger, .quiet):disabled:hover { background: transparent; border-color: color-mix(in srgb, var(--ink) 38%, transparent); }
+:root[data-design="anexia"] .btn:not(.primary, .accent, .danger, .quiet) { border-color: color-mix(in srgb, var(--ink) 38%, transparent); }
+:root[data-design="anexia"] .btn:not(.primary, .accent, .danger, .quiet):hover { background: color-mix(in srgb, var(--ink) 8%, transparent); border-color: var(--ink); }
+:root[data-design="anexia"] .btn:not(.primary, .accent, .danger, .quiet):active { background: color-mix(in srgb, var(--ink) 14%, transparent); }
+:root[data-design="anexia"] .btn:not(.primary, .accent, .danger, .quiet):disabled:hover { background: transparent; border-color: color-mix(in srgb, var(--ink) 38%, transparent); }
 :root[data-design="anexia"] .btn.primary:not(.danger):hover { background: color-mix(in srgb, var(--cta) 82%, var(--bg)); }
 :root[data-design="anexia"] .btn.primary:not(.danger):active { background: color-mix(in srgb, var(--cta) 72%, var(--bg)); }
 :root[data-design="anexia"] .btn.primary:not(.danger):disabled:hover { background: var(--cta); }
+:root[data-design="anexia"] .btn.accent:hover { background: var(--link); border-color: var(--link); color: var(--on-link); }
+:root[data-design="anexia"] .btn.accent:active { background: color-mix(in srgb, var(--link) 84%, var(--bg)); border-color: transparent; color: var(--on-link); }
+:root[data-design="anexia"] .btn.accent:disabled:hover,
+:root[data-design="anexia"] .btn.accent:disabled:active {
+  background: color-mix(in srgb, var(--link) 12%, transparent);
+  border-color: color-mix(in srgb, var(--link) 42%, transparent);
+  color: var(--link);
+}
 :root[data-design="anexia"] .btn.quiet:hover { background: color-mix(in srgb, var(--ink) 8%, transparent); }
 :root[data-design="anexia"] .btn:disabled,
 :root[data-design="anexia"] .btn[aria-disabled="true"] { opacity: 0.45; }

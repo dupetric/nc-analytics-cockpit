@@ -24,7 +24,13 @@ import { ROLE_LABEL, ROLES, type Role } from "@/lib/roles";
  *   (heading, or the cube in the path) takes it out again.
  */
 
-export type BrowserCube = { id: string; label: string };
+export type BrowserCube = {
+  id: string;
+  label: string;
+  builtin: boolean;
+  sizeBytes?: number;
+  lastImport?: string;
+};
 export type BrowserFolder = { id: string; cube: string; name: string; roles: Role[] };
 
 const VIEW_KEY = "cockpit-reports-view";
@@ -33,6 +39,37 @@ const WHEN = new Intl.DateTimeFormat("de-DE", { day: "2-digit", month: "2-digit"
 
 function when(iso?: string): string {
   return iso ? WHEN.format(new Date(iso)) : "–";
+}
+
+function formatBytes(bytes?: number): string {
+  if (bytes === undefined || !Number.isFinite(bytes) || bytes < 0) return "–";
+  if (bytes < 1024) return `${Math.round(bytes)} B`;
+  const units = ["KB", "MB", "GB"];
+  let value = bytes / 1024;
+  let idx = 0;
+  while (value >= 1024 && idx < units.length - 1) {
+    value /= 1024;
+    idx++;
+  }
+  return `${value.toFixed(1)} ${units[idx]}`;
+}
+
+function formatRelativeTime(iso?: string): string {
+  if (!iso) return "–";
+  const ts = Date.parse(iso);
+  if (Number.isNaN(ts)) return "–";
+  const sec = Math.max(0, Math.floor((Date.now() - ts) / 1000));
+  if (sec < 60) return sec === 0 ? "just now" : sec === 1 ? "1 second ago" : `${sec} seconds ago`;
+  const min = Math.floor(sec / 60);
+  if (min < 60) return min === 1 ? "1 minute ago" : `${min} minutes ago`;
+  const hr = Math.floor(min / 60);
+  if (hr < 24) return hr === 1 ? "1 hour ago" : `${hr} hours ago`;
+  const day = Math.floor(hr / 24);
+  if (day < 30) return day === 1 ? "1 day ago" : `${day} days ago`;
+  const mo = Math.floor(day / 30);
+  if (mo < 12) return mo === 1 ? "1 month ago" : `${mo} months ago`;
+  const yr = Math.max(1, Math.floor(day / 365));
+  return yr === 1 ? "1 year ago" : `${yr} years ago`;
 }
 
 function FolderIcon() {
@@ -150,6 +187,118 @@ function FolderDialog({
   );
 }
 
+/** Renames a custom cube's label. */
+function RenameCubeDialog({
+  cube,
+  onClose,
+  onSave,
+}: {
+  cube: BrowserCube;
+  onClose: () => void;
+  onSave: (label: string) => Promise<string | null>;
+}) {
+  const [label, setLabel] = useState(cube.label);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  async function submit(e: React.FormEvent) {
+    e.preventDefault();
+    const next = label.trim();
+    if (!next) return;
+    setBusy(true);
+    const err = await onSave(next);
+    setBusy(false);
+    if (err) setError(err);
+    else onClose();
+  }
+
+  return (
+    <div className="rp-overlay" role="presentation" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
+      <form
+        className="rp-dialog"
+        role="dialog"
+        aria-modal="true"
+        aria-label="Rename cube"
+        onSubmit={submit}
+        onKeyDown={(e) => e.key === "Escape" && onClose()}
+      >
+        <h3>Rename cube</h3>
+        <label>
+          Cube name
+          <input className="dm-input" value={label} maxLength={80} autoFocus onChange={(e) => setLabel(e.target.value)} />
+        </label>
+        {error && (
+          <p className="rb-state err" role="alert">
+            {error}
+          </p>
+        )}
+        <div className="rp-dialog-actions">
+          <button type="button" className="btn small quiet" onClick={onClose}>
+            Cancel
+          </button>
+          <button type="submit" className="btn small primary" disabled={busy || !label.trim()}>
+            Save
+          </button>
+        </div>
+      </form>
+    </div>
+  );
+}
+
+/** Confirms clearing all data of a custom cube (definition, reports and members stay). */
+function EmptyCubeDialog({
+  cube,
+  onClose,
+  onEmpty,
+}: {
+  cube: BrowserCube;
+  onClose: () => void;
+  onEmpty: () => Promise<string | null>;
+}) {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  async function submit(e: React.FormEvent) {
+    e.preventDefault();
+    if (busy) return;
+    setBusy(true);
+    const err = await onEmpty();
+    setBusy(false);
+    if (err) setError(err);
+    else onClose();
+  }
+
+  return (
+    <div className="rp-overlay" role="presentation" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
+      <form
+        className="rp-dialog"
+        role="dialog"
+        aria-modal="true"
+        aria-label="Empty cube"
+        onSubmit={submit}
+        onKeyDown={(e) => e.key === "Escape" && onClose()}
+      >
+        <h3>Empty cube?</h3>
+        <p>Are you sure you want to delete all data from the cube &ldquo;{cube.label}&rdquo;?</p>
+        <p className="dm-muted">(Cube definition, reports and calculated members will not be deleted)</p>
+        {error && (
+          <p className="rb-state err" role="alert">
+            {error}
+          </p>
+        )}
+        <div className="rp-dialog-actions">
+          <button type="button" className="btn small quiet" onClick={onClose}>
+            Cancel
+          </button>
+          <button type="submit" className="btn small primary" disabled={busy}>
+            {busy ? "Emptying …" : "Yes"}
+          </button>
+        </div>
+      </form>
+    </div>
+  );
+}
+
 /**
  * "Import | Export" under a cube name: one split button, the two halves
  * separated by a vertical line. The left half opens a file picker (every
@@ -244,9 +393,12 @@ export function ReportBrowser({
   const [view, setView] = useState<View>("list");
   const [cube, setCube] = useState("all");
   const [text, setText] = useState("");
+  const [cubeSearch, setCubeSearch] = useState<Record<string, string>>({});
   // the folder the user stepped into; null = the overview of all cubes
   const [inside, setInside] = useState<string | null>(null);
   const [renaming, setRenaming] = useState<{ slug: string; title: string } | null>(null);
+  const [renamingCube, setRenamingCube] = useState<BrowserCube | null>(null);
+  const [emptying, setEmptying] = useState<BrowserCube | null>(null);
   const [dialog, setDialog] = useState<{ cube: string; folder: BrowserFolder | null } | null>(null);
   const [dragging, setDragging] = useState<{ slug: string; cube: string } | null>(null);
   const [over, setOver] = useState<string | null>(null);
@@ -296,14 +448,37 @@ export function ReportBrowser({
     [reports, needle],
   );
 
-  const sections = [
+  const sections: BrowserCube[] = [
     ...cubes.filter((c) => cube === "all" || c.id === cube),
     // reports written as text use several cubes or none
-    ...(cube === "all" && shown.some((r) => !r.cubeId || !cubes.some((c) => c.id === r.cubeId)) ? [{ id: OTHER, label: "Other reports" }] : []),
+    ...(cube === "all" && shown.some((r) => !r.cubeId || !cubes.some((c) => c.id === r.cubeId)) ? [{ id: OTHER, label: "Other reports", builtin: true }] : []),
   ];
-  const inSection = (id: string) => shown.filter((r) => (id === OTHER ? !r.cubeId || !cubes.some((c) => c.id === r.cubeId) : r.cubeId === id));
+  const inSection = (id: string) => {
+    const list = shown.filter((r) => (id === OTHER ? !r.cubeId || !cubes.some((c) => c.id === r.cubeId) : r.cubeId === id));
+    if (id === OTHER) return list;
+    const localNeedle = (cubeSearch[id] ?? "").trim().toLowerCase();
+    if (!localNeedle) return list;
+    return list.filter((r) => `${r.title} ${r.ownerName ?? ""}`.toLowerCase().includes(localNeedle));
+  };
   // what the per-cube "Export" downloads: everything the user may see, search not applied
   const countIn = (id: string) => reports.filter((r) => (id === OTHER ? !r.cubeId || !cubes.some((c) => c.id === r.cubeId) : r.cubeId === id)).length;
+
+  function cubeMenu(c: BrowserCube): ActionMenuItem[] {
+    return [
+      { label: "Rename", onSelect: () => setRenamingCube(c) },
+      {
+        label: "Delete",
+        danger: true,
+        onSelect: () => {
+          if (!window.confirm(`Cube „${c.label}“ endgültig löschen?`)) return;
+          void call(`/api/cubes/${encodeURIComponent(c.id)}`, "DELETE").then((err) => {
+            if (err) setError(err);
+            else if (cube === c.id) setCube("all");
+          });
+        },
+      },
+    ];
+  }
 
   function reportMenu(r: Report): ActionMenuItem[] {
     const items: ActionMenuItem[] = [];
@@ -451,6 +626,22 @@ export function ReportBrowser({
     />
   );
 
+  const renameCubeNode = renamingCube && (
+    <RenameCubeDialog
+      cube={renamingCube}
+      onClose={() => setRenamingCube(null)}
+      onSave={(label) => call(`/api/cubes/${encodeURIComponent(renamingCube.id)}`, "PUT", { label })}
+    />
+  );
+
+  const emptyingNode = emptying && (
+    <EmptyCubeDialog
+      cube={emptying}
+      onClose={() => setEmptying(null)}
+      onEmpty={() => call(`/api/cubes/${encodeURIComponent(emptying.id)}/empty`, "POST")}
+    />
+  );
+
   const folderHead = (f: BrowserFolder) => (
     <div key={f.id} className={`rp-folder ${view === "list" ? "rp-row" : "rp-tile"}`} role={view === "list" ? "row" : undefined} {...drop(f.cube, f.id)}>
       <span className="rp-name" role={view === "list" ? "cell" : undefined}>
@@ -529,32 +720,65 @@ export function ReportBrowser({
       )}
 
       {sections.map((section) => {
+        const isRealCube = section.id !== OTHER;
+        const localNeedle = isRealCube ? (cubeSearch[section.id] ?? "").trim() : "";
         const all = inSection(section.id);
         const own = folders.filter((f) => f.cube === section.id).sort((a, b) => a.name.localeCompare(b.name, "de"));
         const root = all.filter((r) => !r.folder || !own.some((f) => f.id === r.folder));
         const empty = all.length === 0 && own.length === 0;
         return (
           <section key={section.id || "other"} className="rp-cube">
-            <header className="section-head" {...(section.id ? drop(section.id, null) : {})}>
-              <h2>
-                {section.id && <CubeIcon />}
-                {section.label}
-                <span className="count" title={all.length === 1 ? "1 Report" : `${all.length} Reports`}>
-                  {all.length}
-                </span>
-              </h2>
-              <div className="section-actions">
-                {canEdit && section.id && defaultTeam && <NewReportButton defaultTeam={defaultTeam} cube={section.id} small />}
-                {canEdit && section.id && (
-                  <button type="button" className="btn small" onClick={() => setDialog({ cube: section.id, folder: null })}>
-                    New folder
-                  </button>
-                )}
-                {canEdit && defaultTeam && <CubeTransfer cube={section.id || null} count={countIn(section.id)} />}
-              </div>
-            </header>
+            {isRealCube ? (
+              <header className="section-head rp-cube-head" {...drop(section.id, null)}>
+                <div className="rp-cube-row">
+                  <h2>
+                    <CubeIcon />
+                    {section.label}
+                  </h2>
+                  {canEdit && !section.builtin && (
+                    <span className="btn-split">
+                      <button type="button" className="btn small" onClick={() => setEmptying(section)}>
+                        Empty
+                      </button>
+                      <span className="btn-sep" aria-hidden="true" />
+                      <ActionMenu items={cubeMenu(section)} label={`Aktionen für Cube ${section.label}`} />
+                    </span>
+                  )}
+                  <span className="rp-cube-meta">
+                    <span>Size: {section.builtin ? "–" : formatBytes(section.sizeBytes)}</span>
+                    <span title={section.lastImport ? when(section.lastImport) : undefined} suppressHydrationWarning>
+                      Last import: {section.builtin ? "–" : formatRelativeTime(section.lastImport)}
+                    </span>
+                  </span>
+                </div>
+                <div className="section-actions rp-cube-actions">
+                  {canEdit && defaultTeam && <NewReportButton defaultTeam={defaultTeam} cube={section.id} small />}
+                  {canEdit && (
+                    <button type="button" className="btn small" onClick={() => setDialog({ cube: section.id, folder: null })}>
+                      New folder
+                    </button>
+                  )}
+                  {canEdit && defaultTeam && <CubeTransfer cube={section.id} count={countIn(section.id)} />}
+                  <input
+                    className="rb-search rp-cube-search"
+                    type="search"
+                    value={cubeSearch[section.id] ?? ""}
+                    placeholder="Search this cube …"
+                    aria-label={`Search reports in ${section.label}`}
+                    onChange={(e) => setCubeSearch((prev) => ({ ...prev, [section.id]: e.target.value }))}
+                  />
+                </div>
+              </header>
+            ) : (
+              <header className="section-head">
+                <h2>{section.label}</h2>
+                <div className="section-actions">
+                  {canEdit && defaultTeam && <CubeTransfer cube={null} count={countIn(section.id)} />}
+                </div>
+              </header>
+            )}
             {empty ? (
-              <p className="empty rp-none">{needle ? "Kein Report passt zur Suche." : "Noch keine Reports in diesem Cube."}</p>
+              <p className="empty rp-none">{needle || localNeedle ? "Kein Report passt zur Suche." : "Noch keine Reports in diesem Cube."}</p>
             ) : view === "list" ? (
               <div className="rp-table" role="table" aria-label={`Reports im Cube ${section.label}`}>
                 {tableHead}
@@ -572,6 +796,8 @@ export function ReportBrowser({
       })}
 
       {dialogNode}
+      {renameCubeNode}
+      {emptyingNode}
     </div>
   );
 }
