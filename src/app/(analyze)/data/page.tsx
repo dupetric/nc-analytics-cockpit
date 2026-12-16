@@ -6,6 +6,7 @@ import { fmt } from "@/components/format";
 import { SourceIcon } from "@/components/settings/SourceIcon";
 import { SourcesSection } from "@/components/settings/SourcesSection";
 import { getUser } from "@/lib/auth";
+import { checkClickHouseHealth } from "@/lib/cube/clickhouse-store";
 import { listDefinitions, listSourceTables } from "@/lib/cube/definition-store";
 import { isAdmin } from "@/lib/roles";
 
@@ -33,7 +34,11 @@ export default async function SourceDataPage({ searchParams }: { searchParams: P
   // set by the source settings page after saving (a source key, looked up in the list)
   const notice = query.created ? { kind: "created" as const, key: query.created } : query.saved ? { kind: "saved" as const, key: query.saved } : undefined;
   const admin = isAdmin(user.role);
-  const [defs, tables] = await Promise.all([listDefinitions(), listSourceTables()]);
+  const [defs, tables, chHealth] = await Promise.all([
+    listDefinitions(),
+    listSourceTables(),
+    checkClickHouseHealth(),
+  ]);
 
   // uploaded files only; tables loaded from an API belong to their source application
   const files: SourceFileRow[] = tables.flatMap((t) => {
@@ -54,7 +59,27 @@ export default async function SourceDataPage({ searchParams }: { searchParams: P
 
   return (
     <>
-      <PageHead title="Source Data" />
+      <PageHead
+        title="Source Data"
+        actions={
+          <span
+            className="pill-tag"
+            title={
+              chHealth.configured
+                ? chHealth.reachable
+                  ? `OLAP-Engine aktiv: ClickHouse (${chHealth.database})`
+                  : `ClickHouse nicht erreichbar (${chHealth.error})`
+                : "CLICKHOUSE_URL nicht gesetzt — In-Memory-Fallback aktiv"
+            }
+          >
+            {chHealth.configured
+              ? chHealth.reachable
+                ? `OLAP: ClickHouse (${chHealth.database})`
+                : "OLAP: ClickHouse offline"
+              : "OLAP: In-Memory"}
+          </span>
+        }
+      />
 
       <div className="tabs" role="tablist" aria-label="Source Data">
         <Link role="tab" aria-selected={tab === "applications"} href="/data">

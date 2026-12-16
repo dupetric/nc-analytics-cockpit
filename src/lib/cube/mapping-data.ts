@@ -1,7 +1,9 @@
 import "server-only";
 import type { User } from "@/lib/session";
-import { loadDefinition, loadSourceTable } from "@/lib/cube/definition-store";
+import { ensureClickHouseSource, previewClickHouseRows } from "@/lib/cube/clickhouse-store";
+import { loadDefinition, loadSourceTable, type SourceKind } from "@/lib/cube/definition-store";
 import type { CubeDefinition, SourceRow } from "@/lib/cube/definition";
+import { isClickHouseConfigured } from "@/lib/db/clickhouse";
 import { canSeePerPersonIn, isAdmin } from "@/lib/roles";
 
 const PREVIEW_ROWS = 8;
@@ -9,7 +11,7 @@ const PREVIEW_ROWS = 8;
 /** What the column mapping editor (`MappingEditor`) needs for one cube. */
 export type MappingData = {
   definition: CubeDefinition;
-  source: { label: string; kind: "sample" | "csv" | "api"; rowCount: number; asOf: string; columns: string[]; url?: string; fetchedBy?: string };
+  source: { label: string; kind: SourceKind; rowCount: number; asOf: string; columns: string[]; url?: string; fetchedBy?: string };
   /** First rows of the source; empty for viewers who may not see raw rows. */
   preview: SourceRow[];
   readOnly: boolean;
@@ -37,6 +39,24 @@ export async function loadMappingData(user: User, cubeId: string): Promise<Mappi
   void _a;
   void _b;
 
+  let preview: SourceRow[] = [];
+  if (mayPreview) {
+    if (isClickHouseConfigured()) {
+      const stamp = `${table.info.asOf}|${table.info.rowCount}`;
+      const target = await ensureClickHouseSource({
+        sourceId: table.info.id,
+        columns: table.info.columns,
+        rowCount: table.info.rowCount,
+        stamp,
+        explicitTarget: table.info.clickhouse,
+        loadRows: () => table.rows,
+      });
+      preview = await previewClickHouseRows(target, table.info.columns, PREVIEW_ROWS);
+    } else {
+      preview = table.rows.slice(0, PREVIEW_ROWS);
+    }
+  }
+
   return {
     definition,
     source: {
@@ -48,7 +68,7 @@ export async function loadMappingData(user: User, cubeId: string): Promise<Mappi
       url: table.info.url,
       fetchedBy: table.info.uploadedBy,
     },
-    preview: mayPreview ? table.rows.slice(0, PREVIEW_ROWS) : [],
+    preview,
     readOnly: !!builtin || !admin,
     builtin: !!builtin,
   };

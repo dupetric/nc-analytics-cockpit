@@ -1,16 +1,25 @@
 import "server-only";
+import { getClickHouseRunner, isClickHouseConfigured } from "@/lib/db/clickhouse";
 import { canSeePerPersonIn } from "@/lib/roles";
 import type { User } from "@/lib/session";
 import { buildLogicalDimensionMembers } from "./api";
+import { ensureClickHouseSource, type ClickHouseTarget } from "./clickhouse-store";
 import { getCube } from "./cubes";
-import { SAMPLE_TODAY } from "./dataset";
+import { SAMPLE_SOURCE, SAMPLE_TODAY } from "./dataset";
 import { TIME_PARTS, timeHierarchies } from "./definition";
-import { ensureCubes, loadDefinition, loadSourceTable } from "./definition-store";
+import { ensureCubes, loadDefinition, loadSourceTable, type StoredDefinition } from "./definition-store";
 import { drillThroughRows, type DrillThroughCell, type DrillThroughResult } from "./drillthrough";
 import { cascadingPageMembers, dimensionMembers, type CascadingPageOption } from "./engine";
+import { executeThroughSeam, isCubeQueryError, resolveExecutor, type CubeErrorCode, type ExecutorMeta } from "./exec";
+import {
+  createClickHouseExecutor,
+  executeClickHouseDrillThrough,
+  loadClickHouseMembers,
+} from "./exec/clickhouse";
 import { queryCubeProps } from "./guard";
 import { loadCubeIndex, type CubeIndexResult } from "./live-facts";
-import { cubeQueryError, pageFilterLine, parseQuerySpec, resultKey, type AnyCubeQuery } from "./query";
+import { MdxQueryError, parseMdx } from "./mdx";
+import { cubeQueryError, fromMdx, pageFilterLine, parseQuerySpec, resultKey, type AnyCubeQuery } from "./query";
 import { knownCubeList, runMdxOnFacts, runStructuredQuery, type CubeRun } from "./run";
 import { RELATIVE_TIME_PRESETS, todayBerlin } from "./time";
 
@@ -33,6 +42,10 @@ export type CubeAnswer = CubeRun & {
   source?: CubeIndexResult["source"];
   sourceLabel?: string;
   asOf?: string;
+  /** Execution telemetry metadata (present on Grid Seam executors like ClickHouse). */
+  meta?: ExecutorMeta;
+  /** Stable English error code when `ok === false` and a typed `CubeQueryError` occurred. */
+  errorCode?: CubeErrorCode;
   /**
    * The page-filter selection of a structured query as text ("Team: Team Basic ·
    * Queue: alle"), with the labels of the cube. Computed here so that the report
@@ -60,29 +73,102 @@ function failed(err: unknown, cubeId: string): CubeAnswer {
   return { ok: false, error: "Die Daten sind gerade nicht erreichbar. Bitte später erneut versuchen." };
 }
 
-/** Runs one structured query (v1 or v2) for the viewer on the columnar `CubeIndex`. */
+/** Ensures the backing ClickHouse table exists for any cube source (`sample`, `csv`, `api`, or `clickhouse`). */
+async function resolveClickHouseTarget(def: StoredDefinition): Promise<{
+  target: ClickHouseTarget;
+  sourceKind: CubeIndexResult["source"];
+  sourceLabel: string;
+  asOf: string;
+  isSample: boolean;
+} | null> {
+  const table = await loadSourceTable(def.source);
+  if (!table) return null;
+  const stamp = `${table.info.asOf}|${table.info.rowCount}`;
+  const target = await ensureClickHouseSource({
+    sourceId: table.info.id,
+    columns: table.info.columns,
+    rowCount: table.info.rowCount,
+    stamp,
+    explicitTarget: table.info.clickhouse,
+    loadRows: () => table.rows,
+  });
+  return {
+    target,
+    sourceKind: table.info.kind,
+    sourceLabel: table.info.label,
+    asOf: table.info.asOf,
+    isSample: table.info.id === SAMPLE_SOURCE.id,
+  };
+}
+
+/** Runs one structured query (v1 or v2) for the viewer (ClickHouse when configured, else in-memory `CubeIndex`). */
 export async function runCubeForViewer(user: Viewer, cubeId: string, query: AnyCubeQuery): Promise<CubeAnswer> {
   await ensureCubes();
   const scope = cubeScope(user, cubeId);
-  if ("error" in scope) return { ok: false, error: scope.error };
+  if ("error" in scope) return { ok: false, error: scope.error, errorCode: "E_SCOPE" };
   try {
+    const def = await loadDefinition(cubeId);
+    const cube = getCube(cubeId);
+
+    if (def && cube && isClickHouseConfigured()) {
+      const ch = await resolveClickHouseTarget(def);
+      if (ch) {
+        const chExec = createClickHouseExecutor(def, ch.target, getClickHouseRunner(), {
+          useQueryCache: true,
+        });
+        const { executor } = resolveExecutor({
+          cubeId,
+          sourceKind: "clickhouse",
+          registry: { clickhouse: chExec },
+          log: true,
+        });
+        const today = ch.isSample ? SAMPLE_TODAY : todayBerlin();
+        const { result, meta } = await executeThroughSeam(cube, query, executor, {
+          teams: scope.teams,
+          today,
+        });
+        const pageLine = pageFilterLine(cube, query);
+        return {
+          ok: true,
+          result,
+          meta,
+          source: "clickhouse",
+          sourceLabel: ch.sourceLabel,
+          asOf: ch.asOf,
+          ...(pageLine ? { pageLine } : {}),
+        };
+      }
+    }
+
     const data = await loadCubeIndex(cubeId, scope.teams);
     const today = data.source === "sample" ? SAMPLE_TODAY : todayBerlin();
     const run = runStructuredQuery(cubeId, query, data.index, { today });
-    const cube = getCube(cubeId);
     const pageLine = run.ok && cube ? pageFilterLine(cube, query) : undefined;
     return { ...run, source: data.source, sourceLabel: data.sourceLabel, asOf: data.asOf, ...(pageLine ? { pageLine } : {}) };
   } catch (err) {
+    if (isCubeQueryError(err)) {
+      console.warn(JSON.stringify({ event: "cube.query.error", cubeId, code: err.code }));
+      return { ok: false, error: err.message, errorCode: err.code };
+    }
     return failed(err, cubeId);
   }
 }
 
-/** Runs an MDX-subset query (old reports, API) for the viewer on the columnar `CubeIndex`. */
+/** Runs an MDX-subset query (old reports, API) for the viewer (ClickHouse when configured, else in-memory). */
 export async function runMdxForViewer(user: Viewer, cubeId: string, query: string): Promise<CubeAnswer> {
   await ensureCubes();
   const scope = cubeScope(user, cubeId);
-  if ("error" in scope) return { ok: false, error: scope.error };
+  if ("error" in scope) return { ok: false, error: scope.error, errorCode: "E_SCOPE" };
   try {
+    if (isClickHouseConfigured()) {
+      let structured: AnyCubeQuery;
+      try {
+        structured = fromMdx(parseMdx(query));
+      } catch (e) {
+        return { ok: false, error: e instanceof MdxQueryError ? e.message : String(e) };
+      }
+      return await runCubeForViewer(user, cubeId, structured);
+    }
     const data = await loadCubeIndex(cubeId, scope.teams);
     const today = data.source === "sample" ? SAMPLE_TODAY : todayBerlin();
     return { ...runMdxOnFacts(cubeId, query, data.index, { today }), source: data.source, sourceLabel: data.sourceLabel, asOf: data.asOf };
@@ -109,6 +195,23 @@ export async function cubeMembersForViewer(user: Viewer, cubeId: string, query?:
     if (query) {
       const qErr = cubeQueryError(cube, query);
       if (qErr) return { ok: false as const, error: qErr };
+    }
+    if (isClickHouseConfigured()) {
+      const def = await loadDefinition(cubeId);
+      if (def) {
+        const ch = await resolveClickHouseTarget(def);
+        if (ch) {
+          const payload = await loadClickHouseMembers(
+            def,
+            ch.target,
+            cube,
+            scope.teams,
+            getClickHouseRunner(),
+            { query },
+          );
+          return { ok: true as const, ...payload };
+        }
+      }
     }
     const data = await loadCubeIndex(cubeId, scope.teams);
     const today = data.source === "sample" ? SAMPLE_TODAY : todayBerlin();
@@ -154,8 +257,26 @@ export async function drillThroughForViewer(
     if (!def || !table) {
       return { ok: false, error: "Die Datenquelle für diesen Cube ist nicht verfügbar." };
     }
+    const cube = getCube(cubeId);
+    if (isClickHouseConfigured() && cube) {
+      const ch = await resolveClickHouseTarget(def);
+      if (ch) {
+        const res = await executeClickHouseDrillThrough(
+          def,
+          ch.target,
+          cube,
+          query,
+          cell,
+          scope.teams,
+          getClickHouseRunner(),
+          { limit, today: ch.isSample ? SAMPLE_TODAY : todayBerlin() },
+        );
+        if (!res.ok) return res;
+        return { ok: true, result: res.result, sourceLabel: ch.sourceLabel };
+      }
+    }
     const today = def.source === "sample" ? SAMPLE_TODAY : todayBerlin();
-    const res = drillThroughRows(def, table.rows, query, cell, scope.teams ?? undefined, limit, getCube(cubeId), { today });
+    const res = drillThroughRows(def, table.rows, query, cell, scope.teams ?? undefined, limit, cube, { today });
     if (!res.ok) return res;
     return { ok: true, result: res.result, sourceLabel: table.info.label };
   } catch (err) {

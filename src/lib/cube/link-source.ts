@@ -10,6 +10,7 @@ import {
   saveDefinition,
 } from "./definition-store";
 import { fetchSourceData } from "./source-fetch";
+import { isClickHouseConfigured } from "@/lib/db/clickhouse";
 import { listSources } from "@/lib/sources";
 
 export type LinkResult =
@@ -89,7 +90,7 @@ export async function linkCubeToSource(
       error:
         "Der Endpunkt lieferte keine Datenzeilen (Format/Datenpfad prüfen).",
     };
-  if (rows.length > 50_000)
+  if (!isClickHouseConfigured() && rows.length > 50_000)
     return {
       ok: false,
       status: 422,

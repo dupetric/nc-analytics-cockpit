@@ -792,6 +792,22 @@ main .preview-error { margin: 0; max-width: none; }
 .btn-split { display: inline-flex; align-items: stretch; border-radius: var(--r-ctl); overflow: hidden; border: 1px solid var(--border-strong); }
 .btn-split > .btn { border: 0; border-radius: 0; }
 .btn-sep { align-self: stretch; flex: none; width: 1px; background: var(--border-strong); }
+.btn-split > .row-menu { align-items: stretch; }
+.btn-split > .row-menu > .row-menu-btn,
+:root[data-design="anexia"] .btn-split > .row-menu > .row-menu-btn { width: auto; height: auto; min-width: 30px; padding: 0 8px; border: 0; border-radius: 0; color: var(--ink); }
+.btn-split > .row-menu > .row-menu-btn:hover,
+.btn-split > .row-menu.open > .row-menu-btn { background: var(--hover); border-color: transparent; color: var(--ink); }
+:root[data-design="anexia"] .btn-split > .row-menu > .row-menu-btn:hover,
+:root[data-design="anexia"] .btn-split > .row-menu.open > .row-menu-btn { background: color-mix(in srgb, var(--ink) 8%, transparent); }
+/* Two-row per-cube header: Row 1 (heading, Empty | ⋯ split button, meta), Row 2 (actions + per-cube search) */
+.rp-cube > .section-head.rp-cube-head { flex-direction: column; align-items: stretch; justify-content: flex-start; flex-wrap: nowrap; gap: 10px; }
+.rp-cube-row { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 14px; }
+.rp-cube-meta { display: inline-flex; align-items: center; flex-wrap: wrap; gap: 6px 14px; font-size: 12.5px; color: var(--ink-3); }
+.rp-cube-actions { align-items: center; }
+.rp-cube-search { flex: 0 1 220px; min-width: 150px; background: var(--panel); border: 1px solid var(--border-strong); border-radius: var(--r-ctl); color: var(--ink); font: inherit; font-size: 12.5px; padding: 5px 10px; outline: none; }
+.rp-cube-search::placeholder { color: var(--ink-3); }
+.rp-cube-search:hover { border-color: var(--border-hover); }
+:root[data-design="anexia"] .rp-cube-search { padding: 6px 11px; font-size: 13px; border-radius: 10px; background: var(--surface-control); }
 .rp-cube > .section-head[data-over], .rp-folder[data-over] { background: color-mix(in srgb, var(--link) 14%, transparent); outline: 1px dashed var(--link); }
 .rp-none { margin: 0; padding: 18px 20px; background: var(--panel); border: 1px dashed var(--border-strong); border-radius: var(--r-card); }
 

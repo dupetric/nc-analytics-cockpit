@@ -8,8 +8,9 @@ import { useRouter } from "next/navigation";
  * report details (Titel, Beschreibung, Team) are entered there, not in a form
  * in between. The draft is created with the first team the user may edit in.
  * With `cube` (a button under a cube name), the editor opens with that cube
- * already selected; `small` renders the compact, neutral "New report" button
- * of a cube section (the page head carries the one primary "+ Neuer Report").
+ * already selected; `small` renders the compact, brand-accented "New report"
+ * button of a cube section (lighter than the filled primary "+ Neuer Report"
+ * in the page head, while standing out from the neutral section actions).
  */
 export function NewReportButton({ defaultTeam, cube, small }: { defaultTeam: string; cube?: string; small?: boolean }) {
   const router = useRouter();
@@ -41,7 +42,7 @@ export function NewReportButton({ defaultTeam, cube, small }: { defaultTeam: str
 
   return (
     <>
-      <button className={small ? "btn small" : "btn primary"} type="button" disabled={busy} onClick={() => void create()}>
+      <button className={small ? "btn small accent" : "btn primary"} type="button" disabled={busy} onClick={() => void create()}>
         {busy ? "Wird erstellt …" : small ? "New report" : "+ Neuer Report"}
       </button>
       {err && (

@@ -21,8 +21,18 @@ export async function GET() {
     }
   }
 
+  const { checkClickHouseHealth } = await import("@/lib/cube/clickhouse-store").catch(() => ({
+    checkClickHouseHealth: async () => ({ configured: false as const, reachable: false as const }),
+  }));
+  const ch = await checkClickHouseHealth();
+
   return NextResponse.json({
-    ok: !dbConfigured || dbConnected,
+    ok: (!dbConfigured || dbConnected) && (!ch.configured || ch.reachable),
     db: { configured: dbConfigured, connected: dbConnected },
+    clickhouse: {
+      configured: ch.configured,
+      connected: ch.reachable,
+      ...("database" in ch ? { database: ch.database } : {}),
+    },
   });
 }

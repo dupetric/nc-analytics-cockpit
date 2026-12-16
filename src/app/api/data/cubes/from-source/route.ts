@@ -13,6 +13,7 @@ import {
 } from "@/lib/cube/definition-store";
 import { fetchSourceData } from "@/lib/cube/source-fetch";
 import { listSources } from "@/lib/sources";
+import { isClickHouseConfigured } from "@/lib/db/clickhouse";
 import { isAdmin } from "@/lib/roles";
 
 export const runtime = "nodejs";
@@ -126,7 +127,7 @@ export async function POST(req: NextRequest) {
       { status: 422 },
     );
   }
-  if (rows.length > 50_000) {
+  if (!isClickHouseConfigured() && rows.length > 50_000) {
     return NextResponse.json(
       { error: "Mehr als 50.000 Zeilen sind nicht möglich." },
       { status: 422 },
