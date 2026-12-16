@@ -18,6 +18,7 @@ import {
   type SourceRow,
   type TextPart,
 } from "@/lib/cube/definition";
+import type { SourceKind } from "@/lib/cube/exec/source-schema";
 
 /**
  * The data mapping of one cube, laid out like eazyBI: one table column per
@@ -34,7 +35,7 @@ import {
 
 type Source = {
   label: string;
-  kind: "sample" | "csv" | "api";
+  kind: SourceKind;
   rowCount: number;
   asOf: string;
   columns: string[];
@@ -676,7 +677,9 @@ export function MappingEditor({
                 ? "Sample data"
                 : src.kind === "csv"
                   ? "CSV file"
-                  : "API"}
+                  : src.kind === "clickhouse"
+                    ? "ClickHouse"
+                    : "API"}
               {src.url && (
                 <>
                   {" · "}

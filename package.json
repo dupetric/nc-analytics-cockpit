@@ -19,6 +19,9 @@
     "olap:check": "tsx scripts/olap-check.ts",
     "olap2:check": "tsx scripts/olap-v2-check.ts",
     "golden:check": "tsx scripts/golden-v1.ts",
+    "parity:check": "tsx scripts/parity-check.ts",
+    "cube:bench": "tsx scripts/cube-bench.ts",
+    "ch:sync": "tsx scripts/ch-sync.ts",
     "table:check": "tsx scripts/table-check.ts",
     "search:check": "tsx scripts/search-check.ts",
     "atomic-write:check": "tsx scripts/atomic-write-check.ts",
@@ -36,6 +39,7 @@
     "node": ">=20.9"
   },
   "dependencies": {
+    "@clickhouse/client": "^1.26.0",
     "@dnd-kit/core": "^6.3.1",
     "@dnd-kit/sortable": "^10.0.0",
     "@dnd-kit/utilities": "^3.2.2",

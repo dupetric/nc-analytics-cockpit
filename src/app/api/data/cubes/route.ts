@@ -3,6 +3,7 @@ import { z } from "zod";
 import { getUser } from "@/lib/auth";
 import { cubeDefinitionSchema, suggestMapping } from "@/lib/cube/definition";
 import { definitionIdTaken, parseCsv, saveCsvSource, saveDefinition } from "@/lib/cube/definition-store";
+import { isClickHouseConfigured } from "@/lib/db/clickhouse";
 import { isAdmin } from "@/lib/roles";
 
 export const runtime = "nodejs";
@@ -10,7 +11,7 @@ export const runtime = "nodejs";
 const bodySchema = z.object({
   label: z.string().trim().min(1, "Name fehlt.").max(80),
   /** CSV text of the uploaded file (first line = column names). */
-  csv: z.string().min(1, "Die Datei ist leer.").max(8_000_000, "Die Datei ist zu groß (max. 8 MB)."),
+  csv: z.string().min(1, "Die Datei ist leer.").max(50_000_000, "Die Datei ist zu groß (max. 50 MB)."),
 });
 
 function slug(label: string): string {
@@ -38,6 +39,9 @@ export async function POST(req: NextRequest) {
 
   const parsed = bodySchema.safeParse(await req.json().catch(() => null));
   if (!parsed.success) return NextResponse.json({ error: parsed.error.issues[0]?.message ?? "Ungültige Eingabe." }, { status: 400 });
+  if (!isClickHouseConfigured() && parsed.data.csv.length > 8_000_000) {
+    return NextResponse.json({ error: "Die Datei ist zu groß (max. 8 MB)." }, { status: 400 });
+  }
 
   const table = parseCsv(parsed.data.csv);
   if ("error" in table) return NextResponse.json({ error: table.error }, { status: 400 });

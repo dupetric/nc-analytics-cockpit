@@ -4,12 +4,33 @@ import { writeFileAtomic } from "@/lib/atomic-write";
 import path from "node:path";
 import { z } from "zod";
 import { getConfig } from "@/lib/config";
+import { isClickHouseConfigured } from "@/lib/db/clickhouse";
 import type { SourceConnection } from "@/lib/source-types";
 import { BUILTIN_DEFINITIONS, isBuiltinCube } from "./builtin";
+import {
+  dropClickHouseSourceTable,
+  replaceClickHouseSourceTable,
+  truncateClickHouseSourceTable,
+} from "./clickhouse-store";
 import { registerCubes } from "./cubes";
 import { SAMPLE_COLUMNS, SAMPLE_SOURCE, SAMPLE_TODAY, sampleRows } from "./dataset";
 import { cubeDefinitionSchema, cubeFromDefinition, type CubeDefinition, type SourceRow } from "./definition";
 import { fetchSourceData } from "./source-fetch";
+import {
+  CLICKHOUSE_IDENTIFIER_RE,
+  storedClickHouseSourceSchema,
+  validateClickHouseSource,
+  type SourceKind,
+  type StoredClickHouseSource,
+} from "./exec/source-schema";
+
+export {
+  CLICKHOUSE_IDENTIFIER_RE,
+  storedClickHouseSourceSchema,
+  validateClickHouseSource,
+  type SourceKind,
+  type StoredClickHouseSource,
+};
 
 /**
  * Storage of the data model: source tables and cube definitions.
@@ -26,23 +47,40 @@ import { fetchSourceData } from "./source-fetch";
 export type SourceInfo = {
   id: string;
   label: string;
-  kind: "sample" | "csv" | "api";
+  kind: SourceKind;
   description: string;
   columns: string[];
   rowCount: number;
-  /** ISO time of the data: upload time, the fixed end of the sample data, or the last API load. */
+  /** ISO time of the data: upload time, the fixed end of the sample data, or the last API/ClickHouse refresh. */
   asOf: string;
   /** The admin who uploaded the CSV / last loaded the API source. */
   uploadedBy?: string;
   /** Only for kind "api": the endpoint URL. */
   url?: string;
+  /** Only for kind "clickhouse": validated ClickHouse target table metadata (Spec v2.0). */
+  clickhouse?: {
+    database?: string;
+    table: string;
+    mode: "mergeTree" | "replacing";
+  };
 };
+
+const clickhouseRefSchema = z
+  .object({
+    database: z.string().regex(CLICKHOUSE_IDENTIFIER_RE).optional(),
+    table: z.string().regex(CLICKHOUSE_IDENTIFIER_RE),
+    mode: z.enum(["mergeTree", "replacing"]).default("mergeTree"),
+  })
+  .optional();
 
 const storedSourceSchema = z.object({
   id: z.string().regex(/^[a-z0-9-]{1,60}$/),
   label: z.string().min(1).max(80),
-  columns: z.array(z.string().min(1).max(120)).min(1).max(80),
+  columns: z.array(z.string().min(1).max(120)).min(1).max(160),
   rows: z.array(z.record(z.unknown())).max(50_000),
+  /** Authoritative row count when rows are stored in ClickHouse (`rows: []` in JSON). */
+  rowCount: z.number().int().nonnegative().optional(),
+  clickhouse: clickhouseRefSchema,
   uploadedAt: z.string(),
   uploadedBy: z.string().max(120).optional(),
 });
@@ -98,8 +136,11 @@ const storedApiSourceSchema = z.object({
   id: z.string().regex(/^[a-z0-9-]{1,60}$/),
   label: z.string().min(1).max(80),
   kind: z.literal("api"),
-  columns: z.array(z.string().min(1).max(120)).min(1).max(80),
+  columns: z.array(z.string().min(1).max(120)).min(1).max(160),
   rows: z.array(z.record(z.unknown())).max(50_000),
+  /** Authoritative row count when rows are stored in ClickHouse (`rows: []` in JSON). */
+  rowCount: z.number().int().nonnegative().optional(),
+  clickhouse: clickhouseRefSchema,
   fetchedAt: z.string(),
   fetchedBy: z.string().max(120).optional(),
   sourceKey: z.string().max(64).optional(),
@@ -164,9 +205,10 @@ function info(s: StoredSource): SourceInfo {
     kind: "csv",
     description: "Hochgeladene CSV-Datei.",
     columns: s.columns,
-    rowCount: s.rows.length,
+    rowCount: s.rowCount ?? s.rows.length,
     asOf: s.uploadedAt,
     uploadedBy: s.uploadedBy,
+    ...(s.clickhouse ? { clickhouse: s.clickhouse } : {}),
   };
 }
 
@@ -178,14 +220,33 @@ function apiInfo(s: StoredApiSource): SourceInfo {
     kind: "api",
     description: `API-Quelle: ${url ?? "keine URL"}.`,
     columns: s.columns,
-    rowCount: s.rows.length,
+    rowCount: s.rowCount ?? s.rows.length,
     asOf: s.fetchedAt,
     uploadedBy: s.fetchedBy,
     ...(url ? { url } : {}),
+    ...(s.clickhouse ? { clickhouse: s.clickhouse } : {}),
   };
 }
 
-/** Reads a stored source table (CSV or API) by id; null if it does not exist. */
+function clickHouseInfo(s: StoredClickHouseSource): SourceInfo {
+  const fq = s.database ? `${s.database}.${s.table}` : s.table;
+  return {
+    id: s.id,
+    label: s.label,
+    kind: "clickhouse",
+    description: s.description ?? `ClickHouse-Tabelle: ${fq}.`,
+    columns: s.columns,
+    rowCount: s.rowCount,
+    asOf: s.refreshedAt ?? new Date(0).toISOString(),
+    clickhouse: {
+      ...(s.database ? { database: s.database } : {}),
+      table: s.table,
+      mode: s.mode,
+    },
+  };
+}
+
+/** Reads a stored source table (CSV, API, or ClickHouse descriptor) by id; null if it does not exist. */
 async function storedTable(id: string): Promise<{ info: SourceInfo; rows: SourceRow[] } | null> {
   const raw = await readJson("sources", id);
   if (raw === null) return null;
@@ -193,6 +254,8 @@ async function storedTable(id: string): Promise<{ info: SourceInfo; rows: Source
   if (csv.success) return { info: info(csv.data), rows: csv.data.rows };
   const api = storedApiSourceSchema.safeParse(raw);
   if (api.success) return { info: apiInfo(api.data), rows: api.data.rows };
+  const ch = storedClickHouseSourceSchema.safeParse(raw);
+  if (ch.success) return { info: clickHouseInfo(ch.data), rows: [] };
   return null;
 }
 
@@ -224,12 +287,31 @@ export async function emptySourceTable(id: string): Promise<boolean> {
   const csv = storedSourceSchema.safeParse(raw);
   const api = csv.success ? null : storedApiSourceSchema.safeParse(raw);
   if (!csv.success && !api?.success) return false;
-  await writeJson("sources", id, { ...(raw as Record<string, unknown>), rows: [] });
+  if (isClickHouseConfigured()) {
+    await truncateClickHouseSourceTable(id);
+  }
+  await writeJson("sources", id, { ...(raw as Record<string, unknown>), rows: [], rowCount: 0 });
   return true;
 }
 
 export async function saveCsvSource(input: { id: string; label: string; columns: string[]; rows: SourceRow[]; uploadedBy?: string }): Promise<void> {
-  const value = storedSourceSchema.parse({ ...input, uploadedAt: new Date().toISOString() });
+  const uploadedAt = new Date().toISOString();
+  if (isClickHouseConfigured()) {
+    const target = await replaceClickHouseSourceTable(input.id, input.columns, input.rows);
+    const value = storedSourceSchema.parse({
+      id: input.id,
+      label: input.label,
+      columns: input.columns,
+      rows: [],
+      rowCount: input.rows.length,
+      clickhouse: { database: target.database, table: target.table, mode: target.mode },
+      uploadedAt,
+      ...(input.uploadedBy ? { uploadedBy: input.uploadedBy } : {}),
+    });
+    await writeJson("sources", value.id, value);
+    return;
+  }
+  const value = storedSourceSchema.parse({ ...input, rowCount: input.rows.length, uploadedAt });
   await writeJson("sources", value.id, value);
 }
 
@@ -248,7 +330,7 @@ export async function loadApiSourceMeta(id: string): Promise<{ sourceKey?: strin
   };
 }
 
-/** Saves an API source table (rows of one load + the connection to reload them). */
+/** Saves an API source table (rows into ClickHouse when configured, else JSON). */
 export async function saveApiSource(input: {
   id: string;
   label: string;
@@ -259,13 +341,20 @@ export async function saveApiSource(input: {
   sourceName?: string;
   connection: SourceConnection;
 }): Promise<void> {
+  const fetchedAt = new Date().toISOString();
+  const useClickHouse = isClickHouseConfigured();
+  const chTarget = useClickHouse
+    ? await replaceClickHouseSourceTable(input.id, input.columns, input.rows)
+    : undefined;
   const value = storedApiSourceSchema.parse({
     id: input.id,
     label: input.label,
     kind: "api",
     columns: input.columns,
-    rows: input.rows,
-    fetchedAt: new Date().toISOString(),
+    rows: useClickHouse ? [] : input.rows,
+    rowCount: input.rows.length,
+    ...(chTarget ? { clickhouse: { database: chTarget.database, table: chTarget.table, mode: chTarget.mode } } : {}),
+    fetchedAt,
     ...(input.fetchedBy ? { fetchedBy: input.fetchedBy } : {}),
     ...(input.sourceKey ? { sourceKey: input.sourceKey } : {}),
     ...(input.sourceName ? { sourceName: input.sourceName } : {}),
@@ -305,7 +394,8 @@ export async function refreshApiSource(
   if (!fetched.ok) return { ok: false, error: fetched.error ?? "Die Quelle konnte nicht geladen werden." };
   const rows = fetched.rows ?? [];
   if (rows.length === 0) return { ok: false, error: "Der Endpunkt lieferte keine Datenzeilen (Format/Datenpfad prüfen)." };
-  if (rows.length > 50_000) return { ok: false, error: "Mehr als 50.000 Zeilen sind nicht möglich." };
+  const useClickHouse = isClickHouseConfigured();
+  if (!useClickHouse && rows.length > 50_000) return { ok: false, error: "Mehr als 50.000 Zeilen sind nicht möglich." };
 
   const columns = fetched.fields ?? [];
   const before = new Set(current.columns);
@@ -313,10 +403,16 @@ export async function refreshApiSource(
   const added = columns.filter((c) => !before.has(c));
   const removed = current.columns.filter((c) => !after.has(c));
 
+  const chTarget = useClickHouse
+    ? await replaceClickHouseSourceTable(current.id, columns, rows)
+    : undefined;
+
   const next: StoredApiSource = {
     ...current,
     columns,
-    rows,
+    rows: useClickHouse ? [] : rows,
+    rowCount: rows.length,
+    ...(chTarget ? { clickhouse: { database: chTarget.database, table: chTarget.table, mode: chTarget.mode } } : {}),
     fetchedAt: new Date().toISOString(),
     ...(updatedBy ? { fetchedBy: updatedBy } : {}),
   };
@@ -356,13 +452,18 @@ export async function saveDefinition(def: CubeDefinition, updatedBy?: string): P
   await writeJson("cubes", def.id, { ...def, updatedAt: new Date().toISOString(), updatedBy });
 }
 
-/** Deletes a definition and its CSV source when no other definition uses it. */
+/** Deletes a definition and its unshared source (incl. ClickHouse table) when no other definition uses it. */
 export async function deleteDefinition(id: string): Promise<void> {
   const def = await customDefinition(id);
   if (!def) return;
   await remove("cubes", id);
   const others = await listDefinitions();
-  if (def.source !== SAMPLE_SOURCE.id && !others.some((d) => d.source === def.source)) await remove("sources", def.source);
+  if (def.source !== SAMPLE_SOURCE.id && !others.some((d) => d.source === def.source)) {
+    await remove("sources", def.source);
+    if (isClickHouseConfigured()) {
+      await dropClickHouseSourceTable(def.source);
+    }
+  }
 }
 
 export async function definitionIdTaken(id: string): Promise<boolean> {
@@ -389,7 +490,12 @@ export async function ensureCubes(): Promise<StoredDefinition[]> {
 // ── CSV ──────────────────────────────────────────────────────────────────────
 
 /** Parses CSV text: `;`, `,` or tab as separator (detected), quotes, first line = column names. */
-export function parseCsv(text: string): { columns: string[]; rows: SourceRow[] } | { error: string } {
+export function parseCsv(
+  text: string,
+  opts?: { maxRows?: number; maxColumns?: number },
+): { columns: string[]; rows: SourceRow[] } | { error: string } {
+  const maxRows = opts?.maxRows ?? (isClickHouseConfigured() ? 2_000_000 : 50_000);
+  const maxColumns = opts?.maxColumns ?? (isClickHouseConfigured() ? 160 : 80);
   const src = text.replace(/^﻿/, "");
   const head = src.slice(0, src.indexOf("\n") === -1 ? src.length : src.indexOf("\n"));
   const sep = [";", "\t", ","].map((s) => ({ s, n: head.split(s).length })).sort((a, b) => b.n - a.n)[0].s;
@@ -423,9 +529,9 @@ export function parseCsv(text: string): { columns: string[]; rows: SourceRow[] }
 
   if (records.length < 2) return { error: "Die Datei braucht eine Kopfzeile und mindestens eine Datenzeile." };
   const columns = records[0].map((c, i) => c.trim() || `spalte_${i + 1}`);
-  if (columns.length > 80) return { error: "Mehr als 80 Spalten sind nicht möglich." };
+  if (columns.length > maxColumns) return { error: `Mehr als ${maxColumns} Spalten sind nicht möglich.` };
   if (new Set(columns).size !== columns.length) return { error: "Spaltennamen in der Kopfzeile müssen eindeutig sein." };
-  if (records.length - 1 > 50_000) return { error: "Mehr als 50.000 Zeilen sind nicht möglich." };
+  if (records.length - 1 > maxRows) return { error: `Mehr als ${maxRows.toLocaleString("de-DE")} Zeilen sind nicht möglich.` };
   const rows = records.slice(1).map((r) => Object.fromEntries(columns.map((c, i) => [c, (r[i] ?? "").trim()])));
   return { columns, rows };
 }

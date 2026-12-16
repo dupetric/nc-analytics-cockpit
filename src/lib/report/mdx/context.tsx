@@ -3,6 +3,7 @@
 import { createContext, useCallback, useContext, useRef } from "react";
 import type { Snapshot } from "@/lib/report/schema";
 import type { Team } from "@/lib/teams";
+import type { SourceKind } from "@/lib/cube/exec/source-schema";
 import type { CubeFact } from "@/lib/cube/schema";
 import { runCubeQuery, type CubeRun } from "@/lib/cube/run";
 
@@ -11,7 +12,7 @@ import { runCubeQuery, type CubeRun } from "@/lib/cube/run";
  * `pageLine` is the page-filter selection of the query as text, built on the
  * server from the cube's labels (see `CubeAnswer` in `cube/resolve.ts`).
  */
-export type ServerCubeRun = CubeRun & { source?: "sample" | "csv" | "api"; sourceLabel?: string; asOf?: string; pageLine?: string };
+export type ServerCubeRun = CubeRun & { source?: SourceKind; sourceLabel?: string; asOf?: string; pageLine?: string };
 
 export type ReportData = {
   team: Team;

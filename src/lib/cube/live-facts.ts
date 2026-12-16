@@ -1,6 +1,6 @@
 import "server-only";
 import { getCube } from "./cubes";
-import { ensureCubes, loadSourceTable } from "./definition-store";
+import { ensureCubes, loadSourceTable, type SourceKind } from "./definition-store";
 import { extractCubeData, type MemberPropertiesMap } from "./definition";
 import { buildCubeIndex, emptyCubeIndex, type CubeIndex } from "./fact-index";
 import type { CubeFact } from "./schema";
@@ -19,15 +19,15 @@ export type CubeFacts = {
   days: string[];
   /** Declarative member properties per dimension → member → property. */
   memberProperties: MemberPropertiesMap;
-  /** "sample" = generated sample data, "csv" = uploaded file, "api" = API source. */
-  source: "sample" | "csv" | "api";
+  /** "sample" = generated sample data, "csv" = uploaded file, "api" = API source, "clickhouse" = OLAP table. */
+  source: SourceKind;
   sourceLabel: string;
   asOf: string;
 };
 
 export type CubeIndexResult = {
   index: CubeIndex;
-  source: "sample" | "csv" | "api";
+  source: SourceKind;
   sourceLabel: string;
   asOf: string;
 };

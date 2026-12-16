@@ -33,12 +33,13 @@ export async function POST(req: NextRequest) {
   const answer = await runCubeForViewer(user, cube, query);
   if (!answer.ok) return NextResponse.json({ error: answer.error }, { status: 400 });
 
-  console.log(JSON.stringify({ event: "cube_query", sub: user.sub, cube, rows: answer.result.rows.length }));
+  console.log(JSON.stringify({ event: "cube_query", sub: user.sub, cube, executor: answer.meta?.source ?? "memory", rows: answer.result.rows.length }));
   return NextResponse.json({
     result: answer.result,
     source: answer.source,
     sourceLabel: answer.sourceLabel,
     asOf: answer.asOf,
+    ...(answer.meta ? { meta: answer.meta } : {}),
     ...(answer.pageLine ? { pageLine: answer.pageLine } : {}),
   });
 }

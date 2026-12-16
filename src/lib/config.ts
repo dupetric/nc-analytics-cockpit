@@ -80,6 +80,21 @@ const schema = z.object({
   DATABASE_URL: optional,
   DATABASE_POOL_MAX: z.coerce.number().int().positive().default(10),
 
+  // ── Analytics OLAP Store (ClickHouse, Spec v2.0) ────────────────────────
+  /** Optional ClickHouse HTTP URL (e.g. http://localhost:8123). Empty = in-memory cubes only. */
+  CLICKHOUSE_URL: optional.refine((v) => !v || /^https?:\/\/.+/.test(v), "CLICKHOUSE_URL must be an http(s) URL"),
+  /** Default ClickHouse database for analytical cube tables. */
+  CLICKHOUSE_DATABASE: z
+    .string()
+    .regex(/^[A-Za-z_][A-Za-z0-9_]*$/, "CLICKHOUSE_DATABASE must be a valid SQL identifier")
+    .default("analytics"),
+  /** ClickHouse user for read-only analytical queries (readonly=1 enforced per query). */
+  CLICKHOUSE_USER: optional,
+  /** ClickHouse password (never logged). */
+  CLICKHOUSE_PASSWORD: optional,
+  /** Hard per-query execution timeout for external OLAP queries in milliseconds (1s–300s). */
+  CUBE_SQL_TIMEOUT_MS: z.coerce.number().int().min(1_000).max(300_000).default(30_000),
+
   // ── Branding (Whitelabel, Issue #17) ────────────────────────────────────
   BRAND_NAME: z.string().default("Analytics Cockpit"),
   BRAND_SUB: z.string().default("Cockpit"),

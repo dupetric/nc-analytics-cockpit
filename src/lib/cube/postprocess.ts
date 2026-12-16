@@ -19,7 +19,14 @@
  */
 
 import { AXIS_SEP, type AxisMember, type AxisTuple, type CubeResultField, type ResolvedAxes } from "./axes";
-import { type CellEvaluator, type SeriesContext } from "./eval-cell";
+import { type CellEvaluator, type CustomMaskSpec, type SeriesContext } from "./eval-cell";
+import type {
+  GridAxes,
+  GridReader,
+  OthersEvalSpec,
+  RowMeasureScope,
+  TotalsEvalSpec,
+} from "./exec/types";
 import { calcRefs, exprUsesSeries, type ExprNode } from "./expr";
 import type { CubeIndex, LevelColumn } from "./fact-index";
 import {
@@ -505,19 +512,259 @@ function evaluateCellFormatsForColumn(
 }
 
 /**
- * Runs Stages 5b–8 on the evaluated grid and constructs the final `CubeResult`.
+ * Adapts the in-memory columnar `CubeIndex` + `CellEvaluator` to the Grid Seam
+ * (`GridReader`) with zero copy and byte-identical v1/v2 semantics.
  */
-export function postprocessResult(
-  cube: CubeDef,
+export function createMemoryGridReader(
   index: CubeIndex,
   query: CubeQueryV2,
   axes: ResolvedAxes,
   evaluator: CellEvaluator,
+): GridReader {
+  const isV1 = query.compat === "v1";
+  const { pageState, measuresAxis, rowTuples, colTuples, allRegularColTuples } = axes;
+  const hasNonMeasureColDim = query.columns.some((c) => c.dim !== MEASURES_DIM);
+
+  const gridAxes: GridAxes = {
+    activeMeasures: pageState.activeMeasures,
+    measuresAxis,
+    rowFields: axes.rowFields,
+    columnFields: axes.columnFields,
+    ...(axes.columnField ? { columnField: axes.columnField } : {}),
+    rowTuples,
+    colTuples,
+    allRegularColTuples,
+    hiddenColumns: axes.hiddenColumns,
+  };
+
+  // Lazily built lookup for formulas using `cumulative()` / `movingAvg()`
+  let rowSeriesLookup: Map<string, { rows: number[]; posByRow: Map<number, number> }> | undefined;
+  let regColIndices: number[] | undefined;
+
+  const seriesForCell = (ri: number, cti: number, mk: string): SeriesContext | undefined => {
+    if (measuresAxis !== "rows" && query.rows.length > 0) {
+      if (!rowSeriesLookup) {
+        rowSeriesLookup = new Map();
+        for (let idx = 0; idx < rowTuples.length; idx++) {
+          const r = rowTuples[idx];
+          if (!r || r.isSynthetic) continue;
+          const gKey = r.members.length > 1 ? r.members.slice(0, -1).map((m) => m.key).join(AXIS_SEP) : "";
+          let grp = rowSeriesLookup.get(gKey);
+          if (!grp) {
+            grp = { rows: [], posByRow: new Map() };
+            rowSeriesLookup.set(gKey, grp);
+          }
+          grp.posByRow.set(idx, grp.rows.length);
+          grp.rows.push(idx);
+        }
+      }
+      const rt = rowTuples[ri];
+      const ct = colTuples[cti];
+      if (!rt || !ct || rt.isSynthetic) return undefined;
+      const gKey = rt.members.length > 1 ? rt.members.slice(0, -1).map((m) => m.key).join(AXIS_SEP) : "";
+      const grp = rowSeriesLookup.get(gKey);
+      const pos = grp?.posByRow.get(ri);
+      if (!grp || pos === undefined) return undefined;
+      const seriesKey = `R:${gKey}|C:${ct.key}`;
+      return {
+        seriesKey,
+        pos,
+        contextAt: (p: number) => {
+          const targetRi = grp.rows[p];
+          const targetRt = targetRi !== undefined ? (rowTuples[targetRi] ?? null) : null;
+          return evaluator.buildContext(targetRt, ct, mk);
+        },
+      };
+    }
+    if (measuresAxis === "rows" && colTuples.length > 0) {
+      const ct = colTuples[cti];
+      const rt = rowTuples[ri];
+      if (!ct || !rt || ct.isSynthetic) return undefined;
+      if (!regColIndices) {
+        regColIndices = colTuples.map((_, idx) => idx).filter((idx) => !colTuples[idx]?.isSynthetic);
+      }
+      const pos = regColIndices.indexOf(cti);
+      if (pos < 0) return undefined;
+      const cols = regColIndices;
+      return {
+        seriesKey: `C:${rt.key}`,
+        pos,
+        contextAt: (p: number) => {
+          const targetCi = cols[p];
+          const targetCt = targetCi !== undefined ? (colTuples[targetCi] ?? null) : null;
+          return evaluator.buildContext(rt, targetCt, mk);
+        },
+      };
+    }
+    return undefined;
+  };
+
+  const allOnesMask = (): Uint8Array => {
+    const m = new Uint8Array(index.factCount);
+    m.fill(1);
+    return m;
+  };
+
+  // Cached column-union mask across all regular columns (pre-hideEmpty)
+  let colTotalMaskSpec: CustomMaskSpec | null | undefined;
+  const getAllRegularColSpec = (): CustomMaskSpec | undefined => {
+    if (colTotalMaskSpec === undefined) {
+      const mask = hasNonMeasureColDim
+        ? buildTupleUnionMask(index, allRegularColTuples, isV1 ? pageState.v1RegularMask : pageState.mask)
+        : undefined;
+      colTotalMaskSpec = mask ? { id: "COLTOT", mask } : null;
+    }
+    return colTotalMaskSpec ?? undefined;
+  };
+
+  // Cached column-union mask across final visible columns (post-hideEmpty)
+  let visibleColKey: string | undefined;
+  let visibleColMask: Uint8Array | undefined;
+  const getVisibleColMask = (colTupleIndices: readonly number[]): Uint8Array | undefined => {
+    if (!hasNonMeasureColDim) return undefined;
+    const key = isV1 ? "__V1__" : colTupleIndices.join(",");
+    if (visibleColKey === key) return visibleColMask;
+    visibleColKey = key;
+    const tuples = isV1
+      ? allRegularColTuples
+      : colTupleIndices
+          .map((idx) => colTuples[idx])
+          .filter((ct): ct is AxisTuple => ct !== undefined && !ct.isSynthetic);
+    visibleColMask = buildTupleUnionMask(index, tuples, isV1 ? pageState.v1RegularMask : pageState.mask);
+    return visibleColMask;
+  };
+
+  return {
+    axes: gridAxes,
+
+    evalCell(rowIdx, colTupleIdx, measureKey, useSeries) {
+      return evaluator.evalCell(
+        rowIdx,
+        colTupleIdx,
+        measureKey,
+        useSeries ? seriesForCell(rowIdx, colTupleIdx, measureKey) : undefined,
+      );
+    },
+
+    evalTimeAgo(rowIdx, colTupleIdx, measureKey, unit, offset) {
+      const rt = rowTuples[rowIdx];
+      if (!rt) return null;
+      const ct = colTuples[colTupleIdx] ?? null;
+      return evaluator.evalTimeAgo(rt, ct, measureKey, unit, offset);
+    },
+
+    evalRowMeasure(rowIdx, measureKey, scope: RowMeasureScope) {
+      const rArg = query.rows.length > 0 ? (rowTuples[rowIdx] ?? null) : null;
+      if (scope.kind === "unbound") {
+        return evaluator.evalAtRow(rArg, null, measureKey);
+      }
+      if (scope.kind === "allRegularCols") {
+        return evaluator.evalAtRow(rArg, null, measureKey, getAllRegularColSpec());
+      }
+      const mask = getVisibleColMask(scope.colTupleIndices);
+      const spec = mask ? { id: "RTOT", mask } : undefined;
+      return evaluator.evalAtRow(rArg, null, measureKey, spec);
+    },
+
+    evalOthers(spec: OthersEvalSpec) {
+      const othersTuples = spec.excludedRowIndices
+        .map((ri) => rowTuples[ri])
+        .filter((t): t is AxisTuple => t !== undefined);
+      const othersRowMask = buildTupleUnionMask(index, othersTuples, allOnesMask());
+      const othersMask = intersectMasks(othersRowMask, pageState.mask);
+      const othersMaskSpec: CustomMaskSpec = { id: "OTHERS", mask: othersMask, rowMask: othersRowMask };
+
+      const cells = spec.columns.map((col) => {
+        if (!col) return null;
+        const ct = colTuples[col.colTupleIdx] ?? null;
+        return evaluator.evalAtRow(null, ct, col.measureKey, othersMaskSpec);
+      });
+
+      let totals: (number | null)[] | null = null;
+      if (spec.totalMeasures) {
+        const visColMask = buildTupleUnionMask(
+          index,
+          colTuples.filter((ct) => !ct.isSynthetic),
+          othersMask,
+        );
+        const visColSpec: CustomMaskSpec = { id: "OTHERS_COL", mask: visColMask, rowMask: othersRowMask };
+        totals = spec.totalMeasures.map((mk) => evaluator.evalAtRow(null, null, mk, visColSpec));
+      }
+      return { cells, totals };
+    },
+
+    evalTotals(spec: TotalsEvalSpec) {
+      let totalFactMask: Uint8Array;
+      let totalRowScopeMask: Uint8Array | undefined;
+      if (spec.isV1) {
+        if (!spec.removedRegular) {
+          totalFactMask = pageState.v1RegularMask;
+        } else if (spec.keptRegularIndices.length > 0 && query.rows.length > 0) {
+          const keptTuples = spec.keptRegularIndices
+            .map((ri) => rowTuples[ri])
+            .filter((t): t is AxisTuple => t !== undefined);
+          totalFactMask = buildTupleUnionMask(index, keptTuples, pageState.v1RegularMask);
+        } else {
+          totalFactMask = new Uint8Array(index.factCount);
+        }
+      } else {
+        const totalRowIndices =
+          spec.excludedForOthersIndices.length > 0
+            ? [...spec.keptRegularIndices, ...spec.excludedForOthersIndices]
+            : spec.keptRegularIndices;
+        if (query.rows.length === 0 || spec.measuresAxis === "rows") {
+          totalFactMask = pageState.mask;
+        } else if (totalRowIndices.length === 0) {
+          totalFactMask = new Uint8Array(index.factCount);
+          totalRowScopeMask = totalFactMask;
+        } else {
+          const totalTuples = totalRowIndices
+            .map((ri) => rowTuples[ri])
+            .filter((t): t is AxisTuple => t !== undefined);
+          totalRowScopeMask = buildTupleUnionMask(index, totalTuples, allOnesMask());
+          totalFactMask = intersectMasks(totalRowScopeMask, pageState.mask);
+        }
+      }
+      const totalMaskSpec: CustomMaskSpec = totalRowScopeMask
+        ? { id: "TOT", mask: totalFactMask, rowMask: totalRowScopeMask }
+        : { id: "TOT", mask: totalFactMask };
+
+      const colTotals = spec.colSpecs.map((cs) => {
+        if (!cs) return null;
+        const ct = colTuples[cs.colTupleIdx] ?? null;
+        return evaluator.evalAtRow(null, ct, cs.measureKey, totalMaskSpec);
+      });
+
+      let grandTotal: (number | null)[] | undefined;
+      if (spec.grandTotalMeasures) {
+        const rowTotalColMask = spec.hasNonMeasureColDim ? getVisibleColMask(spec.visibleColTupleIndices) : undefined;
+        const grandTotalMask =
+          spec.showTotalColumn && rowTotalColMask ? intersectMasks(totalFactMask, rowTotalColMask) : totalFactMask;
+        const grandTotalSpec: CustomMaskSpec = totalRowScopeMask
+          ? { id: "GTOT", mask: grandTotalMask, rowMask: totalRowScopeMask }
+          : { id: "GTOT", mask: grandTotalMask };
+        grandTotal = spec.grandTotalMeasures.map((mk) => evaluator.evalAtRow(null, null, mk, grandTotalSpec));
+      }
+
+      return { colTotals, grandTotal };
+    },
+  };
+}
+
+/**
+ * Shared report-shaping pipeline (Stages 5b–8) over any `GridReader` (Grid Seam, D1a).
+ * Operates identically regardless of whether cells came from the in-memory `CubeIndex`
+ * or an external columnar executor (ClickHouse).
+ */
+export function shapeResult(
+  cube: CubeDef,
+  query: CubeQueryV2,
+  reader: GridReader,
   calc: ReadonlyMap<string, ExprNode>,
 ): CubeResult {
   const isV1 = query.compat === "v1";
-  const { pageState, measuresAxis, rowFields, columnFields, columnField, rowTuples, colTuples, allRegularColTuples, hiddenColumns } = axes;
-  const activeMeasures = pageState.activeMeasures;
+  const { activeMeasures, measuresAxis, rowFields, columnFields, columnField, rowTuples, colTuples, hiddenColumns } =
+    reader.axes;
   const calcs = query.calcs ?? [];
   const hasNonMeasureColDim = query.columns.some((c) => c.dim !== MEASURES_DIM);
   const showTotalColumn = Boolean(query.totals?.columns && hasNonMeasureColDim);
@@ -768,7 +1015,7 @@ export function postprocessResult(
     return mm ? cubeMeasure(cube, mm.key) : undefined;
   };
 
-  // ── 2. Build series contexts for formulas using `cumulative()` / `movingAvg()` ─
+  // ── 2. Detect whether any active calculated measure uses series functions ─
   const anyUsesSeries = activeMeasures.some((mk) => {
     const visited = new Set<string>();
     const walk = (k: string): boolean => {
@@ -781,64 +1028,6 @@ export function postprocessResult(
     };
     return walk(mk);
   });
-
-  // Group non-synthetic rows by outer dimensions for formula `cumulative()`/`movingAvg()`
-  const rowSeriesLookup = new Map<string, { rows: number[]; posByRow: Map<number, number> }>();
-  if (anyUsesSeries && measuresAxis !== "rows" && query.rows.length > 0) {
-    for (let ri = 0; ri < rowTuples.length; ri++) {
-      const rt = rowTuples[ri];
-      if (!rt || rt.isSynthetic) continue;
-      const gKey = rt.members.length > 1 ? rt.members.slice(0, -1).map((m) => m.key).join(AXIS_SEP) : "";
-      let grp = rowSeriesLookup.get(gKey);
-      if (!grp) {
-        grp = { rows: [], posByRow: new Map() };
-        rowSeriesLookup.set(gKey, grp);
-      }
-      grp.posByRow.set(ri, grp.rows.length);
-      grp.rows.push(ri);
-    }
-  }
-
-  const seriesForCell = (ri: number, cti: number, mk: string): SeriesContext | undefined => {
-    if (!anyUsesSeries) return undefined;
-    if (measuresAxis !== "rows" && query.rows.length > 0) {
-      const rt = rowTuples[ri];
-      const ct = colTuples[cti];
-      if (!rt || !ct || rt.isSynthetic) return undefined;
-      const gKey = rt.members.length > 1 ? rt.members.slice(0, -1).map((m) => m.key).join(AXIS_SEP) : "";
-      const grp = rowSeriesLookup.get(gKey);
-      const pos = grp?.posByRow.get(ri);
-      if (!grp || pos === undefined) return undefined;
-      const seriesKey = `R:${gKey}|C:${ct.key}`;
-      return {
-        seriesKey,
-        pos,
-        contextAt: (p: number) => {
-          const targetRi = grp.rows[p];
-          const targetRt = targetRi !== undefined ? (rowTuples[targetRi] ?? null) : null;
-          return evaluator.buildContext(targetRt, ct, mk);
-        },
-      };
-    }
-    if (measuresAxis === "rows" && colTuples.length > 0) {
-      const ct = colTuples[cti];
-      const rt = rowTuples[ri];
-      if (!ct || !rt || ct.isSynthetic) return undefined;
-      const regCols = colTuples.map((_, idx) => idx).filter((idx) => !colTuples[idx]?.isSynthetic);
-      const pos = regCols.indexOf(cti);
-      if (pos < 0) return undefined;
-      return {
-        seriesKey: `C:${rt.key}`,
-        pos,
-        contextAt: (p: number) => {
-          const targetCi = regCols[p];
-          const targetCt = targetCi !== undefined ? (colTuples[targetCi] ?? null) : null;
-          return evaluator.buildContext(rt, targetCt, mk);
-        },
-      };
-    }
-    return undefined;
-  };
 
   // ── 3. Stage 5b: Label text filters (`target === "label"`, v2 only) ───────
   const rowLabelsText: string[] = rowTuples.map((rt) =>
@@ -872,7 +1061,7 @@ export function postprocessResult(
       if (!cp || cp.calc) continue;
       const mk = measuresAxis === "rows" ? (rowM?.key ?? "") : cp.measureKey;
       if (!mk) continue;
-      rawRow[ci] = evaluator.evalCell(ri, cp.colTupleIdx, mk, seriesForCell(ri, cp.colTupleIdx, mk));
+      rawRow[ci] = reader.evalCell(ri, cp.colTupleIdx, mk, anyUsesSeries);
     }
   }
 
@@ -992,12 +1181,11 @@ export function postprocessResult(
       fn === "yearAgoChangePct"
     ) {
       const unit = fn.startsWith("monthAgo") ? "Monat" : "Jahr";
-      const ct = colTuples[cp.colTupleIdx] ?? null;
       for (const ri of rowIndices) {
         const rt = rowTuples[ri];
         const rawRow = raw[ri];
         if (!rt || !rawRow || rt.isSynthetic) continue;
-        const ago = evaluator.evalTimeAgo(rt, ct, cp.measureKey, unit, -1);
+        const ago = reader.evalTimeAgo(ri, cp.colTupleIdx, cp.measureKey, unit, -1);
         const cur = rawRow[baseCi];
         if (fn === "monthAgo" || fn === "yearAgo") {
           rawRow[ci] = ago;
@@ -1060,12 +1248,6 @@ export function postprocessResult(
     }
   }
 
-  // Build regular column union mask (for row totals in cross tables)
-  const regularColUnionMask = hasNonMeasureColDim
-    ? buildTupleUnionMask(index, allRegularColTuples, isV1 ? pageState.v1RegularMask : pageState.mask)
-    : undefined;
-  const colTotalMaskSpec = regularColUnionMask ? { id: "COLTOT", mask: regularColUnionMask } : undefined;
-
   // Helper: rounded value used by `rowFilters` and `top`
   const comparedVal = (ri: number, measureKey: string, colCoord: readonly string[] | undefined): number | null => {
     if (measureKey.includes("~")) {
@@ -1089,8 +1271,7 @@ export function postprocessResult(
       // Cross table without colCoord -> compare row total across all columns (rounded)
       const m = cubeMeasure(cube, measureKey);
       if (!m) return null;
-      const rArg = query.rows.length > 0 ? (rowTuples[ri] ?? null) : null;
-      return rounded(evaluator.evalAtRow(rArg, null, measureKey, colTotalMaskSpec), measureDecimals(m));
+      return rounded(reader.evalRowMeasure(ri, measureKey, { kind: "allRegularCols" }), measureDecimals(m));
     }
     const ci = colPlan.findIndex((c) => !c.calc && c.measureKey === measureKey);
     const cp = ci >= 0 ? colPlan[ci] : undefined;
@@ -1101,8 +1282,7 @@ export function postprocessResult(
     }
     const m = cubeMeasure(cube, measureKey);
     if (!m) return null;
-    const rArg = query.rows.length > 0 ? (rowTuples[ri] ?? null) : null;
-    return rounded(evaluator.evalAtRow(rArg, null, measureKey), measureDecimals(m));
+    return rounded(reader.evalRowMeasure(ri, measureKey, { kind: "unbound" }), measureDecimals(m));
   };
 
   // ── 5. Stage 5b: Numeric Measure Row Filters ──────────────────────────────
@@ -1155,12 +1335,6 @@ export function postprocessResult(
         )
       : activeMeasures;
 
-  const allOnesMask = (): Uint8Array => {
-    const m = new Uint8Array(index.factCount);
-    m.fill(1);
-    return m;
-  };
-
   // ── 7. Stage 7a: Top / Bottom N (+ optional `"All others"`) ───────────────
   let excludedRegularForOthers: number[] = [];
   let othersRaw: (number | null)[] | null = null;
@@ -1182,93 +1356,32 @@ export function postprocessResult(
     kept = kept.filter((ri) => winners.has(ri));
 
     if (!isV1 && top.others && excludedRegularForOthers.length > 0) {
-      const othersTuples = excludedRegularForOthers
-        .map((ri) => rowTuples[ri])
-        .filter((t): t is AxisTuple => t !== undefined);
-      const othersRowMask = buildTupleUnionMask(index, othersTuples, allOnesMask());
-      const othersMask = intersectMasks(othersRowMask, pageState.mask);
-      const othersMaskSpec = { id: "OTHERS", mask: othersMask, rowMask: othersRowMask };
-      othersRaw = new Array<number | null>(numCols).fill(null);
-      for (let ci = 0; ci < numCols; ci++) {
-        const cp = colPlan[ci];
-        if (!cp || cp.calc) continue;
-        const ct = colTuples[cp.colTupleIdx] ?? null;
-        othersRaw[ci] = evaluator.evalAtRow(null, ct, cp.measureKey, othersMaskSpec);
-      }
-      if (showTotalColumn) {
-        const visColMask = buildTupleUnionMask(
-          index,
-          colTuples.filter((ct) => !ct.isSynthetic),
-          othersMask,
-        );
-        const visColSpec = { id: "OTHERS_COL", mask: visColMask, rowMask: othersRowMask };
-        othersTotal = totalMeasures.map((mk) => {
+      const othersEval = reader.evalOthers({
+        excludedRowIndices: excludedRegularForOthers,
+        columns: colPlan.map((cp) => (!cp || cp.calc ? null : { colTupleIdx: cp.colTupleIdx, measureKey: cp.measureKey })),
+        totalMeasures: showTotalColumn ? totalMeasures : null,
+      });
+      othersRaw = othersEval.cells;
+      if (showTotalColumn && othersEval.totals) {
+        othersTotal = totalMeasures.map((mk, idx) => {
           const m = cubeMeasure(cube, mk);
-          return m ? rounded(evaluator.evalAtRow(null, null, mk, visColSpec), measureDecimals(m)) : null;
+          return m ? rounded(othersEval.totals?.[idx], measureDecimals(m)) : null;
         });
       }
     }
   }
 
-  // ── 8. Compute Totals (Stage 8a) BEFORE `limit`, with deduplicated fact mask ─
+  // ── 8. Prepare Total Scope (Stage 8a) BEFORE `limit` ──────────────────────
   const totalRegularCount = rowTuples.reduce((n, r) => n + (r.isSynthetic ? 0 : 1), 0);
   const keptRegular = kept.filter((ri) => !rowTuples[ri]?.isSynthetic);
   const removedRegular = keptRegular.length < totalRegularCount;
 
-  // Build deduplicated fact mask for Totals:
-  // - In v2 with `top.others`: includes keptRegular + excludedRegularForOthers (Concept Q4).
-  // - In v1 when `!removedRegular`: uses `pageState.v1RegularMask` (matches v1 including agg-cm-only filters!).
-  // - Otherwise: deduplicated union mask of `keptRegular` rows (zero double counting on expanded hierarchies!).
-  let totalFactMask: Uint8Array;
-  let totalRowScopeMask: Uint8Array | undefined;
-  if (isV1) {
-    if (!removedRegular) {
-      totalFactMask = pageState.v1RegularMask;
-    } else if (keptRegular.length > 0 && query.rows.length > 0) {
-      const keptTuples = keptRegular
-        .map((ri) => rowTuples[ri])
-        .filter((t): t is AxisTuple => t !== undefined);
-      totalFactMask = buildTupleUnionMask(index, keptTuples, pageState.v1RegularMask);
-    } else {
-      totalFactMask = new Uint8Array(index.factCount);
-    }
-  } else {
-    const totalRowIndices =
-      excludedRegularForOthers.length > 0 ? [...keptRegular, ...excludedRegularForOthers] : keptRegular;
-    if (query.rows.length === 0 || measuresAxis === "rows") {
-      totalFactMask = pageState.mask;
-    } else if (totalRowIndices.length === 0) {
-      totalFactMask = new Uint8Array(index.factCount);
-      totalRowScopeMask = totalFactMask;
-    } else {
-      const totalTuples = totalRowIndices
-        .map((ri) => rowTuples[ri])
-        .filter((t): t is AxisTuple => t !== undefined);
-      totalRowScopeMask = buildTupleUnionMask(index, totalTuples, allOnesMask());
-      totalFactMask = intersectMasks(totalRowScopeMask, pageState.mask);
-    }
-  }
-  const totalMaskSpec = totalRowScopeMask
-    ? { id: "TOT", mask: totalFactMask, rowMask: totalRowScopeMask }
-    : { id: "TOT", mask: totalFactMask };
-
-  // Compute column totals for visible columns
-  const visibleColTuples = hasNonMeasureColDim
-    ? isV1
-      ? allRegularColTuples
-      : [...new Set(activeColIndices.map((ci) => colPlan[ci]?.colTupleIdx).filter((x): x is number => x !== undefined))]
-          .map((idx) => colTuples[idx])
-          .filter((ct): ct is AxisTuple => ct !== undefined && !ct.isSynthetic)
+  const visibleColTupleIndices = hasNonMeasureColDim
+    ? [...new Set(activeColIndices.map((ci) => colPlan[ci]?.colTupleIdx).filter((x): x is number => x !== undefined))]
     : [];
-  const rowTotalColMask = hasNonMeasureColDim
-    ? buildTupleUnionMask(index, visibleColTuples, isV1 ? pageState.v1RegularMask : pageState.mask)
-    : undefined;
-  const rowTotalColSpec = rowTotalColMask ? { id: "RTOT", mask: rowTotalColMask } : undefined;
-  const grandTotalMask =
-    showTotalColumn && rowTotalColMask ? intersectMasks(totalFactMask, rowTotalColMask) : totalFactMask;
-  const grandTotalSpec = totalRowScopeMask
-    ? { id: "GTOT", mask: grandTotalMask, rowMask: totalRowScopeMask }
-    : { id: "GTOT", mask: grandTotalMask };
+  const visibleRowScope: RowMeasureScope = hasNonMeasureColDim
+    ? { kind: "visibleCols", colTupleIndices: visibleColTupleIndices }
+    : { kind: "unbound" };
 
   // Compute remaining visible-scoped calc columns before sorting if sort targets a calc column,
   // OR after sorting in native v2 when sort does not target them!
@@ -1306,16 +1419,15 @@ export function postprocessResult(
     const keys = rt.members.map((m) => m.key);
     const labels = rt.members.map((m) => m.label);
     const rowM = measuresAxis === "rows" ? rowMeasureOf(rt) : undefined;
-    const rArg = query.rows.length > 0 ? rt : null;
 
     let rowTotal: (number | null)[] | undefined;
     if (showTotalColumn) {
       if (measuresAxis === "rows" && rowM) {
-        rowTotal = [rounded(evaluator.evalAtRow(rArg, null, rowM.key, rowTotalColSpec), measureDecimals(rowM))];
+        rowTotal = [rounded(reader.evalRowMeasure(ri, rowM.key, visibleRowScope), measureDecimals(rowM))];
       } else {
         rowTotal = totalMeasures.map((mk) => {
           const m = cubeMeasure(cube, mk);
-          return m ? rounded(evaluator.evalAtRow(rArg, null, mk, rowTotalColSpec), measureDecimals(m)) : null;
+          return m ? rounded(reader.evalRowMeasure(ri, mk, visibleRowScope), measureDecimals(m)) : null;
         });
       }
     }
@@ -1349,7 +1461,7 @@ export function postprocessResult(
       query.sort?.total
         ? (() => {
             const sm = cubeMeasure(cube, query.sort.by);
-            return sm ? rounded(evaluator.evalAtRow(rArg, null, query.sort.by, rowTotalColSpec), measureDecimals(sm)) : null;
+            return sm ? rounded(reader.evalRowMeasure(ri, query.sort.by, visibleRowScope), measureDecimals(sm)) : null;
           })()
         : undefined;
 
@@ -1477,33 +1589,53 @@ export function postprocessResult(
       finalActiveCols.push(ci);
     }
   }
+  const totalsEval = reader.evalTotals({
+    isV1,
+    removedRegular,
+    keptRegularIndices: keptRegular,
+    excludedForOthersIndices: excludedRegularForOthers,
+    visibleColTupleIndices,
+    hasNonMeasureColDim,
+    showTotalColumn,
+    measuresAxis,
+    colSpecs: finalActiveCols.map((ci) => {
+      const cp = colPlan[ci];
+      if (!cp) return null;
+      if (!cp.calc) {
+        return measuresAxis === "rows" ? null : { colTupleIdx: cp.colTupleIdx, measureKey: cp.measureKey };
+      }
+      if (cp.calc === "emptyAsZero") {
+        return { colTupleIdx: cp.colTupleIdx, measureKey: cp.measureKey };
+      }
+      return null;
+    }),
+    grandTotalMeasures: showTotalColumn && measuresAxis !== "rows" ? totalMeasures : null,
+  });
+
   const totals: (number | null)[] = finalActiveCols.map((ci, visPos) => {
     const cp = colPlan[ci];
     if (!cp) return null;
     if (!cp.calc) {
       if (measuresAxis === "rows") return null;
-      const ct = colTuples[cp.colTupleIdx] ?? null;
-      return rounded(evaluator.evalAtRow(null, ct, cp.measureKey, totalMaskSpec), cp.meta.decimals);
+      return rounded(totalsEval.colTotals[visPos], cp.meta.decimals);
     }
     if (cp.calc === "pctOfTotal") {
       return built.some((b) => (!b.row.calculated || b.isOthers) && b.row.values[visPos] !== null) ? 100 : null;
     }
     if (cp.calc === "emptyAsZero") {
-      const ct = colTuples[cp.colTupleIdx] ?? null;
-      const v = evaluator.evalAtRow(null, ct, cp.measureKey, totalMaskSpec);
+      const v = totalsEval.colTotals[visPos];
       return rounded(v ?? 0, cp.meta.decimals);
     }
     return null;
   });
 
-  const grandTotal: (number | null)[] | undefined = showTotalColumn
-    ? measuresAxis === "rows"
-      ? undefined
-      : totalMeasures.map((mk) => {
+  const grandTotal: (number | null)[] | undefined =
+    showTotalColumn && measuresAxis !== "rows" && totalsEval.grandTotal
+      ? totalMeasures.map((mk, idx) => {
           const m = cubeMeasure(cube, mk);
-          return m ? rounded(evaluator.evalAtRow(null, null, mk, grandTotalSpec), measureDecimals(m)) : null;
+          return m ? rounded(totalsEval.grandTotal?.[idx], measureDecimals(m)) : null;
         })
-    : undefined;
+      : undefined;
 
   // ── 12. Stage 8b: Conditional Cell Formatting (`query.cellFormats`, v2) ───
   const cellFormatRules = query.cellFormats;
@@ -1543,4 +1675,19 @@ export function postprocessResult(
     hiddenRows,
     ...(hiddenColumns > 0 ? { hiddenColumns } : {}),
   };
+}
+
+/**
+ * Runs Stages 5b–8 on the evaluated in-memory grid and constructs the final `CubeResult`.
+ * Preserved as a thin wrapper over `createMemoryGridReader` + `shapeResult` (Grid Seam, D1a).
+ */
+export function postprocessResult(
+  cube: CubeDef,
+  index: CubeIndex,
+  query: CubeQueryV2,
+  axes: ResolvedAxes,
+  evaluator: CellEvaluator,
+  calc: ReadonlyMap<string, ExprNode>,
+): CubeResult {
+  return shapeResult(cube, query, createMemoryGridReader(index, query, axes, evaluator), calc);
 }
