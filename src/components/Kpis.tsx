@@ -45,9 +45,16 @@ export function useBalancedRows(count: number): [React.RefObject<HTMLDivElement 
       setMaxCols((prev) => (prev === cols ? prev : cols));
     };
     measure();
-    const ro = new ResizeObserver(measure);
+    let raf = 0;
+    const ro = new ResizeObserver(() => {
+      cancelAnimationFrame(raf);
+      raf = requestAnimationFrame(measure);
+    });
     ro.observe(el);
-    return () => ro.disconnect();
+    return () => {
+      cancelAnimationFrame(raf);
+      ro.disconnect();
+    };
   }, [count]);
 
   return [ref, maxCols === null ? null : balancedRowCols(count, maxCols)];

@@ -9,7 +9,7 @@ import {
   listSourceCubeLinks,
 } from "@/lib/cube/source-links";
 import { isAdmin } from "@/lib/roles";
-import { SOURCE_TABS, type SourceTab } from "@/lib/source-types";
+import { isCubeFeedableSourceKind, SOURCE_TABS, type SourceTab } from "@/lib/source-types";
 import { listSources } from "@/lib/sources";
 
 export const dynamic = "force-dynamic";
@@ -39,7 +39,7 @@ export default async function SourceSettingsPage({
   const linked = links.find((l) => l.sourceKey === source.key) ?? null;
   const mapping = linked ? await loadMappingData(user, linked.cubeId) : null;
   const cubes =
-    source.kind === "api" ? await cubePickerOptions(source.key, links) : [];
+    isCubeFeedableSourceKind(source.kind) ? await cubePickerOptions(source.key, links) : [];
   const tab = (SOURCE_TABS as readonly string[]).includes(query.tab ?? "")
     ? (query.tab as SourceTab)
     : undefined;

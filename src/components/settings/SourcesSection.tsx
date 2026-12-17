@@ -38,6 +38,13 @@ function selectionOf(s: DataSource): { text: string; title?: string } {
   try {
     const u = new URL(raw);
     const path = u.pathname.replace(/\/$/, "");
+    if (s.kind === "mcp" && conn.mcp?.prompt?.trim()) {
+      const promptSnippet = conn.mcp.prompt.trim().slice(0, 120);
+      return {
+        text: `${u.host}${path}`,
+        title: `MCP ${raw}\nPrompt: ${promptSnippet}`,
+      };
+    }
     return { text: `${u.host}${path}`, title: `${conn.method ?? "GET"} ${raw}` };
   } catch {
     return { text: raw, title: raw };

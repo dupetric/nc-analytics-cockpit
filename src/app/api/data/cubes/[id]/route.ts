@@ -5,6 +5,7 @@ import { cleanDefinitionInput, cubeDefinitionSchema, cubeFromDefinition, definit
 import { deleteDefinition, loadDefinition, loadSourceTable, saveDefinition } from "@/lib/cube/definition-store";
 import { parseCalcExpr } from "@/lib/cube/expr";
 import { isAdmin } from "@/lib/roles";
+import { invalidateSqlSandboxCache } from "@/lib/sql/sandbox";
 
 export const runtime = "nodejs";
 
@@ -51,6 +52,7 @@ export async function PUT(req: NextRequest, ctx: { params: Promise<{ id: string 
   }
 
   await saveDefinition(def, auth.user.name);
+  invalidateSqlSandboxCache();
   console.log(JSON.stringify({ event: "data_area_saved", sub: auth.user.sub, id }));
   return NextResponse.json({ ok: true });
 }
@@ -62,6 +64,7 @@ export async function DELETE(_req: NextRequest, ctx: { params: Promise<{ id: str
   const { id } = await ctx.params;
   if (isBuiltinCube(id)) return NextResponse.json({ error: "Mitgelieferte Cubes können nicht gelöscht werden." }, { status: 400 });
   await deleteDefinition(id);
+  invalidateSqlSandboxCache();
   console.log(JSON.stringify({ event: "data_area_deleted", sub: auth.user.sub, id }));
   return NextResponse.json({ ok: true });
 }

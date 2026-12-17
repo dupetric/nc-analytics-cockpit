@@ -22,12 +22,25 @@ export function Nav({
   useEffect(() => {
     const nav = navRef.current;
     if (!nav) return;
-    const update = () => document.documentElement.style.setProperty("--nav-h", `${Math.ceil(nav.getBoundingClientRect().height)}px`);
+    let last = -1;
+    const update = () => {
+      const h = Math.ceil(nav.getBoundingClientRect().height);
+      if (h === last) return;
+      last = h;
+      document.documentElement.style.setProperty("--nav-h", `${h}px`);
+    };
     update();
     if (typeof ResizeObserver === "undefined") return;
-    const ro = new ResizeObserver(update);
+    let raf = 0;
+    const ro = new ResizeObserver(() => {
+      cancelAnimationFrame(raf);
+      raf = requestAnimationFrame(update);
+    });
     ro.observe(nav);
-    return () => ro.disconnect();
+    return () => {
+      cancelAnimationFrame(raf);
+      ro.disconnect();
+    };
   }, []);
 
   return <SideNav ref={navRef} brandName={brandName} brandLogo={brandLogo} navLoading={navLoading} />;

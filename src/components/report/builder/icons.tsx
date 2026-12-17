@@ -20,6 +20,7 @@ const PATHS = {
   sliders: <path d="M4 6h16M4 12h16M4 18h16M15 3.5v5M9 9.5v5M16 15.5v5" />,
   grip: <path d="M9 6h.01M9 12h.01M9 18h.01M15 6h.01M15 12h.01M15 18h.01" strokeWidth={2.6} />,
   dots: <path d="M12 6h.01M12 12h.01M12 18h.01" strokeWidth={2.6} />,
+  dotsH: <path d="M5 12h.01M12 12h.01M19 12h.01" strokeWidth={2.6} />,
   bookmark: <path d="M7 4h10a1 1 0 0 1 1 1v15l-6-4-6 4V5a1 1 0 0 1 1-1z" />,
   calendar: <path d="M4 8h16M7 3v3M17 3v3M5 6h14a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1z" />,
   search: <path d="M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14zM20 20l-4.2-4.2" />,

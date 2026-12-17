@@ -2,6 +2,7 @@ import "server-only";
 import { mkdir, readdir, readFile, unlink } from "node:fs/promises";
 import { writeFileAtomic } from "@/lib/atomic-write";
 import path from "node:path";
+import { decryptSourceConfig, encryptSourceConfig } from "./source-secrets";
 import { SOURCE_KINDS, type DataSource, type SourceConfig, type SourceKind } from "./source-types";
 
 /*
@@ -28,7 +29,7 @@ function toSource(value: unknown): DataSource | null {
   if (!value || typeof value !== "object" || Array.isArray(value)) return null;
   const v = value as Record<string, unknown>;
   const kind = (SOURCE_KINDS as readonly string[]).includes(String(v.kind)) ? (String(v.kind) as SourceKind) : "api";
-  const config = typeof v.config === "object" && v.config !== null ? (v.config as SourceConfig) : {};
+  const config = typeof v.config === "object" && v.config !== null ? decryptSourceConfig(v.config as SourceConfig) : {};
   return {
     id: Number(v.id),
     key: String(v.key),
@@ -101,21 +102,21 @@ export async function fileCreateSource(input: {
 
   const id = await readNextId();
   const now = new Date().toISOString();
-  const source: DataSource = {
+  const stored: DataSource = {
     id,
     key,
     name,
     kind,
-    config: (input.config ?? {}) as SourceConfig,
+    config: encryptSourceConfig(input.config),
     enabled: input.enabled ?? true,
     createdAt: now,
     updatedAt: now,
   };
   const file = fileFor(key);
   if (!file) throw new Error("Ungültiger Quell-Key (a-z, 0-9, _ und –, 1–64).");
-  await writeJsonFile(file, source);
+  await writeJsonFile(file, stored);
   await writeJsonFile(NEXT_ID_FILE, { nextId: id + 1 });
-  return source;
+  return { ...stored, config: decryptSourceConfig(stored.config) };
 }
 
 export type DataSourcePatch = {
@@ -140,7 +141,8 @@ export async function fileUpdateSource(id: number, patch: DataSourcePatch): Prom
   current.updatedAt = new Date().toISOString();
   const file = fileFor(current.key);
   if (!file) throw new Error("Quelle nicht gefunden.");
-  await writeJsonFile(file, current);
+  const toStore: DataSource = { ...current, config: encryptSourceConfig(current.config) };
+  await writeJsonFile(file, toStore);
   return current;
 }
 

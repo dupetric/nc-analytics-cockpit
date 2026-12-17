@@ -186,7 +186,7 @@ export function CardMoveMenu({
         title={t("moveTitle")}
         {...dd.trigger}
       >
-        <Icon name="dots" />
+        <Icon name="dotsH" />
       </button>
       {dd.anchor && (
         <Popover anchor={dd.anchor} onClose={dd.close} label={`${label}: ${t("moveTitle")}`} align="right">

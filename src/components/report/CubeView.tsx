@@ -417,6 +417,8 @@ export function cubeChartOption(result: CubeResult, chart: ChartKind, t: ChartTh
               show: true,
               color: t.ink2,
               fontSize: 11,
+              fontWeight: 500,
+              distance: 6,
               position: horizontal ? "right" : "top",
               formatter: (raw: unknown) => {
                 const p = raw as { value: number | null };
@@ -427,7 +429,11 @@ export function cubeChartOption(result: CubeResult, chart: ChartKind, t: ChartTh
           }
         : {}),
       ...(type === "bar"
-        ? { barMaxWidth: 28, itemStyle: { borderRadius: 0 } }
+        ? {
+            barMaxWidth: 28,
+            ...(chart !== "stacked" && cols.length > 1 ? { barGap: "30%", barCategoryGap: "32%" } : {}),
+            itemStyle: { borderRadius: 0 },
+          }
         : { symbol: "circle", symbolSize: 6, lineStyle: { width: 2.4 }, ...(chart === "area" ? { areaStyle: { opacity: 0.14 } } : {}) }),
     })),
   } as ChartOption;

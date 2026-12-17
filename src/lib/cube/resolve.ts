@@ -22,6 +22,7 @@ import { MdxQueryError, parseMdx } from "./mdx";
 import { cubeQueryError, fromMdx, pageFilterLine, parseQuerySpec, resultKey, type AnyCubeQuery } from "./query";
 import { knownCubeList, runMdxOnFacts, runStructuredQuery, type CubeRun } from "./run";
 import { RELATIVE_TIME_PRESETS, todayBerlin } from "./time";
+import { resolveReportSql } from "@/lib/sql/execute";
 
 /**
  * Server-side execution of cube queries with the VIEWER's rights.
@@ -54,7 +55,7 @@ export type CubeAnswer = CubeRun & {
   pageLine?: string;
 };
 
-type Viewer = Pick<User, "role" | "teams" | "memberships">;
+type Viewer = Pick<User, "role" | "teams" | "memberships"> & { sub?: string };
 
 /** The teams whose rows the viewer may see in this cube (null = all), or why not. */
 export function cubeScope(user: Viewer, cubeId: string): { teams: string[] | null } | { error: string } {
@@ -292,8 +293,8 @@ export async function drillThroughForViewer(
 export async function resolveReportCubes(user: Viewer, mdx: string): Promise<Record<string, CubeAnswer>> {
   await ensureCubes();
   const out: Record<string, CubeAnswer> = {};
-  await Promise.all(
-    queryCubeProps(mdx).map(async (p) => {
+  await Promise.all([
+    ...queryCubeProps(mdx).map(async (p) => {
       if (!p.cube || (!p.spec && !p.query)) return;
       const key = resultKey(p.cube, p.spec, p.query);
       if (key in out) return;
@@ -304,6 +305,13 @@ export async function resolveReportCubes(user: Viewer, mdx: string): Promise<Rec
         out[key] = await runMdxForViewer(user, p.cube, p.query);
       }
     }),
-  );
+    (async () => {
+      const sqlResults = await resolveReportSql(
+        { sub: user.sub ?? "viewer", role: user.role, teams: user.teams, memberships: user.memberships },
+        mdx,
+      );
+      Object.assign(out, sqlResults);
+    })(),
+  ]);
   return out;
 }

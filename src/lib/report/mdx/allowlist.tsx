@@ -11,6 +11,7 @@ import {
   Ticketfluss,
 } from "./widgets";
 import { QueryCube } from "./query-cube";
+import { QuerySql } from "./query-sql";
 
 /**
  * The complete set of components an MDX report may use. Everything else is either a
@@ -33,6 +34,7 @@ export const mdReportComponents: MDXComponents = {
   Callout,
   Chart,
   QueryCube,
+  QuerySql,
 
   // Links jump out of the cockpit, never into it.
   a: (props) => <a {...props} target="_blank" rel="noreferrer noopener" />,

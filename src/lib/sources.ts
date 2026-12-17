@@ -1,4 +1,5 @@
 import { getPool, isDatabaseConfigured, query } from "./db/pool";
+import { decryptSourceConfig, encryptSourceConfig } from "./source-secrets";
 import { fileCreateSource, fileListSources, fileDeleteSource, fileUpdateSource, type DataSourcePatch } from "./sources-file";
 import { SOURCE_KINDS, type DataSource, type SourceConfig, type SourceKind } from "./source-types";
 
@@ -28,7 +29,7 @@ function toSource(row: Record<string, unknown>): DataSource {
     key: String(row.key),
     name: String(row.name),
     kind: (SOURCE_KINDS as readonly string[]).includes(String(row.kind)) ? (String(row.kind) as SourceKind) : "api",
-    config: typeof row.config === "object" && row.config !== null ? (row.config as SourceConfig) : {},
+    config: typeof row.config === "object" && row.config !== null ? decryptSourceConfig(row.config as SourceConfig) : {},
     enabled: Boolean(row.enabled),
     createdAt: String(row.created_at),
     updatedAt: String(row.updated_at),
@@ -59,7 +60,7 @@ export async function createSource(input: DataSourceInput): Promise<DataSource> 
   const pool = getPool();
   const inserted = await pool.query(
     `INSERT INTO data_sources (key, name, kind, config, enabled) VALUES ($1, $2, $3, $4, $5) RETURNING *`,
-    [key, name, kind, JSON.stringify(input.config ?? {}), input.enabled ?? true],
+    [key, name, kind, JSON.stringify(encryptSourceConfig(input.config)), input.enabled ?? true],
   );
   return toSource(inserted.rows[0]);
 }
@@ -81,7 +82,7 @@ export async function updateSource(id: number, patch: Partial<Pick<DataSourceInp
     const kind: SourceKind = (SOURCE_KINDS as readonly string[]).includes(patch.kind) ? patch.kind : "api";
     push(`kind = $${values.length + 1}`, kind);
   }
-  if (patch.config !== undefined) push(`config = $${values.length + 1}`, JSON.stringify(patch.config ?? {}));
+  if (patch.config !== undefined) push(`config = $${values.length + 1}`, JSON.stringify(encryptSourceConfig(patch.config)));
   if (patch.enabled !== undefined) push(`enabled = $${values.length + 1}`, Boolean(patch.enabled));
   if (fields.length === 0) {
     const rows = await query<Record<string, unknown>>("SELECT * FROM data_sources WHERE id = $1", [id]);

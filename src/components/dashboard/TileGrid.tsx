@@ -268,24 +268,29 @@ export function TileGrid({
     const node = grid.current;
     if (!node) return;
     let lastWidth = node.clientWidth;
+    let obsFrame = 0;
     let resizeFrame = 0;
     const ro = new ResizeObserver(() => {
-      const nextWidth = node.clientWidth;
-      if (nextWidth === lastWidth) return;
-      lastWidth = nextWidth;
-      // Snap tiles immediately when the container width changes (window resize
-      // or start page sidebar toggle) so charts resize once without jank or overflow.
-      node.classList.add("resizing");
-      cancelAnimationFrame(resizeFrame);
-      resizeFrame = requestAnimationFrame(() => {
-        resizeFrame = requestAnimationFrame(() => node.classList.remove("resizing"));
+      cancelAnimationFrame(obsFrame);
+      obsFrame = requestAnimationFrame(() => {
+        const nextWidth = node.clientWidth;
+        if (nextWidth === lastWidth) return;
+        lastWidth = nextWidth;
+        // Snap tiles immediately when the container width changes (window resize
+        // or start page sidebar toggle) so charts resize once without jank or overflow.
+        node.classList.add("resizing");
+        cancelAnimationFrame(resizeFrame);
+        resizeFrame = requestAnimationFrame(() => {
+          resizeFrame = requestAnimationFrame(() => node.classList.remove("resizing"));
+        });
+        setWidth(nextWidth);
       });
-      setWidth(nextWidth);
     });
     ro.observe(node);
     setWidth(lastWidth);
     return () => {
       ro.disconnect();
+      cancelAnimationFrame(obsFrame);
       cancelAnimationFrame(resizeFrame);
       node.classList.remove("resizing");
     };

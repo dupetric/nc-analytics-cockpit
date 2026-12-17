@@ -710,7 +710,13 @@ export function ReportBrowser({
             ))}
           </select>
         </label>
-        <input className="rb-search rl-search" type="search" value={text} placeholder="Reports durchsuchen …" aria-label="Reports durchsuchen" onChange={(e) => setText(e.target.value)} />
+        <span className="rl-search-wrap">
+          <svg className="rl-search-icon" viewBox="0 0 24 24" aria-hidden="true">
+            <circle cx="11" cy="11" r="7" />
+            <path d="m20 20-3.5-3.5" />
+          </svg>
+          <input className="rb-search rl-search" type="search" value={text} placeholder="Reports durchsuchen …" aria-label="Reports durchsuchen" onChange={(e) => setText(e.target.value)} />
+        </span>
         {viewSwitch}
       </div>
       {error && (
@@ -734,6 +740,7 @@ export function ReportBrowser({
                   <h2>
                     <CubeIcon />
                     {section.label}
+                    <span className="count">{countIn(section.id)}</span>
                   </h2>
                   {canEdit && !section.builtin && (
                     <span className="btn-split">
@@ -744,12 +751,15 @@ export function ReportBrowser({
                       <ActionMenu items={cubeMenu(section)} label={`Aktionen für Cube ${section.label}`} />
                     </span>
                   )}
-                  <span className="rp-cube-meta">
-                    <span>Size: {section.builtin ? "–" : formatBytes(section.sizeBytes)}</span>
-                    <span title={section.lastImport ? when(section.lastImport) : undefined} suppressHydrationWarning>
-                      Last import: {section.builtin ? "–" : formatRelativeTime(section.lastImport)}
+                  {!section.builtin && (
+                    <span className="rp-cube-meta">
+                      <span>{formatBytes(section.sizeBytes)}</span>
+                      <span aria-hidden="true">·</span>
+                      <span title={section.lastImport ? when(section.lastImport) : undefined} suppressHydrationWarning>
+                        {formatRelativeTime(section.lastImport)}
+                      </span>
                     </span>
-                  </span>
+                  )}
                 </div>
                 <div className="section-actions rp-cube-actions">
                   {canEdit && defaultTeam && <NewReportButton defaultTeam={defaultTeam} cube={section.id} small />}

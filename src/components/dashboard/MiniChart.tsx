@@ -4,7 +4,7 @@ import type { TilePreview } from "@/lib/dashboard/previews";
 /** Drawing box of a preview; line and bar shapes stretch to the tile. */
 const W = 100;
 const H = 40;
-const PAD = 3;
+const PAD = 5;
 
 type Series = (number | null)[];
 
@@ -49,16 +49,17 @@ function Bars({ series, stacked }: { series: Series[]; stacked: boolean }) {
   const totals = series[0].map((_, j) => series.reduce((sum, s) => sum + Math.max(0, s[j] ?? 0), 0));
   const b: [number, number] = stacked ? [0, Math.max(1, ...totals)] : bounds([series[0]], true);
   const slot = (W - 2 * PAD) / n;
-  const bw = Math.max(1, slot * 0.7);
+  const bw = Math.max(1, slot * 0.54);
   return (
     <svg viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" aria-hidden="true">
+      <line className="mc-axis" x1={PAD} y1={H - PAD} x2={W - PAD} y2={H - PAD} />
       {series[0].map((_, j) => {
         const x = PAD + j * slot + (slot - bw) / 2;
         if (!stacked) {
           const v = series[0][j];
           if (v === null) return null;
           const top = Math.min(y(v, b), y(0, b));
-          return <rect key={j} className="mc-s0 mc-bar" x={x} y={top} width={bw} height={Math.max(0.6, Math.abs(y(v, b) - y(0, b)))} />;
+          return <rect key={j} className="mc-s0 mc-bar" x={x} y={top} width={bw} height={Math.max(0.6, Math.abs(y(v, b) - y(0, b)))} rx={1.2} />;
         }
         let base = 0;
         return (
@@ -84,7 +85,7 @@ function HBars({ series }: { series: Series[] }) {
   return (
     <svg viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" aria-hidden="true">
       {vals.map((v, j) => (
-        <rect key={j} className="mc-s0 mc-bar" x={PAD} y={PAD + j * slot + slot * 0.15} width={Math.max(0.6, (Math.abs(v ?? 0) / max) * (W - 2 * PAD))} height={slot * 0.7} />
+        <rect key={j} className="mc-s0 mc-bar" x={PAD} y={PAD + j * slot + slot * 0.22} width={Math.max(0.6, (Math.abs(v ?? 0) / max) * (W - 2 * PAD))} height={slot * 0.56} rx={1.1} />
       ))}
     </svg>
   );

@@ -5,6 +5,7 @@ import { cubeDefinitionSchema, suggestMapping } from "@/lib/cube/definition";
 import { definitionIdTaken, parseCsv, saveCsvSource, saveDefinition } from "@/lib/cube/definition-store";
 import { isClickHouseConfigured } from "@/lib/db/clickhouse";
 import { isAdmin } from "@/lib/roles";
+import { invalidateSqlSandboxCache } from "@/lib/sql/sandbox";
 
 export const runtime = "nodejs";
 
@@ -64,6 +65,7 @@ export async function POST(req: NextRequest) {
 
   await saveCsvSource({ id, label: parsed.data.label, columns: table.columns, rows: table.rows, uploadedBy: user.name });
   await saveDefinition(def, user.name);
+  invalidateSqlSandboxCache();
   console.log(JSON.stringify({ event: "data_area_created", sub: user.sub, id, rows: table.rows.length, columns: table.columns.length }));
   return NextResponse.json({ id }, { status: 201 });
 }

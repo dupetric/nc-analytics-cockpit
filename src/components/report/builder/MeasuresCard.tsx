@@ -2,7 +2,7 @@
 
 import { useDraggable, useDroppable } from "@dnd-kit/core";
 import { useTranslations } from "next-intl";
-import { useCallback, useId } from "react";
+import { useCallback } from "react";
 import { MEASURES_DIM, type CubeQueryV2 } from "@/lib/cube/query";
 import type { CubeDef } from "@/lib/cube/schema";
 import { CardMoveMenu, type DragData, type DropData } from "./DimensionTile";
@@ -52,7 +52,7 @@ export function MeasuresCard({
   const t = useTranslations("reportBuilder.measures");
   const tCard = useTranslations("reportBuilder.card");
   const tPlace = useTranslations("reportBuilder.placement");
-  const panelId = useId();
+  const panelId = `eb-panel-${zone}-measures`;
 
   const dragId = `${zone}:${MEASURES_DIM}`;
   const drag = useDraggable({
@@ -78,18 +78,11 @@ export function MeasuresCard({
       ref={setRef}
       className={`eb-card measures${expanded ? " open" : ""}${drag.isDragging ? " dragging" : ""}${drop.isOver && !drag.isDragging ? " over" : ""}`}
     >
-      <div className="eb-card-head">
-        <button
-          type="button"
-          className="eb-card-grip"
-          aria-label={tPlace("dragHandle", { name: t("title") })}
-          title={tPlace("dragHandle", { name: t("title") })}
-          {...drag.listeners}
-          {...drag.attributes}
-        >
-          <Icon name="grip" />
-        </button>
-
+      <div
+        className="eb-card-head"
+        title={tPlace("dragHandle", { name: t("title") })}
+        {...drag.listeners}
+      >
         <button
           type="button"
           className="eb-card-toggle"
@@ -98,7 +91,9 @@ export function MeasuresCard({
           aria-label={expanded ? tCard("collapse", { name: t("title") }) : tCard("expand", { name: t("title") })}
           onClick={onToggleExpand}
         >
-          <Icon name={expanded ? "caret" : "chevron"} />
+          <span className="eb-card-grip" aria-hidden="true">
+            <Icon name="grip" />
+          </span>
           <span className="eb-card-title">{t("title")}</span>
         </button>
 

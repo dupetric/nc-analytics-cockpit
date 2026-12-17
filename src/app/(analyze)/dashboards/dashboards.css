@@ -102,7 +102,8 @@ html.db-full-open { overflow: hidden; }
 .mc-s2 { color: var(--chart-3); }
 .mc-line { fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linejoin: round; stroke-linecap: round; vector-effect: non-scaling-stroke; }
 .mc-area { fill: currentColor; opacity: 0.18; }
-.mc-bar { fill: currentColor; }
+.mc-bar { fill: currentColor; opacity: 0.9; }
+.mc-axis { stroke: var(--line); stroke-width: 0.9; vector-effect: non-scaling-stroke; }
 .mc-cell { fill: var(--track); }
 .mc-p0 { stroke: var(--chart-1); }
 .mc-p1 { stroke: var(--chart-2); }

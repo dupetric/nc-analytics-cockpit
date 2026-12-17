@@ -38,6 +38,7 @@ export function BuilderToolbar({
   onChartChange,
   onToggleMaximize,
   onPatch,
+  onInspectSql,
 }: {
   analysis: AnalysisV2;
   canUndo: boolean;
@@ -50,6 +51,7 @@ export function BuilderToolbar({
   onChartChange: (kind: ChartKind) => void;
   onToggleMaximize: () => void;
   onPatch: (patch: Partial<Pick<AnalysisV2, "labels" | "axis">>) => void;
+  onInspectSql?: () => void;
 }) {
   const t = useTranslations("reportBuilder.toolbar");
   const moreKinds = useDropdown();
@@ -135,6 +137,16 @@ export function BuilderToolbar({
           >
             <Icon name="sliders" />
           </button>
+          {onInspectSql && (
+            <button
+              type="button"
+              className="btn small eb-sql-btn"
+              title="Generiertes ClickHouse SQL anzeigen"
+              onClick={onInspectSql}
+            >
+              SQL
+            </button>
+          )}
           <button
             type="button"
             className="btn small eb-csv"

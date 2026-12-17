@@ -1,0 +1,4 @@
+<clickhouse>
+    <!-- Defense-in-depth for the SQL Editor sandbox: disallow all outbound URL/S3 table function hosts. -->
+    <remote_url_allow_hosts/>
+</clickhouse>

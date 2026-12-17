@@ -1,13 +1,13 @@
 import { notFound, redirect } from "next/navigation";
-import { PageHead } from "@/components/PageHead";
 import { ReportEditorShell } from "@/components/report/ReportEditorShell";
 import { getUser } from "@/lib/auth";
 import { CUBES } from "@/lib/cube/cubes";
 import { ensureCubes } from "@/lib/cube/definition-store";
-import { canEditReportsIn } from "@/lib/roles";
+import { canEditReportsIn, isAdmin } from "@/lib/roles";
 import { loadEditorReport } from "@/lib/report/reader";
 import { starterMdx } from "@/lib/report/editor/blocks";
 import { analysisFromMdx } from "@/lib/report/editor/builder/spec";
+import { sqlReportFromMdx } from "@/lib/sql/guard";
 
 export const dynamic = "force-dynamic";
 
@@ -53,15 +53,26 @@ export default async function EditorPage({
   const initialCube = sp.cube && cubes.some((c) => c.id === sp.cube) ? sp.cube : undefined;
 
   const restored = analysisFromMdx(def.mdx) !== null;
+  const isSql = !restored && sqlReportFromMdx(def.mdx) !== null;
   const fresh =
-    !restored && (def.mdx.trim().length === 0 || def.mdx.trim() === starterMdx().trim());
-  const mode: "restored" | "fresh" | "hand" = restored ? "restored" : fresh ? "fresh" : "hand";
+    !restored && !isSql && (def.mdx.trim().length === 0 || def.mdx.trim() === starterMdx().trim());
+  const mode: "restored" | "sql" | "fresh" | "hand" = restored
+    ? "restored"
+    : isSql
+      ? "sql"
+      : fresh
+        ? "fresh"
+        : "hand";
 
   return (
-    <>
-      <PageHead back={{ href: "/reports", label: "All reports" }} title="Edit report" />
-
-      <ReportEditorShell def={def} editableTeams={editableTeams} mode={mode} cubes={cubes} initialCube={initialCube} />
-    </>
+    <ReportEditorShell
+      back={{ href: "/reports", label: "All reports" }}
+      def={def}
+      editableTeams={editableTeams}
+      mode={mode}
+      cubes={cubes}
+      initialCube={initialCube}
+      isAdmin={isAdmin(user.role)}
+    />
   );
 }

@@ -438,7 +438,13 @@ export function DashboardBrowser({
         </nav>
       )}
       <div className="rp-top">
-        <input className="rb-search rl-search" type="search" value={text} placeholder="Dashboards durchsuchen …" aria-label="Dashboards durchsuchen" onChange={(e) => setText(e.target.value)} />
+        <span className="rl-search-wrap">
+          <svg className="rl-search-icon" viewBox="0 0 24 24" aria-hidden="true">
+            <circle cx="11" cy="11" r="7" />
+            <path d="m20 20-3.5-3.5" />
+          </svg>
+          <input className="rb-search rl-search" type="search" value={text} placeholder="Dashboards durchsuchen …" aria-label="Dashboards durchsuchen" onChange={(e) => setText(e.target.value)} />
+        </span>
         <span className="db-spacer" />
         {view === "grid" && <PreviewToggle preview={preview} onChange={choosePreview} />}
         <ViewSwitch view={view} onChange={chooseView} />

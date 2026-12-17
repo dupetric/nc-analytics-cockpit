@@ -3,6 +3,8 @@ import type { User } from "@/lib/session";
 import { runCubeForViewer } from "@/lib/cube/resolve";
 import { anyAnalysisFromMdx, type ChartKind } from "@/lib/report/editor/builder/spec";
 import { loadViewReport } from "@/lib/report/reader";
+import { executeSqlForViewer } from "@/lib/sql/execute";
+import { sqlReportFromMdx } from "@/lib/sql/guard";
 
 /** At most this many points per series and series per preview: enough for a shape. */
 const MAX_POINTS = 24;
@@ -36,15 +38,30 @@ export const tilePreview = cache(async (user: User, slug: string): Promise<TileP
   const report = await loadViewReport(user, slug);
   if (!report) return { kind: "empty" };
   const analysis = anyAnalysisFromMdx(report.content);
-  if (!analysis) return { kind: "empty" };
-  const run = await runCubeForViewer(user, analysis.cube, analysis.query);
-  if (!run.ok || run.result.rows.length === 0) return { kind: "empty" };
-  const { rows, columnMeta } = run.result;
+  if (analysis) {
+    const run = await runCubeForViewer(user, analysis.cube, analysis.query);
+    if (!run.ok || run.result.rows.length === 0) return { kind: "empty" };
+    const { rows, columnMeta } = run.result;
+    const cols = columnMeta.slice(0, MAX_SERIES).map((_, i) => i);
+    const picked = sample(rows, MAX_POINTS);
+    return {
+      kind: "chart",
+      chart: analysis.chart,
+      series: cols.map((i) => picked.map((r) => r.values[i] ?? null)),
+      value: rows[0].values[0] ?? null,
+      unit: columnMeta[0]?.unit,
+    };
+  }
+  const sqlReport = sqlReportFromMdx(report.content);
+  if (!sqlReport) return { kind: "empty" };
+  const sqlRun = await executeSqlForViewer(user, sqlReport.sql, { skipRateLimit: true, label: report.meta.title });
+  if (!sqlRun.ok || sqlRun.cubeResult.rows.length === 0) return { kind: "empty" };
+  const { rows, columnMeta } = sqlRun.cubeResult;
   const cols = columnMeta.slice(0, MAX_SERIES).map((_, i) => i);
   const picked = sample(rows, MAX_POINTS);
   return {
     kind: "chart",
-    chart: analysis.chart,
+    chart: sqlReport.chart,
     series: cols.map((i) => picked.map((r) => r.values[i] ?? null)),
     value: rows[0].values[0] ?? null,
     unit: columnMeta[0]?.unit,

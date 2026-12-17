@@ -1,6 +1,7 @@
 import { compileMDX } from "next-mdx-remote/rsc";
 import { ensureCubes } from "@/lib/cube/definition-store";
 import { queryCubeErrors } from "@/lib/cube/guard";
+import { querySqlErrors } from "@/lib/sql/guard";
 import { mdReportComponents } from "@/lib/report/mdx/allowlist";
 
 /**
@@ -63,5 +64,8 @@ export async function renderReportError(source: string): Promise<string | null> 
   }
   // every cube query must fit its cube (unknown measure, dimension, filter value)
   await ensureCubes();
-  return queryCubeErrors(source);
+  const cubeErr = queryCubeErrors(source);
+  if (cubeErr) return cubeErr;
+  // every SQL query must pass the read-only ClickHouse SQL guard
+  return querySqlErrors(source);
 }

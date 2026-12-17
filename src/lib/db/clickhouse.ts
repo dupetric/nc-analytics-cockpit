@@ -8,6 +8,8 @@ export interface ClickHouseConnectionConfig {
   username?: string;
   password?: string;
   timeoutMs: number;
+  /** Defaults to `{ response: true, request: false }`. Sandbox clients with `readonly = 1` disable response compression so no `enable_http_compression` setting is sent. */
+  compression?: { response: boolean; request: boolean };
 }
 
 export interface ClickHouseQueryOptions {
@@ -66,7 +68,7 @@ export function createClickHouseClient(cfg: ClickHouseConnectionConfig): ClickHo
     ...(cfg.username ? { username: cfg.username } : {}),
     ...(cfg.password !== undefined ? { password: cfg.password } : {}),
     request_timeout: cfg.timeoutMs + 2_000,
-    compression: { response: true, request: false },
+    compression: cfg.compression ?? { response: true, request: false },
   });
 }
 

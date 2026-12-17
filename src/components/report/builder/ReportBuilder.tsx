@@ -31,8 +31,10 @@ import type { EditorReportDef, ReportStatus } from "@/lib/report/editor/store";
 import type { Team } from "@/lib/teams";
 import { BuilderOverlays, type MemberFormulaTarget } from "./BuilderOverlays";
 import { BuilderResultCard } from "./BuilderResultCard";
-import { SourceOnlyNotice, TemplateGrid } from "./BuilderStartState";
+import { CubeSelector, SourceOnlyNotice } from "./BuilderStartState";
 import { BuilderToolbar } from "./BuilderToolbar";
+import { SqlInspectModal } from "./SqlInspectModal";
+import { sqlReportFromMdx } from "@/lib/sql/guard";
 import { DimensionsStrip } from "./DimensionsStrip";
 import {
   DropZone,
@@ -48,6 +50,7 @@ import { Icon } from "./icons";
 import { reorderMeasure, type CalculatedMeasureV2 } from "./measures";
 import {
   axisDims,
+  EMPTY,
   isRefusal,
   loadReportFromMdx,
   moveDimension,
@@ -97,6 +100,9 @@ export function ReportBuilder({
   mdx,
   onMdxChange,
   onOpenSource,
+  onOpenSql,
+  onForkToSql,
+  onSelectedCubeChange,
   initialCube,
 }: {
   def: EditorReportDef;
@@ -106,6 +112,9 @@ export function ReportBuilder({
   mdx: string;
   onMdxChange: (next: string) => void;
   onOpenSource: () => void;
+  onOpenSql?: () => void;
+  onForkToSql?: (sql: string, chart: ChartKind) => void;
+  onSelectedCubeChange?: (cubeId: string | undefined) => void;
   initialCube?: string;
 }) {
   const tZones = useTranslations("reportBuilder.zones");
@@ -147,6 +156,7 @@ export function ReportBuilder({
   const [formula, setFormula] = useState<{ editing?: CalculatedMeasureV2 } | null>(null);
   const [memberFormula, setMemberFormula] = useState<MemberFormulaTarget | null>(null);
   const [drillThrough, setDrillThrough] = useState<{ cell: DrillThroughCell; title: string } | null>(null);
+  const [inspectSqlOpen, setInspectSqlOpen] = useState(false);
 
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 6 } }));
   const cube = analysis?.cube ? getCube(analysis.cube) : undefined;
@@ -173,6 +183,10 @@ export function ReportBuilder({
     setChartChosen(reloaded.analysis !== null && !!reloaded.analysis.cube);
     setOpenCard(null);
   }, [mdx, cubes, initialCube, histReset]);
+
+  useEffect(() => {
+    onSelectedCubeChange?.(analysis?.cube || undefined);
+  }, [analysis?.cube, onSelectedCubeChange]);
 
   useEffect(() => {
     if (!openCard || !analysis) return;
@@ -247,6 +261,13 @@ export function ReportBuilder({
     key === MEASURES_DIM ? tMeasures("title") : (cube ? logicalDimension(cube, key)?.label : undefined) ?? key;
   const measureLabelOf = (key: string) =>
     cube?.measures.find((m) => m.key === key)?.label ?? analysis?.query.calculated?.find((c) => c.key === key)?.label ?? key;
+
+  function selectCube(cubeId: string) {
+    hist.set({ ...EMPTY, cube: cubeId });
+    setChartChosen(false);
+    setStaged({});
+    setOpenCard(null);
+  }
 
   function applyTemplate(tpl: (typeof TEMPLATES)[number]) {
     hist.set({ ...tpl.analysis });
@@ -362,7 +383,14 @@ export function ReportBuilder({
   }
 
   if (!analysis) {
-    return <SourceOnlyNotice onOpenSource={onOpenSource} onPickTemplate={applyTemplate} />;
+    return (
+      <SourceOnlyNotice
+        isSqlReport={sqlReportFromMdx(mdx) !== null}
+        onOpenSql={onOpenSql}
+        onOpenSource={onOpenSource}
+        onPickTemplate={applyTemplate}
+      />
+    );
   }
 
   const q = analysis.query;
@@ -419,20 +447,22 @@ export function ReportBuilder({
 
       <div className={`rb${maximized ? " maximized" : ""}`}>
         <div className={`rb-body${cube ? "" : " solo"}`}>
-          <DimensionsStrip
-            cube={cube}
-            query={q}
-            dims={unusedDims}
-            staged={staged}
-            logicalInfo={data.logicalInfo}
-            membersLoading={data.membersLoading}
-            acceptsDrop={draggingRegularDim && dragging?.type === "dim" && dragging.from !== "list"}
-            onPlace={handlePlace}
-            onStage={stage}
-            onRefusalText={translateRefusal}
-            onFlash={flash}
-            onOpenMemberFormula={(dim, hierarchy, editing) => setMemberFormula({ dim, hierarchy, editing })}
-          />
+          {cube && (
+            <DimensionsStrip
+              cube={cube}
+              query={q}
+              dims={unusedDims}
+              staged={staged}
+              logicalInfo={data.logicalInfo}
+              membersLoading={data.membersLoading}
+              acceptsDrop={draggingRegularDim && dragging?.type === "dim" && dragging.from !== "list"}
+              onPlace={handlePlace}
+              onStage={stage}
+              onRefusalText={translateRefusal}
+              onFlash={flash}
+              onOpenMemberFormula={(dim, hierarchy, editing) => setMemberFormula({ dim, hierarchy, editing })}
+            />
+          )}
 
           {cube && zoneSharedProps && (
             <aside className="rb-side" aria-label={`${tZones("pageFilters")}, ${tZones("rows")}`}>
@@ -480,11 +510,7 @@ export function ReportBuilder({
 
           <section className="rb-main">
             {!cube || !zoneSharedProps ? (
-              <div className="rb-start">
-                <h3>{tBuilder("emptyTitle")}</h3>
-                <p className="empty">{tBuilder("emptyHint")}</p>
-                <TemplateGrid onPick={applyTemplate} />
-              </div>
+              <CubeSelector cubes={cubes} onPickCube={selectCube} onPickTemplate={applyTemplate} />
             ) : (
               <>
                 <DropZone
@@ -531,6 +557,7 @@ export function ReportBuilder({
                   }}
                   onToggleMaximize={() => setMaximized((v) => !v)}
                   onPatch={setPart}
+                  onInspectSql={valid ? () => setInspectSqlOpen(true) : undefined}
                 />
 
                 <BuilderResultCard
@@ -582,6 +609,13 @@ export function ReportBuilder({
           onCloseMemberFormula={() => setMemberFormula(null)}
           onOpenDrillThrough={(cell, title) => setDrillThrough({ cell, title })}
           onCloseDrillThrough={() => setDrillThrough(null)}
+        />
+      )}
+      {inspectSqlOpen && analysis && cube && (
+        <SqlInspectModal
+          analysis={analysis}
+          onClose={() => setInspectSqlOpen(false)}
+          onForkToSql={onForkToSql}
         />
       )}
     </DndContext>

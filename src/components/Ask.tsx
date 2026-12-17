@@ -76,6 +76,11 @@ export function Ask({ team, range, queue, suggestions }: Props) {
           void submit(input);
         }}
       >
+        <span className="ask-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="miter">
+            <path d="M12 2.5 14.3 9.7 21.5 12 14.3 14.3 12 21.5 9.7 14.3 2.5 12 9.7 9.7Z" />
+          </svg>
+        </span>
         <input
           type="text"
           value={input}

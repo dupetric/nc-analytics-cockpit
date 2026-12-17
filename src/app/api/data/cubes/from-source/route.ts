@@ -12,9 +12,11 @@ import {
   sourceConnectionSchema,
 } from "@/lib/cube/definition-store";
 import { fetchSourceData } from "@/lib/cube/source-fetch";
-import { listSources } from "@/lib/sources";
+import { listSources, updateSource } from "@/lib/sources";
 import { isClickHouseConfigured } from "@/lib/db/clickhouse";
 import { isAdmin } from "@/lib/roles";
+import type { DataSource, SourceConnection } from "@/lib/source-types";
+import { invalidateSqlSandboxCache } from "@/lib/sql/sandbox";
 
 export const runtime = "nodejs";
 
@@ -45,8 +47,8 @@ function slug(label: string): string {
   );
 }
 
-function hasUrl(conn: { url?: string; baseUrl?: string }): boolean {
-  return Boolean((conn.url ?? "").trim() || (conn.baseUrl ?? "").trim());
+function hasConnectionTarget(conn: { url?: string; baseUrl?: string; sql?: string }): boolean {
+  return Boolean((conn.url ?? "").trim() || (conn.baseUrl ?? "").trim() || (conn.sql ?? "").trim());
 }
 
 /**
@@ -78,8 +80,8 @@ export async function POST(req: NextRequest) {
 
   // Quelle aus data_sources laden (DB oder Datei-Fallback) – mit sourceKey ist
   // die gespeicherte Verbindung maßgeblich.
-  let connection = bodyConnection;
-  let saved: { key: string; name: string } | undefined;
+  let connection: SourceConnection | undefined = bodyConnection;
+  let saved: DataSource | undefined;
   if (sourceKey) {
     const found = (await listSources()).find((s) => s.key === sourceKey);
     if (!found)
@@ -88,14 +90,14 @@ export async function POST(req: NextRequest) {
         { status: 400 },
       );
     connection = found.config.connection;
-    saved = { key: found.key, name: found.name };
+    saved = found;
   }
-  if (!connection || !hasUrl(connection)) {
+  if (!connection || !hasConnectionTarget(connection)) {
     return NextResponse.json(
       {
         error: sourceKey
-          ? `Die Quelle "${sourceKey}" hat keine nutzbare Verbindung (URL fehlt).`
-          : "Keine nutzbare Verbindung angegeben (URL fehlt).",
+          ? `Die Quelle "${sourceKey}" hat keine nutzbare Verbindung (URL oder SQL fehlt).`
+          : "Keine nutzbare Verbindung angegeben (URL oder SQL fehlt).",
       },
       { status: 400 },
     );
@@ -150,6 +152,23 @@ export async function POST(req: NextRequest) {
     calculated: [],
   });
 
+  // Persist newly discovered MCP recipe so subsequent refreshes use deterministic replay (Hybrid mode).
+  let persistedConnection: SourceConnection = connection;
+  if (connection.mcp && fetched.recipe) {
+    persistedConnection = {
+      ...connection,
+      mcp: {
+        ...connection.mcp,
+        recipe: fetched.recipe,
+      },
+    };
+    if (saved) {
+      await updateSource(saved.id, {
+        config: { ...saved.config, connection: persistedConnection },
+      }).catch(() => undefined);
+    }
+  }
+
   try {
     await saveApiSource({
       id,
@@ -158,9 +177,10 @@ export async function POST(req: NextRequest) {
       rows,
       fetchedBy: user.name,
       ...(saved ? { sourceKey: saved.key, sourceName: saved.name } : {}),
-      connection,
+      connection: persistedConnection,
     });
     await saveDefinition(def, user.name);
+    invalidateSqlSandboxCache();
     // a saved source feeds one cube: the cube it fed before keeps its rows but is detached
     if (saved) {
       for (const d of await listDefinitions()) {
