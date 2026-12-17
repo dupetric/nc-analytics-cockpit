@@ -33,6 +33,9 @@
     "users": "tsx scripts/users.ts",
     "tokens": "tsx scripts/tokens.ts",
     "mcp:inspect": "tsx scripts/mcp-inspect.ts",
+    "mcp:source:check": "tsx scripts/mcp-source-check.ts",
+    "sources:check": "tsx scripts/sources-e2e-check.ts",
+    "sql:check": "tsx scripts/sql-sandbox-check.ts",
     "tidi:check": "tsx scripts/tidi-check.ts"
   },
   "engines": {

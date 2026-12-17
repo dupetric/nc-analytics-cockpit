@@ -94,23 +94,33 @@ export function OverviewSection() {
         <div className="admin-card">
           <h3 className="card-title">{t("system")}</h3>
           <div className="meter-row">
-            <span>
-              {t("systemLabels.ram")}
-              <span className="muted"> · {system.memUsedPercent}{"\u00A0"}%</span>
-            </span>
-            <div className="meter">
-              <div className="meter-fill" style={{ width: `${system.memUsedPercent}%` }} />
+            <div className="meter-head">
+              <span>
+                {t("systemLabels.ram")}
+                <span className="muted"> · {system.memUsedPercent}{"\u00A0"}%</span>
+              </span>
+              <span className="meter-value wide">
+                {fmtBytes(system.memFree)} / {fmtBytes(system.memTotal)}
+              </span>
             </div>
-            <span className="meter-value wide">
-              {fmtBytes(system.memFree)} / {fmtBytes(system.memTotal)}
-            </span>
+            <div className="meter">
+              <div
+                className={`meter-fill${system.memUsedPercent >= 85 ? " bad" : system.memUsedPercent >= 70 ? " warn" : ""}`}
+                style={{ width: `${system.memUsedPercent}%` }}
+              />
+            </div>
           </div>
           <div className="meter-row">
-            <span>{t("systemLabels.cpu")}</span>
-            <div className="meter">
-              <div className="meter-fill" style={{ width: `${system.cpuLoad}%` }} />
+            <div className="meter-head">
+              <span>{t("systemLabels.cpu")}</span>
+              <span className="meter-value">{system.cpuLoad}{"\u00A0"}%</span>
             </div>
-            <span className="meter-value">{system.cpuLoad}{"\u00A0"}%</span>
+            <div className="meter">
+              <div
+                className={`meter-fill${system.cpuLoad >= 85 ? " bad" : system.cpuLoad >= 70 ? " warn" : ""}`}
+                style={{ width: `${system.cpuLoad}%` }}
+              />
+            </div>
           </div>
           <dl className="settings-kv">
             <div className="settings-kv-row">

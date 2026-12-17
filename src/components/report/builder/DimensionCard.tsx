@@ -2,7 +2,7 @@
 
 import { useDraggable, useDroppable } from "@dnd-kit/core";
 import { useTranslations } from "next-intl";
-import { useCallback, useId, useMemo, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 import type { LogicalDimensionMembersInfo } from "@/lib/cube/api";
 import { ALL_MEMBER_KEY, NONE_MEMBER_KEY, type CubeQueryV2, type MemberRef } from "@/lib/cube/query";
 import { hierarchyOf, NONE_MEMBER_LABEL, type CubeHierarchy, type CubeLogicalDimension } from "@/lib/cube/schema";
@@ -85,7 +85,7 @@ export function DimensionCard({
   const t = useTranslations("reportBuilder.card");
   const tPlace = useTranslations("reportBuilder.placement");
   const zoneLabel = useZoneLabel();
-  const panelId = useId();
+  const panelId = `eb-panel-${zone}-${dim.key}`;
   const placed = zone !== "list";
   const [browseOpen, setBrowseOpen] = useState(false);
   const [search, setSearch] = useState("");
@@ -218,18 +218,11 @@ export function DimensionCard({
       ref={setRef}
       className={`eb-card${expanded ? " open" : ""}${drag.isDragging ? " dragging" : ""}${drop.isOver && !drag.isDragging ? " over" : ""}`}
     >
-      <div className="eb-card-head">
-        <button
-          type="button"
-          className="eb-card-grip"
-          aria-label={tPlace("dragHandle", { name: dim.label })}
-          title={tPlace("dragHandle", { name: dim.label })}
-          {...drag.listeners}
-          {...drag.attributes}
-        >
-          <Icon name="grip" />
-        </button>
-
+      <div
+        className="eb-card-head"
+        title={tPlace("dragHandle", { name: dim.label })}
+        {...drag.listeners}
+      >
         <button
           type="button"
           className="eb-card-toggle"
@@ -238,7 +231,9 @@ export function DimensionCard({
           aria-label={expanded ? t("collapse", { name: dim.label }) : t("expand", { name: dim.label })}
           onClick={onToggleExpand}
         >
-          <Icon name={expanded ? "caret" : "chevron"} />
+          <span className="eb-card-grip" aria-hidden="true">
+            <Icon name="grip" />
+          </span>
           <span className="eb-card-title">{dim.label}</span>
         </button>
 
@@ -253,17 +248,6 @@ export function DimensionCard({
             onReorder={onReorder}
             onRemove={onRemove}
           />
-          {zone !== "list" && (
-            <button
-              type="button"
-              className="eb-card-btn danger"
-              aria-label={`${dim.label}: ${t("removeFromZone", { zone: zoneLabel(zone) })}`}
-              title={t("removeFromZone", { zone: zoneLabel(zone) })}
-              onClick={onRemove}
-            >
-              <Icon name="close" />
-            </button>
-          )}
         </div>
       </div>
 

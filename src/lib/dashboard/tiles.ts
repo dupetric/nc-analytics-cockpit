@@ -4,6 +4,8 @@ import { ensureCubes } from "@/lib/cube/definition-store";
 import { runCubeForViewer } from "@/lib/cube/resolve";
 import { anyAnalysisFromMdx } from "@/lib/report/editor/builder/spec";
 import { listReportsFor, loadViewReport } from "@/lib/report/reader";
+import { executeSqlForViewer } from "@/lib/sql/execute";
+import { sqlReportFromMdx } from "@/lib/sql/guard";
 import type { User } from "@/lib/session";
 import { widgetOf } from "./home-sections";
 import { placeTiles, type DashboardTile } from "./store";
@@ -25,9 +27,20 @@ export async function boardTilesFor(user: User, tiles: DashboardTile[]): Promise
       if (!report) return { ...tile, title: null };
       const base = { ...tile, title: report.meta.title, description: report.meta.description };
       const analysis = anyAnalysisFromMdx(report.content);
-      if (!analysis) return { ...base, linkOnly: true };
-      const run = await runCubeForViewer(user, analysis.cube, analysis.query);
-      return run.ok ? { ...base, chart: analysis.chart, labels: analysis.labels, axis: analysis.axis, series: analysis.series, result: run.result } : { ...base, error: run.error };
+      if (analysis) {
+        const run = await runCubeForViewer(user, analysis.cube, analysis.query);
+        return run.ok
+          ? { ...base, chart: analysis.chart, labels: analysis.labels, axis: analysis.axis, series: analysis.series, result: run.result }
+          : { ...base, error: run.error };
+      }
+      const sqlReport = sqlReportFromMdx(report.content);
+      if (sqlReport) {
+        const run = await executeSqlForViewer(user, sqlReport.sql, { skipRateLimit: true, label: report.meta.title });
+        return run.ok
+          ? { ...base, chart: sqlReport.chart, labels: sqlReport.labels, axis: sqlReport.axis, series: sqlReport.series, result: run.cubeResult }
+          : { ...base, error: run.error };
+      }
+      return { ...base, linkOnly: true };
     }),
   );
 }

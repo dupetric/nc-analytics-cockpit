@@ -23,9 +23,9 @@ export function NewSpaceButton() {
   return (
     <>
       <button type="button" className="btn" onClick={() => setOpen(true)}>
-        New space
+        Neuer Space
       </button>
-      {open && <NameDialog title="New space" label="Space name" onClose={() => setOpen(false)} onSave={create} />}
+      {open && <NameDialog title="Neuer Space" label="Space-Name" onClose={() => setOpen(false)} onSave={create} />}
     </>
   );
 }

@@ -9,6 +9,7 @@ import type { MappingData } from "@/lib/cube/mapping-data";
 import type { SourceCubeLink } from "@/lib/cube/source-links";
 import {
   DEFAULT_SOURCE_SCHEDULE,
+  isCubeFeedableSourceKind,
   SOURCE_CUBE_IDS,
   SOURCE_TABS,
   type DataSource,
@@ -45,9 +46,18 @@ async function fetchJson<T>(url: string, init?: RequestInit): Promise<T> {
 /** Same rule as the server (src/lib/sources.ts); checked here to point at the field before saving. */
 const SOURCE_KEY_RE = /^[a-z0-9][a-z0-9_-]{0,63}$/;
 
-function norm(c: Partial<SourceConfig> | undefined): SourceConfig {
+function norm(c: Partial<SourceConfig> | undefined, kind: SourceKind): SourceConfig {
   return {
-    connection: { auth: { type: "none" }, ...(c?.connection ?? {}) },
+    connection: {
+      auth: { type: kind === "jira" ? "basic" : "none" },
+      ...(c?.connection ?? {}),
+      ...(kind === "csv" ? { format: "csv" as const, csv: { delimiter: ",", quote: '"', header: true, ...(c?.connection?.csv ?? {}) } } : {}),
+      ...(kind === "excel" ? { excel: { header: true, ...(c?.connection?.excel ?? {}) } } : {}),
+      ...(kind === "jira" ? { jira: { apiVersion: "3" as const, ...(c?.connection?.jira ?? {}) } } : {}),
+      ...(kind === "mcp"
+        ? { mcp: { prompt: "", refreshMode: "recipe" as const, ...(c?.connection?.mcp ?? {}) } }
+        : {}),
+    },
     script: c?.script ?? "",
     cube: c?.cube ?? "",
     mapping: Array.isArray(c?.mapping) ? c.mapping : [],
@@ -115,7 +125,7 @@ export function SourceSettings({
   const [name, setName] = useState(initialSource?.name ?? "");
   const [key, setKey] = useState(initialSource?.key ?? "");
   const [config, setConfig] = useState<SourceConfig>(
-    norm(initialSource?.config),
+    norm(initialSource?.config, kind),
   );
   const [lastTest, setLastTest] = useState<SourceFetchResult | null>(null);
   // the cube picker: its text and the existing cube it names (null = a new cube of that name)
@@ -131,13 +141,13 @@ export function SourceSettings({
     () =>
       JSON.stringify({
         name: initialSource?.name ?? "",
-        config: norm(initialSource?.config),
+        config: norm(initialSource?.config, kind),
       }),
-    [initialSource],
+    [initialSource, kind],
   );
 
   const creating = !source;
-  const isApi = kind === "api";
+  const isApi = isCubeFeedableSourceKind(kind);
   const url = (
     config.connection?.url ??
     config.connection?.baseUrl ??
@@ -153,7 +163,17 @@ export function SourceSettings({
   const wantsCube = cubePlan !== null;
   const tabIdx = SOURCE_TABS.indexOf(tab);
   // an empty key takes the suggestion shown as its placeholder
-  const suggestedKey = creating && !key.trim() ? keyFromUrl(url) : "";
+  const suggestedKey =
+    creating && !key.trim()
+      ? kind === "sql"
+        ? `sql_${name
+            .trim()
+            .toLowerCase()
+            .replace(/[^a-z0-9]+/g, "_")
+            .replace(/^_+|_+$/g, "")
+            .slice(0, 56)}`.replace(/^sql_$/, "")
+        : keyFromUrl(url)
+      : "";
   const effectiveKey = key.trim() || suggestedKey;
 
   const patchConfig = (patch: Partial<SourceConfig>) =>
@@ -175,8 +195,21 @@ export function SourceSettings({
         tab: "connection",
         text: "Der Key braucht 1–64 Zeichen aus a–z, 0–9, _ und -, beginnend mit einem Buchstaben oder einer Ziffer.",
       };
+    if (kind === "sql") {
+      if (!(config.connection?.sql ?? "").trim())
+        return {
+          tab: "connection",
+          text: "Gib eine ClickHouse SELECT-Abfrage für das SQL-Dataset an.",
+        };
+      return null;
+    }
     if (!url)
       return { tab: "connection", text: "Gib die URL der Verbindung an." };
+    if (kind === "mcp" && !(config.connection?.mcp?.prompt ?? "").trim())
+      return {
+        tab: "connection",
+        text: "Gib einen Abruf-Prompt an, der beschreibt, welche Daten vom MCP-Server gezogen werden sollen.",
+      };
     return null;
   }
 
@@ -509,8 +542,22 @@ export function SourceSettings({
                 onChange={(connection) => patchConfig({ connection })}
               />
               <SourceTestPanel
+                kind={kind}
                 connection={config.connection ?? {}}
                 onResult={setLastTest}
+                onRecipe={(recipe) =>
+                  patchConfig({
+                    connection: {
+                      ...(config.connection ?? {}),
+                      mcp: {
+                        prompt: "",
+                        refreshMode: "recipe",
+                        ...(config.connection?.mcp ?? {}),
+                        recipe,
+                      },
+                    },
+                  })
+                }
               />
             </section>
           </>

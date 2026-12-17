@@ -18,11 +18,14 @@
  */
 
 import type { SourceConnection, FetchedRow, SourceFetchResult } from "@/lib/source-types";
+import { isZipBuffer, parseXlsxBuffer } from "./xlsx-parse";
 
 const DEFAULT_TIMEOUT_MS = 10_000;
 const MAX_PAGES = 20;
 /** Summe der Response-Texte über alle Seiten, in Bytes. */
 const MAX_RESPONSE_BYTES = 8_000_000;
+const DEFAULT_JIRA_FIELDS =
+  "summary,status,priority,issuetype,assignee,reporter,created,updated,resolutiondate,project,labels";
 
 /* ── Auth ──────────────────────────────────────────────────────────────────── */
 
@@ -104,22 +107,32 @@ async function utf8Bytes(text: string): Promise<number> {
   return Buffer.byteLength(text, "utf8");
 }
 
+/** Erkennt automatisch das wahrscheinlichste CSV-Trennzeichen in der Kopfzeile. */
+function detectCsvDelimiter(text: string): string {
+  const nl = text.indexOf("\n");
+  const head = nl >= 0 ? text.slice(0, nl) : text;
+  const counts = [",", ";", "\t", "|"].map((d) => ({ d, n: head.split(d).length - 1 }));
+  counts.sort((a, b) => b.n - a.n);
+  return counts[0] && counts[0].n > 0 ? counts[0].d : ",";
+}
+
 /**
  * Minimales CSV-Parsing (Delimiter, doppelte Quote-Chars, Zeilenumbrüche).
- * Liefert Zeilen als Zell-Matrizen.
+ * Liefert Zeilen als Zell-Matrizen. Entfernt führendes UTF-8-BOM.
  */
 export function parseCsv(text: string, opts: { delimiter?: string; quote?: string } = {}): string[][] {
-  const delim = opts.delimiter || ",";
+  const clean = text.replace(/^\uFEFF/, "");
+  const delim = opts.delimiter || detectCsvDelimiter(clean);
   const quote = opts.quote ?? '"';
   const rows: string[][] = [];
   let row: string[] = [];
   let field = "";
   let inQuotes = false;
-  for (let i = 0; i < text.length; i++) {
-    const c = text[i];
+  for (let i = 0; i < clean.length; i++) {
+    const c = clean[i];
     if (inQuotes) {
       if (c === quote) {
-        if (text[i + 1] === quote) {
+        if (clean[i + 1] === quote) {
           field += quote;
           i++;
         } else inQuotes = false;
@@ -227,20 +240,369 @@ function linkHeaderNext(header: string | null): string | undefined {
   return undefined;
 }
 
+/* ── Jira & Excel Spezial-Fetcher ─────────────────────────────────────────── */
+
+/** Extrahiert einen lesbaren Skalarwert aus einem verschachtelten Jira-Feldobjekt. */
+function jiraScalar(v: unknown): string {
+  if (v === null || v === undefined) return "";
+  if (typeof v === "string" || typeof v === "number" || typeof v === "boolean") return String(v);
+  if (Array.isArray(v)) {
+    return v.map(jiraScalar).filter(Boolean).join(", ");
+  }
+  if (typeof v === "object") {
+    const o = v as Record<string, unknown>;
+    if (typeof o.displayName === "string") return o.displayName;
+    if (typeof o.name === "string") return o.name;
+    if (typeof o.value === "string") return o.value;
+    if (typeof o.key === "string") return o.key;
+    if (typeof o.emailAddress === "string") return o.emailAddress;
+    return JSON.stringify(o);
+  }
+  return String(v);
+}
+
+/** Flacht ein einzelnes Jira-Issue (`{ id, key, fields: { ... } }`) in eine flache OLAP-Zeile ab. */
+function flattenJiraIssue(issue: Record<string, unknown>): FetchedRow {
+  const row: FetchedRow = {};
+  if (issue.key !== undefined) row.key = jiraScalar(issue.key);
+  if (issue.id !== undefined) row.id = jiraScalar(issue.id);
+
+  const fields =
+    issue.fields && typeof issue.fields === "object" && !Array.isArray(issue.fields)
+      ? (issue.fields as Record<string, unknown>)
+      : issue;
+
+  for (const [k, v] of Object.entries(fields)) {
+    if (k === "status" && v && typeof v === "object") {
+      const st = v as Record<string, unknown>;
+      row.status = jiraScalar(st.name);
+      if (st.statusCategory && typeof st.statusCategory === "object") {
+        row.statusCategory = jiraScalar((st.statusCategory as Record<string, unknown>).name);
+      }
+      continue;
+    }
+    if (k === "project" && v && typeof v === "object") {
+      const pr = v as Record<string, unknown>;
+      row.project = jiraScalar(pr.key ?? pr.name);
+      if (pr.name) row.projectName = jiraScalar(pr.name);
+      continue;
+    }
+    row[k] = jiraScalar(v);
+  }
+  return row;
+}
+
+/** Lädt Vorgänge aus Jira Cloud (API v3 `/rest/api/3/search/jql`) oder Jira Server/DC (API v2 `/rest/api/2/search`). */
+async function fetchJiraSourceData(conn: SourceConnection): Promise<SourceFetchResult> {
+  const t0 = Date.now();
+  const rawBase = (conn.url || conn.baseUrl || "").trim();
+  if (!rawBase) return { ok: false, error: "Keine Jira-Server-URL angegeben." };
+  if (!/^https?:\/\//i.test(rawBase)) {
+    return { ok: false, error: "Die Jira-URL muss mit http:// oder https:// beginnen." };
+  }
+
+  const jira = conn.jira ?? {};
+  const apiVersion: "3" | "2" = jira.apiVersion === "2" ? "2" : "3";
+  const maxResults = Math.min(100, Math.max(1, jira.maxResults ?? 100));
+  const jql = (jira.jql ?? "").trim();
+  const fields = (jira.fields ?? "").trim() || DEFAULT_JIRA_FIELDS;
+  const timeoutMs = Number.isFinite(conn.timeoutMs) ? Math.max(1_000, conn.timeoutMs!) : 20_000;
+
+  const baseEndpoint = /\/rest\/api\/\d+\/search/i.test(rawBase)
+    ? rawBase
+    : `${rawBase.replace(/\/+$/, "")}/rest/api/${apiVersion}/${apiVersion === "3" ? "search/jql" : "search"}`;
+
+  const headers: Record<string, string> = { accept: "application/json" };
+  const authRes = await applyAuth(conn, headers, timeoutMs);
+  if (!authRes.ok) return { ok: false, error: authRes.error, ms: Date.now() - t0 };
+  for (const h of conn.headers ?? []) {
+    if (h.name?.trim()) headers[h.name.trim().toLowerCase()] = h.value ?? "";
+  }
+
+  const allRows: FetchedRow[] = [];
+  let pages = 0;
+  let lastStatus: number | undefined;
+  let nextPageToken: string | undefined;
+  let startAt = 0;
+  let totalBytes = 0;
+
+  for (let i = 0; i < MAX_PAGES; i++) {
+    let pageUrl: URL;
+    try {
+      pageUrl = new URL(baseEndpoint);
+    } catch {
+      return { ok: false, error: "Ungültige Jira-URL.", ms: Date.now() - t0 };
+    }
+    if (jql) pageUrl.searchParams.set("jql", jql);
+    pageUrl.searchParams.set("fields", fields);
+    pageUrl.searchParams.set("maxResults", String(maxResults));
+    if (apiVersion === "3") {
+      if (nextPageToken) pageUrl.searchParams.set("nextPageToken", nextPageToken);
+    } else if (startAt > 0) {
+      pageUrl.searchParams.set("startAt", String(startAt));
+    }
+
+    let res: Response;
+    try {
+      res = await fetch(pageUrl.toString(), {
+        method: "GET",
+        headers,
+        signal: AbortSignal.timeout(timeoutMs),
+        redirect: "follow",
+      });
+    } catch (e) {
+      const msg =
+        e instanceof Error && /abort|timeout/i.test(e.name + e.message)
+          ? `Zeitüberschreitung nach ${timeoutMs} ms.`
+          : `Keine Verbindung zu Jira (${e instanceof Error ? e.message : String(e)}).`;
+      return { ok: false, error: msg, ms: Date.now() - t0, pages };
+    }
+
+    lastStatus = res.status;
+    if (!res.ok) {
+      const detail = (await res.text().catch(() => "")).slice(0, 200).trim();
+      return {
+        ok: false,
+        error: `Jira antwortete mit HTTP ${res.status}${detail ? ` (${detail})` : ""}.`,
+        status: res.status,
+        ms: Date.now() - t0,
+        pages,
+      };
+    }
+
+    const text = await res.text();
+    totalBytes += await utf8Bytes(text);
+    if (totalBytes > MAX_RESPONSE_BYTES) {
+      return { ok: false, error: "Die Jira-Antwort ist zu groß (max. 8 MB).", status: res.status, ms: Date.now() - t0, pages: i + 1 };
+    }
+
+    let payload: Record<string, unknown>;
+    try {
+      payload = JSON.parse(text) as Record<string, unknown>;
+    } catch {
+      return {
+        ok: false,
+        error: "Jira-Antwort ist kein gültiges JSON (URL, Auth und API-Version prüfen).",
+        status: res.status,
+        ms: Date.now() - t0,
+        pages,
+      };
+    }
+
+    const issues = Array.isArray(payload.issues) ? payload.issues : [];
+    for (const issue of issues) {
+      if (issue && typeof issue === "object" && !Array.isArray(issue)) {
+        allRows.push(flattenJiraIssue(issue as Record<string, unknown>));
+      }
+    }
+    pages = i + 1;
+
+    if (apiVersion === "3") {
+      const token = typeof payload.nextPageToken === "string" && payload.nextPageToken ? payload.nextPageToken : undefined;
+      if (!token || payload.isLast === true || issues.length === 0) break;
+      nextPageToken = token;
+    } else {
+      const total = typeof payload.total === "number" ? payload.total : 0;
+      startAt += issues.length;
+      if (issues.length === 0 || (total > 0 && startAt >= total) || issues.length < maxResults) break;
+    }
+  }
+
+  const outFields = fieldsOfRows(allRows);
+  return {
+    ok: true,
+    status: lastStatus ?? 200,
+    ms: Date.now() - t0,
+    rows: allRows,
+    fields: outFields,
+    sample: allRows.slice(0, 5),
+    pages,
+  };
+}
+
+/** Lädt eine native Excel-Arbeitsmappe (`.xlsx`) per HTTP(S) oder lokal unter `public/` (mit CSV-Fallback). */
+async function fetchExcelSourceData(conn: SourceConnection): Promise<SourceFetchResult> {
+  const t0 = Date.now();
+  const target = (conn.url || conn.baseUrl || "").trim();
+  if (!target) return { ok: false, error: "Keine Datei-URL angegeben." };
+  const timeoutMs = Number.isFinite(conn.timeoutMs) ? Math.max(1_000, conn.timeoutMs!) : 20_000;
+
+  let buf: Buffer;
+  let status = 200;
+
+  if (!/^https?:\/\//i.test(target)) {
+    const { readFile } = await import("node:fs/promises");
+    const { resolve, sep } = await import("node:path");
+    const publicDir = resolve(process.cwd(), "public");
+    const local = target.replace(/^\/+/, "").split("?")[0] ?? "";
+    const fileTarget = resolve(publicDir, local);
+    if (fileTarget !== publicDir && !fileTarget.startsWith(publicDir + sep)) {
+      return { ok: false, error: "Der lokale Pfad muss innerhalb von public/ liegen." };
+    }
+    try {
+      buf = await readFile(fileTarget);
+    } catch (e) {
+      return {
+        ok: false,
+        error: `Lokale Excel-Datei „${local}“ konnte nicht gelesen werden (${e instanceof Error ? e.message : "Fehler"}).`,
+        ms: Date.now() - t0,
+      };
+    }
+  } else {
+    const headers: Record<string, string> = {
+      accept: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet, application/octet-stream, text/csv, */*",
+    };
+    const authRes = await applyAuth(conn, headers, timeoutMs);
+    if (!authRes.ok) return { ok: false, error: authRes.error, ms: Date.now() - t0 };
+    for (const h of conn.headers ?? []) {
+      if (h.name?.trim()) headers[h.name.trim().toLowerCase()] = h.value ?? "";
+    }
+    let res: Response;
+    try {
+      res = await fetch(target, {
+        method: "GET",
+        headers,
+        signal: AbortSignal.timeout(timeoutMs),
+        redirect: "follow",
+      });
+    } catch (e) {
+      const msg =
+        e instanceof Error && /abort|timeout/i.test(e.name + e.message)
+          ? `Zeitüberschreitung nach ${timeoutMs} ms.`
+          : `Keine Verbindung zum Endpunkt (${e instanceof Error ? e.message : String(e)}).`;
+      return { ok: false, error: msg, ms: Date.now() - t0 };
+    }
+    status = res.status;
+    if (!res.ok) {
+      return {
+        ok: false,
+        error: `Der Endpunkt antwortet mit HTTP ${res.status} ${res.statusText}`.trim(),
+        status: res.status,
+        ms: Date.now() - t0,
+      };
+    }
+    buf = Buffer.from(await res.arrayBuffer());
+  }
+
+  if (buf.byteLength > MAX_RESPONSE_BYTES * 2) {
+    return { ok: false, error: "Die Excel-Datei ist zu groß (max. 16 MB).", status, ms: Date.now() - t0 };
+  }
+
+  try {
+    if (isZipBuffer(buf)) {
+      const parsed = parseXlsxBuffer(buf, {
+        sheet: conn.excel?.sheet,
+        header: conn.excel?.header !== false,
+      });
+      const fields = fieldsOfRows(parsed.rows);
+      return {
+        ok: true,
+        status,
+        ms: Date.now() - t0,
+        rows: parsed.rows,
+        fields,
+        sample: parsed.rows.slice(0, 5),
+        pages: 1,
+      };
+    }
+    // Fallback: if the endpoint served CSV/TSV text instead of binary .xlsx
+    const text = buf.toString("utf8");
+    const rows = csvToRows(parseCsv(text), conn.excel?.header !== false);
+    const fields = fieldsOfRows(rows);
+    return {
+      ok: true,
+      status,
+      ms: Date.now() - t0,
+      rows,
+      fields,
+      sample: rows.slice(0, 5),
+      pages: 1,
+    };
+  } catch (e) {
+    return {
+      ok: false,
+      error: e instanceof Error ? e.message : "Excel-Datei konnte nicht geparst werden.",
+      status,
+      ms: Date.now() - t0,
+    };
+  }
+}
+
 /* ── Hauptfunktion ─────────────────────────────────────────────────────────── */
 
+export type FetchSourceOptions = {
+  /** MCP only: override hybrid refresh mode (`"llm"` runs prompt discovery; `"recipe"` replays saved tool calls). */
+  forceMcpMode?: "llm" | "recipe";
+  /** MCP only: existing cube column names so LLM refreshes keep schema stable. */
+  expectedColumns?: string[];
+  /** MCP only: reference date `"YYYY-MM-DD"` for `{{today}}` recipe templates. */
+  today?: string;
+};
+
 /**
- * Lädt die Daten einer Verbindung – mit Pagination (eazyBI-artig: Seite,
- * Offset+Limit, Nächste-URL, Cursor) und JSON-Datenpfad. Ohne Protokoll wird
- * die URL als Pfad unter public/ behandelt (Demo-/Test-Quellen ohne Netz).
+ * Lädt die Daten einer Verbindung – REST/CSV mit Pagination, Jira (Cloud v3 /
+ * Server v2), native Excel (.xlsx), lokale Datei unter public/, oder
+ * prompt-gesteuerter MCP-Server (Hybrid: Rezept-Replay oder LLM-Extraktion).
  */
-export async function fetchSourceData(conn: SourceConnection | undefined | null): Promise<SourceFetchResult> {
+export async function fetchSourceData(
+  conn: SourceConnection | undefined | null,
+  opts?: FetchSourceOptions,
+): Promise<SourceFetchResult> {
   if (!conn) return { ok: false, error: "Keine Verbindung konfiguriert." };
+  if (typeof conn.sql === "string" && conn.sql.trim()) {
+    const t0 = Date.now();
+    const { executeSqlForViewer } = await import("@/lib/sql/execute");
+    const exec = await executeSqlForViewer(
+      { sub: "system-sql-dataset", role: "admin", teams: [], memberships: [] },
+      conn.sql,
+      { skipRateLimit: true, label: "SQL Dataset" },
+    );
+    if (!exec.ok) {
+      return { ok: false, error: exec.error, ms: Date.now() - t0 };
+    }
+    const fields = exec.columns.map((c, idx) => c.name || `col_${idx + 1}`);
+    const rows: FetchedRow[] = exec.rows.map((r) => {
+      const obj: FetchedRow = {};
+      for (let i = 0; i < fields.length; i++) {
+        const v = r[i];
+        obj[fields[i]!] = v === null || v === undefined ? "" : typeof v === "object" ? JSON.stringify(v) : String(v);
+      }
+      return obj;
+    });
+    return {
+      ok: true,
+      status: 200,
+      ms: Math.round(exec.stats.elapsedMs || Date.now() - t0),
+      rows,
+      fields,
+      sample: rows.slice(0, 5),
+      pages: 1,
+    };
+  }
+  if (conn.mcp) {
+    const { fetchMcpSourceData } = await import("./mcp-fetch");
+    return fetchMcpSourceData(conn, {
+      forceMode: opts?.forceMcpMode,
+      expectedColumns: opts?.expectedColumns,
+      today: opts?.today,
+    });
+  }
+  if (conn.jira) {
+    return fetchJiraSourceData(conn);
+  }
   const target = (conn.url || conn.baseUrl || "").trim();
   if (!target) return { ok: false, error: "Keine URL angegeben." };
 
+  const cleanTargetPath = target.split("?")[0]?.toLowerCase() ?? "";
+  if (conn.excel || cleanTargetPath.endsWith(".xlsx")) {
+    return fetchExcelSourceData(conn);
+  }
+
   const method: "GET" | "POST" = conn.method === "POST" ? "POST" : "GET";
-  const format: "json" | "csv" = conn.format === "csv" ? "csv" : "json";
+  const format: "json" | "csv" =
+    conn.format === "csv" || Boolean(conn.csv) || cleanTargetPath.endsWith(".csv") || cleanTargetPath.endsWith(".tsv")
+      ? "csv"
+      : "json";
   const timeoutMs = Number.isFinite(conn.timeoutMs) ? Math.max(1_000, conn.timeoutMs as number) : DEFAULT_TIMEOUT_MS;
   const pag = conn.pagination ?? { mode: "none" as const };
   const pageSize = Number.isFinite(pag.limit) && (pag.limit as number) > 0 ? (pag.limit as number) : 100;

@@ -2,7 +2,12 @@
 
 import { useState } from "react";
 import { useTranslations } from "next-intl";
-import type { SourceConnection, SourceFetchResult } from "@/lib/source-types";
+import type {
+  McpExtractionRecipe,
+  SourceConnection,
+  SourceFetchResult,
+  SourceKind,
+} from "@/lib/source-types";
 
 /**
  * Verbindungstest: feuert serverseitig (POST /api/admin/sources/test) einen
@@ -11,24 +16,31 @@ import type { SourceConnection, SourceFetchResult } from "@/lib/source-types";
  * „Validate“-Schritt, nur vor dem Speichern und ohne JS-Code.
  */
 export function SourceTestPanel({
+  kind,
   connection,
   onResult,
+  onRecipe,
 }: {
+  kind?: SourceKind;
   connection: SourceConnection;
   onResult?: (r: SourceFetchResult) => void;
+  onRecipe?: (recipe: McpExtractionRecipe) => void;
 }) {
   const t = useTranslations("settings.sources");
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState<SourceFetchResult | null>(null);
 
-  async function run() {
+  const isMcp = kind === "mcp" || Boolean(connection.mcp);
+  const hasSavedRecipe = Boolean(connection.mcp?.recipe && connection.mcp.recipe.steps.length > 0);
+
+  async function run(forceMode?: "llm" | "recipe") {
     setBusy(true);
     setResult(null);
     try {
       const res = await fetch("/api/admin/sources/test", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ connection }),
+        body: JSON.stringify({ connection, ...(forceMode ? { forceMode } : {}) }),
       });
       const data = (await res.json().catch(() => null)) as SourceFetchResult | null;
       const out: SourceFetchResult = data && typeof data === "object" && "ok" in data
@@ -36,6 +48,9 @@ export function SourceTestPanel({
         : { ok: false, error: `HTTP ${res.status}` };
       setResult(out);
       onResult?.(out);
+      if (out.ok && out.recipe && forceMode !== "recipe") {
+        onRecipe?.(out.recipe);
+      }
     } catch (e) {
       const out: SourceFetchResult = { ok: false, error: e instanceof Error ? e.message : String(e) };
       setResult(out);
@@ -47,13 +62,34 @@ export function SourceTestPanel({
 
   const fields = result?.ok ? (result.fields ?? []) : [];
   const rows = result?.ok ? (result.rows ?? []) : [];
+  const modeLabel =
+    result?.extractionMode === "recipe"
+      ? t("wizard.testModeRecipe")
+      : result?.extractionMode === "llm_capture"
+        ? t("wizard.testModeCapture")
+        : result?.extractionMode === "llm_json"
+          ? t("wizard.testModeJson")
+          : null;
 
   return (
     <div className="test-block">
       <div className="test-actions">
-        <button type="button" className="btn" onClick={run} disabled={busy}>
-          {busy ? t("wizard.testing") : t("wizard.test")}
-        </button>
+        {isMcp ? (
+          <>
+            <button type="button" className="btn" onClick={() => void run("llm")} disabled={busy}>
+              {busy ? t("wizard.testing") : t("wizard.testLlm")}
+            </button>
+            {hasSavedRecipe && (
+              <button type="button" className="btn" onClick={() => void run("recipe")} disabled={busy}>
+                {t("wizard.testRecipe")}
+              </button>
+            )}
+          </>
+        ) : (
+          <button type="button" className="btn" onClick={() => void run()} disabled={busy}>
+            {busy ? t("wizard.testing") : t("wizard.test")}
+          </button>
+        )}
         <span className="hint-text">{t("wizard.testHint")}</span>
       </div>
 
@@ -63,12 +99,32 @@ export function SourceTestPanel({
             <>
               <div className="test-line">
                 <span className="test-chip ok">{t("wizard.testOk")}</span>
+                {modeLabel && <span className="chip">{modeLabel}</span>}
                 <span className="test-meta">
-                  {result.status ? `HTTP ${result.status} · ` : ""}
+                  {result.status && !isMcp && kind !== "sql" ? `HTTP ${result.status} · ` : ""}
                   {result.ms ?? 0} ms · {t("wizard.testRows", { rows: rows.length })}
                   {(result.pages ?? 1) > 1 ? ` · ${t("wizard.testPages", { pages: result.pages ?? 1 })}` : ""}
                 </span>
               </div>
+              {result.recipe && result.extractionMode === "llm_capture" && (
+                <p className="hint-text">{t("wizard.recipeAdopted")}</p>
+              )}
+              {result.toolCalls && result.toolCalls.length > 0 && (
+                <details className="test-fields">
+                  <summary className="test-label">
+                    {t("wizard.testTrace", { count: result.toolCalls.length })}
+                  </summary>
+                  <div className="kv-rows">
+                    {result.toolCalls.map((tc, i) => (
+                      <div className="hint-text mono" key={i}>
+                        {i + 1}. {tc.tool}({JSON.stringify(tc.args)}) · {tc.ms} ms
+                        {tc.rowCount !== undefined ? ` · ${tc.rowCount} Zeilen` : ""}
+                        {tc.error ? ` · Fehler: ${tc.error}` : ""}
+                      </div>
+                    ))}
+                  </div>
+                </details>
+              )}
               {rows.length === 0 ? (
                 <p className="hint-text">{t("wizard.testEmptyRows")}</p>
               ) : (
@@ -107,10 +163,27 @@ export function SourceTestPanel({
               )}
             </>
           ) : (
-            <div className="test-line">
-              <span className="test-chip err">{t("wizard.testFail")}</span>
-              <span className="test-meta">{result.error}</span>
-            </div>
+            <>
+              <div className="test-line">
+                <span className="test-chip err">{t("wizard.testFail")}</span>
+                <span className="test-meta">{result.error}</span>
+              </div>
+              {result.toolCalls && result.toolCalls.length > 0 && (
+                <details className="test-fields">
+                  <summary className="test-label">
+                    {t("wizard.testTrace", { count: result.toolCalls.length })}
+                  </summary>
+                  <div className="kv-rows">
+                    {result.toolCalls.map((tc, i) => (
+                      <div className="hint-text mono" key={i}>
+                        {i + 1}. {tc.tool}({JSON.stringify(tc.args)}) · {tc.ms} ms
+                        {tc.error ? ` · Fehler: ${tc.error}` : ""}
+                      </div>
+                    ))}
+                  </div>
+                </details>
+              )}
+            </>
           )}
         </div>
       )}

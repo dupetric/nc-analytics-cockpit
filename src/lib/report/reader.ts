@@ -3,6 +3,7 @@ import { folderOpenFor, listFolders, type ReportFolder } from "@/lib/report/fold
 import { getCube } from "@/lib/cube/cubes";
 import { ensureCubes } from "@/lib/cube/definition-store";
 import { anyAnalysisFromMdx, type ChartKind } from "@/lib/report/editor/builder/spec";
+import { sqlReportFromMdx } from "@/lib/sql/guard";
 import type { Team } from "@/lib/teams";
 import { canEditReportsIn } from "@/lib/roles";
 import { loadReport, listReports, type ReportMeta, type Report } from "@/lib/report/mdx/load";
@@ -83,6 +84,7 @@ function canViewTeam(user: User, team: Team): boolean {
 function editorCard(user: User, def: EditorReportDef): ReportCard {
   const editable = canEditReportsIn(user, def.team);
   const analysis = anyAnalysisFromMdx(def.mdx);
+  const sqlReport = analysis ? null : sqlReportFromMdx(def.mdx);
   return {
     slug: def.slug,
     title: def.title,
@@ -99,6 +101,7 @@ function editorCard(user: User, def: EditorReportDef): ReportCard {
     ...(def.folder ? { folder: def.folder } : {}),
     ...(analysis ? { cubeId: analysis.cube } : {}),
     ...(analysis ? { chart: analysis.chart, cubeLabel: getCube(analysis.cube)?.label } : {}),
+    ...(sqlReport ? { chart: sqlReport.chart, cubeLabel: "ClickHouse SQL" } : {}),
   };
 }
 

@@ -1,12 +1,16 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import Link from "next/link";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { CockpitMarkOutline } from "@/components/CockpitMarkOutline";
 import { ReportBuilder } from "@/components/report/builder/ReportBuilder";
 import { ReportEditor } from "@/components/report/ReportEditor";
 import { ReportChat } from "@/components/report/ReportChat";
+import { SqlWorkbench, type SqlForkRequest } from "@/components/report/SqlWorkbench";
 import type { EditorReportDef as Def, ReportStatus } from "@/lib/report/editor/store";
-import { analysisToMdx } from "@/lib/report/editor/builder/spec";
+import { analysisFromMdx, analysisToMdx, type ChartKind } from "@/lib/report/editor/builder/spec";
 import type { CubeDef } from "@/lib/cube/schema";
+import { sqlReportFromMdx } from "@/lib/sql/guard";
 import type { Team } from "@/lib/teams";
 
 /** Report-level data edited by both tabs; the shell owns the single instance. */
@@ -20,7 +24,7 @@ export type EditorMeta = {
 /** The last persisted state; `dirty` compares the fields below against it. */
 type Saved = { title: string; description: string; team: Team; mdx: string; status: ReportStatus };
 
-type EditorTab = "builder" | "source";
+type EditorTab = "builder" | "sql" | "source";
 
 /**
  * The report editor (`/reports/editor/[slug]`) with two views of the same report:
@@ -39,19 +43,24 @@ type EditorTab = "builder" | "source";
  * source editor only edit `meta`/`mdx` and never save themselves.
  */
 export function ReportEditorShell({
+  back,
   def,
   editableTeams,
   mode,
   cubes,
   initialCube,
+  isAdmin = false,
 }: {
+  back?: { href: string; label: string };
   def: Def;
   editableTeams: Team[];
-  mode: "restored" | "fresh" | "hand";
+  mode: "restored" | "sql" | "fresh" | "hand";
   /** All cubes (built-in and from "Datenmodell"), loaded on the server. */
   cubes: CubeDef[];
   /** A fresh report opened from a cube's "New report" starts with this cube selected. */
   initialCube?: string;
+  /** Admins may materialize SQL queries into reusable Cube Datasets. */
+  isAdmin?: boolean;
 }) {
   const [meta, setMeta] = useState<EditorMeta>({
     title: def.title,
@@ -66,12 +75,18 @@ export function ReportEditorShell({
   // emptied old draft is saved once.
   const [mdx, setMdx] = useState<string>(mode === "fresh" ? "" : def.mdx);
   const [previewKey, setPreviewKey] = useState(0);
-  // Hand-written reports open in the source view
-  const [tab, setTab] = useState<EditorTab>(mode === "hand" ? "source" : "builder");
+  // SQL reports open in SQL tab; hand-written MDX opens in Source tab; visual/fresh open in Builder
+  const [tab, setTab] = useState<EditorTab>(mode === "sql" ? "sql" : mode === "hand" ? "source" : "builder");
+  const [forkRequest, setForkRequest] = useState<SqlForkRequest | null>(null);
+  const [builderCubeId, setBuilderCubeId] = useState<string | undefined>(initialCube);
 
   const onMetaChange = useCallback((patch: Partial<EditorMeta>) => setMeta((m) => ({ ...m, ...patch })), []);
   const onMdxChange = useCallback((next: string) => setMdx(next), []);
   const refresh = useCallback(() => setPreviewKey((k) => k + 1), []);
+  const handleForkToSql = useCallback((sqlText: string, chartKind: ChartKind) => {
+    setForkRequest({ id: Date.now(), sql: sqlText, chart: chartKind });
+    setTab("sql");
+  }, []);
 
   // ── The single save mechanism ─────────────────────────────────────────────
   const [saved, setSaved] = useState<Saved>({
@@ -135,9 +150,67 @@ export function ReportEditorShell({
     else setSaveError("Deleting failed.");
   }
 
+  const isSqlMode = useMemo(() => tab === "sql" || sqlReportFromMdx(mdx) !== null, [tab, mdx]);
+  const activeCube = useMemo(() => {
+    if (isSqlMode) return undefined;
+    const id = builderCubeId ?? mdx.match(/\bcube\s*=\s*"([^"]+)"/)?.[1] ?? analysisFromMdx(mdx)?.cube ?? initialCube;
+    return id ? cubes.find((c) => c.id === id) : undefined;
+  }, [isSqlMode, builderCubeId, mdx, initialCube, cubes]);
+
   return (
     <div className="report-shell">
-      {/* The one report header: title/description and the status/actions, above the tabs */}
+      <div className="report-shell-top">
+        <div className="report-shell-nav">
+          {back && (
+            <Link className="back-link" href={back.href}>
+              <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <path d="m15 18-6-6 6-6" />
+              </svg>
+              {back.label}
+            </Link>
+          )}
+          {activeCube ? (
+            <span className="report-shell-cube" title={`Cube: ${activeCube.label}`}>
+              <CockpitMarkOutline className="rb-icon cube-mark-anexia" />
+              <svg viewBox="0 0 24 24" aria-hidden="true" className="rb-icon cube-mark-netcup">
+                <path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16zM3.27 6.96 12 12.01l8.73-5.05M12 22.08V12" />
+              </svg>
+              <span>{activeCube.label}</span>
+            </span>
+          ) : isSqlMode ? (
+            <span className="report-shell-cube sql-mode-badge" title="ClickHouse SQL Sandbox">
+              <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <ellipse cx="12" cy="5" rx="8" ry="3" />
+                <path d="M4 5v6c0 1.66 3.58 3 8 3s8-1.34 8-3V5" />
+                <path d="M4 11v6c0 1.66 3.58 3 8 3s8-1.34 8-3v-6" />
+              </svg>
+              <span>ClickHouse SQL</span>
+            </span>
+          ) : null}
+        </div>
+
+        <div className="report-shell-mode" role="tablist" aria-label="Editor view">
+          <button type="button" role="tab" aria-selected={tab === "builder"} onClick={() => setTab("builder")}>
+            Builder
+          </button>
+          <button type="button" role="tab" aria-selected={tab === "sql"} onClick={() => setTab("sql")}>
+            SQL
+          </button>
+          <button type="button" role="tab" aria-selected={tab === "source"} onClick={() => setTab("source")}>
+            Source
+          </button>
+        </div>
+
+        <div className="report-shell-toolbar">
+          {tab === "source" && (
+            <button className="btn small" type="button" onClick={refresh}>
+              Refresh preview
+            </button>
+          )}
+        </div>
+      </div>
+
+      {/* The one report header: title/description and the status/actions */}
       <div className="rb-bar">
         <div className="rb-titles">
           <input
@@ -187,25 +260,6 @@ export function ReportEditorShell({
         </div>
       </div>
 
-      <div className="report-shell-head">
-        {/* the page tabs of every Analyze page (.tabs), not a control of their own */}
-        <div className="tabs" role="tablist" aria-label="Editor view">
-          <button type="button" role="tab" aria-selected={tab === "builder"} onClick={() => setTab("builder")}>
-            Builder
-          </button>
-          <button type="button" role="tab" aria-selected={tab === "source"} onClick={() => setTab("source")}>
-            Source
-          </button>
-        </div>
-        {tab === "source" && (
-          <div className="report-shell-toolbar">
-            <button className="btn small" type="button" onClick={refresh}>
-              Refresh preview
-            </button>
-          </div>
-        )}
-      </div>
-
       <div style={{ display: tab === "builder" ? undefined : "none" }}>
         <ReportBuilder
           def={def}
@@ -215,7 +269,21 @@ export function ReportEditorShell({
           mdx={mdx}
           onMdxChange={onMdxChange}
           onOpenSource={() => setTab("source")}
+          onOpenSql={() => setTab("sql")}
+          onForkToSql={handleForkToSql}
+          onSelectedCubeChange={setBuilderCubeId}
           initialCube={initialCube}
+        />
+      </div>
+
+      <div style={{ display: tab === "sql" ? undefined : "none" }}>
+        <SqlWorkbench
+          active={tab === "sql"}
+          mdx={mdx}
+          reportTitle={meta.title}
+          isAdmin={isAdmin}
+          forkRequest={forkRequest}
+          onMdxChange={onMdxChange}
         />
       </div>
 

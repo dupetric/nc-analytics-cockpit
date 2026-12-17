@@ -11,7 +11,8 @@ import {
 } from "./definition-store";
 import { fetchSourceData } from "./source-fetch";
 import { isClickHouseConfigured } from "@/lib/db/clickhouse";
-import { listSources } from "@/lib/sources";
+import { isCubeFeedableSourceKind, type SourceConnection } from "@/lib/source-types";
+import { listSources, updateSource } from "@/lib/sources";
 
 export type LinkResult =
   | { ok: true; tableId: string; removed: string[] }
@@ -56,11 +57,11 @@ export async function linkCubeToSource(
       status: 400,
       error: `Quelle "${sourceKey}" wurde nicht gefunden.`,
     };
-  if (source.kind !== "api")
+  if (!isCubeFeedableSourceKind(source.kind))
     return {
       ok: false,
       status: 400,
-      error: "Nur API-Quellen können einen Cube beliefern.",
+      error: "Dieser Quellentyp kann keinen Cube beliefern.",
     };
 
   const currentMeta = await loadApiSourceMeta(def.source);
@@ -134,6 +135,14 @@ export async function linkCubeToSource(
     columns: nextColumns,
   });
 
+  let nextConn: SourceConnection = source.config.connection ?? {};
+  if (nextConn.mcp && fetched.recipe) {
+    nextConn = { ...nextConn, mcp: { ...nextConn.mcp, recipe: fetched.recipe } };
+    await updateSource(source.id, {
+      config: { ...source.config, connection: nextConn },
+    }).catch(() => undefined);
+  }
+
   await saveApiSource({
     id: tableId,
     label: def.label,
@@ -142,7 +151,7 @@ export async function linkCubeToSource(
     fetchedBy: by,
     sourceKey: source.key,
     sourceName: source.name,
-    connection: source.config.connection ?? {},
+    connection: nextConn,
   });
   await saveDefinition(next, by);
 

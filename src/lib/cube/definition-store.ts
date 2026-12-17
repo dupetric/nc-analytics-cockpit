@@ -5,7 +5,9 @@ import path from "node:path";
 import { z } from "zod";
 import { getConfig } from "@/lib/config";
 import { isClickHouseConfigured } from "@/lib/db/clickhouse";
-import type { SourceConnection } from "@/lib/source-types";
+import { decryptConnection, encryptConnection } from "@/lib/source-secrets";
+import { listSources, updateSource } from "@/lib/sources";
+import type { McpToolTraceEntry, SourceConnection } from "@/lib/source-types";
 import { BUILTIN_DEFINITIONS, isBuiltinCube } from "./builtin";
 import {
   dropClickHouseSourceTable,
@@ -129,6 +131,40 @@ export const sourceConnectionSchema = z
       .optional(),
     timeoutMs: z.number().int().positive().max(300_000).optional(),
     csv: z.object({ delimiter: z.string().max(2).optional(), quote: z.string().max(2).optional(), header: z.boolean().optional() }).optional(),
+    excel: z.object({ sheet: z.string().max(120).optional(), header: z.boolean().optional() }).optional(),
+    jira: z
+      .object({
+        jql: z.string().max(2_000).optional(),
+        fields: z.string().max(1_000).optional(),
+        maxResults: z.number().int().min(1).max(100).optional(),
+        apiVersion: z.enum(["3", "2"]).optional(),
+      })
+      .optional(),
+    sql: z.string().max(65_536).optional(),
+    mcp: z
+      .object({
+        prompt: z.string().max(4_000),
+        allowedTools: z.array(z.string().min(1).max(120)).max(50).optional(),
+        maxSteps: z.number().int().min(1).max(15).optional(),
+        refreshMode: z.enum(["recipe", "llm"]).optional(),
+        recipe: z
+          .object({
+            steps: z
+              .array(
+                z.object({
+                  tool: z.string().min(1).max(120),
+                  args: z.record(z.unknown()),
+                  dataPath: z.string().max(200).optional(),
+                }),
+              )
+              .max(20),
+            columnMap: z.record(z.string().max(200)).optional(),
+            generatedAt: z.string(),
+            prompt: z.string().max(4_000),
+          })
+          .optional(),
+      })
+      .optional(),
   })
   .passthrough();
 
@@ -358,7 +394,7 @@ export async function saveApiSource(input: {
     ...(input.fetchedBy ? { fetchedBy: input.fetchedBy } : {}),
     ...(input.sourceKey ? { sourceKey: input.sourceKey } : {}),
     ...(input.sourceName ? { sourceName: input.sourceName } : {}),
-    connection: input.connection,
+    connection: encryptConnection(input.connection),
   });
   await writeJson("sources", value.id, value);
 }
@@ -381,16 +417,36 @@ export async function detachApiSource(id: string): Promise<void> {
 export async function refreshApiSource(
   id: string,
   updatedBy?: string,
+  opts?: { forceMcpMode?: "llm" | "recipe" },
 ): Promise<
-  | { ok: true; rows: SourceRow[]; columns: string[]; asOf: string; added: string[]; removed: string[] }
+  | {
+      ok: true;
+      rows: SourceRow[];
+      columns: string[];
+      asOf: string;
+      added: string[];
+      removed: string[];
+      extractionMode?: "recipe" | "llm_capture" | "llm_json";
+      toolCalls?: McpToolTraceEntry[];
+    }
   | { ok: false; error: string }
 > {
   const raw = await readJson("sources", id);
   const parsed = storedApiSourceSchema.safeParse(raw);
-  if (!parsed.success) return { ok: false, error: "Die Quellentabelle dieses Cubes ist keine API-Quelle." };
+  if (!parsed.success) return { ok: false, error: "Die Quellentabelle dieses Cubes ist keine API- oder MCP-Quelle." };
   const current = parsed.data;
 
-  const fetched = await fetchSourceData(current.connection);
+  // When linked to a saved data source, use its latest connection (updated prompt, headers, recipe, refreshMode).
+  const linkedSource = current.sourceKey
+    ? (await listSources()).find((s) => s.key === current.sourceKey)
+    : undefined;
+  const effectiveConnection: SourceConnection =
+    linkedSource?.config.connection ?? decryptConnection(current.connection);
+
+  const fetched = await fetchSourceData(effectiveConnection, {
+    forceMcpMode: opts?.forceMcpMode,
+    expectedColumns: current.columns,
+  });
   if (!fetched.ok) return { ok: false, error: fetched.error ?? "Die Quelle konnte nicht geladen werden." };
   const rows = fetched.rows ?? [];
   if (rows.length === 0) return { ok: false, error: "Der Endpunkt lieferte keine Datenzeilen (Format/Datenpfad prüfen)." };
@@ -407,17 +463,44 @@ export async function refreshApiSource(
     ? await replaceClickHouseSourceTable(current.id, columns, rows)
     : undefined;
 
+  // Persist newly discovered MCP recipe onto both the cube table and the saved source (Hybrid mode).
+  let nextConnection: SourceConnection = effectiveConnection;
+  if (effectiveConnection.mcp && fetched.recipe) {
+    nextConnection = {
+      ...effectiveConnection,
+      mcp: {
+        ...effectiveConnection.mcp,
+        recipe: fetched.recipe,
+      },
+    };
+    if (linkedSource) {
+      await updateSource(linkedSource.id, {
+        config: { ...linkedSource.config, connection: nextConnection },
+      }).catch(() => undefined);
+    }
+  }
+
   const next: StoredApiSource = {
     ...current,
     columns,
     rows: useClickHouse ? [] : rows,
     rowCount: rows.length,
     ...(chTarget ? { clickhouse: { database: chTarget.database, table: chTarget.table, mode: chTarget.mode } } : {}),
+    connection: encryptConnection(nextConnection),
     fetchedAt: new Date().toISOString(),
     ...(updatedBy ? { fetchedBy: updatedBy } : {}),
   };
   await writeJson("sources", next.id, next);
-  return { ok: true, rows, columns, asOf: next.fetchedAt, added, removed };
+  return {
+    ok: true,
+    rows,
+    columns,
+    asOf: next.fetchedAt,
+    added,
+    removed,
+    ...(fetched.extractionMode ? { extractionMode: fetched.extractionMode } : {}),
+    ...(fetched.toolCalls ? { toolCalls: fetched.toolCalls } : {}),
+  };
 }
 
 async function remove(kind: "sources" | "cubes", id: string): Promise<void> {

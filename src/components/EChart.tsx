@@ -193,7 +193,11 @@ export function EChart({ build, height, ariaLabel, onLegendClick }: Props) {
     if (!node) return;
     const c = echarts.init(node, null, { renderer: "svg" });
     chart.current = c;
-    const ro = new ResizeObserver(() => c.resize());
+    let resizeRaf = 0;
+    const ro = new ResizeObserver(() => {
+      cancelAnimationFrame(resizeRaf);
+      resizeRaf = requestAnimationFrame(() => c.resize());
+    });
     ro.observe(node);
     // where the last click was: the legend event itself carries no position
     let at = { x: 0, y: 0 };
@@ -209,6 +213,7 @@ export function EChart({ build, height, ariaLabel, onLegendClick }: Props) {
       handler(p.name, at.x, at.y);
     });
     return () => {
+      cancelAnimationFrame(resizeRaf);
       node.removeEventListener("pointerdown", down, true);
       ro.disconnect();
       c.dispose();

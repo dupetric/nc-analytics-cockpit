@@ -59,27 +59,46 @@ export default async function SourceDataPage({ searchParams }: { searchParams: P
 
   return (
     <>
-      <PageHead
-        title="Source Data"
-        actions={
+      <PageHead title="Source Data" />
+
+      <div className="notice-text" role="status" style={{ marginBottom: 16 }}>
+        <div className="test-fields">
+          <svg
+            width="15"
+            height="15"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            aria-hidden="true"
+            style={{ flex: "none" }}
+          >
+            <circle cx="12" cy="12" r="10" />
+            <path d="M12 16v-4" />
+            <path d="M12 8h.01" />
+          </svg>
           <span
-            className="pill-tag"
+            className={`pill-tag ${
+              chHealth.configured ? (chHealth.reachable ? "good" : "bad") : "warn"
+            }`}
             title={
               chHealth.configured
                 ? chHealth.reachable
-                  ? `OLAP-Engine aktiv: ClickHouse (${chHealth.database})`
-                  : `ClickHouse nicht erreichbar (${chHealth.error})`
-                : "CLICKHOUSE_URL nicht gesetzt — In-Memory-Fallback aktiv"
+                  ? `Alle Auswertungen laufen über ClickHouse (${chHealth.database}).`
+                  : `ClickHouse nicht erreichbar (${chHealth.error}).`
+                : "Keine ClickHouse-URL konfiguriert – In-Memory-Fallback aktiv."
             }
           >
             {chHealth.configured
               ? chHealth.reachable
-                ? `OLAP: ClickHouse (${chHealth.database})`
-                : "OLAP: ClickHouse offline"
-              : "OLAP: In-Memory"}
+                ? `ClickHouse aktiv (${chHealth.database})`
+                : "ClickHouse offline"
+              : "In-Memory"}
           </span>
-        }
-      />
+        </div>
+      </div>
 
       <div className="tabs" role="tablist" aria-label="Source Data">
         <Link role="tab" aria-selected={tab === "applications"} href="/data">

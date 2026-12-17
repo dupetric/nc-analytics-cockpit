@@ -1,6 +1,66 @@
 /** Client-sichere Konstanten für Datenquellen (kein db/pool – Settings-Komponenten). */
-export const SOURCE_KINDS = ["tidi", "api", "mcp", "jira", "excel", "csv"] as const;
+export const SOURCE_KINDS = ["tidi", "api", "mcp", "jira", "excel", "csv", "sql"] as const;
 export type SourceKind = (typeof SOURCE_KINDS)[number];
+
+/** Quellentypen, die über CubePicker & MappingEditor direkt einen Cube (ClickHouse) beliefern können. */
+export function isCubeFeedableSourceKind(kind: SourceKind): boolean {
+  return kind === "api" || kind === "mcp" || kind === "jira" || kind === "excel" || kind === "csv" || kind === "sql";
+}
+
+/** Hybrid-Aktualisierungsmodus für MCP-Quellen: deterministisches Rezept oder erneuter LLM-Prompt. */
+export const MCP_REFRESH_MODES = ["recipe", "llm"] as const;
+export type McpRefreshMode = (typeof MCP_REFRESH_MODES)[number];
+
+/** Ein protokollierter MCP-Tool-Aufruf während Test oder Extraktion. */
+export type McpToolTraceEntry = {
+  tool: string;
+  args: Record<string, unknown>;
+  ms: number;
+  rowCount?: number;
+  error?: string;
+};
+
+/** Ein deterministisch wiederholbarer Tool-Aufruf in einem MCP-Extraktionsrezept. */
+export type McpRecipeStep = {
+  tool: string;
+  /** Argumente für das MCP-Tool; String-Werte dürfen `{{today}}`, `{{today-Nd}}`, `{{today+Nd}}` enthalten. */
+  args: Record<string, unknown>;
+  /** Optionaler Dot-Pfad innerhalb der JSON-Tool-Antwort zum Zeilen-Array. */
+  dataPath?: string;
+};
+
+/** Gespeichertes Extraktionsrezept für schnelle, deterministische Aktualisierungen ohne erneuten LLM-Aufruf. */
+export type McpExtractionRecipe = {
+  steps: McpRecipeStep[];
+  /** Optionale Spalten-Zuordnung (`zielSpalte -> quellDotPfad`). */
+  columnMap?: Record<string, string>;
+  /** ISO-Zeitstempel der Rezept-Erstellung durch das LLM. */
+  generatedAt: string;
+  /** Der Prompt, aus dem dieses Rezept abgeleitet wurde. */
+  prompt: string;
+};
+
+/** Prompt-gesteuerte MCP-Datenquellen-Konfiguration innerhalb von `SourceConnection`. */
+export type McpSourceConfig = {
+  /** Natürlichsprachliche Beschreibung, welche Daten und Spalten vom MCP-Server gezogen werden sollen. */
+  prompt: string;
+  /** Optionale explizite Allowlist lesender MCP-Toolnamen. Leer = automatischer Read-Only-Filter. */
+  allowedTools?: string[];
+  /** Maximale LLM-Tool-Schritte pro Lauf (Standard 8, max. 15). */
+  maxSteps?: number;
+  /** Hybrid-Aktualisierung: `"recipe"` spielt das gespeicherte Rezept ab; `"llm"` führt den Prompt neu aus. */
+  refreshMode?: McpRefreshMode;
+  /** Gespeichertes wiederholbares Rezept aus dem letzten LLM-Lauf / Verbindungstest. */
+  recipe?: McpExtractionRecipe;
+};
+
+/** Metadaten eines vom MCP-Server entdeckten Tools (für die Admin-Auswahl in der UI). */
+export type McpDiscoveredTool = {
+  name: string;
+  description: string;
+  readOnly: boolean;
+  blockedReason?: string;
+};
 
 /** Bekannte Cube-IDs, die eine Quelle mit Fakten beliefern kann (siehe src/lib/cube/cubes.ts). */
 export const SOURCE_CUBE_IDS = ["tickets", "eingang", "mitarbeiter"] as const;
@@ -104,6 +164,14 @@ export type SourceConnection = {
   timeoutMs?: number;
   /** CSV-Optionen (Delimiter, Quote-Char, Kopfzeile vorhanden). */
   csv?: { delimiter?: string; quote?: string; header?: boolean };
+  /** Excel-Optionen (Tabellenblatt, Kopfzeile vorhanden). */
+  excel?: { sheet?: string; header?: boolean };
+  /** Jira-Optionen (JQL-Filter, Felder, API-Version). */
+  jira?: { jql?: string; fields?: string; maxResults?: number; apiVersion?: "3" | "2" };
+  /** MCP-Datenquelle: Prompt, Tool-Allowlist, Hybrid-Modus & gespeichertes Extraktionsrezept. */
+  mcp?: McpSourceConfig;
+  /** ClickHouse SQL-Dataset: schreibgeschützte SELECT-Abfrage gegen die kuratierten Views. */
+  sql?: string;
 };
 
 /** config-Struktur einer Quelle (alle Tabs der Quellen-Einstellungen). */
@@ -150,4 +218,10 @@ export type SourceFetchResult = {
   sample?: FetchedRow[];
   /** Zahl der geladenen Seiten (1 bei einmaligem Laden). */
   pages?: number;
+  /** Nur MCP: protokollierte Tool-Aufrufe dieses Laufs. */
+  toolCalls?: McpToolTraceEntry[];
+  /** Nur MCP: wie die Zeilen extrahiert wurden (`recipe`, `llm_capture` oder `llm_json`). */
+  extractionMode?: "recipe" | "llm_capture" | "llm_json";
+  /** Nur MCP: vom LLM ermitteltes, deterministisch wiederholbares Extraktionsrezept. */
+  recipe?: McpExtractionRecipe;
 };
