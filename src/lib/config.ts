@@ -95,6 +95,23 @@ const schema = z.object({
   /** Hard per-query execution timeout for external OLAP queries in milliseconds (1s–300s). */
   CUBE_SQL_TIMEOUT_MS: z.coerce.number().int().min(1_000).max(300_000).default(30_000),
 
+  // ── Production Data Pipeline & Outbound Security ────────────────────────
+  /** Explicit internal hostnames allowed by outbound connectors (comma-separated). */
+  OUTBOUND_ALLOW_HOSTS: csv,
+  /** Explicit internal CIDR blocks allowed by outbound connectors (e.g. 10.20.0.0/16). */
+  OUTBOUND_ALLOW_CIDRS: csv,
+  /** Allow reading local files under public/ as data sources (default: true in dev/test, false in prod). */
+  ALLOW_LOCAL_SOURCE_FILES: z
+    .string()
+    .optional()
+    .transform((v) => (v === undefined ? process.env.NODE_ENV !== "production" : v === "true")),
+  /** Max pages fetched per API/Jira sync run (preview tests stay capped at 20). */
+  SOURCE_MAX_PAGES: z.coerce.number().int().min(1).max(5_000).default(200),
+  /** Max cumulative response bytes per API/Jira sync run (default 64 MiB). */
+  SOURCE_MAX_RESPONSE_BYTES: z.coerce.number().int().min(1_048_576).max(536_870_912).default(67_108_864),
+  /** Polling interval for the standalone sync worker (`npm run worker`) in ms. */
+  SYNC_WORKER_INTERVAL_MS: z.coerce.number().int().min(2_000).max(300_000).default(10_000),
+
   // ── Branding (Whitelabel, Issue #17) ────────────────────────────────────
   BRAND_NAME: z.string().default("Analytics Cockpit"),
   BRAND_SUB: z.string().default("Cockpit"),

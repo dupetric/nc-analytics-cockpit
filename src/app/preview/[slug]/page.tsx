@@ -5,6 +5,7 @@ import { getUser } from "@/lib/auth";
 import { mdReportComponents } from "@/lib/report/mdx/allowlist";
 import { ReportDataProvider } from "@/lib/report/mdx/context";
 import { loadEditorReport } from "@/lib/report/reader";
+import { isTeam } from "@/lib/teams";
 import { loadSnapshot } from "@/lib/report/store";
 import { renderReportError } from "@/lib/report/editor/validate";
 import { resolveReportCubes } from "@/lib/cube/resolve";
@@ -38,7 +39,10 @@ export default async function ReportPreviewPage({ params }: { params: Promise<{ 
     );
   }
 
-  const [fullSnapshot, cubeResults] = await Promise.all([loadSnapshot(def.team), resolveReportCubes(user, def.mdx)]);
+  const [fullSnapshot, cubeResults] = await Promise.all([
+    isTeam(def.team) ? loadSnapshot(def.team) : Promise.resolve(null),
+    resolveReportCubes(user, def.mdx),
+  ]);
   // Per-person rows never leave the server for viewers without the per-person right
   const snapshot = fullSnapshot && !canSeePerPersonIn(user, [def.team]) ? { ...fullSnapshot, members: [] } : fullSnapshot;
   const { content } = await compileMDX({
@@ -48,7 +52,7 @@ export default async function ReportPreviewPage({ params }: { params: Promise<{ 
 
   return (
     <div className="mdx preview">
-      <ReportDataProvider team={def.team} snapshot={snapshot} cubeResults={cubeResults} report={{ title: def.title, description: def.description }}>
+      <ReportDataProvider team={isTeam(def.team) ? def.team : "basic"} snapshot={snapshot} cubeResults={cubeResults} report={{ title: def.title, description: def.description }}>
         {content}
       </ReportDataProvider>
     </div>

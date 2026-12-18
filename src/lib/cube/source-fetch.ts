@@ -17,15 +17,37 @@
  *   lesbar: ohne explizite Auth-Struktur wird Bearer/Basic wie früher erraten.
  */
 
+import { getConfig } from "@/lib/config";
+import { safeFetch, SsrfBlockedError, type IpPolicyOptions } from "@/lib/net/safe-fetch";
 import type { SourceConnection, FetchedRow, SourceFetchResult } from "@/lib/source-types";
 import { isZipBuffer, parseXlsxBuffer } from "./xlsx-parse";
 
 const DEFAULT_TIMEOUT_MS = 10_000;
-const MAX_PAGES = 20;
-/** Summe der Response-Texte über alle Seiten, in Bytes. */
-const MAX_RESPONSE_BYTES = 8_000_000;
+const PREVIEW_MAX_PAGES = 20;
+/** Summe der Response-Texte über alle Seiten im Vorschau-Modus, in Bytes. */
+const PREVIEW_MAX_RESPONSE_BYTES = 8_000_000;
 const DEFAULT_JIRA_FIELDS =
   "summary,status,priority,issuetype,assignee,reporter,created,updated,resolutiondate,project,labels";
+
+function resolveFetchLimits(mode: "preview" | "sync"): { maxPages: number; maxBytes: number } {
+  if (mode === "preview") {
+    return { maxPages: PREVIEW_MAX_PAGES, maxBytes: PREVIEW_MAX_RESPONSE_BYTES };
+  }
+  try {
+    const cfg = getConfig();
+    return { maxPages: cfg.SOURCE_MAX_PAGES, maxBytes: cfg.SOURCE_MAX_RESPONSE_BYTES };
+  } catch {
+    return { maxPages: 200, maxBytes: 67_108_864 };
+  }
+}
+
+function isLocalSourceFileAllowed(): boolean {
+  try {
+    return getConfig().ALLOW_LOCAL_SOURCE_FILES;
+  } catch {
+    return process.env.NODE_ENV !== "production";
+  }
+}
 
 /* ── Auth ──────────────────────────────────────────────────────────────────── */
 
@@ -33,11 +55,12 @@ const DEFAULT_JIRA_FIELDS =
 async function fetchOAuth2Token(
   auth: NonNullable<SourceConnection["auth"]>,
   timeoutMs: number,
+  policy?: IpPolicyOptions,
 ): Promise<string | null> {
   if (!auth.tokenUrl || !auth.clientId) return null;
   try {
     const basic = Buffer.from(`${auth.clientId}:${auth.clientSecret ?? ""}`).toString("base64");
-    const res = await fetch(auth.tokenUrl, {
+    const res = await safeFetch(auth.tokenUrl, {
       method: "POST",
       headers: {
         authorization: `Basic ${basic}`,
@@ -45,7 +68,9 @@ async function fetchOAuth2Token(
         accept: "application/json",
       },
       body: "grant_type=client_credentials",
-      signal: AbortSignal.timeout(timeoutMs),
+      timeoutMs,
+      maxResponseBytes: 1_048_576,
+      policy,
     });
     if (!res.ok) return null;
     const data = (await res.json().catch(() => null)) as { access_token?: unknown } | null;
@@ -64,6 +89,7 @@ async function applyAuth(
   conn: SourceConnection,
   headers: Record<string, string>,
   timeoutMs: number,
+  policy?: IpPolicyOptions,
 ): Promise<{ ok: boolean; error?: string }> {
   const auth = conn.auth;
   if (auth) {
@@ -83,7 +109,7 @@ async function applyAuth(
         headers.authorization = `Basic ${Buffer.from(`${auth.username ?? ""}:${auth.password ?? ""}`).toString("base64")}`;
         return { ok: true };
       case "oauth2": {
-        const token = await fetchOAuth2Token(auth, timeoutMs);
+        const token = await fetchOAuth2Token(auth, timeoutMs, policy);
         if (!token) {
           return { ok: false, error: "OAuth2: Kein Token vom Token-Endpunkt erhalten (Endpoint, Client-ID oder Secret prüfen)." };
         }
@@ -293,7 +319,10 @@ function flattenJiraIssue(issue: Record<string, unknown>): FetchedRow {
 }
 
 /** Lädt Vorgänge aus Jira Cloud (API v3 `/rest/api/3/search/jql`) oder Jira Server/DC (API v2 `/rest/api/2/search`). */
-async function fetchJiraSourceData(conn: SourceConnection): Promise<SourceFetchResult> {
+async function fetchJiraSourceData(
+  conn: SourceConnection,
+  opts?: FetchSourceOptions,
+): Promise<SourceFetchResult> {
   const t0 = Date.now();
   const rawBase = (conn.url || conn.baseUrl || "").trim();
   if (!rawBase) return { ok: false, error: "Keine Jira-Server-URL angegeben." };
@@ -304,29 +333,39 @@ async function fetchJiraSourceData(conn: SourceConnection): Promise<SourceFetchR
   const jira = conn.jira ?? {};
   const apiVersion: "3" | "2" = jira.apiVersion === "2" ? "2" : "3";
   const maxResults = Math.min(100, Math.max(1, jira.maxResults ?? 100));
-  const jql = (jira.jql ?? "").trim();
+  const baseJql = (jira.jql ?? "").trim();
+  const jql = opts?.watermark
+    ? baseJql
+      ? `(${baseJql}) AND updated >= "${opts.watermark.replace(/"/g, "")}"`
+      : `updated >= "${opts.watermark.replace(/"/g, "")}"`
+    : baseJql;
   const fields = (jira.fields ?? "").trim() || DEFAULT_JIRA_FIELDS;
   const timeoutMs = Number.isFinite(conn.timeoutMs) ? Math.max(1_000, conn.timeoutMs!) : 20_000;
+  const { maxPages, maxBytes } = resolveFetchLimits(opts?.mode ?? "preview");
 
   const baseEndpoint = /\/rest\/api\/\d+\/search/i.test(rawBase)
     ? rawBase
     : `${rawBase.replace(/\/+$/, "")}/rest/api/${apiVersion}/${apiVersion === "3" ? "search/jql" : "search"}`;
 
   const headers: Record<string, string> = { accept: "application/json" };
-  const authRes = await applyAuth(conn, headers, timeoutMs);
+  const authRes = await applyAuth(conn, headers, timeoutMs, opts?.policy);
   if (!authRes.ok) return { ok: false, error: authRes.error, ms: Date.now() - t0 };
   for (const h of conn.headers ?? []) {
     if (h.name?.trim()) headers[h.name.trim().toLowerCase()] = h.value ?? "";
   }
 
   const allRows: FetchedRow[] = [];
+  const sampleRows: FetchedRow[] = [];
+  const seenFields: string[] = [];
+  const seenFieldSet = new Set<string>();
+  let totalRowCount = 0;
   let pages = 0;
   let lastStatus: number | undefined;
   let nextPageToken: string | undefined;
   let startAt = 0;
   let totalBytes = 0;
 
-  for (let i = 0; i < MAX_PAGES; i++) {
+  for (let i = 0; i < maxPages; i++) {
     let pageUrl: URL;
     try {
       pageUrl = new URL(baseEndpoint);
@@ -342,17 +381,21 @@ async function fetchJiraSourceData(conn: SourceConnection): Promise<SourceFetchR
       pageUrl.searchParams.set("startAt", String(startAt));
     }
 
-    let res: Response;
+    let res: Awaited<ReturnType<typeof safeFetch>>;
     try {
-      res = await fetch(pageUrl.toString(), {
+      res = await safeFetch(pageUrl.toString(), {
         method: "GET",
         headers,
-        signal: AbortSignal.timeout(timeoutMs),
-        redirect: "follow",
+        timeoutMs,
+        maxResponseBytes: maxBytes,
+        policy: opts?.policy,
       });
     } catch (e) {
+      if (e instanceof SsrfBlockedError) {
+        return { ok: false, error: e.message, ms: Date.now() - t0, pages };
+      }
       const msg =
-        e instanceof Error && /abort|timeout/i.test(e.name + e.message)
+        e instanceof Error && /abort|timeout|Zeitüberschreitung/i.test(e.name + e.message)
           ? `Zeitüberschreitung nach ${timeoutMs} ms.`
           : `Keine Verbindung zu Jira (${e instanceof Error ? e.message : String(e)}).`;
       return { ok: false, error: msg, ms: Date.now() - t0, pages };
@@ -372,8 +415,14 @@ async function fetchJiraSourceData(conn: SourceConnection): Promise<SourceFetchR
 
     const text = await res.text();
     totalBytes += await utf8Bytes(text);
-    if (totalBytes > MAX_RESPONSE_BYTES) {
-      return { ok: false, error: "Die Jira-Antwort ist zu groß (max. 8 MB).", status: res.status, ms: Date.now() - t0, pages: i + 1 };
+    if (totalBytes > maxBytes) {
+      return {
+        ok: false,
+        error: `Die Jira-Antwort ist zu groß (max. ${Math.round(maxBytes / (1024 * 1024))} MB).`,
+        status: res.status,
+        ms: Date.now() - t0,
+        pages: i + 1,
+      };
     }
 
     let payload: Record<string, unknown>;
@@ -390,10 +439,25 @@ async function fetchJiraSourceData(conn: SourceConnection): Promise<SourceFetchR
     }
 
     const issues = Array.isArray(payload.issues) ? payload.issues : [];
+    const pageRows: FetchedRow[] = [];
     for (const issue of issues) {
       if (issue && typeof issue === "object" && !Array.isArray(issue)) {
-        allRows.push(flattenJiraIssue(issue as Record<string, unknown>));
+        const flat = flattenJiraIssue(issue as Record<string, unknown>);
+        pageRows.push(flat);
+        for (const k of Object.keys(flat)) {
+          if (!seenFieldSet.has(k)) {
+            seenFieldSet.add(k);
+            seenFields.push(k);
+          }
+        }
+        if (sampleRows.length < 5) sampleRows.push(flat);
       }
+    }
+    totalRowCount += pageRows.length;
+    if (opts?.onBatch && pageRows.length > 0) {
+      await opts.onBatch(pageRows, seenFields);
+    } else {
+      allRows.push(...pageRows);
     }
     pages = i + 1;
 
@@ -408,29 +472,37 @@ async function fetchJiraSourceData(conn: SourceConnection): Promise<SourceFetchR
     }
   }
 
-  const outFields = fieldsOfRows(allRows);
   return {
     ok: true,
     status: lastStatus ?? 200,
     ms: Date.now() - t0,
-    rows: allRows,
-    fields: outFields,
-    sample: allRows.slice(0, 5),
+    rows: opts?.onBatch ? [] : allRows,
+    rowCount: totalRowCount,
+    fields: seenFields,
+    sample: sampleRows,
     pages,
   };
 }
 
 /** Lädt eine native Excel-Arbeitsmappe (`.xlsx`) per HTTP(S) oder lokal unter `public/` (mit CSV-Fallback). */
-async function fetchExcelSourceData(conn: SourceConnection): Promise<SourceFetchResult> {
+async function fetchExcelSourceData(
+  conn: SourceConnection,
+  opts?: FetchSourceOptions,
+): Promise<SourceFetchResult> {
   const t0 = Date.now();
   const target = (conn.url || conn.baseUrl || "").trim();
   if (!target) return { ok: false, error: "Keine Datei-URL angegeben." };
   const timeoutMs = Number.isFinite(conn.timeoutMs) ? Math.max(1_000, conn.timeoutMs!) : 20_000;
+  const { maxBytes } = resolveFetchLimits(opts?.mode ?? "preview");
+  const excelMaxBytes = Math.max(maxBytes, 16_000_000);
 
   let buf: Buffer;
   let status = 200;
 
   if (!/^https?:\/\//i.test(target)) {
+    if (!isLocalSourceFileAllowed()) {
+      return { ok: false, error: "Lokale Dateiquellen unter public/ sind im Produktivbetrieb deaktiviert." };
+    }
     const { readFile } = await import("node:fs/promises");
     const { resolve, sep } = await import("node:path");
     const publicDir = resolve(process.cwd(), "public");
@@ -452,22 +524,26 @@ async function fetchExcelSourceData(conn: SourceConnection): Promise<SourceFetch
     const headers: Record<string, string> = {
       accept: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet, application/octet-stream, text/csv, */*",
     };
-    const authRes = await applyAuth(conn, headers, timeoutMs);
+    const authRes = await applyAuth(conn, headers, timeoutMs, opts?.policy);
     if (!authRes.ok) return { ok: false, error: authRes.error, ms: Date.now() - t0 };
     for (const h of conn.headers ?? []) {
       if (h.name?.trim()) headers[h.name.trim().toLowerCase()] = h.value ?? "";
     }
-    let res: Response;
+    let res: Awaited<ReturnType<typeof safeFetch>>;
     try {
-      res = await fetch(target, {
+      res = await safeFetch(target, {
         method: "GET",
         headers,
-        signal: AbortSignal.timeout(timeoutMs),
-        redirect: "follow",
+        timeoutMs,
+        maxResponseBytes: excelMaxBytes,
+        policy: opts?.policy,
       });
     } catch (e) {
+      if (e instanceof SsrfBlockedError) {
+        return { ok: false, error: e.message, ms: Date.now() - t0 };
+      }
       const msg =
-        e instanceof Error && /abort|timeout/i.test(e.name + e.message)
+        e instanceof Error && /abort|timeout|Zeitüberschreitung/i.test(e.name + e.message)
           ? `Zeitüberschreitung nach ${timeoutMs} ms.`
           : `Keine Verbindung zum Endpunkt (${e instanceof Error ? e.message : String(e)}).`;
       return { ok: false, error: msg, ms: Date.now() - t0 };
@@ -481,11 +557,16 @@ async function fetchExcelSourceData(conn: SourceConnection): Promise<SourceFetch
         ms: Date.now() - t0,
       };
     }
-    buf = Buffer.from(await res.arrayBuffer());
+    buf = await res.buffer();
   }
 
-  if (buf.byteLength > MAX_RESPONSE_BYTES * 2) {
-    return { ok: false, error: "Die Excel-Datei ist zu groß (max. 16 MB).", status, ms: Date.now() - t0 };
+  if (buf.byteLength > excelMaxBytes) {
+    return {
+      ok: false,
+      error: `Die Excel-Datei ist zu groß (max. ${Math.round(excelMaxBytes / (1024 * 1024))} MB).`,
+      status,
+      ms: Date.now() - t0,
+    };
   }
 
   try {
@@ -531,6 +612,14 @@ async function fetchExcelSourceData(conn: SourceConnection): Promise<SourceFetch
 /* ── Hauptfunktion ─────────────────────────────────────────────────────────── */
 
 export type FetchSourceOptions = {
+  /** `"preview"` caps pages/bytes for fast UI tests; `"sync"` uses production limits from config. */
+  mode?: "preview" | "sync";
+  /** Streaming callback invoked per fetched page so sync runs never buffer huge datasets in RAM. */
+  onBatch?: (rows: FetchedRow[], fields: string[]) => Promise<void>;
+  /** Optional incremental watermark timestamp (`YYYY-MM-DD HH:MM` or ISO) for incremental pulls. */
+  watermark?: string;
+  /** Optional SSRF/IP policy override (used in security checks & custom egress rules). */
+  policy?: IpPolicyOptions;
   /** MCP only: override hybrid refresh mode (`"llm"` runs prompt discovery; `"recipe"` replays saved tool calls). */
   forceMcpMode?: "llm" | "recipe";
   /** MCP only: existing cube column names so LLM refreshes keep schema stable. */
@@ -588,14 +677,14 @@ export async function fetchSourceData(
     });
   }
   if (conn.jira) {
-    return fetchJiraSourceData(conn);
+    return fetchJiraSourceData(conn, opts);
   }
   const target = (conn.url || conn.baseUrl || "").trim();
   if (!target) return { ok: false, error: "Keine URL angegeben." };
 
   const cleanTargetPath = target.split("?")[0]?.toLowerCase() ?? "";
   if (conn.excel || cleanTargetPath.endsWith(".xlsx")) {
-    return fetchExcelSourceData(conn);
+    return fetchExcelSourceData(conn, opts);
   }
 
   const method: "GET" | "POST" = conn.method === "POST" ? "POST" : "GET";
@@ -604,6 +693,7 @@ export async function fetchSourceData(
       ? "csv"
       : "json";
   const timeoutMs = Number.isFinite(conn.timeoutMs) ? Math.max(1_000, conn.timeoutMs as number) : DEFAULT_TIMEOUT_MS;
+  const { maxPages, maxBytes } = resolveFetchLimits(opts?.mode ?? "preview");
   const pag = conn.pagination ?? { mode: "none" as const };
   const pageSize = Number.isFinite(pag.limit) && (pag.limit as number) > 0 ? (pag.limit as number) : 100;
 
@@ -620,8 +710,11 @@ export async function fetchSourceData(
 
   const t0 = Date.now();
 
-  // Lokale Datei unter public/ (ohne Pagination – eine Datei, ein Laden).
+  // Lokale Datei unter public/ (ohne Pagination – eine Datei, ein Laden; in Prod standardmäßig gesperrt).
   if (!/^https?:\/\//i.test(url)) {
+    if (!isLocalSourceFileAllowed()) {
+      return { ok: false, error: "Lokale Dateiquellen unter public/ sind im Produktivbetrieb deaktiviert." };
+    }
     const { readFile } = await import("node:fs/promises");
     const { resolve, sep } = await import("node:path");
     const publicDir = resolve(process.cwd(), "public");
@@ -633,15 +726,33 @@ export async function fetchSourceData(
     }
     try {
       const text = await readFile(fileTarget, "utf8");
-      if ((await utf8Bytes(text)) > MAX_RESPONSE_BYTES) {
-        return { ok: false, error: "Die Antwort ist zu groß (max. 8 MB).", status: 200, ms: Date.now() - t0, pages: 1 };
+      if ((await utf8Bytes(text)) > maxBytes) {
+        return {
+          ok: false,
+          error: `Die Antwort ist zu groß (max. ${Math.round(maxBytes / (1024 * 1024))} MB).`,
+          status: 200,
+          ms: Date.now() - t0,
+          pages: 1,
+        };
       }
       const rows =
         format === "csv"
           ? csvToRows(parseCsv(text, { delimiter: conn.csv?.delimiter, quote: conn.csv?.quote }), conn.csv?.header !== false)
           : jsonToRowsAt(JSON.parse(text), conn.dataPath ?? "");
       const fields = fieldsOfRows(rows);
-      return { ok: true, status: 200, ms: Date.now() - t0, rows, fields, sample: rows.slice(0, 5), pages: 1 };
+      if (opts?.onBatch && rows.length > 0) {
+        await opts.onBatch(rows, fields);
+      }
+      return {
+        ok: true,
+        status: 200,
+        ms: Date.now() - t0,
+        rows: opts?.onBatch ? [] : rows,
+        rowCount: rows.length,
+        fields,
+        sample: rows.slice(0, 5),
+        pages: 1,
+      };
     } catch (e) {
       return { ok: false, error: `Lokale Datei „${fileUrl}“ konnte nicht gelesen werden (${e instanceof Error ? e.message : "Fehler"}).` };
     }
@@ -649,7 +760,7 @@ export async function fetchSourceData(
 
   // http(s): Header zusammenstellen (Auth + eigene Header).
   const headers: Record<string, string> = { accept: format === "csv" ? "text/csv, application/csv" : "application/json" };
-  const authRes = await applyAuth(conn, headers, timeoutMs);
+  const authRes = await applyAuth(conn, headers, timeoutMs, opts?.policy);
   if (!authRes.ok) return { ok: false, error: authRes.error, ms: Date.now() - t0 };
   for (const h of conn.headers ?? []) {
     if (h.name?.trim()) headers[h.name.trim().toLowerCase()] = h.value ?? "";
@@ -661,28 +772,36 @@ export async function fetchSourceData(
     if (body) headers["content-type"] = headers["content-type"] ?? "application/json";
   }
 
-  // Seiten laden (max. MAX_PAGES, max. MAX_RESPONSE_BYTES Antwort gesamt).
+  // Seiten laden (max. maxPages, max. maxBytes Antwort gesamt), SSRF-geschützt über safeFetch.
   const allRows: FetchedRow[] = [];
+  const sampleRows: FetchedRow[] = [];
+  const seenFields: string[] = [];
+  const seenFieldSet = new Set<string>();
+  let totalRowCount = 0;
   let lastStatus: number | undefined;
   let lastMs: number | undefined;
   let pages = 0;
   let responseBytes = 0;
 
-  for (let i = 0; i < MAX_PAGES; i++) {
-    let res: Response;
+  for (let i = 0; i < maxPages; i++) {
+    let res: Awaited<ReturnType<typeof safeFetch>>;
     try {
-      res = await fetch(url, {
+      res = await safeFetch(url, {
         method,
         headers,
         // POST-Body gilt für den ersten Request; Folgeseiten werden gefolgt,
         // nicht erneut postet (Cursor/Offset-Verhalten der meisten APIs).
         body: method === "POST" && i === 0 ? body : undefined,
-        signal: AbortSignal.timeout(timeoutMs),
-        redirect: "follow",
+        timeoutMs,
+        maxResponseBytes: maxBytes,
+        policy: opts?.policy,
       });
     } catch (e) {
+      if (e instanceof SsrfBlockedError) {
+        return { ok: false, error: e.message, ms: Date.now() - t0, pages };
+      }
       const msg =
-        e instanceof Error && /abort|timeout/i.test(e.name + e.message)
+        e instanceof Error && /abort|timeout|Zeitüberschreitung/i.test(e.name + e.message)
           ? `Zeitüberschreitung nach ${timeoutMs} ms.`
           : `Keine Verbindung zum Endpunkt (${e instanceof Error ? e.message : String(e)}).`;
       return { ok: false, error: msg, ms: Date.now() - t0, pages };
@@ -694,10 +813,15 @@ export async function fetchSourceData(
     }
 
     const text = await res.text();
-    // 8-MB-Limit: Summe der Response-Texte über alle Seiten.
     responseBytes += await utf8Bytes(text);
-    if (responseBytes > MAX_RESPONSE_BYTES) {
-      return { ok: false, error: "Die Antwort ist zu groß (max. 8 MB).", status: res.status, ms: lastMs, pages: i + 1 };
+    if (responseBytes > maxBytes) {
+      return {
+        ok: false,
+        error: `Die Antwort ist zu groß (max. ${Math.round(maxBytes / (1024 * 1024))} MB).`,
+        status: res.status,
+        ms: lastMs,
+        pages: i + 1,
+      };
     }
     let rows: FetchedRow[];
     let json: unknown = undefined;
@@ -720,7 +844,21 @@ export async function fetchSourceData(
         pages,
       };
     }
-    allRows.push(...rows);
+    for (const r of rows) {
+      for (const k of Object.keys(r)) {
+        if (!seenFieldSet.has(k)) {
+          seenFieldSet.add(k);
+          seenFields.push(k);
+        }
+      }
+      if (sampleRows.length < 5) sampleRows.push(r);
+    }
+    totalRowCount += rows.length;
+    if (opts?.onBatch && rows.length > 0) {
+      await opts.onBatch(rows, seenFields);
+    } else {
+      allRows.push(...rows);
+    }
     pages = i + 1;
 
     // Nächstes Page-URL bestimmen (bzw. anhalten).
@@ -761,14 +899,14 @@ export async function fetchSourceData(
     url = next;
   }
 
-  const fields = fieldsOfRows(allRows);
   return {
     ok: true,
     status: lastStatus,
     ms: lastMs ?? Date.now() - t0,
-    rows: allRows,
-    fields,
-    sample: allRows.slice(0, 5),
+    rows: opts?.onBatch ? [] : allRows,
+    rowCount: totalRowCount,
+    fields: seenFields,
+    sample: sampleRows,
     pages,
   };
 }

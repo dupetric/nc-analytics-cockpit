@@ -4,13 +4,15 @@ import { writeFileAtomic } from "@/lib/atomic-write";
 import path from "node:path";
 import { z } from "zod";
 import { getConfig } from "@/lib/config";
+import { getPool, isDatabaseConfigured, query } from "@/lib/db/pool";
 
 /**
  * Dashboards: saved reports arranged on one page (the third step after Source
  * Data and Reports). A dashboard only stores WHICH reports it shows and how wide;
  * the numbers are computed when it is opened, with the viewer's rights.
  *
- * Stored as JSON files in `DASHBOARDS_DIR` (temp file + rename), like reports.
+ * Stored in PostgreSQL (`dashboards`, Migration 0006) when `DATABASE_URL` is set,
+ * otherwise as atomic JSON files in `DASHBOARDS_DIR`.
  */
 
 export const dashboardTileSchema = z.object({
@@ -50,7 +52,6 @@ export function placeTiles(tiles: DashboardTile[]): PlacedTile[] {
       y += rowH;
       rowH = 0;
     }
-    // below everything that already has a place
     const floor = placed.reduce((m, p) => Math.max(m, p.y + p.h), 0);
     placed.push({ id: t.id, report: t.report, x, y: Math.max(y, x === 0 ? floor : y), w, h: GRID.defaultH });
     y = placed[placed.length - 1].y;
@@ -88,10 +89,22 @@ function fileFor(slug: string): string | null {
 }
 
 export async function loadDashboard(slug: string): Promise<Dashboard | null> {
+  if (!SLUG.test(slug)) return null;
+  if (isDatabaseConfigured()) {
+    const rows = await query<{ payload: unknown }>(
+      `SELECT payload FROM dashboards WHERE slug = $1 LIMIT 1`,
+      [slug],
+    );
+    if (rows[0]) {
+      const parsed = dashboardSchema.safeParse(rows[0].payload);
+      return parsed.success ? parsed.data : null;
+    }
+    return null;
+  }
   const file = fileFor(slug);
   if (!file) return null;
   try {
-    const parsed = dashboardSchema.safeParse(JSON.parse((await readFile(file, "utf8")).replace(/^﻿/, "")));
+    const parsed = dashboardSchema.safeParse(JSON.parse((await readFile(file, "utf8")).replace(/^\uFEFF/, "")));
     return parsed.success ? parsed.data : null;
   } catch (err) {
     if ((err as NodeJS.ErrnoException).code !== "ENOENT") {
@@ -102,12 +115,34 @@ export async function loadDashboard(slug: string): Promise<Dashboard | null> {
 }
 
 export async function listDashboards(): Promise<Dashboard[]> {
+  if (isDatabaseConfigured()) {
+    const rows = await query<{ payload: unknown }>(`SELECT payload FROM dashboards`);
+    const all = rows
+      .map((r) => dashboardSchema.safeParse(r.payload))
+      .filter((r) => r.success)
+      .map((r) => r.data);
+    return all.sort((a, b) => a.title.localeCompare(b.title, "de"));
+  }
   const names = await readdir(dir()).catch(() => [] as string[]);
   const all = await Promise.all(names.filter((n) => n.endsWith(".json")).map((n) => loadDashboard(n.slice(0, -5))));
   return all.filter((d): d is Dashboard => d !== null).sort((a, b) => a.title.localeCompare(b.title, "de"));
 }
 
 export async function saveDashboard(d: Dashboard): Promise<void> {
+  if (!SLUG.test(d.slug)) throw new Error("invalid slug");
+  if (isDatabaseConfigured()) {
+    await getPool().query(
+      `INSERT INTO dashboards (slug, title, space_id, payload, updated_at)
+       VALUES ($1, $2, $3, $4::jsonb, now())
+       ON CONFLICT (slug) DO UPDATE
+       SET title = EXCLUDED.title,
+           space_id = EXCLUDED.space_id,
+           payload = EXCLUDED.payload,
+           updated_at = now()`,
+      [d.slug, d.title, d.space ?? null, JSON.stringify(d)],
+    );
+    return;
+  }
   const file = fileFor(d.slug);
   if (!file) throw new Error("invalid slug");
   await mkdir(dir(), { recursive: true });
@@ -115,6 +150,11 @@ export async function saveDashboard(d: Dashboard): Promise<void> {
 }
 
 export async function deleteDashboard(slug: string): Promise<void> {
+  if (!SLUG.test(slug)) return;
+  if (isDatabaseConfigured()) {
+    await getPool().query(`DELETE FROM dashboards WHERE slug = $1`, [slug]);
+    return;
+  }
   const file = fileFor(slug);
   if (file) await unlink(file).catch(() => undefined);
 }

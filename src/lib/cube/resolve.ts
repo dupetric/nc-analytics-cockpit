@@ -3,7 +3,7 @@ import { getClickHouseRunner, isClickHouseConfigured } from "@/lib/db/clickhouse
 import { canSeePerPersonIn } from "@/lib/roles";
 import type { User } from "@/lib/session";
 import { buildLogicalDimensionMembers } from "./api";
-import { ensureClickHouseSource, type ClickHouseTarget } from "./clickhouse-store";
+import { ensureClickHouseSilverTable, ensureClickHouseSource, type ClickHouseTarget } from "./clickhouse-store";
 import { getCube } from "./cubes";
 import { SAMPLE_SOURCE, SAMPLE_TODAY } from "./dataset";
 import { TIME_PARTS, timeHierarchies } from "./definition";
@@ -74,9 +74,15 @@ function failed(err: unknown, cubeId: string): CubeAnswer {
   return { ok: false, error: "Die Daten sind gerade nicht erreichbar. Bitte später erneut versuchen." };
 }
 
-/** Ensures the backing ClickHouse table exists for any cube source (`sample`, `csv`, `api`, or `clickhouse`). */
+/**
+ * Ensures the backing ClickHouse Bronze & typed Silver tables exist for any cube source
+ * (`sample`, `csv`, `api`, or native `clickhouse`).
+ * - `target` points to the typed, partitioned, indexed Silver table (`silver_<cubeId>`) for OLAP.
+ * - `bronzeTarget` points to the untouched raw Bronze table (`src_<sourceId>`) for Drill-Through.
+ */
 async function resolveClickHouseTarget(def: StoredDefinition): Promise<{
   target: ClickHouseTarget;
+  bronzeTarget: ClickHouseTarget;
   sourceKind: CubeIndexResult["source"];
   sourceLabel: string;
   asOf: string;
@@ -85,7 +91,7 @@ async function resolveClickHouseTarget(def: StoredDefinition): Promise<{
   const table = await loadSourceTable(def.source);
   if (!table) return null;
   const stamp = `${table.info.asOf}|${table.info.rowCount}`;
-  const target = await ensureClickHouseSource({
+  const bronzeTarget = await ensureClickHouseSource({
     sourceId: table.info.id,
     columns: table.info.columns,
     rowCount: table.info.rowCount,
@@ -93,8 +99,16 @@ async function resolveClickHouseTarget(def: StoredDefinition): Promise<{
     explicitTarget: table.info.clickhouse,
     loadRows: () => table.rows,
   });
+  const target = await ensureClickHouseSilverTable({
+    def,
+    bronzeTarget,
+    sourceColumns: table.info.columns,
+    bronzeStamp: stamp,
+    isExternalClickHouse: table.info.kind === "clickhouse",
+  });
   return {
     target,
+    bronzeTarget,
     sourceKind: table.info.kind,
     sourceLabel: table.info.label,
     asOf: table.info.asOf,
@@ -264,7 +278,7 @@ export async function drillThroughForViewer(
       if (ch) {
         const res = await executeClickHouseDrillThrough(
           def,
-          ch.target,
+          ch.bronzeTarget,
           cube,
           query,
           cell,

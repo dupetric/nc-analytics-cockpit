@@ -113,9 +113,18 @@ function exprUsesOutOfGrid(node: ExprNode): boolean {
   }
 }
 
+/**
+ * Optional map of source column names that are already natively typed in a
+ * ClickHouse Silver table (`Nullable(Date32)` / `Nullable(Float64)` / `LowCardinality(String)`).
+ * When present, the compiler skips redundant per-row string parsing so ClickHouse
+ * can directly exploit the Silver table's sparse primary index and partition pruning.
+ */
+export type TypedColumnsMap = Readonly<Record<string, "date32" | "float64" | "lowCardinality">>;
+
 /** Translates a source date column into a `Nullable(Date32)` ClickHouse expression. */
-function dateParseExpr(col: string, format?: DateFormat): string {
+export function dateParseExpr(col: string, format?: DateFormat, typedColumns?: TypedColumnsMap): string {
   const q = quoteColumn(col);
+  if (typedColumns?.[col] === "date32") return q;
   const s = `nullIf(trimBoth(toString(${q})), '')`;
   switch (format) {
     case "unix":
@@ -173,9 +182,12 @@ function distinctValExpr(mapping: ColumnMapping, params: ParamBuilder): string {
 }
 
 /** Numeric measure expression (`Nullable(Float64)`), applying optional `scale`. */
-function numericValExpr(mapping: ColumnMapping): string {
+function numericValExpr(mapping: ColumnMapping, typedColumns?: TypedColumnsMap): string {
   const q = quoteColumn(mapping.column);
-  const base = `toFloat64OrNull(nullIf(trimBoth(toString(${q})), ''))`;
+  const base =
+    typedColumns?.[mapping.column] === "float64"
+      ? q
+      : `toFloat64OrNull(nullIf(trimBoth(toString(${q})), ''))`;
   const scale: Scale | undefined = mapping.scale;
   if (!scale) return base;
   if (scale.op === "mul") return `(${base} * ${scale.by})`;
@@ -319,6 +331,7 @@ function compileBaseMeasure(
   index: number,
   hasDates: boolean,
   params: ParamBuilder,
+  typedColumns?: TypedColumnsMap,
 ): CompiledBaseMeasure {
   const alias = `m_${index}`;
   const m = cubeMeasure(cube, measureKey);
@@ -367,7 +380,7 @@ function compileBaseMeasure(
     };
   }
 
-  const val = numericValExpr(colMap);
+  const val = numericValExpr(colMap, typedColumns);
   const cond = bookedCond ? `${bookedCond} AND isNotNull(${val})` : `isNotNull(${val})`;
   const nonNullVal = `coalesce(${val}, 0.0)`;
 
@@ -413,10 +426,13 @@ function compileBaseMeasure(
 /** Compiles a `CubeQueryV2` against a ClickHouse `CubeDefinition` into a pure `ClickHousePlan`. */
 export function compileClickHousePlan(
   def: CubeDefinition,
-  source: Pick<StoredClickHouseSource, "id" | "database" | "table" | "mode">,
+  source: Pick<StoredClickHouseSource, "id" | "database" | "table" | "mode"> & {
+    typedColumns?: TypedColumnsMap;
+  },
   input: ExecutorInput,
 ): ClickHousePlan {
   const { cube, query, calc, teams, today, budget } = input;
+  const typedColumns = source.typedColumns;
   const params = new ParamBuilder();
 
   // Validate source identifiers eagerly (Spec 5.9.1)
@@ -438,7 +454,7 @@ export function compileClickHousePlan(
     ? {
         dateColumns: dateCols.map((dc) => ({
           column: dc.column,
-          parseExpr: dateParseExpr(dc.column, dc.dateFormat),
+          parseExpr: dateParseExpr(dc.column, dc.dateFormat, typedColumns),
         })),
       }
     : null;
@@ -713,7 +729,7 @@ export function compileClickHousePlan(
   // ── 5. Compile required base measures ─────────────────────────────────────
   const requiredBaseKeys = collectRequiredBaseMeasures(cube, activeMeasures, calc, query);
   const baseMeasures = requiredBaseKeys.map((mk, idx) =>
-    compileBaseMeasure(def, cube, mk, idx, hasDates, params),
+    compileBaseMeasure(def, cube, mk, idx, hasDates, params, typedColumns),
   );
   const hasDistinctCount = baseMeasures.some((m) => m.aggregate === "distinctCount");
   const showTotalRow = query.totals?.rows !== false;

@@ -1,35 +1,49 @@
 import "server-only";
+import { createHash } from "node:crypto";
 import { getConfig } from "@/lib/config";
 import { getClickHouseClient, getClickHouseRunner, isClickHouseConfigured } from "@/lib/db/clickhouse";
-import type { SourceRow } from "./definition";
-import { quoteColumn, quoteIdent } from "./exec/clickhouse/compile";
+import type { CubeDefinition, DateFormat, SourceRow } from "./definition";
+import { dateParseExpr, quoteColumn, quoteIdent, type TypedColumnsMap } from "./exec/clickhouse/compile";
 import type { StoredClickHouseSource } from "./exec/source-schema";
 
 /**
- * ClickHouse analytical table store (Spec v2.0 — complete ClickHouse storage & auto-migration).
+ * ClickHouse analytical table store (Medallion Bronze -> Silver architecture).
  *
- * Every source table in the cockpit (`sample`, `csv`, `api`, or native `clickhouse`)
- * maps to a ClickHouse MergeTree table inside `CLICKHOUSE_DATABASE` (default `analytics`):
- *   - Direct ClickHouse sources use their explicit `(database, table, mode)`.
- *   - Built-in `beispiel-tickets`, uploaded CSVs, and API sources live in
- *     `analytics.src_<sanitized_source_id>` and are populated/swapped atomically
- *     via staging table + `EXCHANGE TABLES` / `RENAME TABLE` (zero reader downtime).
+ * - **Bronze (`analytics.src_<sourceId>`):**
+ *   Immutable raw ingested rows (all columns `String` + `_row_ord UInt64`), written via
+ *   streaming 25,000-row batches (`createClickHouseStreamWriter`) into a temporary staging
+ *   table and swapped atomically via `EXCHANGE TABLES` / `RENAME TABLE` (zero reader downtime).
+ *   Preserves all original columns untouched for re-mapping, drill-through, and auditability.
  *
- * Existing JSON-backed sources are auto-synced to ClickHouse on first access and
- * memoized per `(sourceId, stamp)` so subsequent queries pay zero sync overhead.
+ * - **Silver (`analytics.silver_<cubeId>`):**
+ *   Per-cube typed `MergeTree` table materialized *inside* ClickHouse (`INSERT INTO ... SELECT
+ *   FROM bronze` + `EXCHANGE TABLES` — zero Node.js RAM):
+ *     * Uniquely mapped date columns     -> `Nullable(Date32)`
+ *     * Uniquely mapped numeric measures -> `Nullable(Float64)`
+ *     * Dimension & team columns         -> `LowCardinality(String)`
+ *     * Partitioned by `toYear(coalesce(primary_date, toDate32('1970-01-01')))`
+ *     * Ordered by `(team, primary_date, primary_dim, _row_ord)` with `allow_nullable_key = 1`
+ *   External customer ClickHouse tables (`kind === "clickhouse"`) are queried directly without
+ *   duplication.
  */
 
-export type ClickHouseTarget = Pick<StoredClickHouseSource, "id" | "database" | "table" | "mode">;
+export type ClickHouseTarget = Pick<StoredClickHouseSource, "id" | "database" | "table" | "mode"> & {
+  typedColumns?: TypedColumnsMap;
+};
 
 const INSERT_BATCH_SIZE = 25_000;
 
 let databaseReady = false;
-/** Maps `sourceId -> syncedStamp` (avoids re-checking ClickHouse on every query). */
+/** Maps `sourceId -> syncedStamp` (avoids re-checking Bronze on every query). */
 const syncedStamps = new Map<string, string>();
-/** In-flight sync mutex per sourceId so concurrent first requests don't race DDL. */
+/** In-flight Bronze sync mutex per sourceId so concurrent first requests don't race DDL. */
 const inFlightSync = new Map<string, Promise<ClickHouseTarget>>();
+/** Maps `cubeId -> silverStamp` (avoids re-checking Silver on every query). */
+const silverStamps = new Map<string, { stamp: string; target: ClickHouseTarget }>();
+/** In-flight Silver materialization mutex per cubeId. */
+const inFlightSilver = new Map<string, Promise<ClickHouseTarget>>();
 
-/** Derives a safe, deterministic ClickHouse table name (`src_<id>`) for any cockpit source id. */
+/** Derives a safe, deterministic ClickHouse Bronze table name (`src_<id>`). */
 export function clickHouseTableForSource(sourceId: string): string {
   const clean = sourceId
     .toLowerCase()
@@ -37,6 +51,16 @@ export function clickHouseTableForSource(sourceId: string): string {
     .replace(/^_+|_+$/g, "")
     .slice(0, 52);
   return `src_${clean || "table"}`;
+}
+
+/** Derives a safe, deterministic ClickHouse Silver table name (`silver_<cubeId>`). */
+export function clickHouseSilverTableForCube(cubeId: string): string {
+  const clean = cubeId
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "_")
+    .replace(/^_+|_+$/g, "")
+    .slice(0, 48);
+  return `silver_${clean || "cube"}`;
 }
 
 /** Ensures `CLICKHOUSE_DATABASE` exists (idempotent, once per process). */
@@ -64,7 +88,18 @@ export async function clickHouseTableRowCount(database: string, table: string): 
   return Number(countRows[0]?.c ?? 0);
 }
 
-/** Normalizes a JS `SourceRow` value into a clean UTF-8 string for ClickHouse String storage. */
+/** Reads the `comment` metadata string of a ClickHouse table (null if table does not exist). */
+async function clickHouseTableComment(database: string, table: string): Promise<string | null> {
+  const runner = getClickHouseRunner();
+  const rows = await runner.queryRows<{ exists?: number; comment?: string }>(
+    `SELECT count() AS exists, any(comment) AS comment FROM system.tables WHERE database = {db:String} AND name = {tbl:String}`,
+    { db: database, tbl: table },
+  );
+  if (!rows[0] || Number(rows[0].exists ?? 0) === 0) return null;
+  return String(rows[0].comment ?? "");
+}
+
+/** Normalizes a JS `SourceRow` value into a clean UTF-8 string for ClickHouse Bronze String storage. */
 function cellToString(v: unknown): string {
   if (v === null || v === undefined) return "";
   if (typeof v === "string") return v;
@@ -73,20 +108,29 @@ function cellToString(v: unknown): string {
   return JSON.stringify(v);
 }
 
+export interface ClickHouseStreamWriter {
+  /** Streams one batch of rows directly into the ClickHouse staging table (constant RAM). */
+  writeBatch(rows: readonly SourceRow[]): Promise<void>;
+  /** Atomically swaps staging into the live Bronze table (`EXCHANGE TABLES` / `RENAME TABLE`). */
+  commit(): Promise<{ target: ClickHouseTarget; rowCount: number }>;
+  /** Drops the staging table on failure. */
+  abort(): Promise<void>;
+}
+
 /**
- * Atomically replaces a source's ClickHouse table with `columns` + `rows`.
- * Writes into a temporary staging table in batches of 25,000 rows, then swaps
- * atomically via `EXCHANGE TABLES` (or `RENAME TABLE` on first creation) so
- * concurrent readers never see empty or partial data.
+ * Opens a streaming writer for a ClickHouse Bronze table (`analytics.src_<sourceId>`).
+ *
+ * Unlike `replaceClickHouseSourceTable`, callers never need to buffer the entire
+ * dataset in Node.js memory — batches from CSV streams, paginated REST APIs, Jira, or
+ * MCP are inserted directly into the staging table and swapped atomically on `commit()`.
  */
-export async function replaceClickHouseSourceTable(
+export async function createClickHouseStreamWriter(
   sourceId: string,
   columns: readonly string[],
-  rows: readonly SourceRow[],
-): Promise<ClickHouseTarget> {
+): Promise<ClickHouseStreamWriter> {
   const db = await ensureClickHouseDatabase();
   const table = clickHouseTableForSource(sourceId);
-  const staging = `${table}__stg_${Date.now().toString(36)}`;
+  const staging = `${table}__stg_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`;
   const client = getClickHouseClient();
 
   const colDefs = columns.map((c) => `${quoteColumn(c)} String`).join(",\n  ");
@@ -96,31 +140,259 @@ export async function replaceClickHouseSourceTable(
   await client.command({
     query: `
       CREATE TABLE ${fqStaging} (
-        _row_ord UInt64,
-        ${colDefs}
+        _row_ord UInt64${colDefs ? `,\n  ${colDefs}` : ""}
       ) ENGINE = MergeTree()
       ORDER BY _row_ord
     `,
   });
 
-  try {
-    for (let offset = 0; offset < rows.length; offset += INSERT_BATCH_SIZE) {
-      const end = Math.min(rows.length, offset + INSERT_BATCH_SIZE);
-      const batch: Record<string, string | number>[] = [];
-      for (let i = offset; i < end; i++) {
-        const src = rows[i] ?? {};
-        const rec: Record<string, string | number> = { _row_ord: i };
-        for (const c of columns) {
-          rec[c] = cellToString(src[c]);
+  let rowOrd = 0;
+  let closed = false;
+
+  return {
+    async writeBatch(rows: readonly SourceRow[]): Promise<void> {
+      if (closed) throw new Error("ClickHouseStreamWriter is already closed.");
+      if (rows.length === 0) return;
+
+      for (let offset = 0; offset < rows.length; offset += INSERT_BATCH_SIZE) {
+        const end = Math.min(rows.length, offset + INSERT_BATCH_SIZE);
+        const batch: Record<string, string | number>[] = [];
+        for (let i = offset; i < end; i++) {
+          const src = rows[i] ?? {};
+          const rec: Record<string, string | number> = { _row_ord: rowOrd++ };
+          for (const c of columns) {
+            rec[c] = cellToString(src[c]);
+          }
+          batch.push(rec);
         }
-        batch.push(rec);
+        await client.insert({
+          table: `${db}.${staging}`,
+          values: batch,
+          format: "JSONEachRow",
+        });
       }
-      await client.insert({
-        table: `${db}.${staging}`,
-        values: batch,
-        format: "JSONEachRow",
-      });
+    },
+
+    async commit(): Promise<{ target: ClickHouseTarget; rowCount: number }> {
+      if (closed) throw new Error("ClickHouseStreamWriter is already closed.");
+      closed = true;
+      try {
+        const existing = await clickHouseTableRowCount(db, table);
+        if (existing !== null) {
+          await client.command({ query: `EXCHANGE TABLES ${fqTarget} AND ${fqStaging}` });
+          await client.command({ query: `DROP TABLE IF EXISTS ${fqStaging}` });
+        } else {
+          await client.command({ query: `RENAME TABLE ${fqStaging} TO ${fqTarget}` });
+        }
+      } catch (err) {
+        await client.command({ query: `DROP TABLE IF EXISTS ${fqStaging}` }).catch(() => undefined);
+        throw err;
+      }
+
+      syncedStamps.delete(sourceId);
+      invalidateClickHouseSilverCache();
+      console.info(
+        JSON.stringify({
+          event: "clickhouse.source.synced",
+          sourceId,
+          database: db,
+          table,
+          rows: rowOrd,
+          columns: columns.length,
+        }),
+      );
+      return {
+        target: { id: sourceId, database: db, table, mode: "mergeTree" },
+        rowCount: rowOrd,
+      };
+    },
+
+    async abort(): Promise<void> {
+      if (closed) return;
+      closed = true;
+      await client.command({ query: `DROP TABLE IF EXISTS ${fqStaging}` }).catch(() => undefined);
+    },
+  };
+}
+
+/**
+ * Atomically replaces a source's ClickHouse Bronze table with `columns` + `rows`.
+ * Delegates to `createClickHouseStreamWriter` for batched insert + atomic table swap.
+ */
+export async function replaceClickHouseSourceTable(
+  sourceId: string,
+  columns: readonly string[],
+  rows: readonly SourceRow[],
+): Promise<ClickHouseTarget> {
+  const writer = await createClickHouseStreamWriter(sourceId, columns);
+  try {
+    await writer.writeBatch(rows);
+    const { target } = await writer.commit();
+    return target;
+  } catch (err) {
+    await writer.abort();
+    throw err;
+  }
+}
+
+// ── Silver Layer (Typed, Partitioned, Primary-Key-Indexed Per-Cube Tables) ────
+
+export interface SilverSchemaPlan {
+  typedColumns: Record<string, "date32" | "float64" | "lowCardinality">;
+  ddlColumns: string[];
+  selectExprs: string[];
+  partitionBySql: string | null;
+  orderByCols: string[];
+  fingerprint: string;
+}
+
+/**
+ * Computes the typed ClickHouse Silver schema for a `CubeDefinition` over a Bronze
+ * source column list.
+ *
+ * Rules preserving 100% query parity:
+ *   - A column is promoted to `Nullable(Date32)` only when ALL mappings referencing it are
+ *     `role === "date"` with the same `dateFormat`, and it is not referenced by `def.rowFilter`.
+ *   - A column is promoted to `Nullable(Float64)` only when ALL mappings referencing it are
+ *     numeric `role === "measure"` (`aggregate !== "distinctCount"`), and not in `def.rowFilter`.
+ *   - A column is promoted to `LowCardinality(String)` when referenced by `role === "team"` or
+ *     `role === "dimension"` (and never as date/measure).
+ *   - All remaining Bronze columns are preserved verbatim as `String`.
+ */
+export function computeSilverSchema(
+  def: CubeDefinition,
+  sourceColumns: readonly string[],
+): SilverSchemaPlan {
+  const typedColumns: Record<string, "date32" | "float64" | "lowCardinality"> = {};
+  const ddlColumns: string[] = ["_row_ord UInt64"];
+  const selectExprs: string[] = ["_row_ord"];
+
+  const mappingsByCol = new Map<string, CubeDefinition["columns"]>();
+  for (const m of def.columns) {
+    if (m.role === "ignore") continue;
+    const list = mappingsByCol.get(m.column) ?? [];
+    list.push(m);
+    mappingsByCol.set(m.column, list);
+  }
+
+  const rowFilterCol = def.rowFilter?.column;
+  let teamCol: string | null = null;
+  let primaryDateCol: string | null = null;
+  let primaryDimCol: string | null = null;
+
+  for (const col of sourceColumns) {
+    const q = quoteColumn(col);
+    const maps = mappingsByCol.get(col) ?? [];
+    const inRowFilter = col === rowFilterCol;
+
+    const allDates =
+      !inRowFilter &&
+      maps.length > 0 &&
+      maps.every((m) => m.role === "date") &&
+      new Set(maps.map((m) => m.dateFormat ?? "ymd")).size === 1;
+
+    const allNumericMeasures =
+      !inRowFilter &&
+      maps.length > 0 &&
+      maps.every((m) => m.role === "measure" && (m.aggregate ?? "sum") !== "distinctCount");
+
+    const allLowCard =
+      maps.length > 0 &&
+      maps.every((m) => m.role === "team" || m.role === "dimension");
+
+    if (allDates) {
+      const fmt = maps[0]!.dateFormat as DateFormat | undefined;
+      typedColumns[col] = "date32";
+      ddlColumns.push(`${q} Nullable(Date32)`);
+      selectExprs.push(`${dateParseExpr(col, fmt)} AS ${q}`);
+      if (!primaryDateCol) primaryDateCol = col;
+    } else if (allNumericMeasures) {
+      typedColumns[col] = "float64";
+      ddlColumns.push(`${q} Nullable(Float64)`);
+      selectExprs.push(`toFloat64OrNull(nullIf(trimBoth(toString(${q})), '')) AS ${q}`);
+    } else if (allLowCard) {
+      typedColumns[col] = "lowCardinality";
+      ddlColumns.push(`${q} LowCardinality(String)`);
+      selectExprs.push(`toLowCardinality(toString(${q})) AS ${q}`);
+      if (maps.some((m) => m.role === "team") && !teamCol) teamCol = col;
+      else if (!primaryDimCol) primaryDimCol = col;
+    } else {
+      ddlColumns.push(`${q} String`);
+      selectExprs.push(`toString(${q}) AS ${q}`);
     }
+  }
+
+  const orderByCols: string[] = [];
+  if (teamCol) orderByCols.push(quoteColumn(teamCol));
+  if (primaryDateCol) orderByCols.push(quoteColumn(primaryDateCol));
+  if (primaryDimCol && primaryDimCol !== teamCol) orderByCols.push(quoteColumn(primaryDimCol));
+  orderByCols.push("_row_ord");
+
+  const partitionBySql = primaryDateCol
+    ? `toYear(coalesce(${quoteColumn(primaryDateCol)}, toDate32('1970-01-01')))`
+    : null;
+
+  const fingerprint = createHash("sha1")
+    .update(JSON.stringify({ ddlColumns, selectExprs, partitionBySql, orderByCols }))
+    .digest("hex")
+    .slice(0, 12);
+
+  return {
+    typedColumns,
+    ddlColumns,
+    selectExprs,
+    partitionBySql,
+    orderByCols,
+    fingerprint,
+  };
+}
+
+/**
+ * Materializes a typed ClickHouse Silver table (`analytics.silver_<cubeId>`) entirely
+ * inside ClickHouse (`INSERT INTO ... SELECT FROM bronze` + atomic `EXCHANGE TABLES`).
+ * Zero rows pass through Node.js RAM.
+ */
+export async function materializeClickHouseSilverTable(opts: {
+  def: CubeDefinition;
+  bronzeTarget: ClickHouseTarget;
+  sourceColumns: readonly string[];
+  bronzeStamp: string;
+}): Promise<ClickHouseTarget> {
+  const db = await ensureClickHouseDatabase();
+  const plan = computeSilverSchema(opts.def, opts.sourceColumns);
+  const table = clickHouseSilverTableForCube(opts.def.id);
+  const staging = `${table}__stg_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`;
+  const client = getClickHouseClient();
+
+  const fqBronze = opts.bronzeTarget.database
+    ? `${quoteIdent(opts.bronzeTarget.database)}.${quoteIdent(opts.bronzeTarget.table)}`
+    : quoteIdent(opts.bronzeTarget.table);
+  const fqTarget = `${quoteIdent(db)}.${quoteIdent(table)}`;
+  const fqStaging = `${quoteIdent(db)}.${quoteIdent(staging)}`;
+  const stamp = `${opts.bronzeStamp}|${plan.fingerprint}`;
+  const safeComment = `silver:${stamp}`.replace(/'/g, "");
+
+  const partitionClause = plan.partitionBySql ? `PARTITION BY ${plan.partitionBySql}\n      ` : "";
+
+  await client.command({
+    query: `
+      CREATE TABLE ${fqStaging} (
+        ${plan.ddlColumns.join(",\n        ")}
+      ) ENGINE = MergeTree()
+      ${partitionClause}ORDER BY (${plan.orderByCols.join(", ")})
+      SETTINGS allow_nullable_key = 1
+      COMMENT '${safeComment}'
+    `,
+  });
+
+  try {
+    await client.command({
+      query: `
+        INSERT INTO ${fqStaging}
+        SELECT ${plan.selectExprs.join(", ")}
+        FROM ${fqBronze}
+      `,
+    });
 
     const existing = await clickHouseTableRowCount(db, table);
     if (existing !== null) {
@@ -134,22 +406,103 @@ export async function replaceClickHouseSourceTable(
     throw err;
   }
 
-  syncedStamps.delete(sourceId);
+  const target: ClickHouseTarget = {
+    id: opts.def.id,
+    database: db,
+    table,
+    mode: "mergeTree",
+    typedColumns: plan.typedColumns,
+  };
+  silverStamps.set(opts.def.id, { stamp, target });
+
   console.info(
     JSON.stringify({
-      event: "clickhouse.source.synced",
-      sourceId,
+      event: "clickhouse.silver.materialized",
+      cubeId: opts.def.id,
       database: db,
       table,
-      rows: rows.length,
-      columns: columns.length,
+      typedColumnCount: Object.keys(plan.typedColumns).length,
+      partitioned: Boolean(plan.partitionBySql),
+      orderBy: plan.orderByCols,
     }),
   );
-  return { id: sourceId, database: db, table, mode: "mergeTree" };
+  return target;
 }
 
 /**
- * Ensures the ClickHouse table for `sourceId` exists and is up to date with `stamp`.
+ * Ensures the typed Silver table for `def` is materialized and current.
+ * - For external native `clickhouse` sources (`isExternalClickHouse: true`), returns the
+ *   source table directly without duplicating data.
+ * - Checks in-process cache first, then ClickHouse table `COMMENT` (persists across
+ *   restarts and replicas), and materializes in-ClickHouse only when Bronze or mapping changed.
+ */
+export async function ensureClickHouseSilverTable(opts: {
+  def: CubeDefinition;
+  bronzeTarget: ClickHouseTarget;
+  sourceColumns: readonly string[];
+  bronzeStamp: string;
+  isExternalClickHouse?: boolean;
+}): Promise<ClickHouseTarget> {
+  if (opts.isExternalClickHouse || opts.sourceColumns.length === 0) {
+    return opts.bronzeTarget;
+  }
+
+  const plan = computeSilverSchema(opts.def, opts.sourceColumns);
+  const stamp = `${opts.bronzeStamp}|${plan.fingerprint}`;
+
+  const cached = silverStamps.get(opts.def.id);
+  if (cached && cached.stamp === stamp) return cached.target;
+
+  const pending = inFlightSilver.get(opts.def.id);
+  if (pending) return pending;
+
+  const task = (async (): Promise<ClickHouseTarget> => {
+    const db = await ensureClickHouseDatabase();
+    const table = clickHouseSilverTableForCube(opts.def.id);
+    const existingComment = await clickHouseTableComment(db, table);
+    const expectedComment = `silver:${stamp}`.replace(/'/g, "");
+
+    if (existingComment === expectedComment) {
+      const target: ClickHouseTarget = {
+        id: opts.def.id,
+        database: db,
+        table,
+        mode: "mergeTree",
+        typedColumns: plan.typedColumns,
+      };
+      silverStamps.set(opts.def.id, { stamp, target });
+      return target;
+    }
+
+    return materializeClickHouseSilverTable(opts);
+  })();
+
+  inFlightSilver.set(opts.def.id, task);
+  try {
+    return await task;
+  } finally {
+    inFlightSilver.delete(opts.def.id);
+  }
+}
+
+/** Clears cached Silver table stamps (all cubes or one specific cube). */
+export function invalidateClickHouseSilverCache(cubeId?: string): void {
+  if (cubeId) silverStamps.delete(cubeId);
+  else silverStamps.clear();
+}
+
+/** Drops a managed ClickHouse Silver table when a cube is deleted. */
+export async function dropClickHouseSilverTable(cubeId: string): Promise<void> {
+  silverStamps.delete(cubeId);
+  if (!isClickHouseConfigured()) return;
+  const db = await ensureClickHouseDatabase();
+  const table = clickHouseSilverTableForCube(cubeId);
+  const client = getClickHouseClient();
+  await client.command({ query: `DROP TABLE IF EXISTS ${quoteIdent(db)}.${quoteIdent(table)}` });
+}
+
+/**
+ * Ensures the ClickHouse Bronze table for `sourceId` exists and is up to date with `stamp`.
  * - For native `clickhouse` sources, returns their configured target immediately.
  * - For `sample`, `csv`, and `api` sources, checks the in-process stamp cache first;
  *   if missing in ClickHouse (e.g. first startup or legacy JSON source migration),
@@ -166,8 +519,6 @@ export async function ensureClickHouseSource(opts: {
   const db = await ensureClickHouseDatabase();
   if (opts.explicitTarget) {
     const targetDb = opts.explicitTarget.database ?? db;
-    // If an explicit ClickHouse table is already stored (e.g. from CSV/API saved into CH),
-    // verify it exists; if missing and legacy rows exist, re-populate.
     if (syncedStamps.get(opts.sourceId) === opts.stamp) {
       return {
         id: opts.sourceId,
@@ -205,7 +556,6 @@ export async function ensureClickHouseSource(opts: {
     }
     const rows = await opts.loadRows();
     if (rows.length === 0 && existingCount !== null) {
-      // Source rows live solely in ClickHouse (no JSON copy on disk)
       syncedStamps.set(opts.sourceId, opts.stamp);
       return { id: opts.sourceId, database: db, table, mode: "mergeTree" };
     }
@@ -222,7 +572,7 @@ export async function ensureClickHouseSource(opts: {
   }
 }
 
-/** Empties all rows of a managed ClickHouse source table (preserving its schema). */
+/** Empties all rows of a managed ClickHouse Bronze table (preserving its schema). */
 export async function truncateClickHouseSourceTable(sourceId: string): Promise<void> {
   if (!isClickHouseConfigured()) return;
   const db = await ensureClickHouseDatabase();
@@ -230,9 +580,10 @@ export async function truncateClickHouseSourceTable(sourceId: string): Promise<v
   const client = getClickHouseClient();
   await client.command({ query: `TRUNCATE TABLE IF EXISTS ${quoteIdent(db)}.${quoteIdent(table)}` });
   syncedStamps.delete(sourceId);
+  invalidateClickHouseSilverCache();
 }
 
-/** Drops a managed ClickHouse source table when its unshared cube is deleted. */
+/** Drops a managed ClickHouse Bronze table when its unshared cube is deleted. */
 export async function dropClickHouseSourceTable(sourceId: string): Promise<void> {
   if (!isClickHouseConfigured()) return;
   const db = await ensureClickHouseDatabase();
@@ -240,6 +591,7 @@ export async function dropClickHouseSourceTable(sourceId: string): Promise<void>
   const client = getClickHouseClient();
   await client.command({ query: `DROP TABLE IF EXISTS ${quoteIdent(db)}.${quoteIdent(table)}` });
   syncedStamps.delete(sourceId);
+  invalidateClickHouseSilverCache();
 }
 
 /** Fetches the first `limit` rows of a ClickHouse source table for `/data/[id]` preview. */

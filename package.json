@@ -36,6 +36,9 @@
     "mcp:source:check": "tsx scripts/mcp-source-check.ts",
     "sources:check": "tsx scripts/sources-e2e-check.ts",
     "sql:check": "tsx scripts/sql-sandbox-check.ts",
+    "pipeline:check": "tsx scripts/production-pipeline-check.ts",
+    "worker": "tsx scripts/sync-worker.ts",
+    "backup": "tsx scripts/backup-restore.ts",
     "tidi:check": "tsx scripts/tidi-check.ts"
   },
   "engines": {

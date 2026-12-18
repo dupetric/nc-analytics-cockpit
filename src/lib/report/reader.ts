@@ -4,7 +4,7 @@ import { getCube } from "@/lib/cube/cubes";
 import { ensureCubes } from "@/lib/cube/definition-store";
 import { anyAnalysisFromMdx, type ChartKind } from "@/lib/report/editor/builder/spec";
 import { sqlReportFromMdx } from "@/lib/sql/guard";
-import type { Team } from "@/lib/teams";
+import type { TeamKey } from "@/lib/teams";
 import { canEditReportsIn } from "@/lib/roles";
 import { loadReport, listReports, type ReportMeta, type Report } from "@/lib/report/mdx/load";
 import {
@@ -32,7 +32,7 @@ export type ReportCard = {
   slug: string;
   title: string;
   description?: string;
-  team: Team;
+  team: TeamKey;
   source: ReportSource;
   status?: "draft" | "published";
   /** Whether the current user may open this report in the editor. */
@@ -58,7 +58,7 @@ export type ViewReport = {
     slug: string;
     title: string;
     description?: string;
-    team: Team;
+    team: TeamKey;
     source: ReportSource;
     editable: boolean;
     status?: "draft" | "published";
@@ -77,8 +77,8 @@ function mayOpen(user: User, def: EditorReportDef, folders: ReportFolder[]): boo
   return folderOpenFor(user, folders.find((f) => f.id === def.folder));
 }
 
-function canViewTeam(user: User, team: Team): boolean {
-  return user.teams.includes(team);
+function canViewTeam(user: User, team: TeamKey): boolean {
+  return user.role === "admin" || (user.teams as readonly string[]).includes(team);
 }
 
 function editorCard(user: User, def: EditorReportDef): ReportCard {

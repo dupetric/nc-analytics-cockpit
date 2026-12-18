@@ -853,3 +853,17 @@ Read `docs/datenmodell.md` first. In short:
   drops mappings of columns it lacks). A source feeds one cube and a cube one
   source: the cube it fed before is detached (keeps its rows), a cube fed by
   another source cannot be picked. Don't add a second form or dialog for sources.
+
+## Lebende Dokumentation (verbindlich)
+
+- **`docs/ARCHITECTURE.md`** ist die zentrale, lebende Architektur- und Betriebsdokumentation
+  des Analytics Cockpits (Datenverarbeitung, Ingestion-Worker, ClickHouse Bronze/Silver/Gold
+  & SQL-Sandbox, PostgreSQL-Schema/Job-Queue, SSRF-/Sicherheitsgrenzen, Env-Variablen,
+  Operations/Backup).
+- **Pflicht bei jeder relevanten Änderung:** Jede Änderung an Datenquellen, Konnektoren,
+  ClickHouse-Tabellen/Konfiguration, PostgreSQL-Migrationen, Rollen/Teams, Sicherheitsgrenzen,
+  API-Routen, Umgebungsvariablen oder Deployment/Backup **muss im selben Commit/PR in
+  `docs/ARCHITECTURE.md` nachgezogen** und mit einem kurzen Eintrag unter
+  `## 7. Änderungsprotokoll (Living Changelog)` dokumentiert werden.
+- Veraltete oder widersprüchliche Abschnitte in `docs/ARCHITECTURE.md` werden sofort
+  korrigiert statt bloß angehängt.

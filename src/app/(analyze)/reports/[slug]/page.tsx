@@ -10,6 +10,7 @@ import { mdReportComponents } from "@/lib/report/mdx/allowlist";
 import { ReportDataProvider } from "@/lib/report/mdx/context";
 import { renderMarkdown } from "@/lib/report/markdown";
 import { loadViewReport } from "@/lib/report/reader";
+import { isTeam } from "@/lib/teams";
 import { loadSnapshot } from "@/lib/report/store";
 import { renderReportError } from "@/lib/report/editor/validate";
 import { resolveReportCubes } from "@/lib/cube/resolve";
@@ -37,7 +38,10 @@ export default async function ReportPage({ params }: { params: Promise<{ slug: s
   if (!report) notFound();
 
   const validationError = await renderReportError(report.content);
-  const [fullSnapshot, cubeResults] = await Promise.all([loadSnapshot(report.meta.team), resolveReportCubes(user, report.content)]);
+  const [fullSnapshot, cubeResults] = await Promise.all([
+    isTeam(report.meta.team) ? loadSnapshot(report.meta.team) : Promise.resolve(null),
+    resolveReportCubes(user, report.content),
+  ]);
   // Per-person rows never leave the server for viewers without the per-person right
   const snapshot = fullSnapshot && !canSeePerPersonIn(user, [report.meta.team]) ? { ...fullSnapshot, members: [] } : fullSnapshot;
   let content: React.ReactNode = null;
@@ -83,7 +87,7 @@ export default async function ReportPage({ params }: { params: Promise<{ slug: s
         </div>
       ) : (
         <div className="mdx">
-          <ReportDataProvider team={report.meta.team} snapshot={snapshot} cubeResults={cubeResults} report={{ title: report.meta.title, description: report.meta.description }}>
+          <ReportDataProvider team={isTeam(report.meta.team) ? report.meta.team : "basic"} snapshot={snapshot} cubeResults={cubeResults} report={{ title: report.meta.title, description: report.meta.description }}>
             {content}
           </ReportDataProvider>
         </div>

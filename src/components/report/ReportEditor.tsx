@@ -4,7 +4,7 @@ import { useRef, useState } from "react";
 import type { EditorMeta } from "@/components/report/ReportEditorShell";
 import type { EditorReportDef as Def } from "@/lib/report/editor/store";
 import { BLOCK_GROUPS, BLOCK_BY_KEY, REPORT_BLOCKS } from "@/lib/report/editor/blocks";
-import type { Team } from "@/lib/teams";
+import type { TeamKey } from "@/lib/teams";
 
 type StatusMsg = { kind: "ok" | "err"; text: string } | null;
 
@@ -21,7 +21,7 @@ const EMPTY_REVISION = "__current__";
  */
 export function ReportEditor(props: {
   def: Def;
-  editableTeams: Team[];
+  editableTeams: TeamKey[];
   /** Shared report-level metadata (shell-owned). */
   meta: EditorMeta;
   onMetaChange: (patch: Partial<EditorMeta>) => void;

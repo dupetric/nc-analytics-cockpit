@@ -2,7 +2,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { z } from "zod";
 import { getUser } from "@/lib/auth";
 import { cubeDefinitionSchema, suggestMapping } from "@/lib/cube/definition";
-import { definitionIdTaken, parseCsv, saveCsvSource, saveDefinition } from "@/lib/cube/definition-store";
+import { definitionIdTaken, saveCsvSourceStream, saveDefinition } from "@/lib/cube/definition-store";
 import { isClickHouseConfigured } from "@/lib/db/clickhouse";
 import { isAdmin } from "@/lib/roles";
 import { invalidateSqlSandboxCache } from "@/lib/sql/sandbox";
@@ -12,7 +12,7 @@ export const runtime = "nodejs";
 const bodySchema = z.object({
   label: z.string().trim().min(1, "Name fehlt.").max(80),
   /** CSV text of the uploaded file (first line = column names). */
-  csv: z.string().min(1, "Die Datei ist leer.").max(50_000_000, "Die Datei ist zu groß (max. 50 MB)."),
+  csv: z.string().min(1, "Die Datei ist leer.").max(100_000_000, "Die Datei ist zu groß (max. 100 MB)."),
 });
 
 function slug(label: string): string {
@@ -29,9 +29,9 @@ function slug(label: string): string {
 /**
  * POST /api/data/cubes – creates a cube from an uploaded CSV file (admin only).
  *
- * The file is stored as a source table and a first column mapping is suggested
- * from the column names and values. The admin then checks and adjusts the mapping
- * on `/data/{id}`; until it is valid there, the cube simply has no usable fields.
+ * When ClickHouse is configured, streams CSV batches directly into ClickHouse Bronze
+ * (`saveCsvSourceStream`) with constant Node.js memory and suggests mappings from a
+ * bounded 200-row sample.
  */
 export async function POST(req: NextRequest) {
   const user = await getUser();
@@ -44,16 +44,18 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: "Die Datei ist zu groß (max. 8 MB)." }, { status: 400 });
   }
 
-  const table = parseCsv(parsed.data.csv);
-  if ("error" in table) return NextResponse.json({ error: table.error }, { status: 400 });
-
   let id = slug(parsed.data.label);
   for (let i = 2; await definitionIdTaken(id); i++) id = `${slug(parsed.data.label)}-${i}`;
 
-  // Erste vorgeschlagene Zuordnung. Der Zeilenzähler (rowCount) wird hier NICHT
-  // automatisch angelegt – der Admin legt ihn bewusst auf /data/{id} an
-  // („Zeilen zählen als Kennzahl“), falls der Cube eine Kennzahl braucht.
-  const columns = suggestMapping(table.columns, table.rows);
+  const streamed = await saveCsvSourceStream({
+    id,
+    label: parsed.data.label,
+    csv: parsed.data.csv,
+    uploadedBy: user.name,
+  });
+  if (!streamed.ok) return NextResponse.json({ error: streamed.error }, { status: 400 });
+
+  const columns = suggestMapping(streamed.columns, streamed.sampleRows);
   const def = cubeDefinitionSchema.parse({
     id,
     label: parsed.data.label,
@@ -63,9 +65,16 @@ export async function POST(req: NextRequest) {
     calculated: [],
   });
 
-  await saveCsvSource({ id, label: parsed.data.label, columns: table.columns, rows: table.rows, uploadedBy: user.name });
   await saveDefinition(def, user.name);
   invalidateSqlSandboxCache();
-  console.log(JSON.stringify({ event: "data_area_created", sub: user.sub, id, rows: table.rows.length, columns: table.columns.length }));
+  console.log(
+    JSON.stringify({
+      event: "data_area_created",
+      sub: user.sub,
+      id,
+      rows: streamed.rowCount,
+      columns: streamed.columns.length,
+    }),
+  );
   return NextResponse.json({ id }, { status: 201 });
 }
