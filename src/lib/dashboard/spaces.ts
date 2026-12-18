@@ -3,11 +3,13 @@ import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { z } from "zod";
 import { getConfig } from "@/lib/config";
+import { getPool, isDatabaseConfigured, query } from "@/lib/db/pool";
 
 /**
  * Dashboard spaces: folders for dashboards on the Dashboards page (see
  * `browse.ts`). A dashboard names its space in `space`; a space itself only has a
- * name. All spaces live in one JSON file next to the dashboards.
+ * name. Stored in PostgreSQL (`dashboard_spaces`, Migration 0006) when
+ * `DATABASE_URL` is configured, else in `dashboard-spaces.json`.
  */
 
 export const SPACE_ID = /^[a-z0-9]{6,16}$/;
@@ -23,9 +25,23 @@ function file(): string {
   return path.resolve(process.cwd(), getConfig().DASHBOARDS_DIR, "..", "dashboard-spaces.json");
 }
 
+function fromRow(row: Record<string, unknown>): DashboardSpace {
+  return {
+    id: String(row.id),
+    name: String(row.name),
+    createdAt: row.created_at ? new Date(String(row.created_at)).toISOString() : new Date().toISOString(),
+  };
+}
+
 export async function listSpaces(): Promise<DashboardSpace[]> {
+  if (isDatabaseConfigured()) {
+    const rows = await query<Record<string, unknown>>(
+      `SELECT id, name, created_at FROM dashboard_spaces ORDER BY created_at ASC, id ASC`,
+    );
+    return rows.map(fromRow);
+  }
   try {
-    const raw = JSON.parse((await readFile(file(), "utf8")).replace(/^﻿/, "")) as unknown;
+    const raw = JSON.parse((await readFile(file(), "utf8")).replace(/^\uFEFF/, "")) as unknown;
     const parsed = z.array(spaceSchema).safeParse(raw);
     return parsed.success ? parsed.data : [];
   } catch (err) {
@@ -39,24 +55,48 @@ export async function listSpaces(): Promise<DashboardSpace[]> {
 async function save(spaces: DashboardSpace[]): Promise<void> {
   const target = file();
   await mkdir(path.dirname(target), { recursive: true });
-  // its own temp file per save: two saves at the same moment must not write into one file
   const tmp = `${target}.${Math.random().toString(36).slice(2, 10)}.tmp`;
   await writeFile(tmp, JSON.stringify(spaces, null, 2), "utf8");
   await rename(tmp, target);
 }
 
 export async function loadSpace(id: string): Promise<DashboardSpace | null> {
+  if (isDatabaseConfigured()) {
+    const rows = await query<Record<string, unknown>>(
+      `SELECT id, name, created_at FROM dashboard_spaces WHERE id = $1 LIMIT 1`,
+      [id],
+    );
+    return rows[0] ? fromRow(rows[0]) : null;
+  }
   return (await listSpaces()).find((s) => s.id === id) ?? null;
 }
 
 export async function createSpace(name: string): Promise<DashboardSpace> {
+  const space: DashboardSpace = {
+    id: Math.random().toString(36).slice(2, 12).padEnd(6, "0"),
+    name: name.trim(),
+    createdAt: new Date().toISOString(),
+  };
+  if (isDatabaseConfigured()) {
+    const res = await getPool().query(
+      `INSERT INTO dashboard_spaces (id, name, created_at) VALUES ($1, $2, $3) RETURNING id, name, created_at`,
+      [space.id, space.name, space.createdAt],
+    );
+    return fromRow(res.rows[0] as Record<string, unknown>);
+  }
   const spaces = await listSpaces();
-  const space: DashboardSpace = { id: Math.random().toString(36).slice(2, 12).padEnd(6, "0"), name: name.trim(), createdAt: new Date().toISOString() };
   await save([...spaces, space]);
   return space;
 }
 
 export async function renameSpace(id: string, name: string): Promise<DashboardSpace | null> {
+  if (isDatabaseConfigured()) {
+    const res = await getPool().query(
+      `UPDATE dashboard_spaces SET name = $2 WHERE id = $1 RETURNING id, name, created_at`,
+      [id, name.trim()],
+    );
+    return res.rows[0] ? fromRow(res.rows[0] as Record<string, unknown>) : null;
+  }
   const spaces = await listSpaces();
   const current = spaces.find((s) => s.id === id);
   if (!current) return null;
@@ -66,5 +106,9 @@ export async function renameSpace(id: string, name: string): Promise<DashboardSp
 }
 
 export async function deleteSpace(id: string): Promise<void> {
+  if (isDatabaseConfigured()) {
+    await getPool().query(`DELETE FROM dashboard_spaces WHERE id = $1`, [id]);
+    return;
+  }
   await save((await listSpaces()).filter((s) => s.id !== id));
 }

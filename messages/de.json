@@ -775,7 +775,7 @@
         "reviewFormat": "Format",
         "reviewPagination": "Pagination",
         "scheduleTitle": "Import-Zeitplan",
-        "scheduleHint": "Wie oft sollen die Daten dieser Quelle importiert werden? (v1: Der Zeitplan wird gespeichert, ein automatischer Import ist noch nicht implementiert.)",
+        "scheduleHint": "Wie oft sollen die Daten dieser Quelle vom Hintergrund-Worker (npm run worker) automatisch importiert werden?",
         "reviewSchedule": "Import",
         "reviewDataArea": "Cube",
         "apiChoiceTitle": "Wie sollen die Daten dieser API verwendet werden?",
@@ -807,6 +807,20 @@
           "daily": "Die Quelle wird einmal am Tag zur angegebenen Uhrzeit importiert.",
           "manual": "Die Quelle wird nur importiert, wenn du sie manuell anstößt.",
           "cron": "Die Quelle wird nach dem Cron-Ausdruck importiert (Minute Stunde Tag Monat Wochentag)."
+        }
+      },
+      "schemaPolicy": {
+        "title": "Schema-Drift-Schutz",
+        "hint": "Steuert, wie Aktualisierungen reagieren, wenn sich Spalten in der Quelle ändern.",
+        "modes": {
+          "evolve": "Automatisch übernehmen",
+          "warn": "Übernehmen & warnen",
+          "strict": "Strikt (bei fehlenden Spalten blockieren)"
+        },
+        "descriptions": {
+          "evolve": "Neue oder entfernte Spalten werden direkt übernommen (Standard).",
+          "warn": "Import läuft weiter, protokolliert aber eine Warnung im Sync-Verlauf.",
+          "strict": "Bricht den Import ab, sobald erwartete Spalten fehlen. Bestehende Daten bleiben geschützt."
         }
       }
     }

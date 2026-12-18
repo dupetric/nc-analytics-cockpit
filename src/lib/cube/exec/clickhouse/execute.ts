@@ -17,7 +17,7 @@ import {
   type ExecutorGrid,
   type ExecutorInput,
 } from "../types";
-import { compileClickHousePlan } from "./compile";
+import { compileClickHousePlan, type TypedColumnsMap } from "./compile";
 import { createClickHouseGridReader, type ClickHouseRow } from "./grid-reader";
 import {
   renderDistinctRollupQuery,
@@ -42,7 +42,9 @@ const CLICKHOUSE_CAPABILITIES = {
 
 export function createClickHouseExecutor(
   def: CubeDefinition,
-  source: Pick<StoredClickHouseSource, "id" | "database" | "table" | "mode">,
+  source: Pick<StoredClickHouseSource, "id" | "database" | "table" | "mode"> & {
+    typedColumns?: TypedColumnsMap;
+  },
   runner: ClickHouseRunner,
   opts?: ClickHouseExecutorOptions,
 ): CubeExecutor {

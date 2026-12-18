@@ -4,7 +4,7 @@ import path from "node:path";
 import { z } from "zod";
 import { getConfig } from "@/lib/config";
 import { isDatabaseConfigured, query } from "@/lib/db/pool";
-import { isTeam, type Team } from "@/lib/teams";
+import { isDynamicTeamKey, TEAM_KEY_RE, type TeamKey } from "@/lib/teams";
 
 /**
  * Issue #3 – editor-created report definitions.
@@ -36,7 +36,7 @@ export type EditorReportDef = {
   slug: string;
   title: string;
   description?: string;
-  team: Team;
+  team: TeamKey;
   ownerSub: string;
   ownerName: string;
   status: ReportStatus;
@@ -60,7 +60,7 @@ export const editorReportDefSchema = z.object({
   slug: z.string().regex(/^[a-z0-9-]+$/i),
   title: z.string().min(1).max(160),
   description: z.string().max(400).optional(),
-  team: z.enum(["basic", "technical"]),
+  team: z.string().regex(TEAM_KEY_RE),
   ownerSub: z.string().min(1),
   ownerName: z.string().min(1),
   status: z.enum(REPORT_STATUSES),
@@ -110,7 +110,7 @@ function dbPayload(def: EditorReportDefParsed): string {
 
 function webRowToDef(row: { [key: string]: unknown }): EditorReportDef | null {
   const team = row.team;
-  if (!isTeam(team)) return null;
+  if (!isDynamicTeamKey(team)) return null;
   const definition = (row.definition ?? {}) as {
     mdx?: unknown;
     revisions?: unknown;
@@ -338,7 +338,7 @@ export function newDraft(input: {
   slug: string;
   title: string;
   description?: string;
-  team: Team;
+  team: TeamKey;
   userSub: string;
   userName: string;
   mdx: string;
@@ -372,7 +372,7 @@ export function applyEdit(
     description?: string;
     mdx?: string;
     status?: ReportStatus;
-    team?: Team;
+    team?: TeamKey;
     /** Folder id, or null to move the report to the top level of its cube. */
     folder?: string | null;
     private?: boolean;

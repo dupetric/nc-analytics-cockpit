@@ -11,18 +11,18 @@ import type { EditorReportDef as Def, ReportStatus } from "@/lib/report/editor/s
 import { analysisFromMdx, analysisToMdx, type ChartKind } from "@/lib/report/editor/builder/spec";
 import type { CubeDef } from "@/lib/cube/schema";
 import { sqlReportFromMdx } from "@/lib/sql/guard";
-import type { Team } from "@/lib/teams";
+import type { TeamKey } from "@/lib/teams";
 
 /** Report-level data edited by both tabs; the shell owns the single instance. */
 export type EditorMeta = {
   title: string;
   description: string;
-  team: Team;
+  team: TeamKey;
   status: ReportStatus;
 };
 
 /** The last persisted state; `dirty` compares the fields below against it. */
-type Saved = { title: string; description: string; team: Team; mdx: string; status: ReportStatus };
+type Saved = { title: string; description: string; team: TeamKey; mdx: string; status: ReportStatus };
 
 type EditorTab = "builder" | "sql" | "source";
 
@@ -53,7 +53,7 @@ export function ReportEditorShell({
 }: {
   back?: { href: string; label: string };
   def: Def;
-  editableTeams: Team[];
+  editableTeams: TeamKey[];
   mode: "restored" | "sql" | "fresh" | "hand";
   /** All cubes (built-in and from "Datenmodell"), loaded on the server. */
   cubes: CubeDef[];

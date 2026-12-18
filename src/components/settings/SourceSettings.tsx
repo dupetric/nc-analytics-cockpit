@@ -10,9 +10,11 @@ import type { SourceCubeLink } from "@/lib/cube/source-links";
 import {
   DEFAULT_SOURCE_SCHEDULE,
   isCubeFeedableSourceKind,
+  SCHEMA_DRIFT_POLICIES,
   SOURCE_CUBE_IDS,
   SOURCE_TABS,
   type DataSource,
+  type SchemaDriftPolicy,
   type SourceConfig,
   type SourceFetchResult,
   type SourceKind,
@@ -64,6 +66,7 @@ function norm(c: Partial<SourceConfig> | undefined, kind: SourceKind): SourceCon
     schedule: c?.schedule
       ? { ...DEFAULT_SOURCE_SCHEDULE, ...c.schedule }
       : { ...DEFAULT_SOURCE_SCHEDULE },
+    schemaPolicy: c?.schemaPolicy ?? "evolve",
   };
 }
 
@@ -632,6 +635,30 @@ export function SourceSettings({
               value={config.schedule ?? { ...DEFAULT_SOURCE_SCHEDULE }}
               onChange={(schedule) => patchConfig({ schedule })}
             />
+            <div style={{ marginTop: 24, paddingTop: 18, borderTop: "1px solid var(--border)" }}>
+              <h3 style={{ margin: "0 0 6px", fontSize: 15, fontWeight: 600 }}>{t("schemaPolicy.title")}</h3>
+              <p className="hint-text" style={{ marginBottom: 12 }}>{t("schemaPolicy.hint")}</p>
+              <div className="schedule-modes">
+                {SCHEMA_DRIFT_POLICIES.map((pol: SchemaDriftPolicy) => {
+                  const active = (config.schemaPolicy ?? "evolve") === pol;
+                  return (
+                    <label key={pol} className={`schedule-mode${active ? " on" : ""}`}>
+                      <input
+                        type="radio"
+                        name="source-schema-policy"
+                        value={pol}
+                        checked={active}
+                        onChange={() => patchConfig({ schemaPolicy: pol })}
+                      />
+                      <span>{t(`schemaPolicy.modes.${pol}`)}</span>
+                    </label>
+                  );
+                })}
+              </div>
+              <p className="hint-text" style={{ marginTop: 8 }}>
+                {t(`schemaPolicy.descriptions.${config.schemaPolicy ?? "evolve"}`)}
+              </p>
+            </div>
           </section>
         )}
       </div>

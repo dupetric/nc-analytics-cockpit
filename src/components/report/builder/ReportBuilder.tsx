@@ -28,7 +28,7 @@ import {
   type SeriesStyle,
 } from "@/lib/report/editor/builder/spec";
 import type { EditorReportDef, ReportStatus } from "@/lib/report/editor/store";
-import type { Team } from "@/lib/teams";
+import type { TeamKey } from "@/lib/teams";
 import { BuilderOverlays, type MemberFormulaTarget } from "./BuilderOverlays";
 import { BuilderResultCard } from "./BuilderResultCard";
 import { CubeSelector, SourceOnlyNotice } from "./BuilderStartState";
@@ -71,7 +71,7 @@ import { useCubeBuilderData } from "./useCubeBuilderData";
 import { useHistory } from "./useHistory";
 import { ZoneCardList } from "./ZoneCardList";
 
-type Meta = { title: string; description: string; team: Team; status: ReportStatus };
+type Meta = { title: string; description: string; team: TeamKey; status: ReportStatus };
 
 const collisionDetection: CollisionDetection = (args) => {
   const inside = pointerWithin(args);

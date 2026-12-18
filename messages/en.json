@@ -775,7 +775,7 @@
         "reviewFormat": "Format",
         "reviewPagination": "Pagination",
         "scheduleTitle": "Import schedule",
-        "scheduleHint": "How often should this source be imported? (v1: The schedule is stored, but automatic import is not implemented yet.)",
+        "scheduleHint": "How often should the background worker (npm run worker) automatically import data from this source?",
         "reviewSchedule": "Import",
         "reviewDataArea": "Cube",
         "apiChoiceTitle": "How should this API's data be used?",
@@ -807,6 +807,20 @@
           "daily": "The source is imported once a day at the given time.",
           "manual": "The source is only imported when you trigger it manually.",
           "cron": "The source is imported according to the cron expression (minute hour day month weekday)."
+        }
+      },
+      "schemaPolicy": {
+        "title": "Schema drift policy",
+        "hint": "Controls how refreshes react when columns are added or removed in the source.",
+        "modes": {
+          "evolve": "Evolve automatically",
+          "warn": "Evolve & warn",
+          "strict": "Strict (block missing columns)"
+        },
+        "descriptions": {
+          "evolve": "New or removed columns are applied automatically (default).",
+          "warn": "Refresh proceeds and records a schema-change warning in Sync History.",
+          "strict": "Aborts the refresh if expected columns disappeared. Existing live data stays intact."
         }
       }
     }

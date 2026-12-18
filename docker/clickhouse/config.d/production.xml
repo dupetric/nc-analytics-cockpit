@@ -1,0 +1,41 @@
+<clickhouse>
+    <!--
+      Production Operational Hardening for White-Label Customer Appliances:
+      - Protects host OS from OOM kills (75% RAM cap + external disk spilling)
+      - Enables shared query cache (512 MiB) for fast concurrent dashboards
+      - Enforces 14-day TTL on internal system logs so customer disks never fill silently
+    -->
+    <max_server_memory_usage_to_ram_ratio>0.75</max_server_memory_usage_to_ram_ratio>
+
+    <profiles>
+        <default>
+            <max_bytes_before_external_group_by>536870912</max_bytes_before_external_group_by>
+            <max_bytes_before_external_sort>536870912</max_bytes_before_external_sort>
+        </default>
+    </profiles>
+
+    <query_cache>
+        <max_size_in_bytes>536870912</max_size_in_bytes>
+        <max_entries>10000</max_entries>
+    </query_cache>
+
+    <query_log>
+        <ttl>event_date + INTERVAL 14 DAY DELETE</ttl>
+    </query_log>
+    <query_thread_log>
+        <ttl>event_date + INTERVAL 7 DAY DELETE</ttl>
+    </query_thread_log>
+    <metric_log>
+        <ttl>event_date + INTERVAL 14 DAY DELETE</ttl>
+    </metric_log>
+    <asynchronous_metric_log>
+        <ttl>event_date + INTERVAL 14 DAY DELETE</ttl>
+    </asynchronous_metric_log>
+    <part_log>
+        <ttl>event_date + INTERVAL 14 DAY DELETE</ttl>
+    </part_log>
+
+    <!-- Disable high-volume low-value trace logs on customer instances -->
+    <trace_log remove="1"/>
+    <opentelemetry_span_log remove="1"/>
+</clickhouse>

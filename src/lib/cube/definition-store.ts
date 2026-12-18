@@ -5,15 +5,23 @@ import path from "node:path";
 import { z } from "zod";
 import { getConfig } from "@/lib/config";
 import { isClickHouseConfigured } from "@/lib/db/clickhouse";
+import { getPool, isDatabaseConfigured, query } from "@/lib/db/pool";
 import { decryptConnection, encryptConnection } from "@/lib/source-secrets";
 import { listSources, updateSource } from "@/lib/sources";
-import type { McpToolTraceEntry, SourceConnection } from "@/lib/source-types";
+import type { McpToolTraceEntry, SchemaDriftPolicy, SourceConnection } from "@/lib/source-types";
+import { evaluateSchemaDrift, normalizeSchemaDriftPolicy } from "@/lib/sync/drift";
 import { BUILTIN_DEFINITIONS, isBuiltinCube } from "./builtin";
 import {
+  createClickHouseStreamWriter,
+  dropClickHouseSilverTable,
   dropClickHouseSourceTable,
+  invalidateClickHouseSilverCache,
   replaceClickHouseSourceTable,
   truncateClickHouseSourceTable,
+  type ClickHouseStreamWriter,
+  type ClickHouseTarget,
 } from "./clickhouse-store";
+import { streamCsv } from "./csv-stream";
 import { registerCubes } from "./cubes";
 import { SAMPLE_COLUMNS, SAMPLE_SOURCE, SAMPLE_TODAY, sampleRows } from "./dataset";
 import { cubeDefinitionSchema, cubeFromDefinition, type CubeDefinition, type SourceRow } from "./definition";
@@ -37,13 +45,13 @@ export {
 /**
  * Storage of the data model: source tables and cube definitions.
  *
- * - Sources are flat tables. The sample ticket table is built in; uploaded CSV
- *   files are stored as JSON in `DATA_MODEL_DIR/sources`.
- * - Cube definitions (column mappings) made in "Datenmodell" are stored in
- *   `DATA_MODEL_DIR/cubes`. The built-in ones live in code (`builtin.ts`).
- *
- * Files are written through a temp file and rename, like reports. PostgreSQL is
- * the place for this once the history store is mandatory (open point).
+ * - Operational metadata (cube definitions & source descriptors) lives in
+ *   PostgreSQL (`cube_definitions`, `source_tables` — Migration 0006) when
+ *   `DATABASE_URL` is configured, with seamless atomic JSON fallback in
+ *   `DATA_MODEL_DIR/{sources,cubes}` for zero-config local development.
+ * - Analytical fact data lives in ClickHouse Bronze (`src_<id>`) & typed Silver
+ *   (`silver_<cubeId>`) tables when `CLICKHOUSE_URL` is configured; CSV/API
+ *   ingestion streams directly in 25k-row batches with constant Node.js RAM.
  */
 
 export type SourceInfo = {
@@ -198,11 +206,17 @@ function fileFor(kind: "sources" | "cubes", id: string): string | null {
   return path.dirname(file) === d ? file : null;
 }
 
-async function readJson(kind: "sources" | "cubes", id: string): Promise<unknown> {
+async function readRecord(kind: "sources" | "cubes", id: string): Promise<unknown> {
+  if (!ID.test(id)) return null;
+  if (isDatabaseConfigured()) {
+    const table = kind === "sources" ? "source_tables" : "cube_definitions";
+    const rows = await query<{ payload: unknown }>(`SELECT payload FROM ${table} WHERE id = $1 LIMIT 1`, [id]);
+    return rows[0]?.payload ?? null;
+  }
   const file = fileFor(kind, id);
   if (!file) return null;
   try {
-    return JSON.parse((await readFile(file, "utf8")).replace(/^﻿/, ""));
+    return JSON.parse((await readFile(file, "utf8")).replace(/^\uFEFF/, ""));
   } catch (err) {
     if ((err as NodeJS.ErrnoException).code !== "ENOENT") {
       console.error(JSON.stringify({ event: "data_model_read_failed", kind, id, error: String(err) }));
@@ -211,16 +225,64 @@ async function readJson(kind: "sources" | "cubes", id: string): Promise<unknown>
   }
 }
 
-async function writeJson(kind: "sources" | "cubes", id: string, value: unknown): Promise<void> {
+async function writeRecord(
+  kind: "sources" | "cubes",
+  id: string,
+  value: unknown,
+  meta?: { sourceKind?: string; updatedBy?: string },
+): Promise<void> {
+  if (!ID.test(id)) throw new Error("invalid id");
+  if (isDatabaseConfigured()) {
+    if (kind === "sources") {
+      const sk = meta?.sourceKind ?? ((value as { kind?: string })?.kind || "csv");
+      await getPool().query(
+        `INSERT INTO source_tables (id, kind, payload, updated_by, updated_at)
+         VALUES ($1, $2, $3::jsonb, $4, now())
+         ON CONFLICT (id) DO UPDATE
+         SET kind = EXCLUDED.kind,
+             payload = EXCLUDED.payload,
+             updated_by = EXCLUDED.updated_by,
+             updated_at = now()`,
+        [id, sk, JSON.stringify(value), meta?.updatedBy ?? null],
+      );
+    } else {
+      await getPool().query(
+        `INSERT INTO cube_definitions (id, payload, updated_by, updated_at)
+         VALUES ($1, $2::jsonb, $3, now())
+         ON CONFLICT (id) DO UPDATE
+         SET payload = EXCLUDED.payload,
+             updated_by = EXCLUDED.updated_by,
+             updated_at = now()`,
+        [id, JSON.stringify(value), meta?.updatedBy ?? null],
+      );
+    }
+    return;
+  }
   const file = fileFor(kind, id);
   if (!file) throw new Error("invalid id");
   await mkdir(dir(kind), { recursive: true });
   await writeFileAtomic(file, JSON.stringify(value));
 }
 
-async function ids(kind: "sources" | "cubes"): Promise<string[]> {
+async function listRecordIds(kind: "sources" | "cubes"): Promise<string[]> {
+  if (isDatabaseConfigured()) {
+    const table = kind === "sources" ? "source_tables" : "cube_definitions";
+    const rows = await query<{ id: string }>(`SELECT id FROM ${table} ORDER BY id ASC`);
+    return rows.map((r) => String(r.id));
+  }
   const names = await readdir(dir(kind)).catch(() => [] as string[]);
   return names.filter((n) => n.endsWith(".json")).map((n) => n.slice(0, -5)).sort();
+}
+
+async function removeRecord(kind: "sources" | "cubes", id: string): Promise<void> {
+  if (!ID.test(id)) return;
+  if (isDatabaseConfigured()) {
+    const table = kind === "sources" ? "source_tables" : "cube_definitions";
+    await getPool().query(`DELETE FROM ${table} WHERE id = $1`, [id]);
+    return;
+  }
+  const file = fileFor(kind, id);
+  if (file) await unlink(file).catch(() => undefined);
 }
 
 // ── Sources ──────────────────────────────────────────────────────────────────
@@ -284,7 +346,7 @@ function clickHouseInfo(s: StoredClickHouseSource): SourceInfo {
 
 /** Reads a stored source table (CSV, API, or ClickHouse descriptor) by id; null if it does not exist. */
 async function storedTable(id: string): Promise<{ info: SourceInfo; rows: SourceRow[] } | null> {
-  const raw = await readJson("sources", id);
+  const raw = await readRecord("sources", id);
   if (raw === null) return null;
   const csv = storedSourceSchema.safeParse(raw);
   if (csv.success) return { info: info(csv.data), rows: csv.data.rows };
@@ -296,7 +358,7 @@ async function storedTable(id: string): Promise<{ info: SourceInfo; rows: Source
 }
 
 export async function listSourceTables(): Promise<SourceInfo[]> {
-  const stored = await Promise.all((await ids("sources")).map(async (id) => (await storedTable(id))?.info ?? null));
+  const stored = await Promise.all((await listRecordIds("sources")).map(async (id) => (await storedTable(id))?.info ?? null));
   return [SAMPLE_INFO(), ...stored.filter((s): s is SourceInfo => s !== null)];
 }
 
@@ -305,8 +367,9 @@ export async function loadSourceTable(id: string): Promise<{ info: SourceInfo; r
   return storedTable(id);
 }
 
-/** Size of a stored source JSON file in bytes, or undefined if it does not exist on disk. */
+/** Size of a stored source JSON file in bytes, or undefined if stored in PostgreSQL or missing on disk. */
 export async function sourceFileSize(id: string): Promise<number | undefined> {
+  if (isDatabaseConfigured()) return undefined;
   const file = fileFor("sources", id);
   if (!file) return undefined;
   try {
@@ -318,7 +381,7 @@ export async function sourceFileSize(id: string): Promise<number | undefined> {
 
 /** Clears all rows of a stored source table while preserving its columns, connection and metadata. */
 export async function emptySourceTable(id: string): Promise<boolean> {
-  const raw = await readJson("sources", id);
+  const raw = await readRecord("sources", id);
   if (!raw || typeof raw !== "object" || Array.isArray(raw)) return false;
   const csv = storedSourceSchema.safeParse(raw);
   const api = csv.success ? null : storedApiSourceSchema.safeParse(raw);
@@ -326,7 +389,9 @@ export async function emptySourceTable(id: string): Promise<boolean> {
   if (isClickHouseConfigured()) {
     await truncateClickHouseSourceTable(id);
   }
-  await writeJson("sources", id, { ...(raw as Record<string, unknown>), rows: [], rowCount: 0 });
+  await writeRecord("sources", id, { ...(raw as Record<string, unknown>), rows: [], rowCount: 0 }, {
+    sourceKind: csv.success ? "csv" : "api",
+  });
   return true;
 }
 
@@ -344,11 +409,90 @@ export async function saveCsvSource(input: { id: string; label: string; columns:
       uploadedAt,
       ...(input.uploadedBy ? { uploadedBy: input.uploadedBy } : {}),
     });
-    await writeJson("sources", value.id, value);
+    await writeRecord("sources", value.id, value, { sourceKind: "csv", updatedBy: input.uploadedBy });
     return;
   }
   const value = storedSourceSchema.parse({ ...input, rowCount: input.rows.length, uploadedAt });
-  await writeJson("sources", value.id, value);
+  await writeRecord("sources", value.id, value, { sourceKind: "csv", updatedBy: input.uploadedBy });
+}
+
+/**
+ * Streams a CSV string or AsyncIterable directly into ClickHouse Bronze in 25k-row
+ * batches with constant Node.js RAM, keeping only a bounded 200-row sample for
+ * `suggestMapping`. Falls back to `parseCsv` when ClickHouse is not configured.
+ */
+export async function saveCsvSourceStream(input: {
+  id: string;
+  label: string;
+  csv: string | AsyncIterable<string | Uint8Array>;
+  uploadedBy?: string;
+}): Promise<{ ok: true; columns: string[]; rowCount: number; sampleRows: SourceRow[] } | { ok: false; error: string }> {
+  if (!isClickHouseConfigured()) {
+    if (typeof input.csv !== "string") {
+      return { ok: false, error: "Streaming-CSV-Import erfordert ClickHouse." };
+    }
+    const table = parseCsv(input.csv);
+    if ("error" in table) return { ok: false, error: table.error };
+    await saveCsvSource({
+      id: input.id,
+      label: input.label,
+      columns: table.columns,
+      rows: table.rows,
+      uploadedBy: input.uploadedBy,
+    });
+    return {
+      ok: true,
+      columns: table.columns,
+      rowCount: table.rows.length,
+      sampleRows: table.rows.slice(0, 200),
+    };
+  }
+
+  let writer: ClickHouseStreamWriter | null = null;
+  const sampleRows: SourceRow[] = [];
+
+  try {
+    const res = await streamCsv(
+      input.csv,
+      async (cols, batch) => {
+        if (!writer) {
+          writer = await createClickHouseStreamWriter(input.id, cols);
+        }
+        if (sampleRows.length < 200) {
+          const take = Math.min(200 - sampleRows.length, batch.length);
+          for (let i = 0; i < take; i += 1) sampleRows.push(batch[i]!);
+        }
+        await writer.writeBatch(batch);
+      },
+      { batchSize: 25_000, maxRows: 5_000_000, maxColumns: 160 },
+    );
+
+    if (!res.ok) {
+      if (writer) await (writer as ClickHouseStreamWriter).abort();
+      return { ok: false, error: res.error };
+    }
+    if (!writer) {
+      return { ok: false, error: "Die Datei braucht eine Kopfzeile und mindestens eine Datenzeile." };
+    }
+
+    const { target, rowCount } = await (writer as ClickHouseStreamWriter).commit();
+    const uploadedAt = new Date().toISOString();
+    const value = storedSourceSchema.parse({
+      id: input.id,
+      label: input.label,
+      columns: res.columns,
+      rows: [],
+      rowCount,
+      clickhouse: { database: target.database, table: target.table, mode: target.mode },
+      uploadedAt,
+      ...(input.uploadedBy ? { uploadedBy: input.uploadedBy } : {}),
+    });
+    await writeRecord("sources", value.id, value, { sourceKind: "csv", updatedBy: input.uploadedBy });
+    return { ok: true, columns: res.columns, rowCount, sampleRows };
+  } catch (err) {
+    if (writer) await (writer as ClickHouseStreamWriter).abort();
+    return { ok: false, error: err instanceof Error ? err.message : "CSV-Import fehlgeschlagen." };
+  }
 }
 
 /**
@@ -357,13 +501,48 @@ export async function saveCsvSource(input: { id: string; label: string; columns:
  * was created from a direct connection.
  */
 export async function loadApiSourceMeta(id: string): Promise<{ sourceKey?: string; sourceName?: string } | null> {
-  const raw = await readJson("sources", id);
+  const raw = await readRecord("sources", id);
   const parsed = storedApiSourceSchema.safeParse(raw);
   if (!parsed.success) return null;
   return {
     ...(parsed.data.sourceKey ? { sourceKey: parsed.data.sourceKey } : {}),
     ...(parsed.data.sourceName ? { sourceName: parsed.data.sourceName } : {}),
   };
+}
+
+/** Lists all stored API/MCP source tables (used by the background scheduler). */
+export async function listApiSources(): Promise<
+  Array<{
+    id: string;
+    label: string;
+    sourceKey?: string;
+    sourceName?: string;
+    fetchedAt: string;
+    rowCount: number;
+  }>
+> {
+  const ids = await listRecordIds("sources");
+  const out: Array<{
+    id: string;
+    label: string;
+    sourceKey?: string;
+    sourceName?: string;
+    fetchedAt: string;
+    rowCount: number;
+  }> = [];
+  for (const id of ids) {
+    const parsed = storedApiSourceSchema.safeParse(await readRecord("sources", id));
+    if (!parsed.success) continue;
+    out.push({
+      id: parsed.data.id,
+      label: parsed.data.label,
+      ...(parsed.data.sourceKey ? { sourceKey: parsed.data.sourceKey } : {}),
+      ...(parsed.data.sourceName ? { sourceName: parsed.data.sourceName } : {}),
+      fetchedAt: parsed.data.fetchedAt,
+      rowCount: parsed.data.rowCount ?? parsed.data.rows.length,
+    });
+  }
+  return out;
 }
 
 /** Saves an API source table (rows into ClickHouse when configured, else JSON). */
@@ -396,116 +575,252 @@ export async function saveApiSource(input: {
     ...(input.sourceName ? { sourceName: input.sourceName } : {}),
     connection: encryptConnection(input.connection),
   });
-  await writeJson("sources", value.id, value);
+  await writeRecord("sources", value.id, value, { sourceKind: "api", updatedBy: input.fetchedBy });
 }
 
 /** Drops the saved-source reference of an API source table: it keeps its rows but no longer counts as fed by that source. */
 export async function detachApiSource(id: string): Promise<void> {
-  const parsed = storedApiSourceSchema.safeParse(await readJson("sources", id));
+  const parsed = storedApiSourceSchema.safeParse(await readRecord("sources", id));
   if (!parsed.success) return;
   const { sourceKey: _k, sourceName: _n, ...rest } = parsed.data;
   void _k;
   void _n;
-  await writeJson("sources", id, rest);
+  await writeRecord("sources", id, rest, { sourceKind: "api" });
+}
+
+class SchemaDriftAbortError extends Error {
+  constructor(
+    public readonly added: string[],
+    public readonly removed: string[],
+    public readonly policy: SchemaDriftPolicy,
+    message: string,
+  ) {
+    super(message);
+    this.name = "SchemaDriftAbortError";
+  }
 }
 
 /**
- * Reloads an API source table from its stored connection. On any error the
- * stored rows stay intact (no partial update). Returns the new rows plus the
- * columns that appeared (added) or disappeared (removed) compared to before.
+ * Reloads an API/MCP/Jira/Excel source table from its stored connection.
+ *
+ * - Enforces `schemaPolicy` (`evolve` | `warn` | `strict`) BEFORE swapping live tables.
+ * - Streams paginated HTTP/CSV batches directly into a ClickHouse staging table when
+ *   ClickHouse is configured, swapping atomically on success (`EXCHANGE TABLES`).
+ * - On any error or strict drift block, live Bronze & Silver tables stay 100% intact.
  */
 export async function refreshApiSource(
   id: string,
   updatedBy?: string,
-  opts?: { forceMcpMode?: "llm" | "recipe" },
+  opts?: { forceMcpMode?: "llm" | "recipe"; schemaPolicy?: SchemaDriftPolicy },
 ): Promise<
   | {
       ok: true;
       rows: SourceRow[];
+      sample: SourceRow[];
+      rowCount: number;
       columns: string[];
       asOf: string;
       added: string[];
       removed: string[];
+      driftPolicy: SchemaDriftPolicy;
+      driftWarning?: string | null;
+      sourceKey?: string;
+      sourceLabel: string;
       extractionMode?: "recipe" | "llm_capture" | "llm_json";
       toolCalls?: McpToolTraceEntry[];
     }
-  | { ok: false; error: string }
+  | {
+      ok: false;
+      error: string;
+      driftBlocked?: boolean;
+      added?: string[];
+      removed?: string[];
+      driftPolicy?: SchemaDriftPolicy;
+      sourceKey?: string;
+      sourceLabel?: string;
+    }
 > {
-  const raw = await readJson("sources", id);
+  const raw = await readRecord("sources", id);
   const parsed = storedApiSourceSchema.safeParse(raw);
   if (!parsed.success) return { ok: false, error: "Die Quellentabelle dieses Cubes ist keine API- oder MCP-Quelle." };
   const current = parsed.data;
 
-  // When linked to a saved data source, use its latest connection (updated prompt, headers, recipe, refreshMode).
+  // When linked to a saved data source, use its latest connection and schema policy.
   const linkedSource = current.sourceKey
     ? (await listSources()).find((s) => s.key === current.sourceKey)
     : undefined;
   const effectiveConnection: SourceConnection =
     linkedSource?.config.connection ?? decryptConnection(current.connection);
-
-  const fetched = await fetchSourceData(effectiveConnection, {
-    forceMcpMode: opts?.forceMcpMode,
-    expectedColumns: current.columns,
-  });
-  if (!fetched.ok) return { ok: false, error: fetched.error ?? "Die Quelle konnte nicht geladen werden." };
-  const rows = fetched.rows ?? [];
-  if (rows.length === 0) return { ok: false, error: "Der Endpunkt lieferte keine Datenzeilen (Format/Datenpfad prüfen)." };
+  const driftPolicy = normalizeSchemaDriftPolicy(opts?.schemaPolicy ?? linkedSource?.config.schemaPolicy);
   const useClickHouse = isClickHouseConfigured();
-  if (!useClickHouse && rows.length > 50_000) return { ok: false, error: "Mehr als 50.000 Zeilen sind nicht möglich." };
 
-  const columns = fetched.fields ?? [];
-  const before = new Set(current.columns);
-  const after = new Set(columns);
-  const added = columns.filter((c) => !before.has(c));
-  const removed = current.columns.filter((c) => !after.has(c));
+  let writer: ClickHouseStreamWriter | null = null;
+  let streamedColumns: string[] | null = null;
+  const sample: SourceRow[] = [];
 
-  const chTarget = useClickHouse
-    ? await replaceClickHouseSourceTable(current.id, columns, rows)
-    : undefined;
+  try {
+    const fetched = await fetchSourceData(effectiveConnection, {
+      mode: "sync",
+      forceMcpMode: opts?.forceMcpMode,
+      expectedColumns: current.columns,
+      ...(useClickHouse
+        ? {
+            onBatch: async (batchRows, fields) => {
+              if (!writer) {
+                streamedColumns = [...fields];
+                const driftCheck = evaluateSchemaDrift(current.columns, streamedColumns, driftPolicy);
+                if (!driftCheck.allowed) {
+                  throw new SchemaDriftAbortError(
+                    driftCheck.added,
+                    driftCheck.removed,
+                    driftCheck.policy,
+                    driftCheck.blockReason ?? "Schema-Drift blockiert.",
+                  );
+                }
+                writer = await createClickHouseStreamWriter(current.id, streamedColumns);
+              }
+              if (sample.length < 8) {
+                const take = Math.min(8 - sample.length, batchRows.length);
+                for (let i = 0; i < take; i += 1) sample.push(batchRows[i]!);
+              }
+              await writer.writeBatch(batchRows);
+            },
+          }
+        : {}),
+    });
 
-  // Persist newly discovered MCP recipe onto both the cube table and the saved source (Hybrid mode).
-  let nextConnection: SourceConnection = effectiveConnection;
-  if (effectiveConnection.mcp && fetched.recipe) {
-    nextConnection = {
-      ...effectiveConnection,
-      mcp: {
-        ...effectiveConnection.mcp,
-        recipe: fetched.recipe,
-      },
-    };
-    if (linkedSource) {
-      await updateSource(linkedSource.id, {
-        config: { ...linkedSource.config, connection: nextConnection },
-      }).catch(() => undefined);
+    if (!fetched.ok) {
+      if (writer) await (writer as ClickHouseStreamWriter).abort();
+      return {
+        ok: false,
+        error: fetched.error ?? "Die Quelle konnte nicht geladen werden.",
+        driftPolicy,
+        sourceKey: current.sourceKey,
+        sourceLabel: current.label,
+      };
     }
+
+    const columns = streamedColumns ?? (fetched.fields ?? []);
+    const returnedRows = fetched.rows ?? [];
+    const totalRows = fetched.rowCount ?? returnedRows.length;
+
+    if (totalRows === 0 || columns.length === 0) {
+      if (writer) await (writer as ClickHouseStreamWriter).abort();
+      return {
+        ok: false,
+        error: "Der Endpunkt lieferte keine Datenzeilen (Format/Datenpfad prüfen).",
+        driftPolicy,
+        sourceKey: current.sourceKey,
+        sourceLabel: current.label,
+      };
+    }
+    if (!useClickHouse && totalRows > 50_000) {
+      return {
+        ok: false,
+        error: "Mehr als 50.000 Zeilen sind nicht möglich.",
+        driftPolicy,
+        sourceKey: current.sourceKey,
+        sourceLabel: current.label,
+      };
+    }
+
+    const drift = evaluateSchemaDrift(current.columns, columns, driftPolicy);
+    if (!drift.allowed) {
+      if (writer) await (writer as ClickHouseStreamWriter).abort();
+      return {
+        ok: false,
+        error: drift.blockReason ?? "Schema-Drift blockiert.",
+        driftBlocked: true,
+        added: drift.added,
+        removed: drift.removed,
+        driftPolicy: drift.policy,
+        sourceKey: current.sourceKey,
+        sourceLabel: current.label,
+      };
+    }
+
+    let chTarget: ClickHouseTarget | undefined;
+    if (useClickHouse) {
+      if (writer) {
+        const committed = await (writer as ClickHouseStreamWriter).commit();
+        chTarget = committed.target;
+      } else {
+        chTarget = await replaceClickHouseSourceTable(current.id, columns, returnedRows);
+      }
+    }
+
+    if (sample.length === 0) {
+      const srcSample = fetched.sample && fetched.sample.length > 0 ? fetched.sample : returnedRows;
+      for (const r of srcSample.slice(0, 8)) sample.push(r);
+    }
+
+    // Persist newly discovered MCP recipe onto both the cube table and the saved source (Hybrid mode).
+    let nextConnection: SourceConnection = effectiveConnection;
+    if (effectiveConnection.mcp && fetched.recipe) {
+      nextConnection = {
+        ...effectiveConnection,
+        mcp: {
+          ...effectiveConnection.mcp,
+          recipe: fetched.recipe,
+        },
+      };
+      if (linkedSource) {
+        await updateSource(linkedSource.id, {
+          config: { ...linkedSource.config, connection: nextConnection },
+        }).catch(() => undefined);
+      }
+    }
+
+    const next: StoredApiSource = {
+      ...current,
+      columns,
+      rows: useClickHouse ? [] : returnedRows,
+      rowCount: totalRows,
+      ...(chTarget ? { clickhouse: { database: chTarget.database, table: chTarget.table, mode: chTarget.mode } } : {}),
+      connection: encryptConnection(nextConnection),
+      fetchedAt: new Date().toISOString(),
+      ...(updatedBy ? { fetchedBy: updatedBy } : {}),
+    };
+    await writeRecord("sources", next.id, next, { sourceKind: "api", updatedBy });
+
+    return {
+      ok: true,
+      rows: useClickHouse ? sample : returnedRows,
+      sample,
+      rowCount: totalRows,
+      columns,
+      asOf: next.fetchedAt,
+      added: drift.added,
+      removed: drift.removed,
+      driftPolicy: drift.policy,
+      driftWarning: drift.warning,
+      ...(current.sourceKey ? { sourceKey: current.sourceKey } : {}),
+      sourceLabel: current.label,
+      ...(fetched.extractionMode ? { extractionMode: fetched.extractionMode } : {}),
+      ...(fetched.toolCalls ? { toolCalls: fetched.toolCalls } : {}),
+    };
+  } catch (err) {
+    if (writer) await (writer as ClickHouseStreamWriter).abort();
+    if (err instanceof SchemaDriftAbortError) {
+      return {
+        ok: false,
+        error: err.message,
+        driftBlocked: true,
+        added: err.added,
+        removed: err.removed,
+        driftPolicy: err.policy,
+        sourceKey: current.sourceKey,
+        sourceLabel: current.label,
+      };
+    }
+    return {
+      ok: false,
+      error: err instanceof Error ? err.message : "Die Quelle konnte nicht geladen werden.",
+      driftPolicy,
+      sourceKey: current.sourceKey,
+      sourceLabel: current.label,
+    };
   }
-
-  const next: StoredApiSource = {
-    ...current,
-    columns,
-    rows: useClickHouse ? [] : rows,
-    rowCount: rows.length,
-    ...(chTarget ? { clickhouse: { database: chTarget.database, table: chTarget.table, mode: chTarget.mode } } : {}),
-    connection: encryptConnection(nextConnection),
-    fetchedAt: new Date().toISOString(),
-    ...(updatedBy ? { fetchedBy: updatedBy } : {}),
-  };
-  await writeJson("sources", next.id, next);
-  return {
-    ok: true,
-    rows,
-    columns,
-    asOf: next.fetchedAt,
-    added,
-    removed,
-    ...(fetched.extractionMode ? { extractionMode: fetched.extractionMode } : {}),
-    ...(fetched.toolCalls ? { toolCalls: fetched.toolCalls } : {}),
-  };
-}
-
-async function remove(kind: "sources" | "cubes", id: string): Promise<void> {
-  const file = fileFor(kind, id);
-  if (file) await unlink(file).catch(() => undefined);
 }
 
 // ── Cube definitions ─────────────────────────────────────────────────────────
@@ -513,14 +828,14 @@ async function remove(kind: "sources" | "cubes", id: string): Promise<void> {
 export type StoredDefinition = CubeDefinition & { builtin: boolean; updatedAt?: string; updatedBy?: string };
 
 async function customDefinition(id: string): Promise<StoredDefinition | null> {
-  const raw = (await readJson("cubes", id)) as { updatedAt?: string; updatedBy?: string } | null;
+  const raw = (await readRecord("cubes", id)) as { updatedAt?: string; updatedBy?: string } | null;
   const parsed = cubeDefinitionSchema.safeParse(raw);
   if (!parsed.success) return null;
   return { ...parsed.data, builtin: false, updatedAt: raw?.updatedAt, updatedBy: raw?.updatedBy };
 }
 
 export async function listDefinitions(): Promise<StoredDefinition[]> {
-  const custom = await Promise.all((await ids("cubes")).filter((id) => !isBuiltinCube(id)).map(customDefinition));
+  const custom = await Promise.all((await listRecordIds("cubes")).filter((id) => !isBuiltinCube(id)).map(customDefinition));
   return [...BUILTIN_DEFINITIONS.map((d) => ({ ...d, builtin: true })), ...custom.filter((d): d is StoredDefinition => d !== null)];
 }
 
@@ -532,17 +847,21 @@ export async function loadDefinition(id: string): Promise<StoredDefinition | nul
 
 export async function saveDefinition(def: CubeDefinition, updatedBy?: string): Promise<void> {
   if (isBuiltinCube(def.id)) throw new Error("builtin");
-  await writeJson("cubes", def.id, { ...def, updatedAt: new Date().toISOString(), updatedBy });
+  await writeRecord("cubes", def.id, { ...def, updatedAt: new Date().toISOString(), updatedBy }, { updatedBy });
+  invalidateClickHouseSilverCache(def.id);
 }
 
-/** Deletes a definition and its unshared source (incl. ClickHouse table) when no other definition uses it. */
+/** Deletes a definition, its Silver table, and its unshared Bronze source when no other definition uses it. */
 export async function deleteDefinition(id: string): Promise<void> {
   const def = await customDefinition(id);
   if (!def) return;
-  await remove("cubes", id);
+  await removeRecord("cubes", id);
+  if (isClickHouseConfigured()) {
+    await dropClickHouseSilverTable(id).catch(() => undefined);
+  }
   const others = await listDefinitions();
   if (def.source !== SAMPLE_SOURCE.id && !others.some((d) => d.source === def.source)) {
-    await remove("sources", def.source);
+    await removeRecord("sources", def.source);
     if (isClickHouseConfigured()) {
       await dropClickHouseSourceTable(def.source);
     }
@@ -579,7 +898,7 @@ export function parseCsv(
 ): { columns: string[]; rows: SourceRow[] } | { error: string } {
   const maxRows = opts?.maxRows ?? (isClickHouseConfigured() ? 2_000_000 : 50_000);
   const maxColumns = opts?.maxColumns ?? (isClickHouseConfigured() ? 160 : 80);
-  const src = text.replace(/^﻿/, "");
+  const src = text.replace(/^\uFEFF/, "");
   const head = src.slice(0, src.indexOf("\n") === -1 ? src.length : src.indexOf("\n"));
   const sep = [";", "\t", ","].map((s) => ({ s, n: head.split(s).length })).sort((a, b) => b.n - a.n)[0].s;
 

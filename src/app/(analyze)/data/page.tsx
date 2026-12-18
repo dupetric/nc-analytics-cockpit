@@ -2,6 +2,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { PageHead } from "@/components/PageHead";
 import { SourceFiles, type SourceFileRow } from "@/components/data/SourceFiles";
+import { SyncHistoryPanel } from "@/components/data/SyncHistoryPanel";
 import { fmt } from "@/components/format";
 import { SourceIcon } from "@/components/settings/SourceIcon";
 import { SourcesSection } from "@/components/settings/SourcesSection";
@@ -116,7 +117,10 @@ export default async function SourceDataPage({ searchParams }: { searchParams: P
               <p className="empty">Source applications richten Admins ein.</p>
             </div>
           ) : (
-            <SourcesSection notice={notice} />
+            <>
+              <SourcesSection notice={notice} />
+              <SyncHistoryPanel />
+            </>
           )}
 
           {sample && (

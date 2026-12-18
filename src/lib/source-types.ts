@@ -174,6 +174,9 @@ export type SourceConnection = {
   sql?: string;
 };
 
+export const SCHEMA_DRIFT_POLICIES = ["evolve", "warn", "strict"] as const;
+export type SchemaDriftPolicy = (typeof SCHEMA_DRIFT_POLICIES)[number];
+
 /** config-Struktur einer Quelle (alle Tabs der Quellen-Einstellungen). */
 export type SourceConfig = {
   connection?: SourceConnection;
@@ -185,6 +188,8 @@ export type SourceConfig = {
   cube?: string;
   /** Wie oft die Quelle importiert werden soll (Sammler). */
   schedule?: SourceSchedule;
+  /** Verhalten bei Spaltenänderungen der Quelle: evolve (auto-erweitern), warn (Stopp bei fehlender gemappter Spalte), strict (Stopp bei jeder Änderung). */
+  schemaPolicy?: SchemaDriftPolicy;
 };
 
 export type DataSource = {
@@ -210,8 +215,10 @@ export type SourceFetchResult = {
   status?: number;
   /** Verstrichene Zeit in ms. */
   ms?: number;
-  /** Alle Zeilen (leer bei ok=false). */
+  /** Alle Zeilen (leer bei ok=false oder im Streaming-Modus mit onBatch). */
   rows?: FetchedRow[];
+  /** Gesamtzahl gelesener Zeilen (auch gesetzt wenn via onBatch gestreamt). */
+  rowCount?: number;
   /** Erkannte Feldnamen (in Reihenfolge des Auftritts). */
   fields?: string[];
   /** Erste Zeilen zur Vorschau (max. 5). */

@@ -3,11 +3,11 @@ import { createHmac } from "node:crypto";
 import type { ClickHouseClient } from "@clickhouse/client";
 import { getConfig } from "@/lib/config";
 import { createClickHouseClient, getClickHouseClient, isClickHouseConfigured } from "@/lib/db/clickhouse";
-import { ensureClickHouseSource } from "@/lib/cube/clickhouse-store";
+import { ensureClickHouseSilverTable, ensureClickHouseSource } from "@/lib/cube/clickhouse-store";
 import { BUILTIN_DEFINITIONS } from "@/lib/cube/builtin";
 import { cubeFromDefinition, type ColumnMapping, type CubeDefinition, type DateFormat } from "@/lib/cube/definition";
 import { ensureCubes, listDefinitions, loadSourceTable } from "@/lib/cube/definition-store";
-import { quoteColumn, quoteIdent } from "@/lib/cube/exec/clickhouse/compile";
+import { quoteColumn, quoteIdent, type TypedColumnsMap } from "@/lib/cube/exec/clickhouse/compile";
 import { SAMPLE_SOURCE } from "@/lib/cube/dataset";
 import { canSeePerPersonIn, isAdmin } from "@/lib/roles";
 import type { User } from "@/lib/session";
@@ -137,8 +137,9 @@ function sqlColumnAlias(col: ColumnMapping): string {
   return `col_${clean || "field"}`;
 }
 
-function dateViewExpr(col: string, format?: DateFormat): string {
+function dateViewExpr(col: string, format?: DateFormat, typedColumns?: TypedColumnsMap): string {
   const q = quoteColumn(col);
+  if (typedColumns?.[col] === "date32") return q;
   const s = `nullIf(trimBoth(toString(${q})), '')`;
   switch (format) {
     case "unix":
@@ -155,10 +156,12 @@ function dateViewExpr(col: string, format?: DateFormat): string {
   }
 }
 
-function numberViewExpr(col: ColumnMapping): string {
+function numberViewExpr(col: ColumnMapping, typedColumns?: TypedColumnsMap): string {
   const q = quoteColumn(col.column);
-  const cleaned = `replaceAll(trimBoth(toString(${q})), ',', '.')`;
-  const base = `toFloat64OrNull(${cleaned})`;
+  const base =
+    typedColumns?.[col.column] === "float64"
+      ? q
+      : `toFloat64OrNull(replaceAll(trimBoth(toString(${q})), ',', '.'))`;
   if (!col.scale) return base;
   const factor = Number(col.scale.by);
   if (!Number.isFinite(factor) || factor === 0) return base;
@@ -207,7 +210,11 @@ type ViewProjection = {
 };
 
 /** Builds clean typed column projections for a CubeDefinition, omitting personal columns unless explicitly allowed. */
-function buildViewProjections(def: CubeDefinition, includePersonal: boolean): ViewProjection[] {
+function buildViewProjections(
+  def: CubeDefinition,
+  includePersonal: boolean,
+  typedColumns?: TypedColumnsMap,
+): ViewProjection[] {
   const seen = new Set<string>();
   const out: ViewProjection[] = [];
 
@@ -226,10 +233,10 @@ function buildViewProjections(def: CubeDefinition, includePersonal: boolean): Vi
     let expr: string;
     let chType: string;
     if (col.role === "date") {
-      expr = dateViewExpr(col.column, col.dateFormat);
+      expr = dateViewExpr(col.column, col.dateFormat, typedColumns);
       chType = "Nullable(Date32)";
     } else if (col.role === "measure") {
-      expr = numberViewExpr(col);
+      expr = numberViewExpr(col, typedColumns);
       chType = "Nullable(Float64)";
     } else {
       expr = textViewExpr(col);
@@ -281,7 +288,7 @@ function buildSampleQuery(viewName: string, columns: readonly SqlViewColumnInfo[
   return `SELECT *\nFROM ${viewName}\nLIMIT 50`;
 }
 
-/** Loads all active cube definitions (built-in + custom) and ensures their ClickHouse source tables exist. */
+/** Loads all active cube definitions (built-in + custom) and ensures their ClickHouse Silver tables exist. */
 async function loadSyncedCubeDefs(): Promise<
   Array<{
     def: CubeDefinition;
@@ -289,6 +296,7 @@ async function loadSyncedCubeDefs(): Promise<
     viewName: string;
     targetDb: string;
     targetTable: string;
+    typedColumns?: TypedColumnsMap;
     teamColumn: string | null;
     stamp: string;
   }>
@@ -305,6 +313,7 @@ async function loadSyncedCubeDefs(): Promise<
     viewName: string;
     targetDb: string;
     targetTable: string;
+    typedColumns?: TypedColumnsMap;
     teamColumn: string | null;
     stamp: string;
   }> = [];
@@ -313,13 +322,20 @@ async function loadSyncedCubeDefs(): Promise<
     const table = await loadSourceTable(def.source);
     if (!table) continue;
     const stamp = `${table.info.asOf}|${table.info.rowCount}`;
-    const target = await ensureClickHouseSource({
+    const bronzeTarget = await ensureClickHouseSource({
       sourceId: table.info.id,
       columns: table.info.columns,
       rowCount: table.info.rowCount,
       stamp,
       explicitTarget: table.info.clickhouse,
       loadRows: () => table.rows,
+    });
+    const target = await ensureClickHouseSilverTable({
+      def,
+      bronzeTarget,
+      sourceColumns: table.info.columns,
+      bronzeStamp: stamp,
+      isExternalClickHouse: table.info.kind === "clickhouse",
     });
     const cube = cubeFromDefinition(def);
     const teamCol = def.columns.find((c) => c.role === "team")?.column ?? null;
@@ -329,8 +345,9 @@ async function loadSyncedCubeDefs(): Promise<
       viewName: sqlViewNameForCube(def.id),
       targetDb: target.database ?? "analytics",
       targetTable: target.table,
+      ...(target.typedColumns ? { typedColumns: target.typedColumns } : {}),
       teamColumn: teamCol,
-      stamp: `${def.id}:${stamp}:${def.columns.length}:${table.info.id === SAMPLE_SOURCE.id ? "s" : "c"}`,
+      stamp: `${def.id}:${target.table}:${stamp}:${def.columns.length}:${table.info.id === SAMPLE_SOURCE.id ? "s" : "c"}`,
     });
   }
 
@@ -417,7 +434,7 @@ export async function ensureSqlSandboxForScope(scope: SqlScopeDescriptor): Promi
         const allowPersonal = scope.personalTeams === null || scope.personalTeams.length > 0;
         if (item.perPerson && !allowPersonal) continue;
 
-        const projections = buildViewProjections(item.def, item.perPerson && allowPersonal);
+        const projections = buildViewProjections(item.def, item.perPerson && allowPersonal, item.typedColumns);
         if (projections.length === 0) continue;
 
         const whereParts: string[] = [];
@@ -491,7 +508,7 @@ export async function ensureSqlSandboxForScope(scope: SqlScopeDescriptor): Promi
   const allowPersonal = scope.personalTeams === null || scope.personalTeams.length > 0;
   for (const item of defs) {
     if (item.perPerson && !allowPersonal) continue;
-    const projections = buildViewProjections(item.def, item.perPerson && allowPersonal);
+    const projections = buildViewProjections(item.def, item.perPerson && allowPersonal, item.typedColumns);
     if (projections.length === 0) continue;
     const columns = projections.map((p) => p.info);
     views.push({

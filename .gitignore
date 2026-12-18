@@ -13,3 +13,6 @@ next-env.d.ts
 
 # Run records of the OpenCode Autoprompt workflow (local only)
 /.autoprompt/
+
+# Local backup bundles created by `npm run backup`
+/backups/

@@ -56,6 +56,7 @@ services:
     volumes:
       - cockpit-clickhouse:/var/lib/clickhouse
       - ./docker/clickhouse/config.d/sql-sandbox.xml:/etc/clickhouse-server/config.d/sql-sandbox.xml:ro
+      - ./docker/clickhouse/config.d/production.xml:/etc/clickhouse-server/config.d/production.xml:ro
     ulimits:
       nofile:
         soft: 262144
