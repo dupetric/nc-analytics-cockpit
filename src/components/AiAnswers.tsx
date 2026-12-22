@@ -1,117 +1,171 @@
 "use client";
 
-import { useId, useState } from "react";
-import { useTranslations } from "next-intl";
+import { useCallback, useEffect, useRef, useState } from "react";
 import type { Range } from "@/lib/ranges";
 import type { AiAnswerStats } from "@/lib/tidi/ai-answers";
-import { fmt, keepUnits } from "./format";
+import { EChart, type ChartOption, type ChartTheme } from "./EChart";
+import { fmt } from "./format";
+
+const RANGE_TEXT: Record<Range, string> = { day: "am letzten Werktag", "7d": "in den letzten 7 Tagen", "30d": "in den letzten 30 Tagen" };
+const STACK_BELOW_PX = 480;
 
 /** Share of all sent answers, e.g. "43 %" */
 function share(n: number, total: number): string {
   return total ? `${fmt(Math.round((n / total) * 100))}\u00A0%` : "–";
 }
 
-function pctWidth(n: number, total: number): string {
-  if (!total || n <= 0) return "0%";
-  return `${Math.min(100, Math.max(2, (n / total) * 100))}%`;
-}
-
 type Props = { stats: AiAnswerStats; range: Range; teamLabel: string; note: string };
 
-/**
- * Compact AI answer adoption strip inside the shift overview.
- * Outcomes (ready, edited, prompted) are rendered as independent non-stacked
- * tracks against total sent posts, because prompted and edited can overlap.
- */
 export function AiAnswers({ stats, range, teamLabel, note }: Props) {
-  const t = useTranslations("dashboard.ai");
-  const tRange = useTranslations("dashboard.range");
-  const [showNote, setShowNote] = useState(false);
-  const noteId = useId();
+  const cardRef = useRef<HTMLDivElement>(null);
+  const [narrow, setNarrow] = useState(false);
 
-  const cur = stats.totals[range];
-  const rangeText = tRange(range);
-  const readyPct = share(cur.ready, cur.posts);
+  useEffect(() => {
+    const el = cardRef.current;
+    if (!el) return;
+    const update = () => {
+      const w = el.clientWidth;
+      if (w > 0) setNarrow(w < STACK_BELOW_PX);
+    };
+    update();
+    const ro = new ResizeObserver(update);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
 
-  const tracks = [
-    {
-      key: "ready",
-      label: t("readyLabel"),
-      hint: t("readyHint"),
-      value: cur.ready,
-      shareText: share(cur.ready, cur.posts),
-      tone: "s1",
+  const t = stats.totals[range];
+  const pct = (n: number) => share(n, t.posts);
+
+  const build = useCallback(
+    (th: ChartTheme): ChartOption => {
+      // Color rule: neutral baseline ("Versendet gesamt"), then outcomes ordered by
+      // manual intervention along the brand series scale (series 1 -> 2 -> 3):
+      // ready (0 edits) -> edited (slight adjustment) -> prompted (re-generated).
+      // Prompted and edited overlap, so each is shown as share of all posts.
+      const rows = [
+        { label: "Versendet gesamt", value: t.posts, color: th.ink3, share: "", hint: "" },
+        { label: "Wie generiert", value: t.ready, color: th.series[0], share: share(t.ready, t.posts), hint: "ohne Änderung übernommen" },
+        { label: "Leicht angepasst", value: t.edited, color: th.series[1], share: share(t.edited, t.posts), hint: "vom Mitarbeiter vor dem Versand angepasst" },
+        { label: "Neu promptiert", value: t.prompted, color: th.series[2], share: share(t.prompted, t.posts), hint: "Bot-Antwort mindestens einmal neu erzeugt" },
+      ];
+      const tooltip = {
+        trigger: "item" as const,
+        formatter: (raw: unknown) => {
+          const i = (raw as { dataIndex: number }).dataIndex;
+          const r = rows[i];
+          return `<b>${r.label}</b>${r.hint ? ` <span style="color:${th.ink3}">${r.hint}</span>` : ""}<br>${fmt(r.value)} Antworten${r.share ? ` · ${r.share} aller versendeten` : ""}`;
+        },
+      };
+
+      // Narrow tiles (< 480px): label above the bar on the left, value at the right end,
+      // and the bar spans the full card width.
+      if (narrow) {
+        return {
+          grid: { left: 2, right: 2, top: 18, bottom: 2, containLabel: false },
+          tooltip,
+          xAxis: { type: "value", show: false, max: Math.max(1, t.posts) },
+          yAxis: [
+            {
+              type: "category",
+              inverse: true,
+              data: rows.map((r) => r.label),
+              axisLine: { show: false },
+              axisTick: { show: false },
+              axisLabel: {
+                inside: true,
+                align: "left",
+                verticalAlign: "bottom",
+                padding: [0, 0, 12, 0],
+                margin: 0,
+                color: th.ink2,
+                fontSize: 12.5,
+              },
+            },
+            {
+              type: "category",
+              position: "right",
+              inverse: true,
+              data: rows.map((r) => (r.share ? `{b|${fmt(r.value)}} {m|${r.share}}` : `{b|${fmt(r.value)}}`)),
+              axisLine: { show: false },
+              axisTick: { show: false },
+              axisLabel: {
+                inside: true,
+                align: "right",
+                verticalAlign: "bottom",
+                padding: [0, 0, 12, 0],
+                margin: 0,
+                fontSize: 12.5,
+                rich: { b: { fontWeight: 700, color: th.ink }, m: { color: th.ink3 } },
+              },
+            },
+          ],
+          series: [
+            {
+              type: "bar",
+              barWidth: 10,
+              showBackground: true,
+              backgroundStyle: { color: th.track, borderRadius: 5 },
+              itemStyle: { borderRadius: 5 },
+              data: rows.map((r) => ({ value: r.value, itemStyle: { color: r.color } })),
+              label: { show: false },
+            },
+          ],
+        };
+      }
+
+      return {
+        grid: { left: 4, right: 104, top: 4, bottom: 4, containLabel: true },
+        tooltip,
+        xAxis: { type: "value", show: false, max: Math.max(1, t.posts) },
+        yAxis: {
+          type: "category",
+          inverse: true,
+          data: rows.map((r) => r.label),
+          axisLine: { show: false },
+          axisTick: { show: false },
+          axisLabel: { color: th.ink2, fontSize: 12.5 },
+        },
+        series: [
+          {
+            type: "bar",
+            barWidth: 14,
+            showBackground: true,
+            backgroundStyle: { color: th.track, borderRadius: 7 },
+            itemStyle: { borderRadius: 7 },
+            data: rows.map((r) => ({ value: r.value, itemStyle: { color: r.color } })),
+            label: {
+              show: true,
+              position: "right",
+              distance: 10,
+              color: th.ink,
+              fontSize: 12.5,
+              formatter: (p: unknown) => {
+                const r = rows[(p as { dataIndex: number }).dataIndex];
+                return r.share ? `{b|${fmt(r.value)}} {m|${r.share}}` : `{b|${fmt(r.value)}}`;
+              },
+              rich: { b: { fontWeight: 700, color: th.ink }, m: { color: th.ink3 } },
+            },
+          },
+        ],
+      };
     },
-    {
-      key: "edited",
-      label: t("editedLabel"),
-      hint: t("editedHint"),
-      value: cur.edited,
-      shareText: share(cur.edited, cur.posts),
-      tone: "s2",
-    },
-    {
-      key: "prompted",
-      label: t("promptedLabel"),
-      hint: t("promptedHint"),
-      value: cur.prompted,
-      shareText: share(cur.prompted, cur.posts),
-      tone: "s3",
-    },
-  ] as const;
+    [t, narrow],
+  );
 
   return (
-    <div className="card hm-ai" aria-label={`${t("title")} (${teamLabel})`}>
-      <div className="hm-ai-head">
-        <div className="hm-ai-title">
-          <h3>{t("title")}</h3>
-          <span className="hm-ai-summary">
-            {keepUnits(t("summary", { posts: fmt(cur.posts), range: rangeText, readyPct }))}
-          </span>
-        </div>
-        <button
-          type="button"
-          className="linkbtn"
-          aria-expanded={showNote}
-          aria-controls={noteId}
-          onClick={() => setShowNote((v) => !v)}
-        >
-          {t("detailsToggle")}
-        </button>
+    <div className="card" ref={cardRef}>
+      <h3>KI-Antworten</h3>
+      <div className="sub">
+        {fmt(t.posts)} KI-Antworten {RANGE_TEXT[range]} nach Jira versendet ({teamLabel}), {pct(t.ready)} davon so übernommen, wie
+        der Bot sie generiert hat. Eine Antwort kann neu promptiert und danach noch leicht angepasst worden sein, deshalb ergeben
+        die Anteile zusammen mehr als 100{"\u00A0"}%.
       </div>
-
-      {cur.posts === 0 ? (
-        <p className="empty" style={{ margin: 0 }}>
-          {t("empty")}
-        </p>
-      ) : (
-        <div className="hm-ai-grid">
-          {tracks.map((item) => (
-            <div className="hm-ai-item" key={item.key} title={item.hint}>
-              <div className="hm-ai-row">
-                <span className="hm-ai-label">{item.label}</span>
-                <span className="hm-ai-val">
-                  {fmt(item.value)}
-                  <em>{item.shareText}</em>
-                </span>
-              </div>
-              <div
-                className="hm-ai-track"
-                role="img"
-                aria-label={`${item.label}: ${fmt(item.value)} (${item.shareText})`}
-              >
-                <span className={item.tone} style={{ width: pctWidth(item.value, cur.posts) }} />
-              </div>
-            </div>
-          ))}
-        </div>
-      )}
-
-      {showNote && (
-        <div id={noteId} className="hm-ai-note">
-          {note} {keepUnits(t("overlapNote"))}
-        </div>
-      )}
+      <EChart
+        build={build}
+        height={220}
+        ariaLabel={`KI-Antworten ${RANGE_TEXT[range]}: ${t.posts} versendet, ${t.ready} wie generiert übernommen, ${t.edited} leicht angepasst, ${t.prompted} neu promptiert`}
+      />
+      <div className="src-note">{note}</div>
     </div>
   );
 }

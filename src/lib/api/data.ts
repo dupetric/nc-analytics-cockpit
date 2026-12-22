@@ -1,5 +1,5 @@
 import type { User } from "../session";
-import { maySeeHomeMembers, visibleHomeSituation, visibleHomeSnapshot } from "../dashboard/home-viewer";
+import { canSeePerPersonIn } from "../roles";
 import { allowedScopes, scopeTeams, type Scope, type Team } from "../teams";
 import { getSituation, liveDataConfigured, type Situation, type TeamStats } from "../tidi/situation";
 import { forecast, usableHistory, type Forecast } from "../tidi/forecast";
@@ -42,6 +42,13 @@ export function pickScope(ctx: ApiContext, raw: unknown): Scope {
   return (allowedScopes(ctx.user)[0] ?? "basic") as Scope;
 }
 
+/** Removes per-person data unless the user may see it in this scope. */
+function sanitizeTeamStats(teamStats: TeamStats, user: User, scope: Scope): TeamStats {
+  if (teamStats.kind === "teams") return teamStats; // "Alle Teams": no per-person data
+  if (canSeePerPersonIn(user, scopeTeams(scope))) return teamStats;
+  return { kind: "members", rows: { day: [], "7d": [], "30d": [] } };
+}
+
 /** Live TiDi data is only available when the API + team ids are configured (like the UI). */
 function ensureLiveData(): void {
   if (!liveDataConfigured()) {
@@ -59,10 +66,11 @@ export async function getSituationForUser(
   ensureLiveData();
   const situation = await getSituation(scope);
   const hadMemberData = situation.teamStats.kind === "members";
-  const members = maySeeHomeMembers(ctx.user, scope);
+  const redacted = hadMemberData && !canSeePerPersonIn(ctx.user, scopeTeams(scope));
   return {
-    ...visibleHomeSituation(situation, members),
-    redactedPerPerson: hadMemberData && !members,
+    ...situation,
+    teamStats: sanitizeTeamStats(situation.teamStats, ctx.user, scope),
+    redactedPerPerson: redacted,
   };
 }
 
@@ -81,7 +89,7 @@ export async function getTeamStatsForUser(ctx: ApiContext, rawScope: unknown): P
   assertTokenScope(ctx, "teamstats");
   ensureLiveData();
   const situation = await getSituation(scope);
-  return visibleHomeSituation(situation, maySeeHomeMembers(ctx.user, scope)).teamStats;
+  return sanitizeTeamStats(situation.teamStats, ctx.user, scope);
 }
 
 export async function getReportForUser(ctx: ApiContext, rawTeam: unknown): Promise<{
@@ -96,7 +104,7 @@ export async function getReportForUser(ctx: ApiContext, rawTeam: unknown): Promi
   assertScopeAccess(ctx.user, team);
   assertTokenScope(ctx, "reports");
   const snapshot = await loadSnapshot(team);
-  return { team, snapshot: visibleHomeSnapshot(snapshot, maySeeHomeMembers(ctx.user, team)) };
+  return { team, snapshot };
 }
 
 export async function getForecastForUser(ctx: ApiContext, rawScope: unknown): Promise<{

@@ -70,5 +70,5 @@ export function scopeTeams(scope: Scope): Team[] {
  */
 export function allowedScopes(user: { role: Role; teams: readonly string[] }): Scope[] {
   if (user.role === "admin") return [...SCOPES];
-  return SCOPES.filter((s) => s !== "all" && scopeTeams(s).every((t) => user.teams.includes(t)));
+  return SCOPES.filter((s) => scopeTeams(s).every((t) => user.teams.includes(t)));
 }

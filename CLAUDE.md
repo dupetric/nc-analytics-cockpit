@@ -210,12 +210,8 @@ DB-gestützte Rate-Limits/Sessions (#4) und die OIDC-User-Spiegelung.
   fails every section says so instead of showing sample numbers.
 - "Handlungsbedarf" findings come from the rules in `src/lib/tidi/actions.ts` (`RULES`
   holds every threshold, and each finding states its threshold in the text). With live
-  data the section has only this card. The separate queue triage widget ranks active
-  queues by tickets aged at least 48 hours, then total volume. Use the already scoped
-  active-ticket pages; deduplicate by ticket key, keep missing/future ages unknown.
-  This measures age since creation, not time in a queue or a first-response SLA.
-  Home does not serialize per-person rows for viewers without rights across all
-  teams in the selected scope. A saved snapshot represents exactly one team.
+  data the section has only this card. "Offene Tickets nach Queue" and a backlog-aging
+  chart were tried and removed as too hard to read; keep the section simple.
 - Active Tickets are loaded through `src/lib/tidi/tickets.ts` only (page 1, then the rest
   in parallel, cached 2 minutes); the question field tool uses the same cache.
 - Teamstatistik: per current member for a team selection (table, no ranking judgements),
@@ -481,8 +477,7 @@ cockpit CSS variables (dark/light via `globals.css`, every new color in both blo
 - Konsistente `:focus-visible`-Ringe; `prefers-reduced-motion` respektieren (global).
 - Every screen must work on a phone (16px side gutter, no horizontal page scroll) and on
   a desktop. Below 760px the top bar has three lines (brand and icons, menu, search).
-- Page order: operational header with scope, freshness and period controls, compact
-  question field with on-demand suggestions, then the
+- Page order: greeting with filters, question field with suggestion chips, then the
   sections Überblick (`#lage`), Handlungsbedarf (`#handlung`), Ticketfluss (`#fluss`),
   Teamstatistik (`#team`). The menu has one entry for the start page, "Home" (since
   2026-11-30), not one per section; the brand links home too. `Nav.tsx` writes the
@@ -494,8 +489,7 @@ cockpit CSS variables (dark/light via `globals.css`, every new color in both blo
   Teamstatistik) are widgets, moved, resized and removed like report tiles.
   "Offene Tickets nach Queue und Alter" is its own widget (`queues`, split from
   Handlungsbedarf on 2026-12-02; older layouts get it below Handlungsbedarf on load,
-  `withQueues` in `home.ts`). Live ages use scoped active tickets, saved reports
-  use their own queue breakdown. A widget
+  `withQueues` in `home.ts`). With live data it says "not available". A widget
   tile stores `report: "@<key>"` (keys and default heights in
   `src/lib/dashboard/home-sections.ts`; "@" never starts a report slug); its content
   is rendered by `Cockpit` with the live data and passed to the grid (`widgets`).
@@ -505,11 +499,10 @@ cockpit CSS variables (dark/light via `globals.css`, every new color in both blo
   Startseite") and "Reports" (published reports released to the person,
   `availableReportsFor`); both are dragged onto the grid or added with "+". Stored per
   person (only tile refs and positions) in `DASHBOARDS_DIR/home/<sha256(sub)>.json`
-  (`v: 3`) via `PUT /api/home`, which only writes the caller's own layout (UI only, not
+  (`v: 2`) via `PUT /api/home`, which only writes the caller's own layout (UI only, not
   API v1/MCP) and rejects a widget placed twice. Older files (no `v`, with `hidden`)
   are migrated on load: their shown sections go full width below the reports. A person
-  without a file gets all five widgets, with attention and queue triage side by side
-  on wide screens. Saved positions and removed widgets take precedence.
+  without a file gets all four widgets. Further widget types are a later step.
 - Follow-up questions from cards and the team table go through `askCockpit()`
   (`src/components/askBus.ts`), not through props.
 - Motion:

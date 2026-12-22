@@ -76,21 +76,10 @@ function withQueues(tiles: HomeTile[]): HomeTile[] {
 }
 
 /** The person's start page layout; all widgets when they never arranged one. */
-function initialTiles(): HomeTile[] {
-  // Read across: current load; what needs attention and where; trend; staffing.
-  // Packed layout measures widget heights, so y only establishes reading order.
-  return widgetTiles([], 0).map(t => {
-    if (t.report === widgetRef("handlung")) return { ...t, x: 0, w: 6 };
-    if (t.report === widgetRef("queues")) return { ...t, x: 6, w: 6 };
-    if (t.report === widgetRef("fluss")) return { ...t, x: 0, w: 6 };
-    return t;
-  });
-}
-
 export async function loadHome(sub: string): Promise<HomeState> {
   try {
     const parsed = homeSchema.safeParse(JSON.parse((await readFile(fileFor(sub), "utf8")).replace(/^﻿/, "")));
-    if (!parsed.success) return { tiles: initialTiles() };
+    if (!parsed.success) return { tiles: widgetTiles([], 0) };
     const { v, tiles, hidden } = parsed.data;
     if (v === 3) return { tiles };
     // v2: from before the queues widget was split off – add it once
@@ -101,7 +90,7 @@ export async function loadHome(sub: string): Promise<HomeState> {
     return { tiles: [...placed, ...widgetTiles(hidden, bottom)] };
   } catch (err) {
     if ((err as NodeJS.ErrnoException).code !== "ENOENT") console.error(JSON.stringify({ event: "home_read_failed", error: String(err) }));
-    return { tiles: initialTiles() };
+    return { tiles: widgetTiles([], 0) };
   }
 }
 

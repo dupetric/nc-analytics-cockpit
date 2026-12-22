@@ -31,19 +31,17 @@ export function sortActions(actions: (Action | null)[]): Action[] {
 export function waitingActions(tickets: ActiveTicket[], now = Date.now()): (Action | null)[] {
   const waiting = tickets.filter((t) => withoutComment(t) && ageHours(t, now) > RULES.waitingHours);
   if (!waiting.length) {
-    // An unreported comment count or timestamp must not produce an all-clear.
-    if (tickets.some(t => t.commentCount == null || !Number.isFinite(ageHours(t, now)) || ageHours(t, now) < 0)) return [];
     return [
       {
         severity: "good",
         title: `Keine Tickets ohne Kommentar seit über ${RULES.waitingHours} h`,
-        detail: `Unter ${fmt(tickets.length)} aktiven Tickets ist kein Fall mit bekanntem Alter über ${RULES.waitingHours} h und bestätigten 0 Kommentaren erfasst.`,
+        detail: `Alle ${fmt(tickets.length)} aktiven Tickets wurden bereits kommentiert oder sind jünger`,
         cta: "Details",
         ask: "Wie viele aktive Tickets haben wir gerade und wie alt sind sie?",
       },
     ];
   }
-  const unassigned = waiting.filter((t) => t.assigneeId === null).length;
+  const unassigned = waiting.filter((t) => !t.assigneeId).length;
   const over24 = waiting.filter((t) => ageHours(t, now) > 24).length;
   const byQueue = new Map<string, number>();
   for (const t of waiting) byQueue.set(queueName(t), (byQueue.get(queueName(t)) ?? 0) + 1);
@@ -78,7 +76,7 @@ export function capacityAction(overMax: string[] | number): Action | null {
   return {
     severity: "warn",
     title: `${fmt(count)} ${count === 1 ? "Mitarbeiter" : "Mitarbeiter"} über dem Ticket-Maximum`,
-    detail: `Mehr kapazitätswirksame Tickets als das eingestellte Maximum${names}`,
+    detail: `Mehr Tickets, die zur Kapazität zählen, als in TiDi als Maximum eingestellt${names}`,
     cta: "Verteilung",
     ask: "Wie ist die Ticketlast im Team gerade verteilt?",
   };
@@ -92,7 +90,7 @@ export function trendActions(weekly: WeeklyFlow): (Action | null)[] {
   const base = idx.slice(-4, -1);
   const closed = (i: number) => weekly.closed[i] ?? 0;
   const reopened = (i: number) => weekly.reopened[i] ?? 0;
-  if ([...base, last].some((i) => closed(i) === 0)) return [];
+  if (base.some((i) => closed(i) === 0) || closed(last) === 0) return [];
 
   const avg = (xs: number[]) => xs.reduce((a, x) => a + x, 0) / xs.length;
   const label = weekly.weeks[last];
@@ -102,7 +100,7 @@ export function trendActions(weekly: WeeklyFlow): (Action | null)[] {
   const rateBase = avg(base.map((i) => (reopened(i) / closed(i)) * 100));
   const dRate = rateLast - rateBase;
   const reopen: Action | null =
-    [...base, last].every((i) => weekly.reopened[i] != null) && Math.abs(dRate) >= RULES.reopenDeltaPp
+    Math.abs(dRate) >= RULES.reopenDeltaPp
       ? {
           severity: dRate > 0 ? "warn" : "good",
           title: `Reopen-Quote ${dRate > 0 ? "steigt" : "sinkt"} auf ${fmt(Math.round(rateLast * 10) / 10)} %`,

@@ -1,13 +1,14 @@
 import { redirect } from "next/navigation";
-import { getLocale, getTranslations } from "next-intl/server";
+import { getTranslations } from "next-intl/server";
 import { Cockpit, type Live } from "@/components/Cockpit";
-import { getUser } from "@/lib/auth";
-import { maySeeHomeMembers, visibleHomeSituation, visibleHomeSnapshot } from "@/lib/dashboard/home-viewer";
+import { firstName, getUser } from "@/lib/auth";
+import { canSeePerPersonIn } from "@/lib/roles";
+import { loadBrand } from "@/lib/brand";
 import { loadHome } from "@/lib/dashboard/home";
 import { availableReportsFor, boardTilesFor } from "@/lib/dashboard/tiles";
 import { loadSnapshot } from "@/lib/report/store";
 import type { User } from "@/lib/session";
-import { allowedScopes, isScope, isTeam, type Scope } from "@/lib/teams";
+import { allowedScopes, isScope, scopeTeams, type Scope } from "@/lib/teams";
 import { getSituation, leadTeamOf, liveDataConfigured } from "@/lib/tidi/situation";
 // the personal report grid uses the dashboard grid and the report result views
 import "./(analyze)/reports/reports.css";
@@ -15,11 +16,22 @@ import "./(analyze)/dashboards/dashboards.css";
 
 export const dynamic = "force-dynamic";
 
+/** Greeting by the hour in Berlin: Morgen until 11, Tag until 18, Abend after that. */
+function greetingOf(now: Date): "morning" | "day" | "evening" {
+  // formatToParts: "de-DE" formats a bare hour as "12 Uhr", which is not a number
+  const hour = Number(
+    new Intl.DateTimeFormat("en-GB", { hour: "2-digit", hourCycle: "h23", timeZone: "Europe/Berlin" })
+      .formatToParts(now)
+      .find((p) => p.type === "hour")?.value,
+  );
+  return hour >= 5 && hour < 11 ? "morning" : hour >= 11 && hour < 18 ? "day" : "evening";
+}
+
 /** Live "Aktuelle Lage" from TiDi; null when the API is not configured (sample data only). */
-async function loadLive(scope: Scope, members: boolean): Promise<Live | null> {
+async function loadLive(scope: Scope): Promise<Live | null> {
   if (!liveDataConfigured()) return null;
   try {
-    return { ok: true, situation: visibleHomeSituation(await getSituation(scope), members) };
+    return { ok: true, situation: await getSituation(scope) };
   } catch (err) {
     console.error(JSON.stringify({ event: "tidi_situation_failed", scope, error: String(err) }));
     return { ok: false };
@@ -39,30 +51,26 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ t
   const allowed = allowedScopes(user);
   const { team: requested } = await searchParams;
   const scope = isScope(requested) && allowed.includes(requested) ? requested : await defaultScope(user, allowed);
-  const members = maySeeHomeMembers(user, scope);
-  // A stored report belongs to one team. Never substitute it for live or multi-team totals.
-  const [snapshot, live, tDash, locale, homeTiles, available] = await Promise.all([
-    !liveDataConfigured() && isTeam(scope) ? loadSnapshot(scope).then(s => visibleHomeSnapshot(s, members)) : null,
-    loadLive(scope, members),
-    getTranslations("dashboard"),
-    getLocale(),
-    loadHome(user.sub).then(home => boardTilesFor(user, home.tiles)),
-    availableReportsFor(user),
-  ]);
-  const now = new Date();
+  // Sections below "Aktuelle Lage" still use the sample report of the first selected team
+  const [snapshot, live] = await Promise.all([loadSnapshot(scopeTeams(scope)[0] ?? user.teams[0]), loadLive(scope)]);
+  const [brand, tDash, now] = await Promise.all([loadBrand(), getTranslations("dashboard"), Promise.resolve(new Date())]);
+  // the person's own start page: their arranged reports (with their rights) and what they may add
+  const [home, available] = await Promise.all([loadHome(user.sub), availableReportsFor(user)]);
+  const homeTiles = await boardTilesFor(user, home.tiles);
 
   return (
     <Cockpit
       snapshot={snapshot}
       live={live}
       scope={scope}
-      allowed={allowed}
       scopeLabel={tDash(`scope.${scope}`)}
-      canSeePerPerson={members}
-      title={tDash("cockpit.operations")}
+      canSeePerPerson={canSeePerPersonIn(user, scopeTeams(scope))}
+      brandName={brand.name}
+      brandLogo={brand.logo}
+      title={`${tDash(`greeting.${greetingOf(now)}`)}, ${firstName(user)}!`}
       homeTiles={homeTiles}
       available={available}
-      subtitle={new Intl.DateTimeFormat(locale, { weekday: "long", day: "numeric", month: "long", year: "numeric", timeZone: "Europe/Berlin" }).format(now)}
+      subtitle={new Intl.DateTimeFormat("de-DE", { weekday: "long", day: "numeric", month: "long", year: "numeric", timeZone: "Europe/Berlin" }).format(now)}
     />
   );
 }
