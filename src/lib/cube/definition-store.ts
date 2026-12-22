@@ -83,7 +83,7 @@ const clickhouseRefSchema = z
   })
   .optional();
 
-const storedSourceSchema = z.object({
+export const storedSourceSchema = z.object({
   id: z.string().regex(/^[a-z0-9-]{1,60}$/),
   label: z.string().min(1).max(80),
   columns: z.array(z.string().min(1).max(120)).min(1).max(160),
@@ -176,7 +176,7 @@ export const sourceConnectionSchema = z
   })
   .passthrough();
 
-const storedApiSourceSchema = z.object({
+export const storedApiSourceSchema = z.object({
   id: z.string().regex(/^[a-z0-9-]{1,60}$/),
   label: z.string().min(1).max(80),
   kind: z.literal("api"),

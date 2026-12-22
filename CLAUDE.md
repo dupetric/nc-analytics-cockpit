@@ -20,8 +20,9 @@ External systems:
   `https://llm-gateway.netcup.net/v1` (docs: https://llm-landingpage.netcup.net/docs-en.html).
 - **ADFS**: single sign-on via OIDC. Entra ID works through configuration only.
 
-Runs as one Docker container (`output: "standalone"`) behind the internal reverse
-proxy, which terminates TLS. Database: PostgreSQL (optional; JSON-Fallback in `REPORTS_DIR`).
+The web app runs behind the TLS reverse proxy (`output: "standalone"`). Scheduled imports need
+the separate worker. PostgreSQL and ClickHouse are optional. Keep persistent local storage
+for personal home layouts, report definitions and snapshots even with PostgreSQL enabled.
 Git: GitHub `dupetric/nc-analytics-cockpit`.
 
 ## Architektur-Entscheidung: eine App, kein Front/Back-Split (verbindlich)
@@ -362,7 +363,7 @@ DB-gestützte Rate-Limits/Sessions (#4) und die OIDC-User-Spiegelung.
   editor (`/reports/editor/<slug>`); title/description/team are edited there (the team
   selector is limited to teams where the user is `report_editor`, enforced again on
   PUT). Editor reports are stored as `REPORT_DEFINITIONS_DIR/<slug>.json` (default
-  `data/report-definitions/`; Postgres via the `report_definitions` table when
+  `data/report-definitions/`; Postgres via the `reports` table when
   `DATABASE_URL` is set) and merged with the VCS reports in the `/reports` list.
   Editor-authored MDX is **user input by design** and must never gain privileges beyond
   the Issue #6 compile model: same server-side `compileMDX` against the same allowlist,
@@ -529,6 +530,18 @@ cockpit CSS variables (dark/light via `globals.css`, every new color in both blo
   - Everything must respect `prefers-reduced-motion` (handled globally at the end of
     `globals.css`).
 
+## Migration and disaster recovery
+
+- Follow `docs/RECOVERY.md` before changing storage modes. Stop writers and back up the
+  original stores first. `db:import-project` rolls back by default. Only `--confirm` commits.
+- Keep the explicit table inventory in `scripts/recovery/postgres.ts`, file inventory in
+  `scripts/recovery/files.ts`, importer and restore tests in sync with every storage change.
+  Keep owner subjects, private flags, folder roles, row order and sequence positions intact.
+  Never export decrypted connector secrets or log database records.
+- Run `npm run db:smoke` and `npm run recovery:check` locally. For the real upgrade,
+  migration and recovery drill use `npm run recovery:integration` on disposable PostgreSQL
+  and ClickHouse services as in `.github/workflows/reliability.yml`. Never point it at user data.
+
 ## Checks before committing
 
 There is no test framework yet. Before handing over a change, run:
@@ -576,7 +589,6 @@ Do not assume answers for anything this file does not cover. Ask first. Known op
   direct tool calls, and the LLM should only write texts and the forecast commentary.
 - Production hostname (needed for the ADFS redirect URL) and the scheduler for reports.
 - Whether to add a test framework and which one.
-- Git hosting and CI.
 
 ## Cube engine and report builder (since 2026-11-23)
 
@@ -597,7 +609,7 @@ Read `docs/datenmodell.md` first. In short:
   The built-in cubes are definitions too (`builtin.ts`). Never write per-cube
   extraction code.
 - Sources are flat tables: the sample ticket table (`dataset.ts`) and uploaded CSV
-  files. Sources and custom definitions are stored as files in `DATA_MODEL_DIR`
+  files. Sources and custom definitions use PostgreSQL or files in `DATA_MODEL_DIR`
   (`definition-store.ts`). A real source becomes another table in `loadSourceTable`.
 - Custom cubes are loaded into the registry by `ensureCubes()`: call it on the
   server before anything that looks up a cube by id. The browser gets the cubes as
@@ -644,7 +656,7 @@ Read `docs/datenmodell.md` first. In short:
   keep underlying member keys stable. `/api/cubes/query`, `/api/mdx/execute`,
   `queryCubeErrors` (`guard.ts`), `anyAnalysisFromMdx` (`spec.ts`), dashboards/exports
   and the AI chat (`src/lib/report/ai/*`) all accept both v1 and v2 while keeping v1
-  byte-for-byte compatible (`golden:v1`).
+  byte-for-byte compatible (`golden:check`).
 - The modular v2 engine (`axes.ts` → `eval-cell.ts` → `postprocess.ts` → `engine.ts`)
   executes the eazyBI evaluation order (Pages & `timeFilter` → Axis cross-join &
   Nonempty → Cell evaluation & Row/Label filters → `hideEmpty` rows/columns → Top/Bottom N
@@ -761,7 +773,7 @@ Read `docs/datenmodell.md` first. In short:
 - After changes to the engine, cubes or the storage format run
   `npm run builder:check`, `npm run engine:check`, `npm run cube:check`,
   `npm run guard:check`, `npm run table:check`, `npm run olap:check`,
-  `npm run time:check`, `npm run olap2:check` and `npm run golden:v1`.
+  `npm run time:check`, `npm run olap2:check` and `npm run golden:check`.
 - **The whole report editor is English** (decided 2026-11-30, like eazyBI): builder,
   source editor, their dialogs, hints and error texts shown in the editor. This
   overrides the general "UI text German" rule for the editor only; the other pages
@@ -783,7 +795,7 @@ Read `docs/datenmodell.md` first. In short:
   report query on the server with the viewer rights (`boardTilesFor` in
   `src/lib/dashboard/tiles.ts`, shared with the start page). The grid (move, resize,
   drop from a list) is `TileGrid.tsx`, used by dashboards and the start page. Stored as
-  files in `DASHBOARDS_DIR`. Whoever may edit reports in any team may edit dashboards.
+  PostgreSQL rows or files in `DASHBOARDS_DIR`. Whoever may edit reports in any team may edit dashboards.
 - The dashboard list (`/dashboards`) shows each dashboard as a thumbnail with a mini
   chart of every report (`MiniChart.tsx`: plain SVG drawn on the server, no chart
   library on that page; numbers only, no labels). `tilePreview` in
@@ -792,7 +804,7 @@ Read `docs/datenmodell.md` first. In short:
 - Spaces (since 2026-12-03, `src/lib/dashboard/spaces.ts`, pure rules in
   `src/lib/dashboard/browse.ts`): folders for dashboards. A dashboard is at the top
   level or in exactly one space (`space` in its file); spaces are not nested and
-  carry no access roles yet (report folders do). All spaces live in
+  carry no access roles yet (report folders do). Spaces use PostgreSQL or
   `dashboard-spaces.json` next to `DASHBOARDS_DIR`. `/dashboards?space=<id>` opens a
   space. A dashboard is moved by dragging it onto a space (or onto "Dashboards" in
   the path) or with "Move to space …"; deleting a space keeps its dashboards.

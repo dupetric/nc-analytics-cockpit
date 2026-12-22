@@ -1,18 +1,21 @@
 /**
  * Schema smoke test WITHOUT a real PostgreSQL: `npm run db:smoke`
- * Runs the real migration files against pg-mem (in-memory emulation) and
+ * Runs the migration files against embedded PostgreSQL (PGlite) and
  * performs a small insert/read round trip. Fails when the schema is broken.
  */
-import { newDb } from "pg-mem";
+import { PGlite } from "@electric-sql/pglite";
 import { runMigrations } from "../src/lib/db/migrate";
 
 async function main() {
-  const db = newDb();
-  const { Pool } = db.adapters.createPg();
-  const pool = new Pool();
+  const pool = new PGlite();
 
   try {
-    const applied = await runMigrations(pool);
+    const applied = await runMigrations({
+      async query<T>(sql: string, params?: unknown[]) {
+        const result = await pool.query<T>(sql, params);
+        return { rows: result.rows, rowCount: result.affectedRows ?? null };
+      },
+    });
     console.log(`Migrationen angewendet: ${applied.length > 0 ? applied.join(", ") : "keine"}`);
     if (applied.length === 0) throw new Error("Schema-Test hat keine Migrationen angewendet.");
 
@@ -37,7 +40,20 @@ async function main() {
     }
     console.log("Round-Trip (write → read) ok, Tabellenumfang:");
 
-    for (const table of ["snapshots", "metric_daily", "metric_hourly", "users", "data_sources", "reports", "report_runs"]) {
+    for (const table of [
+      "snapshots",
+      "metric_daily",
+      "metric_hourly",
+      "users",
+      "data_sources",
+      "reports",
+      "report_runs",
+      "cube_definitions",
+      "source_tables",
+      "dashboards",
+      "sync_jobs",
+      "sync_runs",
+    ]) {
       const r = (await pool.query(`SELECT count(*)::text AS n FROM ${table}`)) as {
         rows: Array<{ n: string }>;
       };
@@ -46,7 +62,7 @@ async function main() {
 
     console.log("Schema-Smoke-Test bestanden.");
   } finally {
-    await pool.end();
+    await pool.close();
   }
 }
 

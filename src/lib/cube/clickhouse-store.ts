@@ -127,6 +127,7 @@ export interface ClickHouseStreamWriter {
 export async function createClickHouseStreamWriter(
   sourceId: string,
   columns: readonly string[],
+  options: { createOnly?: boolean } = {},
 ): Promise<ClickHouseStreamWriter> {
   const db = await ensureClickHouseDatabase();
   const table = clickHouseTableForSource(sourceId);
@@ -178,7 +179,7 @@ export async function createClickHouseStreamWriter(
       closed = true;
       try {
         const existing = await clickHouseTableRowCount(db, table);
-        if (existing !== null) {
+        if (existing !== null && !options.createOnly) {
           await client.command({ query: `EXCHANGE TABLES ${fqTarget} AND ${fqStaging}` });
           await client.command({ query: `DROP TABLE IF EXISTS ${fqStaging}` });
         } else {

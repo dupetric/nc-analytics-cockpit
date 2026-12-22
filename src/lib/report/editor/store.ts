@@ -97,8 +97,9 @@ function fileFor(slug: string): string | null {
 // ── Serialization helpers ─────────────────────────────────────────────────────
 
 /** What we actually persist in the DB `definition` jsonb (mdx + history). */
-function dbPayload(def: EditorReportDefParsed): string {
+export function dbPayload(def: EditorReportDefParsed): string {
   return JSON.stringify({
+    ownerSub: def.ownerSub,
     mdx: def.mdx,
     revisions: def.revisions,
     ownerName: def.ownerName,
@@ -112,6 +113,7 @@ function webRowToDef(row: { [key: string]: unknown }): EditorReportDef | null {
   const team = row.team;
   if (!isDynamicTeamKey(team)) return null;
   const definition = (row.definition ?? {}) as {
+    ownerSub?: unknown;
     mdx?: unknown;
     revisions?: unknown;
     ownerName?: unknown;
@@ -126,7 +128,7 @@ function webRowToDef(row: { [key: string]: unknown }): EditorReportDef | null {
     title: row.title,
     description: row.description ?? undefined,
     team,
-    ownerSub: row.owner_sub ?? "",
+    ownerSub: row.owner_sub ?? definition.ownerSub ?? "",
     ownerName: typeof definition.ownerName === "string" ? definition.ownerName : "–",
     status: row.status ?? "draft",
     updatedBySub: row.updated_by_sub ?? row.owner_sub ?? "",
@@ -240,7 +242,7 @@ async function writeDbDef(def: EditorReportDefParsed): Promise<void> {
   await query(
     `INSERT INTO reports
        (slug, title, description, team, status, owner_sub, updated_by_sub, published_at, definition)
-     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9::jsonb)
+     VALUES ($1, $2, $3, $4, $5, (SELECT subject FROM users WHERE subject = $6), $7, $8, $9::jsonb)
      ON CONFLICT (slug) DO UPDATE SET
        title = EXCLUDED.title,
        description = EXCLUDED.description,

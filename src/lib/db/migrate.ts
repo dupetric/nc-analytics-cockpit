@@ -1,10 +1,10 @@
 import { readdir, readFile } from "node:fs/promises";
 import path from "node:path";
-import { getPool } from "./pool";
+import { closePool, getPool } from "./pool";
 
 /**
  * Minimal query interface so the same runner works with a real pg.Pool and
- * with pg-mem (tests without a real database).
+ * with the embedded PostgreSQL smoke test.
  */
 export interface Queryable {
   query<T = unknown>(text: string, params?: unknown[]): Promise<{ rows: T[]; rowCount: number | null }>;
@@ -64,10 +64,11 @@ export async function runMigrations(q: Queryable): Promise<string[]> {
 
 /** Migrates using the configured DATABASE_URL (fails when it is not set). */
 export async function migrateDatabase(): Promise<string[]> {
-  const pool = await getPool();
+  const client = await getPool().connect();
   try {
-    return await runMigrations(pool);
+    return await runMigrations(client);
   } finally {
-    await pool.end();
+    client.release();
+    await closePool();
   }
 }
