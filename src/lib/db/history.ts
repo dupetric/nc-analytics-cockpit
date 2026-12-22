@@ -3,7 +3,7 @@ import { snapshotSchema, type Snapshot } from "../report/schema";
 import type { Team } from "../teams";
 
 /** Deterministic slug for a metric label (kept stable for lookups). */
-function slug(label: string): string {
+export function metricSlug(label: string): string {
   const s = label
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, "-")
@@ -38,7 +38,7 @@ export async function saveSnapshotPersistent(s: Snapshot): Promise<boolean> {
            VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
            ON CONFLICT (team, metric, horizon, day)
            DO UPDATE SET value = EXCLUDED.value, unit = EXCLUDED.unit, source = EXCLUDED.source`,
-          [s.team, slug(kpi.label), kpi.label, horizon, day, kpi.value, kpi.suffix ?? null, s.source],
+          [s.team, metricSlug(kpi.label), kpi.label, horizon, day, kpi.value, kpi.suffix ?? null, s.source],
         );
       }
     }
@@ -49,7 +49,7 @@ export async function saveSnapshotPersistent(s: Snapshot): Promise<boolean> {
          VALUES ($1, $2, $3, $4, $5, $6)
          ON CONFLICT (team, metric, captured_at)
          DO UPDATE SET value = EXCLUDED.value, source = EXCLUDED.source`,
-        [s.team, `open:${slug(queue.name)}`, queue.name, s.generatedAt, queue.open, s.source],
+        [s.team, `open:${metricSlug(queue.name)}`, queue.name, s.generatedAt, queue.open, s.source],
       );
     }
 

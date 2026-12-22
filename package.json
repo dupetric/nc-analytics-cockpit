@@ -28,6 +28,9 @@
     "dashboard:check": "tsx scripts/dashboard-check.ts",
     "db:migrate": "tsx scripts/db-migrate.ts",
     "db:status": "tsx scripts/db-status.ts",
+    "db:import-project": "tsx scripts/import-project.ts",
+    "recovery:check": "tsx scripts/recovery-check.ts",
+    "recovery:integration": "tsx scripts/recovery-check.ts --postgres",
     "db:smoke": "tsx scripts/db-smoke.ts",
     "db:import": "tsx scripts/db-import.ts",
     "users": "tsx scripts/users.ts",
@@ -65,6 +68,7 @@
     "zod": "^3.25.56"
   },
   "devDependencies": {
+    "@electric-sql/pglite": "0.6.4",
     "@eslint/eslintrc": "^3.3.1",
     "@next/env": "^15.3.3",
     "@types/bcryptjs": "^2.4.6",

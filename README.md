@@ -73,12 +73,11 @@ Open points once the real TiDi tool list is known:
 
 ## Datenbank (PostgreSQL, Historienspeicher)
 
-Der Historienspeicher (Epic-Phase 1 „Fundament", Issue #4) speichert Tageswerte
-und stündliche Momentaufnahmen, damit TiDis 30-Tage-Fenster nicht zu
-Datenverlust führt. **Ohne `DATABASE_URL` läuft die App unverändert über die
-JSON-Dateien** (`REPORTS_DIR`); mit Datenbank wird zusätzlich geschrieben und
-beim Laden zuerst aus der DB gelesen (Zweischichtbetrieb – Rollback jederzeit
-möglich).
+Ohne `DATABASE_URL` verwendet das Cockpit lokale JSON-Dateien. Mit PostgreSQL
+liegen Cubes, Quellen, Dashboards, Spaces und Ordner in der Datenbank. Die
+Startseiten bleiben Dateien, Editor-Reports und Snapshots verwenden beide Speicher.
+**Vor einem Wechsel des Speichermodus** die [Betriebsanleitung](docs/RECOVERY.md)
+lesen und im bisherigen Modus sichern. Die Schema-Migration übernimmt keine JSON-Daten.
 
 Lokale Entwicklung (Docker):
 
@@ -86,7 +85,7 @@ Lokale Entwicklung (Docker):
 docker compose -f docker-compose.yml up -d                      # PostgreSQL 17 auf :5432
 DATABASE_URL=postgres://cockpit:cockpit@localhost:5432/cockpit  # in .env.local setzen
 npm run db:migrate                                              # Schema anlegen/aktualisieren
-npm run db:import                                               # bestehende JSON-Reports einspielen
+npm run db:import-project -- --dry-run                         # bestehendes JSON-Projekt prüfen
 ```
 
 Der Stack startet außerdem **pgAdmin** (Web-UI unter `http://localhost:5555`,
@@ -98,7 +97,10 @@ Skripte:
 |---|---|
 | `npm run db:migrate` | wendet ausstehende Migrationen aus `migrations/*.sql` in Transaktionen an (protokolliert in `_migrations`) |
 | `npm run db:status`  | zeigt, ob die DB aktiv ist, Verbindungs- und Migrationsstand |
-| `npm run db:smoke`   | Schema-Test gegen pg-mem (In-Memory), **ohne** echte DB |
+| `npm run db:smoke`   | alle Migrationen in eingebettetem PostgreSQL (PGlite) |
+| `npm run db:import-project` | Projektübernahme mit Rollback als Standard, `-- --confirm` für dauerhafte Übernahme |
+| `npm run backup -- create` | V2-Sicherung nach `backups/`. Prüfung und Restore gemäß [Anleitung](docs/RECOVERY.md) |
+| `npm run recovery:check` | Wiederherstellung eines Testprojekts inklusive Report und Berechtigungen |
 | `npm run db:import`  | importiert `REPORTS_DIR/<team>/latest.json` in die DB |
 
 Tabellen: `snapshots` (voller JSON-Dashboard-Stand), `metric_daily` (Tageswerte

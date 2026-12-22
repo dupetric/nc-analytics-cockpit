@@ -14,7 +14,7 @@ flowchart LR
     UI["Next.js 15 App (Visual Builder, SQL Workbench, Dashboards, Source Data)"]
   end
 
-  subgraph App["Next.js Web-Prozess (Stateless)"]
+  subgraph App["Next.js Web-Prozess"]
     API["App Router & API Routes (/api/*)"]
     GS["Grid Seam & OLAP Compiler (exec/clickhouse)"]
     SB["SQL Sandbox Guard & Executor (src/lib/sql/*)"]
@@ -51,7 +51,7 @@ flowchart LR
 
 | Komponente | Rolle | Warum dieses System? |
 |---|---|---|
-| **Next.js 15 (Node.js)** | UI, Auth/RBAC, API, Grid-Seam-Postprocessing, SQL-Lexical-Guard | Eine kompakte App ohne Front/Back-Split; stateless für Multi-Replica-Betrieb. |
+| **Next.js 15 (Node.js)** | UI, Auth/RBAC, API, Grid-Seam-Postprocessing, SQL-Lexical-Guard | Eine Webinstanz mit lokalen Rate-Limits und persistenten Dateien für persönliche Layouts sowie Report- und Snapshot-Kopien. |
 | **Ingestion Worker (`scripts/sync-worker.ts`)** | Führt geplante (`hourly`/`daily`/`cron`) und asynchrone Refreshes aus | Keine HTTP-Timeouts, konstante RAM-Nutzung, automatische Backoff-Retries, kein Redis nötig. |
 | **PostgreSQL 17** | Transaktionale Metadaten, dynamische Teams, Auth, `sync_jobs`-Queue, `sync_runs`-Historie | ACID-Transaktionen, `SELECT ... FOR UPDATE SKIP LOCKED`, echte Unique-Constraints, konsistentes `pg_dump`. |
 | **ClickHouse 24.8+** | Spaltenorientierte Analyse-Engine & SQL-Editor-Sandbox | Sub-Sekunden-Aggregation über Millionen Zeilen, hohe Dashboard-Parallelität, Engine-seitige `readonly = 1 CONST`-Isolation. |
@@ -113,7 +113,7 @@ Alle ausgehenden HTTP(S)-Verbindungen (`API`, `CSV`, `Excel`, `Jira`, `OAuth2`, 
 ## 4. PostgreSQL Single Source of Truth & Job-Queue
 
 Migration `migrations/0006_production_pipeline.sql` ergänzt das bestehende Schema (`0001`–`0005`) um:
-- **Metadaten-Tabellen (Multi-Replica-fähig, mit JSON-Fallback wenn `DATABASE_URL` fehlt):**
+- **Metadaten-Tabellen (mit JSON-Fallback wenn `DATABASE_URL` fehlt):**
   - `cube_definitions` (Cube-Mappings & berechnete Kennzahlen)
   - `source_tables` (Quelltabellen-Metadaten, ClickHouse-Target, verschlüsselte Verbindung)
   - `dashboards` & `dashboard_spaces`
@@ -123,6 +123,10 @@ Migration `migrations/0006_production_pipeline.sql` ergänzt das bestehende Sche
   - `sync_runs` (vollständige Laufhistorie mit `duration_ms`, `rows_loaded`, `columns_added`, `columns_removed`, `drift_policy`, `extraction_mode`, `status`: `running | succeeded | failed | drift_blocked`, `error_message`, `triggered_by`; ohne `DATABASE_URL` Ringpuffer in `data/sync-runs.json`)
 - **Dynamische Teams (`teams`-Tabelle aus `0003`):**
   - `src/lib/teams.ts` (`TEAM_KEY_RE`, `isDynamicTeamKey`, `teamDisplayLabel`), `src/lib/report/editor/store.ts` und Report-Views unterstützen dynamische Team-Keys (`^[a-z0-9][a-z0-9_-]{0,63}$`) zusätzlich zu den vorinstallierten Standard-Teams (`basic`, `technical`).
+
+Migration `0007_report_team_keys.sql` gleicht den CHECK auf `reports.team` an die dynamischen Team-Keys des Editors an. Bestehende Anmelderegeln für Basic/Technical bleiben bestehen. Die Report-Definition bewahrt `ownerSub` auch ohne passenden lokalen Benutzer. Der Fremdschlüssel `owner_sub` verweist nur auf vorhandene Konten. Migration 0003 konvertiert bei noch ausstehenden Upgrades die Altrolle vor der neuen Constraint-Prüfung. Jede Migration läuft auf einer festen PostgreSQL-Verbindung.
+
+**Wechsel von JSON auf PostgreSQL** nach [Betriebsanleitung](RECOVERY.md). `npm run db:migrate` legt das Schema an. `npm run db:import-project` liest direkt aus den Dateispeichern, prüft die Daten in einer Transaktion und rollt standardmäßig zurück. `-- --confirm` übernimmt sie dauerhaft. Konflikte brechen den Import ab. Die Dateien bleiben erhalten. Persönliche Startseiten verwenden weiterhin `DASHBOARDS_DIR/home/`.
 
 ### 4.1 Worker-Betrieb (`npm run worker`)
 - Läuft als eigenständiger Prozess (`scripts/sync-worker.ts`, Flag `--once` für CronJobs/CI oder Daemon-Modus mit `SYNC_WORKER_INTERVAL_MS`).
@@ -142,12 +146,15 @@ Migration `migrations/0006_production_pipeline.sql` ergänzt das bestehende Sche
   - `<query_cache>` (`max_size_in_bytes = 536870912`, `max_entries = 10000`)
   - **14-Tage-TTL auf alle ClickHouse-Systemlogs** (`query_log`, `query_thread_log`, `metric_log`, `asynchronous_metric_log`) und Deaktivierung von `trace_log` / `opentelemetry_span_log` → verhindert volllaufende Kunden-Festplatten.
 
-### 5.2 Backup & Restore (`npm run backup`)
-- `scripts/backup-restore.ts` exportiert konsistent in ein selbstprüfendes Bundle (Standard unter `./backups/`, per `.gitignore` ausgeschlossen):
-  1. `metadata.json`: Alle operativen Metadaten (Cube-Definitionen, Quell-Deskriptoren, Dashboards, Spaces, Report-Ordner, aktuelle `sync_runs`) – automatisch aus PostgreSQL oder dem lokalen Datei-Fallback.
-  2. `clickhouse/<table>.jsonl.gz`: Gzip-komprimierte Streaming-Exports aller verwalteten ClickHouse-Bronze-Tabellen (`src_*`). Silver-Tabellen werden beim Restore deterministisch neu materialisiert.
-  3. `manifest.json`: SHA-256-Prüfsummen und Dateigrößen aller Bundle-Artefakte.
-- Kommandos: `npm run backup -- create [--out <dir>]`, `npm run backup -- verify <dir>`, `npm run backup -- restore <dir> --confirm` (verweigert Restore bei Prüfsummenfehler).
+### 5.2 Backup und Restore (Bundle V2)
+
+Vor dem Start alle Schreiber anhalten. Die [Betriebsanleitung](RECOVERY.md) beschreibt Voraussetzungen, Grenzen und Wiederanlauf. Die Werkzeuge benötigen einen vollständigen Checkout. Sie gehören nicht zum Standalone-Web-Image.
+
+1. `npm run backup -- create [--out <neues-Verzeichnis>]` kopiert die konfigurierten JSON-Stores einschließlich Dateizeilen, Reports, Ordnern, Spaces, Startseiten, Snapshots und Queue. Im PostgreSQL-Modus exportiert es zusätzlich alle 18 Anwendungstabellen als Gzip-JSONL mit Sequenzständen in einer Repeatable-Read-Transaktion. Verwaltete Bronze-Tabellen werden aus gespeicherten Quellverweisen ermittelt und in Zeilenreihenfolge gestreamt. Fehlende Tabellen oder unpassende Zeilenzahlen führen zum Abbruch.
+2. `npm run backup -- verify <dir>` prüft das Manifest, die SHA-256-Prüfsummen, den Schlüsselprüfwert und die Zeilenströme. Das Bundle selbst ist unverschlüsselt und muss vertraulich gelagert werden. Die Schlüssel und die Git-Version separat sichern.
+3. `npm run backup -- restore <dir> --confirm` erwartet leere Ziele im gleichen Modus, bei PostgreSQL das frisch migrierte Schema mit Seed-Teams. Die CLI prüft den zurückgelesenen Inhalt. PostgreSQL rollt Fehler zurück. Bereits geschriebene Dateien oder Bronze-Tabellen können verbleiben. Dann eine frische Zielinstanz verwenden. Externe Kundentabellen separat sichern. Silver und SQL-Views werden bei Bedarf neu aufgebaut.
+
+V1 ist ein unvollständiges Exportformat. Die neue CLI verweigert dessen Restore. Bei vorhandenen Originaldaten zuerst eine V2-Sicherung erzeugen.
 
 ### 5.3 Neue Umgebungsvariablen (`src/lib/config.ts` & `.env.example`)
 | Variable | Default | Zweck |
@@ -166,8 +173,10 @@ Migration `migrations/0006_production_pipeline.sql` ergänzt das bestehende Sche
 | Befehl | Prüfumfang |
 |---|---|
 | `npm run typecheck` & `npm run lint` | TypeScript Strict + ESLint |
-| `npm run db:smoke` | Alle PostgreSQL-Migrationen (`0001`–`0006`) gegen `pg-mem` inkl. Round-Trip |
-| `npm run pipeline:check` | SSRF/DNS-Pinning, Streaming-CSV, Bronze→Silver-Materialisierung, Cron-Evaluation, Schema-Drift-Policies, Job-Queue & Worker E2E |
+| `npm run db:smoke` | Alle acht SQL-Dateien bis 0007 mit eingebettetem PostgreSQL (PGlite) |
+| `npm run recovery:check` | JSON-Restore, Auswertung einer Dashboard-Kachel, Eigentümer- und Ordnerrechte, Prüfsummen und Überschreibschutz |
+| `npm run recovery:integration` | PostgreSQL 17 und ClickHouse 24.8, Rollen-Upgrade, Probelauf, Konflikt-Rollback, idempotenter Import, Restore und Inhaltsvergleich |
+| `npm run pipeline:check` | SSRF/DNS-Pinning, Streaming-CSV, Bronze→Silver-Materialisierung, Cron-Evaluation, Schema-Drift-Policies, 0006 mit pg-mem und JSON-Wiederherstellung |
 | `npm run sql:check` | ClickHouse 24.8 SQL-Sandbox, BetrVG-Isolation, 10 direkte Engine-Angriffe, View-SQL-Fork |
 | `npm run golden:check` | 1.590 OLAP-Golden-Master-Abfragen |
 | `npm run builder2:check` | 101 Report-Builder-v2- & i18n-Paritätsprüfungen |
@@ -179,5 +188,6 @@ Migration `migrations/0006_production_pipeline.sql` ergänzt das bestehende Sche
 
 | Datum | Änderung | Betroffene Bereiche |
 |---|---|---|
+| 2026-12-22 | V2-Backup und Restore, JSON-Projektmigration, 0003-Upgrade und 0007 für Team-Keys, Eigentümer ohne lokalen Benutzer, Wiederherstellungstests und GitHub Actions. | PostgreSQL, ClickHouse, Dateien, Reports, Betrieb, CI |
 | 2026-12-18 | Initiale lebende Architektur-Dokumentation angelegt (`docs/ARCHITECTURE.md`) und verbindliche Pflege-Regel in `CLAUDE.md` verankert. | Dokumentation, Governance |
 | 2026-12-18 | Production Data Pipeline implementiert: `safeFetch` SSRF-/DNS-Pinning, Streaming-Ingestion, ClickHouse Bronze→Silver-Materialisierung, `production.xml` Hardening (Log-TTLs, RAM-Caps, Query-Cache), PostgreSQL-Migration `0006` (Metadaten + `sync_jobs`/`sync_runs`), asynchroner Ingestion-Worker (`npm run worker`), Schema-Drift-Policies, dynamische Teams, Sync-Verlaufs-API/UI und Backup/Restore-CLI (`npm run backup`). | Ingestion, ClickHouse, PostgreSQL, Security, Worker, Ops |

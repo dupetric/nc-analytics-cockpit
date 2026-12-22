@@ -6,9 +6,9 @@
 
 -- 1) users.role – Rollenset erweitern und head_of_cs umbenennen
 ALTER TABLE users DROP CONSTRAINT users_role_check;
+UPDATE users SET role = 'head_of' WHERE role = 'head_of_cs';
 ALTER TABLE users ADD CONSTRAINT users_role_check
   CHECK (role IN ('employee', 'teamlead', 'head_of', 'report_editor', 'admin'));
-UPDATE users SET role = 'head_of' WHERE role = 'head_of_cs';
 
 -- 2) teams – hierarchisch (parent_id = übergeordnetes Team / Subteams)
 CREATE TABLE teams (

@@ -10,14 +10,13 @@
  *   5. PostgreSQL Migration `0006_production_pipeline.sql` via `pg-mem` round-trip
  *   6. Dynamic Teams helpers (`isDynamicTeamKey`, `teamDisplayLabel`)
  *   7. Live ClickHouse Bronze streaming writer -> Silver typed MergeTree materialization + query
- *   8. Backup CLI (`create` + `verify` SHA-256 manifest) round-trip
+ *   8. Backup CLI (`create` + `verify` + `restore`) round-trip
  */
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { mkdtemp, readFile, rm } from "node:fs/promises";
+import { readFile } from "node:fs/promises";
 import http from "node:http";
 import Module from "node:module";
-import os from "node:os";
 import path from "node:path";
 import { loadEnvConfig } from "@next/env";
 import { newDb } from "pg-mem";
@@ -424,30 +423,8 @@ async function testClickHouseSilverLive(): Promise<void> {
 }
 
 async function testBackupRoundTrip(): Promise<void> {
-  const tmpDir = await mkdtemp(path.join(os.tmpdir(), "cockpit-backup-check-"));
-  const outDir = path.join(tmpDir, "snap");
-  try {
-    const tsxBin = process.platform === "win32" ? "npx.cmd" : "npx";
-    execFileSync(tsxBin, ["tsx", "scripts/backup-restore.ts", "create", "--out", outDir], {
-      cwd: process.cwd(),
-      stdio: "pipe",
-      shell: process.platform === "win32",
-    });
-    execFileSync(tsxBin, ["tsx", "scripts/backup-restore.ts", "verify", outDir], {
-      cwd: process.cwd(),
-      stdio: "pipe",
-      shell: process.platform === "win32",
-    });
-    const manifest = JSON.parse(await readFile(path.join(outDir, "manifest.json"), "utf8")) as {
-      version: number;
-      files: unknown[];
-    };
-    assert.equal(manifest.version, 1);
-    assert(manifest.files.length >= 1);
-    console.log("  [OK] 8. Backup CLI create + SHA-256 verify round-trip");
-  } finally {
-    await rm(tmpDir, { recursive: true, force: true }).catch(() => undefined);
-  }
+  execFileSync(process.execPath, [require.resolve("tsx/cli"), "scripts/recovery-check.ts"], { stdio: "inherit" });
+  console.log("  [OK] 8. Isolated backup, verify, restore and corruption checks");
 }
 
 async function main(): Promise<void> {
