@@ -5,8 +5,9 @@ import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { ActionMenu, type ActionMenuItem } from "@/components/ActionMenu";
 import { DashboardThumb } from "@/components/dashboard/DashboardThumb";
-import { NameDialog } from "@/components/dashboard/NameDialog";
-import { NewDashboardButton } from "@/components/dashboard/NewDashboardButton";
+import { NameDialog } from "@/components/NameDialog";
+import { Dialog as FormDialog } from "@/components/Dialog";
+import { useFormatter, useTranslations } from "next-intl";
 import { ViewSwitch, type View } from "@/components/ViewSwitch";
 import { countLabel, matches, PREVIEW_COOKIE, VIEW_COOKIE } from "@/lib/dashboard/browse";
 import type { PlacedTile } from "@/lib/dashboard/store";
@@ -43,8 +44,6 @@ export type BrowserDashboard = {
 /** `titles`: the titles of the dashboards in the space, for the search. */
 export type BrowserSpace = { id: string; name: string; count: number; titles?: string[] };
 
-const DAY = new Intl.DateTimeFormat("de-DE", { day: "2-digit", month: "2-digit", year: "numeric", timeZone: "Europe/Berlin" });
-const WHEN = new Intl.DateTimeFormat("de-DE", { day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit", timeZone: "Europe/Berlin" });
 const TOP = "";
 
 function FolderIcon() {
@@ -69,11 +68,12 @@ function DashboardIcon() {
  * light/dark switch in the top bar (same track, same sliding highlight).
  */
 function PreviewToggle({ preview, onChange }: { preview: boolean; onChange: (next: boolean) => void }) {
+  const t = useTranslations("workspace");
   return (
-    <label className="dbb-toggle" title="Zeigt in den Kacheln die Vorschau des Dashboards">
+    <label className="dbb-toggle">
       <input type="checkbox" role="switch" checked={preview} onChange={(e) => onChange(e.target.checked)} />
       <span className="dbb-toggle-track" aria-hidden="true" />
-      Vorschau
+      {t("preview")}
     </label>
   );
 }
@@ -93,11 +93,12 @@ function MoveDialog({
   onSave: (space: string | null) => Promise<string | null>;
 }) {
   const [target, setTarget] = useState(current ?? TOP);
+  const t = useTranslations("workspace");
+  const common = useTranslations("common");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  async function submit(e: React.FormEvent) {
-    e.preventDefault();
+  async function submit() {
     if (busy) return;
     setBusy(true);
     const err = await onSave(target === TOP ? null : target);
@@ -107,13 +108,11 @@ function MoveDialog({
   }
 
   return (
-    <div className="rp-overlay" role="presentation" onMouseDown={(e) => e.target === e.currentTarget && onClose()} onKeyDown={(e) => e.key === "Escape" && onClose()}>
-      <form className="rp-dialog" role="dialog" aria-modal="true" aria-label="Move dashboard" onSubmit={(e) => void submit(e)}>
-        <h3>Move dashboard</h3>
-        <label>
-          „{title}“ verschieben nach
-          <select className="dm-input" value={target} autoFocus onChange={(e) => setTarget(e.target.value)}>
-            <option value={TOP}>Dashboards (kein Space)</option>
+    <FormDialog title={t("moveDashboard")} onClose={() => !busy && onClose()} onSubmit={submit}>
+        <label className="eb-field">
+          {t("moveTo", { name: title })}
+          <select className="dm-input" value={target} data-autofocus onChange={(e) => setTarget(e.target.value)}>
+            <option value={TOP}>{t("noSpace")}</option>
             {spaces.map((s) => (
               <option key={s.id} value={s.id}>
                 {s.name}
@@ -127,15 +126,14 @@ function MoveDialog({
           </p>
         )}
         <div className="rp-dialog-actions">
-          <button type="button" className="btn small quiet" onClick={onClose}>
-            Cancel
+          <button type="button" className="btn small quiet" disabled={busy} onClick={onClose}>
+            {common("cancel")}
           </button>
           <button type="submit" className="btn small primary" disabled={busy || target === (current ?? TOP)}>
-            Move
+            {t("move")}
           </button>
         </div>
-      </form>
-    </div>
+    </FormDialog>
   );
 }
 
@@ -167,6 +165,10 @@ export function DashboardBrowser({
   canEdit: boolean;
 }) {
   const router = useRouter();
+  const t = useTranslations("workspace");
+  const common = useTranslations("common");
+  const f = useFormatter();
+  const stamp = (value: string) => f.dateTime(new Date(value), { dateStyle: "medium", timeStyle: "short", timeZone: "Europe/Berlin" });
   const [view, setView] = useState<View>(initialView);
   const [preview, setPreview] = useState(initialPreview);
   const [text, setText] = useState("");
@@ -203,11 +205,11 @@ export function DashboardBrowser({
     setError(null);
     try {
       const res = await fetch(url, { method, headers: body ? { "content-type": "application/json" } : undefined, body: body ? JSON.stringify(body) : undefined });
-      if (!res.ok) return ((await res.json().catch(() => null)) as { error?: string } | null)?.error ?? "Die Aktion ist fehlgeschlagen.";
+      if (!res.ok) return ((await res.json().catch(() => null)) as { error?: string } | null)?.error ?? t("failed");
       router.refresh();
       return null;
     } catch {
-      return "Netzwerkfehler.";
+      return t("networkError");
     }
   }
 
@@ -219,12 +221,12 @@ export function DashboardBrowser({
   function dashboardMenu(d: BrowserDashboard): ActionMenuItem[] {
     if (!canEdit) return [];
     return [
-      { label: "Rename", onSelect: () => setDialog({ kind: "rename-dashboard", dashboard: d }) },
-      ...(spaces.length > 0 ? [{ label: "Move to space …", onSelect: () => setDialog({ kind: "move", dashboard: d }) }] : []),
+      { label: t("rename"), onSelect: () => setDialog({ kind: "rename-dashboard", dashboard: d }) },
+      ...(spaces.length > 0 ? [{ label: t("moveDashboard"), onSelect: () => setDialog({ kind: "move", dashboard: d }) }] : []),
       {
-        label: "Delete",
+        label: common("delete"),
         danger: true,
-        onSelect: () => window.confirm(`Dashboard „${d.title}“ endgültig löschen? Die Reports bleiben erhalten.`) && void act(`/api/dashboards/${d.slug}`, "DELETE"),
+        onSelect: () => window.confirm(t("deleteDashboard", { name: d.title })) && void act(`/api/dashboards/${d.slug}`, "DELETE"),
       },
     ];
   }
@@ -232,12 +234,12 @@ export function DashboardBrowser({
   function spaceMenu(s: { id: string; name: string }): ActionMenuItem[] {
     if (!canEdit) return [];
     return [
-      { label: "Rename", onSelect: () => setDialog({ kind: "rename-space", space: s }) },
+      { label: t("rename"), onSelect: () => setDialog({ kind: "rename-space", space: s }) },
       {
-        label: "Delete",
+        label: common("delete"),
         danger: true,
         onSelect: () => {
-          if (!window.confirm(`Space „${s.name}“ löschen? Die Dashboards darin bleiben erhalten und liegen danach direkt unter „Dashboards“.`)) return;
+          if (!window.confirm(t("deleteSpace", { name: s.name }))) return;
           void call(`/api/dashboard-spaces/${s.id}`, "DELETE").then((err) => {
             if (err) setError(err);
             else if (current?.id === s.id) router.push("/dashboards");
@@ -290,8 +292,8 @@ export function DashboardBrowser({
   const spaceEntry = (s: BrowserSpace) => (
     <div key={s.id} className={`rp-folder ${view === "list" ? "rp-row" : "rp-tile"}`} role={view === "list" ? "row" : undefined} {...drop(s.id)}>
       <span className="rp-name" role={view === "list" ? "cell" : undefined}>
-        <ActionMenu items={spaceMenu(s)} label={`Aktionen für Space ${s.name}`} icon={<FolderIcon />} />
-        <Link className="rp-folder-name" href={spaceHref(s.id)} title="Space öffnen" draggable={false}>
+        <ActionMenu items={spaceMenu(s)} label={t("actionsFor", { name: s.name })} icon={<FolderIcon />} />
+        <Link className="rp-folder-name" href={spaceHref(s.id)} draggable={false}>
           {s.name}
         </Link>
         <span className="dbb-count">{countLabel(s.count, "Dashboard", "Dashboards")}</span>
@@ -309,12 +311,12 @@ export function DashboardBrowser({
           {d.title}
         </Link>
       </span>
-      <span role="cell">{d.placed.length}</span>
-      <span role="cell">{WHEN.format(new Date(d.createdAt))}</span>
-      <span role="cell">{d.ownerName}</span>
-      <span role="cell">{WHEN.format(new Date(d.updatedAt))}</span>
+      <span role="cell" data-label={t("reports")}>{d.placed.length}</span>
+      <span role="cell" data-label={t("created")}>{stamp(d.createdAt)}</span>
+      <span role="cell" data-label={t("owner")}>{d.ownerName}</span>
+      <span role="cell" data-label={t("updated")}>{stamp(d.updatedAt)}</span>
       <span role="cell" className="rp-actions">
-        <ActionMenu items={dashboardMenu(d)} label={`Aktionen für ${d.title}`} />
+        <ActionMenu items={dashboardMenu(d)} label={t("actionsFor", { name: d.title })} />
       </span>
     </div>
   );
@@ -324,7 +326,7 @@ export function DashboardBrowser({
       <Link href={`/dashboards/${d.slug}`} className="db-card-link" draggable={false}>
         {d.placed.length === 0 ? (
           <div className="db-thumb empty" aria-hidden="true">
-            <span>Noch leer</span>
+            <span>{t("emptyTile")}</span>
           </div>
         ) : (
           (thumbs?.[d.slug] ?? <DashboardThumb placed={d.placed} />)
@@ -334,13 +336,13 @@ export function DashboardBrowser({
           {d.description && <p className="db-card-desc">{d.description}</p>}
           <p className="db-card-meta">
             <span>{reportsOf(d)}</span>
-            <span title={`von ${d.ownerName}`}>Geändert am {DAY.format(new Date(d.updatedAt))}</span>
+            <span title={d.ownerName}>{t("updated")}: {f.dateTime(new Date(d.updatedAt), { dateStyle: "medium", timeZone: "Europe/Berlin" })}</span>
           </p>
         </div>
       </Link>
       {canEdit && (
         <span className="db-card-menu">
-          <ActionMenu items={dashboardMenu(d)} label={`Aktionen für ${d.title}`} />
+          <ActionMenu items={dashboardMenu(d)} label={t("actionsFor", { name: d.title })} />
         </span>
       )}
     </div>
@@ -349,7 +351,7 @@ export function DashboardBrowser({
   // without the preview: the name only, like a report tile
   const tile = (d: BrowserDashboard) => (
     <div key={d.slug} className="rp-tile" {...drag(d)}>
-      <ActionMenu items={dashboardMenu(d)} label={`Aktionen für ${d.title}`} icon={<DashboardIcon />} />
+      <ActionMenu items={dashboardMenu(d)} label={t("actionsFor", { name: d.title })} icon={<DashboardIcon />} />
       <span className="rp-name">
         <Link href={`/dashboards/${d.slug}`} title={d.description || undefined} draggable={false}>
           {d.title}
@@ -362,10 +364,10 @@ export function DashboardBrowser({
     <div className="rp-row rp-head" role="row">
       <span role="columnheader">Name</span>
       <span role="columnheader">Reports</span>
-      <span role="columnheader">Created</span>
-      <span role="columnheader">Owner</span>
-      <span role="columnheader">Updated</span>
-      <span role="columnheader">Actions</span>
+      <span role="columnheader">{t("created")}</span>
+      <span role="columnheader">{t("owner")}</span>
+      <span role="columnheader">{t("updated")}</span>
+      <span role="columnheader">{t("actions")}</span>
     </div>
   );
 
@@ -377,8 +379,8 @@ export function DashboardBrowser({
   const dialogNode =
     dialog?.kind === "rename-dashboard" ? (
       <NameDialog
-        title="Rename dashboard"
-        label="Enter a new dashboard name"
+        title={t("renameDashboard")}
+        label={t("dashboardName")}
         initial={dialog.dashboard.title}
         maxLength={160}
         onClose={() => setDialog(null)}
@@ -386,8 +388,8 @@ export function DashboardBrowser({
       />
     ) : dialog?.kind === "rename-space" ? (
       <NameDialog
-        title="Rename space"
-        label="Enter a new space name"
+        title={t("renameSpace")}
+        label={t("spaceName")}
         initial={dialog.space.name}
         onClose={() => setDialog(null)}
         onSave={(name) => (name === dialog.space.name ? Promise.resolve(null) : call(`/api/dashboard-spaces/${dialog.space.id}`, "PUT", { name }))}
@@ -412,12 +414,9 @@ export function DashboardBrowser({
   if (!current && nothing) {
     return (
       <div className="card db-empty">
-        <h3>Noch keine Dashboards</h3>
-        <p className="empty">
-          Ein Dashboard stellt veröffentlichte Reports nebeneinander.{" "}
-          {canEdit ? "Lege eines an und füge Reports hinzu." : "Sobald jemand eines anlegt, erscheint es hier."}
-        </p>
-        {canEdit && <NewDashboardButton />}
+        <h2>{t("noDashboards")}</h2>
+        <p className="empty">{t(canEdit ? "noDashboardsEdit" : "noDashboardsRead")}</p>
+        <Link className="btn small" href="/reports">{t("browseReports")}</Link>
       </div>
     );
   }
@@ -425,14 +424,14 @@ export function DashboardBrowser({
   return (
     <div className="rp dbb">
       {current && (
-        <nav className="rp-crumbs" aria-label="Pfad">
+        <nav className="rp-crumbs" aria-label={t("path")}>
           {/* dropping a dashboard here takes it out of the space */}
-          <Link className="rp-crumb" href="/dashboards" draggable={false} title={canEdit ? "Zur Übersicht. Ein Dashboard hierher ziehen nimmt es aus dem Space." : "Zur Übersicht"} {...drop(null)}>
+          <Link className="rp-crumb" href="/dashboards" draggable={false} title={canEdit ? t("spaceDrop") : t("dashboards")} {...drop(null)}>
             Dashboards
           </Link>
           <span aria-hidden="true">/</span>
           <b className="rp-name">
-            <ActionMenu items={spaceMenu(current)} label={`Aktionen für Space ${current.name}`} icon={<FolderIcon />} />
+            <ActionMenu items={spaceMenu(current)} label={t("actionsFor", { name: current.name })} icon={<FolderIcon />} />
             {current.name}
           </b>
         </nav>
@@ -443,7 +442,7 @@ export function DashboardBrowser({
             <circle cx="11" cy="11" r="7" />
             <path d="m20 20-3.5-3.5" />
           </svg>
-          <input className="rb-search rl-search" type="search" value={text} placeholder="Dashboards durchsuchen …" aria-label="Dashboards durchsuchen" onChange={(e) => setText(e.target.value)} />
+          <input className="rb-search rl-search" type="search" value={text} placeholder={t("filterDashboards")} aria-label={t("filterDashboards")} onChange={(e) => setText(e.target.value)} />
         </span>
         <span className="db-spacer" />
         {view === "grid" && <PreviewToggle preview={preview} onChange={choosePreview} />}
@@ -453,12 +452,12 @@ export function DashboardBrowser({
 
       {current && nothing ? (
         <p className="empty rp-none">
-          Dieser Space ist leer. {canEdit ? "Lege hier ein Dashboard an, oder ziehe in der Übersicht ein Dashboard auf den Space." : "Sobald jemand ein Dashboard hineinlegt, erscheint es hier."}
+          {t(canEdit ? "emptySpaceEdit" : "emptySpaceRead")}
         </p>
       ) : noMatch ? (
-        <p className="empty rp-none">Kein Dashboard passt zur Suche.</p>
+        <div className="rp-no-match" role="status">{t("noMatches", { query: text })} <button type="button" className="btn small quiet" onClick={() => setText("")}>{t("resetFilter")}</button></div>
       ) : view === "list" ? (
-        <div className="rp-table dbb-table" role="table" aria-label={current ? `Dashboards im Space ${current.name}` : "Spaces und Dashboards"}>
+        <div className="rp-table dbb-table" role="table" aria-label={current ? t("spaceTable", { name: current.name }) : t("dashboards")}>
           {tableHead}
           {shownSpaces.map(spaceEntry)}
           {list.map(row)}

@@ -5,7 +5,7 @@ import { fmt } from "@/components/format";
 import type { DrillThroughCell, DrillThroughResult } from "@/lib/cube/drillthrough";
 import type { AnyCubeQuery } from "@/lib/cube/query";
 import { download, fileName } from "./csv";
-import { Dialog } from "./Dialog";
+import { Dialog } from "@/components/Dialog";
 
 /**
  * Drill-through dialog: loads the underlying mapped source rows for a clicked

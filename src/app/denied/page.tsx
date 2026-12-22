@@ -1,5 +1,5 @@
 import { getTranslations } from "next-intl/server";
-import { CockpitMark } from "@/components/CockpitMark";
+import { BrandMark } from "@/components/BrandMark";
 import { loadBrand } from "@/lib/brand";
 
 export default async function Denied({ searchParams }: { searchParams: Promise<{ reason?: string }> }) {
@@ -15,14 +15,8 @@ export default async function Denied({ searchParams }: { searchParams: Promise<{
   return (
     <div className="center">
       <div className="card">
-        {/* Shown only by designs that display the brand mark on standalone auth pages (globals.css) */}
         <div className="login-brand">
-          {brand.logo === "/logo.svg" ? (
-            <CockpitMark className="brand-mark brand-mark-anexia" />
-          ) : (
-            // eslint-disable-next-line @next/next/no-img-element
-            <img src={brand.logo} alt="" className="login-brand-logo" />
-          )}
+          <BrandMark logo={brand.logo} />
           <span>{brand.name}</span>
         </div>
         <h1>{title}</h1>

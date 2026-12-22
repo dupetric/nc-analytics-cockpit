@@ -6,22 +6,12 @@ import { usePathname } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { GlobalSearch } from "@/components/GlobalSearch";
 import { UserMenu } from "@/components/UserMenu";
-import { CockpitMark } from "@/components/CockpitMark";
+import { BrandMark } from "./BrandMark";
 import { prefersReducedMotion } from "@/components/motion";
 
 /** The start page ("Home") and the three Analyze areas. */
 export type AnalyzeArea = "sourceData" | "reports" | "dashboards";
 export type NavKey = "home" | AnalyzeArea;
-
-/** The default brand mark: the cube of the Reports page, drawn in the title color of the theme. */
-const DEFAULT_LOGO = "/logo.svg";
-function CubeMark() {
-  return (
-    <svg className="brand-mark brand-mark-cube" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-      <path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16zM3.27 6.96 12 12.01l8.73-5.05M12 22.08V12" />
-    </svg>
-  );
-}
 
 const ANALYZE: { id: AnalyzeArea; href: string }[] = [
   { id: "sourceData", href: "/data" },
@@ -113,7 +103,7 @@ export const SideNav = forwardRef<
     active?: NavKey;
     navLoading?: boolean;
   }
->(function SideNav({ brandName = "Analytics Cockpit", brandLogo = DEFAULT_LOGO, active, navLoading = false }, navRef) {
+>(function SideNav({ brandName = "Analytics Cockpit", brandLogo, active, navLoading = false }, navRef) {
   const t = useTranslations("nav");
   const groupRef = useRef<HTMLDivElement | null>(null);
   const glowRef = useRef<HTMLSpanElement | null>(null);
@@ -126,12 +116,9 @@ export const SideNav = forwardRef<
   // Without an explicit prop (the Analyze areas) the highlight follows the
   // URL; the start page passes its section key explicitly and wins.
   const pathname = usePathname();
-  // The entry just clicked: the highlight glides there at once, while the next
-  // page is still loading, instead of waiting for the URL to change.
-  const [clicked, setClicked] = useState<{ key: NavKey; from: string } | null>(null);
-  const pendingKey = clicked && clicked.from === pathname ? clicked.key : null;
-  const activeKey = pendingKey ?? active ?? keyFromPathname(pathname) ?? null;
-  const onPick = (key: NavKey) => () => setClicked({ key, from: pathname });
+  // The progress bar signals a pending transition. Current location follows the
+  // committed URL, including Back/Forward, cancelled navigation and new-tab clicks.
+  const activeKey = active ?? keyFromPathname(pathname);
 
   const setItemRef = (key: string) => (el: HTMLAnchorElement | null) => {
     if (el) itemRefs.current.set(key, el);
@@ -263,24 +250,15 @@ export const SideNav = forwardRef<
   const homeLabel = t("home");
 
   return (
-    <nav className={`side${glowReady ? " glow-ready" : ""}`} aria-label="Bereiche" ref={navRef}>
+    <nav className={`side${glowReady ? " glow-ready" : ""}`} aria-label={t("sectionsLabel")} ref={navRef}>
       {/* the brand leads home, like the "Home" entry; a custom logo (branding settings) stays an image */}
-      <Link className="brand" href="/" title={homeLabel} onClick={onPick("home")}>
-        {brandLogo === DEFAULT_LOGO ? (
-          <>
-            {/* the design decides which mark shows (globals.css, [data-design]) */}
-            <CubeMark />
-            <CockpitMark className="brand-mark brand-mark-anexia" />
-          </>
-        ) : (
-          // eslint-disable-next-line @next/next/no-img-element
-          <img src={brandLogo} alt="" />
-        )}
+      <Link className="brand" href="/" title={homeLabel} aria-label={`${brandName} · ${homeLabel}`}>
+        <BrandMark logo={brandLogo} />
         <b>{brandName}</b>
       </Link>
       <div className="nav-group" ref={groupRef}>
         <span ref={glowRef} className="nav-glow" aria-hidden="true" />
-        <Link ref={setItemRef("home")} className={`nav-item${activeKey === "home" ? " active" : ""}`} href="/" onClick={onPick("home")} aria-current={activeKey === "home" ? "page" : undefined}>
+        <Link ref={setItemRef("home")} className={`nav-item${activeKey === "home" ? " active" : ""}`} href="/" aria-current={activeKey === "home" ? "page" : undefined}>
           <span className="nav-label" data-text={homeLabel}>
             {homeLabel}
           </span>
@@ -288,10 +266,11 @@ export const SideNav = forwardRef<
         {ANALYZE.map((a) => {
           const label = t(a.id);
           return (
-            <Link key={a.id} ref={setItemRef(a.id)} className={`nav-item${activeKey === a.id ? " active" : ""}`} href={a.href} onClick={onPick(a.id)} aria-current={activeKey === a.id ? "page" : undefined}>
-              <span className="nav-label" data-text={label}>
+            <Link key={a.id} ref={setItemRef(a.id)} className={`nav-item${activeKey === a.id ? " active" : ""}`} href={a.href} aria-current={activeKey === a.id ? "page" : undefined}>
+              <span className={`nav-label${a.id === "sourceData" ? " nav-label-wide" : ""}`} data-text={label}>
                 {label}
               </span>
+              {a.id === "sourceData" && <span className="nav-label nav-label-short" data-text={t("dataShort")}>{t("dataShort")}</span>}
             </Link>
           );
         })}

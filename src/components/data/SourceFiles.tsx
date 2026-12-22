@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { fmt } from "@/components/format";
+import { useFormatter, useTranslations } from "next-intl";
 
 /**
  * "Source files" of the Source Data page: the uploaded files (CSV), each with the
@@ -25,22 +25,25 @@ export type SourceFileRow = {
 
 export function SourceFiles({ files, admin }: { files: SourceFileRow[]; admin: boolean }) {
   const router = useRouter();
+  const t = useTranslations("workspace");
+  const common = useTranslations("common");
+  const format = useFormatter();
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
 
   async function remove(file: SourceFileRow) {
     if (!file.cubeId) return;
-    if (!window.confirm(`Datei „${file.name}“ und den Cube „${file.cubeLabel}“ endgültig löschen? Reports auf diesem Cube zeigen danach einen Fehler.`)) return;
+    if (!window.confirm(t("deleteFile", { file: file.name, cube: file.cubeLabel ?? file.cubeId }))) return;
     setBusy(file.id);
     setError(null);
     try {
       const res = await fetch(`/api/data/cubes/${file.cubeId}`, { method: "DELETE" });
       if (!res.ok) {
         const data = (await res.json().catch(() => null)) as { error?: string } | null;
-        setError(data?.error ?? "Löschen fehlgeschlagen.");
+        setError(data?.error ?? t("failed"));
       } else router.refresh();
     } catch {
-      setError("Netzwerkfehler beim Löschen.");
+      setError(t("networkError"));
     } finally {
       setBusy(null);
     }
@@ -50,12 +53,12 @@ export function SourceFiles({ files, admin }: { files: SourceFileRow[]; admin: b
     <>
       <div className="section-head">
         <h2>
-          Source files <span className="count">{files.length}</span>
+          {t("files")} <span className="count">{files.length}</span>
         </h2>
         {admin && (
           <div className="section-actions">
             <Link className="btn primary" href="/data/new">
-              + Add file
+              + {t("addFile")}
             </Link>
           </div>
         )}
@@ -67,18 +70,18 @@ export function SourceFiles({ files, admin }: { files: SourceFileRow[]; admin: b
           </p>
         )}
         {files.length === 0 ? (
-          <p className="empty">Noch keine Datei hochgeladen.{admin ? " Über „+ Add file“ lädst du eine CSV-Datei hoch und ordnest ihre Spalten zu." : ""}</p>
+          <p className="empty">{t(admin ? "emptyFilesAdmin" : "emptyFiles")}</p>
         ) : (
           <div className="tablewrap">
-            <table className="admin-table">
+            <table className="admin-table sd-stack">
               <thead>
                 <tr>
-                  <th>File</th>
+                  <th>{t("file")}</th>
                   <th>Cube</th>
-                  <th className="n">Rows</th>
-                  <th className="n">Columns</th>
-                  <th>Last import</th>
-                  <th className="row-actions" aria-label="Actions" />
+                  <th className="n">{t("rows")}</th>
+                  <th className="n">{t("columns")}</th>
+                  <th>{t("importDate")}</th>
+                  <th className="row-actions" aria-label={t("actions")} />
                 </tr>
               </thead>
               <tbody>
@@ -90,22 +93,22 @@ export function SourceFiles({ files, admin }: { files: SourceFileRow[]; admin: b
                         <span className="pill-tag">CSV</span>
                       </span>
                     </td>
-                    <td>{f.cubeLabel ?? "–"}</td>
-                    <td className="n">{fmt(f.rows)}</td>
-                    <td className="n">{f.columns}</td>
-                    <td>
+                    <td data-label={t("cube")}>{f.cubeLabel ?? "–"}</td>
+                    <td data-label={t("rows")} className="n">{format.number(f.rows)}</td>
+                    <td data-label={t("columns")} className="n">{format.number(f.columns)}</td>
+                    <td data-label={t("importDate")}>
                       {f.importedAt}
                       {f.importedBy ? ` · ${f.importedBy}` : ""}
                     </td>
                     <td className="row-actions">
                       {f.cubeId && (
                         <Link className="btn small" href={`/data/${f.cubeId}`}>
-                          {admin ? "Edit mapping" : "View mapping"}
+                          {t(admin ? "editMapping" : "openMapping")}
                         </Link>
                       )}
                       {admin && f.cubeId && (
                         <button type="button" className="btn small danger" disabled={busy === f.id} onClick={() => void remove(f)}>
-                          Delete
+                          {common("delete")}
                         </button>
                       )}
                     </td>

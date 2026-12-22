@@ -10,7 +10,7 @@ import {
   type CubeDef,
   type MeasureFormatKind,
 } from "@/lib/cube/schema";
-import { Dialog } from "./Dialog";
+import { Dialog } from "@/components/Dialog";
 import { calculatedKey, type CalculatedMeasureV2 } from "./measures";
 
 /**

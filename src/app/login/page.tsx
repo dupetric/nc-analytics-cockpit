@@ -1,6 +1,6 @@
 import { redirect } from "next/navigation";
 import { getTranslations } from "next-intl/server";
-import { CockpitMark } from "@/components/CockpitMark";
+import { BrandMark } from "@/components/BrandMark";
 import { getConfig } from "@/lib/config";
 import { getUser } from "@/lib/auth";
 import { loadBrand } from "@/lib/brand";
@@ -26,14 +26,8 @@ export default async function LoginPage({
   return (
     <div className="login-page">
       <form method="post" action="/api/auth/login/local" className="login-form">
-        {/* Shown only by designs that display the brand mark on standalone auth pages (globals.css) */}
         <div className="login-brand">
-          {brand.logo === "/logo.svg" ? (
-            <CockpitMark className="brand-mark brand-mark-anexia" />
-          ) : (
-            // eslint-disable-next-line @next/next/no-img-element
-            <img src={brand.logo} alt="" className="login-brand-logo" />
-          )}
+          <BrandMark logo={brand.logo} />
           <span>{brand.name}</span>
         </div>
         <h1>{t("title")}</h1>

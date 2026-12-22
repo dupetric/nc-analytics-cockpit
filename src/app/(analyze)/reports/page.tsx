@@ -1,4 +1,5 @@
 import { redirect } from "next/navigation";
+import { getTranslations } from "next-intl/server";
 import { PageHead } from "@/components/PageHead";
 import { NewReportButton } from "@/components/report/NewReportButton";
 import { ReportBrowser } from "@/components/report/ReportBrowser";
@@ -19,11 +20,12 @@ export default async function ReportsPage() {
   if (!user) redirect("/api/auth/login");
 
   // listReportsFor also loads the cubes from "Source Data" into the registry
-  const [reports, folders, definitions, sources] = await Promise.all([
+  const [reports, folders, definitions, sources, t] = await Promise.all([
     listReportsFor(user),
     listFolders(),
     listDefinitions(),
     listSourceTables(),
+    getTranslations("workspace"),
   ]);
   const defaultTeam = user.teams.filter((t) => canEditReportsIn(user, t))[0];
   const defsById = new Map(definitions.map((d) => [d.id, d]));
@@ -48,7 +50,8 @@ export default async function ReportsPage() {
   return (
     <>
       <PageHead
-        title="Reports"
+        title={t("reports")}
+        lede={t("reportsIntro")}
         actions={defaultTeam ? <NewReportButton defaultTeam={defaultTeam} /> : undefined}
       />
 

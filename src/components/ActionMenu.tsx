@@ -181,7 +181,8 @@ export function ActionMenu({ items, label, icon }: { items: ActionMenuItem[]; la
                 className={item.danger ? "danger" : undefined}
                 disabled={item.disabled}
                 onClick={() => {
-                  close(false);
+                  // A dialog opened by this action should return to the persistent trigger.
+                  close(true);
                   item.onSelect();
                 }}
               >

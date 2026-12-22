@@ -1,4 +1,51 @@
 {
+  "syncHistory": {
+    "title": "Import activity", "active": "{n} active", "scheduleHint": "Queue imports for sources that are due.", "checking": "Checking…", "checkDue": "Check due imports", "refresh": "Refresh",
+    "asOf": "Last checked at {time} (Berlin)", "lastGood": "Showing the last successful update, {time} (Berlin).", "unavailable": "Could not load import activity. Try refreshing.",
+    "checkedSchedules": "Scheduled sources checked: {checked}. Imports queued: {queued}.", "scheduleError": "Could not check the schedules.", "loading": "Loading import activity…",
+    "empty": "No imports recorded yet. Completed runs will show the source, rows imported, and duration here.",
+    "source": "Source", "attempt": "Attempt", "trigger": "Trigger", "rows": "Rows", "duration": "Duration", "started": "Started", "stable": "Unchanged",
+    "succeeded": "Completed", "drift_blocked": "Schema blocked", "failed": "Failed", "running": "Running", "api": "API", "manual": "Manual", "schedule": "Scheduled"
+  },
+  "workspace": {
+    "file": "File", "rows": "Rows", "columns": "Columns", "importDate": "Last import", "addFile": "Upload file", "editMapping": "Edit column mapping",
+    "emptyFiles": "No files uploaded yet.", "emptyFilesAdmin": "Upload a CSV file to map its columns and build a cube.",
+    "deleteFile": "Delete file “{file}” and cube “{cube}”? Reports using this cube will no longer work.",
+    "moveDashboard": "Move dashboard", "moveTo": "Move “{name}” to", "noSpace": "Dashboards (no space)", "move": "Move",
+    "deleteDashboard": "Delete dashboard “{name}”? Its reports will be kept.", "deleteSpace": "Delete space “{name}”? Its dashboards will move to the top level.",
+    "renameDashboard": "Rename dashboard", "renameSpace": "Rename space", "spaceDrop": "Drop here to move a dashboard out of this space.", "spaceTable": "Dashboards in {name}",
+    "newDashboard": "New dashboard", "dashboardName": "Dashboard name", "newSpace": "New space", "spaceName": "Space name", "create": "Create",
+    "noDashboards": "No dashboards yet", "noDashboardsEdit": "Create a dashboard, then add the published reports you want to follow.",
+    "noDashboardsRead": "Dashboards shared by your team will appear here. You can already explore the report library.", "browseReports": "Browse reports",
+    "filterDashboards": "Filter dashboards", "emptyTile": "No reports yet", "preview": "Preview",
+    "emptySpaceEdit": "This space is empty. Create a dashboard here or move one into this space.", "emptySpaceRead": "Dashboards added to this space will appear here.",
+    "search": "Find a report or dashboard", "results": "Search results", "searching": "Searching…",
+    "typeMore": "Enter at least {n} characters to search.", "searchError": "Search is unavailable.", "retry": "Try again",
+    "noMatches": "No matches for “{query}”.", "found": "{n, plural, one {# result} other {# results}}.",
+    "sources": "Data sources", "sourcesIntro": "Connect applications or upload files to supply data for reports.",
+    "reports": "Reports", "reportsIntro": "Explore individual analyses by cube or folder.",
+    "dashboards": "Dashboards", "dashboardsIntro": "Bring saved reports together in one view. Use spaces to organize dashboards by team or topic.",
+    "engine": "Analytics engine", "connected": "ClickHouse connected", "offline": "ClickHouse offline", "inMemory": "In-memory mode",
+    "connections": "Applications", "files": "Uploaded files", "adminSources": "Administrators manage source connections.",
+    "sampleSources": "Included sample data", "sample": "Sample data", "source": "Source", "selection": "Selection",
+    "created": "Created", "owner": "Owner", "updated": "Updated", "updatedBy": "Updated by", "actions": "Actions",
+    "openMapping": "View column mapping", "rowsAsOf": "{n} rows · {date}",
+    "cube": "Cube", "allCubes": "All cubes", "filter": "Filter reports", "cubeFilter": "Filter in this cube", "filterIn": "Filter reports in {name}",
+    "cubeTools": "Cube tools", "filterActive": "Filter: {term}", "resetFilter": "Clear filter", "emptyCube": "No reports in this cube yet.",
+    "newReport": "New report", "creating": "Creating…", "newFolder": "New folder", "view": "View", "list": "List", "tiles": "Tiles",
+    "draft": "Draft", "private": "Private", "otherReports": "Other reports", "emptyCubeAction": "Clear cube data",
+    "clearQuestion": "Clear data from “{name}”?", "clearHint": "The cube definition, reports and calculated members will be kept.", "clearing": "Clearing…",
+    "rename": "Rename", "renameCube": "Rename cube", "cubeName": "Cube name", "editFolder": "Edit folder", "folderName": "Folder name",
+    "roles": "Access roles", "rolesHint": "Restrict this folder and its reports to the selected roles. Administrators always have access.",
+    "anyRole": "Everyone with access to the cube", "addRole": "Add role", "removeRole": "Remove {role}", "makePublic": "Make public", "makePrivate": "Make private",
+    "exportDefinition": "Export definition", "edit": "Edit", "actionsFor": "Actions for {name}", "openFolder": "Open folder", "newName": "New name",
+    "deleteCube": "Permanently delete cube “{name}”?", "deleteReport": "Permanently delete report “{name}”?", "deleteFolder": "Delete folder “{name}”? Its reports stay in the cube.",
+    "importing": "Importing…", "importError": "Import failed.", "invalidFile": "Could not read the file. Choose a JSON report.", "exportHint": "Download the reports as JSON.",
+    "failed": "The action failed.", "networkError": "Network error. Please try again.", "path": "Location", "inFolder": "Reports in {name}", "folderEmpty": "This folder is empty.",
+    "createFailed": "Could not create the report.", "lastImport": "Last import: {date}",
+    "colorPreview": "Palette preview", "previewLink": "Open report", "linkContrast": "Link on card: {ratio}:1", "lowContrast": "Choose a darker or lighter link for better readability (4.5:1).",
+    "sourceHelp": { "api": "Read records from an HTTP endpoint.", "mcp": "Connect tools exposed by an MCP server.", "jira": "Import issues from a Jira project.", "tidi": "Connect support tickets and queues.", "excel": "Read a spreadsheet workbook.", "csv": "Read rows from a delimited file." }
+  },
   "common": {
     "loading": "Loading…",
     "error": "Error",
@@ -24,6 +71,7 @@
     "unknown": "Unknown"
   },
   "nav": {
+    "skipContent": "Skip to content", "sectionsLabel": "Main navigation", "dataShort": "Data",
     "home": "Home",
     "sections": {
       "lage": "Overview",
@@ -40,7 +88,7 @@
     "settings": "Settings",
     "logout": "Sign out",
     "language": "Language",
-    "sourceData": "Source Data",
+    "sourceData": "Data sources",
     "dashboards": "Dashboards",
     "loadingPage": "Loading page…"
   },
@@ -216,6 +264,8 @@
     "suggestions": "Suggestions"
   },
   "settings": {
+    "workspaceIntro": "Manage your profile and personal display preferences.",
+    "workspaceIntroAdmin": "Manage your preferences, the instance’s appearance, and access for your team.",
     "title": "Settings",
     "adminSettingsTitle": "Administration",
     "mobileNavLabel": "Switch section: {section}",
@@ -399,7 +449,7 @@
       "colorsTitle": "Brand colors",
       "light": "Light theme",
       "dark": "Dark theme",
-      "hint": "Only the brand colors are changed (Light + Dark). Text and contrast tokens stay fixed to preserve readability. Charts pick up the colors automatically.",
+      "hint": "Preview light and dark colors separately. Save to apply them to the instance. Labels on filled buttons adjust for contrast.",
       "colorLabels": {
         "bg": "Page background",
         "panel": "Surfaces (cards)",
@@ -512,6 +562,10 @@
       "envHint": "Without a configured provider the cockpit uses environment variables (LLM_API_KEY, LLM_MODEL_ASK)."
     },
     "sources": {
+      "configuredSources": "Configured sources", "connectFirst": "Connect an application to start importing data.",
+      "linksUnavailable": "Could not load the cube mappings.", "queueing": "Adding to queue…",
+      "importComplete": "Import completed · {label}", "imported": "Imported", "notImported": "Not imported", "checkImport": "Check import",
+      "enable": "Enable", "disable": "Disable",
       "none": "No data sources yet.",
       "addTitle": "New data source",
       "editTitle": "Edit data source",
@@ -534,7 +588,7 @@
       "linkedArea": "Linked cube",
       "openMapping": "Open mapping",
       "openArea": "Open mapping",
-      "openSourceData": "Open Source Data",
+      "openSourceData": "Open data sources",
       "refresh": "Refresh",
       "refreshing": "Refreshing…",
       "refreshed": "Cube \"{label}\" refreshed: {rows} rows · as of {asOf}.",

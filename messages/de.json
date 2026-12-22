@@ -1,4 +1,51 @@
 {
+  "syncHistory": {
+    "title": "Importaktivität", "active": "{n} aktiv", "scheduleHint": "Fällige Imports für geplante Quellen in die Warteschlange stellen.", "checking": "Wird geprüft …", "checkDue": "Fällige Imports prüfen", "refresh": "Aktualisieren",
+    "asOf": "Zuletzt geprüft um {time} (Berlin)", "lastGood": "Letzter erfolgreicher Abruf: {time} (Berlin).", "unavailable": "Importaktivität konnte nicht geladen werden. Bitte erneut aktualisieren.",
+    "checkedSchedules": "Geplante Quellen geprüft: {checked}. Imports eingereiht: {queued}.", "scheduleError": "Zeitpläne konnten nicht geprüft werden.", "loading": "Importaktivität wird geladen …",
+    "empty": "Noch keine Imports protokolliert. Hier erscheinen Quelle, Zeilenanzahl und Laufzeit abgeschlossener Imports.",
+    "source": "Quelle", "attempt": "Versuch", "trigger": "Auslöser", "rows": "Zeilen", "duration": "Dauer", "started": "Beginn", "stable": "Unverändert",
+    "succeeded": "Abgeschlossen", "drift_blocked": "Schema blockiert", "failed": "Fehlgeschlagen", "running": "Läuft", "api": "API", "manual": "Manuell", "schedule": "Zeitplan"
+  },
+  "workspace": {
+    "file": "Datei", "rows": "Zeilen", "columns": "Spalten", "importDate": "Letzter Import", "addFile": "Datei hochladen", "editMapping": "Spaltenzuordnung bearbeiten",
+    "emptyFiles": "Noch keine Dateien hochgeladen.", "emptyFilesAdmin": "Lade eine CSV-Datei hoch, um ihre Spalten zuzuordnen und einen Cube zu erstellen.",
+    "deleteFile": "Datei „{file}“ und Cube „{cube}“ löschen? Reports, die diesen Cube nutzen, funktionieren danach nicht mehr.",
+    "moveDashboard": "Dashboard verschieben", "moveTo": "„{name}“ verschieben nach", "noSpace": "Dashboards (kein Space)", "move": "Verschieben",
+    "deleteDashboard": "Dashboard „{name}“ löschen? Die Reports bleiben erhalten.", "deleteSpace": "Space „{name}“ löschen? Die enthaltenen Dashboards werden in die Übersicht verschoben.",
+    "renameDashboard": "Dashboard umbenennen", "renameSpace": "Space umbenennen", "spaceDrop": "Dashboard hier ablegen, um es aus dem Space zu verschieben.", "spaceTable": "Dashboards in {name}",
+    "newDashboard": "Neues Dashboard", "dashboardName": "Dashboard-Name", "newSpace": "Neuer Space", "spaceName": "Space-Name", "create": "Anlegen",
+    "noDashboards": "Noch keine Dashboards", "noDashboardsEdit": "Lege ein Dashboard an und füge die veröffentlichten Reports hinzu, die du zusammen verfolgen möchtest.",
+    "noDashboardsRead": "Hier erscheinen die Dashboards deines Teams. Die verfügbaren Reports kannst du schon jetzt durchsuchen.", "browseReports": "Reports ansehen",
+    "filterDashboards": "Dashboards filtern", "emptyTile": "Noch keine Reports", "preview": "Vorschau",
+    "emptySpaceEdit": "Dieser Space ist leer. Lege hier ein Dashboard an oder verschiebe eines in diesen Space.", "emptySpaceRead": "Hier erscheinen die Dashboards, die diesem Space zugeordnet werden.",
+    "search": "Report oder Dashboard finden", "results": "Suchergebnisse", "searching": "Suche läuft …",
+    "typeMore": "Gib mindestens {n} Zeichen ein.", "searchError": "Die Suche ist gerade nicht verfügbar.", "retry": "Erneut versuchen",
+    "noMatches": "Keine Treffer für „{query}“.", "found": "{n} Treffer.",
+    "sources": "Datenquellen", "sourcesIntro": "Verbinde Anwendungen oder lade Dateien als Grundlage für Reports hoch.",
+    "reports": "Reports", "reportsIntro": "Einzelne Auswertungen nach Cube oder Ordner durchsuchen.",
+    "dashboards": "Dashboards", "dashboardsIntro": "Gespeicherte Reports in einer Ansicht zusammenführen. Spaces gruppieren Dashboards nach Team oder Thema.",
+    "engine": "Analyse-Engine", "connected": "ClickHouse verbunden", "offline": "ClickHouse offline", "inMemory": "Arbeitsspeicher",
+    "connections": "Anwendungen", "files": "Hochgeladene Dateien", "adminSources": "Quellverbindungen werden von Administratoren verwaltet.",
+    "sampleSources": "Mitgelieferte Beispieldaten", "sample": "Beispieldaten", "source": "Quelle", "selection": "Auswahl",
+    "created": "Erstellt", "owner": "Verantwortlich", "updated": "Geändert", "updatedBy": "Geändert von", "actions": "Aktionen",
+    "openMapping": "Spaltenzuordnung ansehen", "rowsAsOf": "{n} Zeilen · {date}",
+    "cube": "Cube", "allCubes": "Alle Cubes", "filter": "Reports filtern", "cubeFilter": "In diesem Cube filtern", "filterIn": "Reports in {name} filtern",
+    "cubeTools": "Cube-Werkzeuge", "filterActive": "Filter: {term}", "resetFilter": "Filter zurücksetzen", "emptyCube": "Noch keine Reports in diesem Cube.",
+    "newReport": "Neuer Report", "creating": "Wird erstellt …", "newFolder": "Neuer Ordner", "view": "Ansicht", "list": "Liste", "tiles": "Kacheln",
+    "draft": "Entwurf", "private": "Privat", "otherReports": "Weitere Reports", "emptyCubeAction": "Cube-Daten leeren",
+    "clearQuestion": "Daten aus „{name}“ entfernen?", "clearHint": "Cube-Definition, Reports und berechnete Mitglieder bleiben erhalten.", "clearing": "Wird geleert …",
+    "rename": "Umbenennen", "renameCube": "Cube umbenennen", "cubeName": "Cube-Name", "editFolder": "Ordner bearbeiten", "folderName": "Ordnername",
+    "roles": "Zugriffsrollen", "rolesHint": "Nur die ausgewählten Rollen sehen diesen Ordner und seine Reports. Administratoren haben immer Zugriff.",
+    "anyRole": "Für alle mit Zugriff auf den Cube sichtbar", "addRole": "Rolle hinzufügen", "removeRole": "{role} entfernen", "makePublic": "Öffentlich machen", "makePrivate": "Privat machen",
+    "exportDefinition": "Definition exportieren", "edit": "Bearbeiten", "actionsFor": "Aktionen für {name}", "openFolder": "Ordner öffnen", "newName": "Neuer Name",
+    "deleteCube": "Cube „{name}“ endgültig löschen?", "deleteReport": "Report „{name}“ endgültig löschen?", "deleteFolder": "Ordner „{name}“ löschen? Die Reports bleiben im Cube.",
+    "importing": "Import läuft …", "importError": "Der Import ist fehlgeschlagen.", "invalidFile": "Die Datei konnte nicht gelesen werden. Wähle einen JSON-Report.", "exportHint": "Reports als JSON herunterladen.",
+    "failed": "Die Aktion ist fehlgeschlagen.", "networkError": "Netzwerkfehler. Bitte erneut versuchen.", "path": "Pfad", "inFolder": "Reports in {name}", "folderEmpty": "Dieser Ordner ist leer.",
+    "createFailed": "Report konnte nicht angelegt werden.", "lastImport": "Letzter Import: {date}",
+    "colorPreview": "Farbvorschau", "previewLink": "Report öffnen", "linkContrast": "Link auf Karte: {ratio}:1", "lowContrast": "Für bessere Lesbarkeit eine dunklere oder hellere Linkfarbe wählen (4,5:1).",
+    "sourceHelp": { "api": "Datensätze aus einem HTTP-Endpunkt lesen.", "mcp": "Werkzeuge eines MCP-Servers verbinden.", "jira": "Vorgänge aus einem Jira-Projekt importieren.", "tidi": "Supporttickets und Queues verbinden.", "excel": "Eine Arbeitsmappe einlesen.", "csv": "Zeilen aus einer Texttabelle einlesen." }
+  },
   "common": {
     "loading": "Lädt …",
     "error": "Fehler",
@@ -24,6 +71,7 @@
     "unknown": "Unbekannt"
   },
   "nav": {
+    "skipContent": "Zum Inhalt springen", "sectionsLabel": "Hauptnavigation", "dataShort": "Daten",
     "home": "Home",
     "sections": {
       "lage": "Überblick",
@@ -40,7 +88,7 @@
     "settings": "Einstellungen",
     "logout": "Abmelden",
     "language": "Sprache",
-    "sourceData": "Source Data",
+    "sourceData": "Datenquellen",
     "dashboards": "Dashboards",
     "loadingPage": "Seite wird geladen …"
   },
@@ -216,6 +264,8 @@
     "suggestions": "Vorschläge"
   },
   "settings": {
+    "workspaceIntro": "Profil und persönliche Darstellung verwalten.",
+    "workspaceIntroAdmin": "Eigene Einstellungen, Darstellung der Instanz und Teamzugriffe verwalten.",
     "title": "Einstellungen",
     "adminSettingsTitle": "Administration",
     "mobileNavLabel": "Bereich wechseln: {section}",
@@ -399,7 +449,7 @@
       "colorsTitle": "Markenfarben",
       "light": "Helles Theme",
       "dark": "Dunkles Theme",
-      "hint": "Geändert werden nur die Markenfarben (Hell + Dunkel). Text- und Kontrast-Tokens bleiben fest, damit die Lesbarkeit erhalten bleibt. Charts übernehmen die Farben automatisch.",
+      "hint": "Probiere die Farben für den Hell- und Dunkelmodus getrennt aus. Erst beim Speichern werden sie für die Instanz übernommen. Beschriftungen gefüllter Schaltflächen passen sich für besseren Kontrast an.",
       "colorLabels": {
         "bg": "Seitenhintergrund",
         "panel": "Flächen (Cards)",
@@ -512,6 +562,10 @@
       "envHint": "Ohne Anbieter verwendet das Cockpit die Umgebungsvariablen (LLM_API_KEY, LLM_MODEL_ASK)."
     },
     "sources": {
+      "configuredSources": "Eingerichtete Quellen", "connectFirst": "Verbinde eine Anwendung, um Daten zu importieren.",
+      "linksUnavailable": "Die Cube-Zuordnungen konnten nicht geladen werden.", "queueing": "Wird eingereiht …",
+      "importComplete": "Import abgeschlossen · {label}", "imported": "Importiert", "notImported": "Nicht importiert", "checkImport": "Import prüfen",
+      "enable": "Aktivieren", "disable": "Deaktivieren",
       "none": "Keine Datenquellen vorhanden.",
       "addTitle": "Neue Datenquelle",
       "editTitle": "Datenquelle bearbeiten",
@@ -534,7 +588,7 @@
       "linkedArea": "Verknüpfter Cube",
       "openMapping": "Mapping öffnen",
       "openArea": "Mapping öffnen",
-      "openSourceData": "Source Data öffnen",
+      "openSourceData": "Datenquellen öffnen",
       "refresh": "Aktualisieren",
       "refreshing": "Wird aktualisiert…",
       "refreshed": "Cube „{label}“ aktualisiert: {rows} Zeilen · Stand {asOf}.",

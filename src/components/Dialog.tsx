@@ -6,7 +6,7 @@ import { createPortal } from "react-dom";
 const FOCUSABLE = "button:not(:disabled), input:not(:disabled), select:not(:disabled), textarea:not(:disabled), a[href]";
 
 /**
- * A modal dialog of the report editor: dims the page, keeps the Tab key inside,
+ * A shared form dialog: dims the page, keeps the Tab key inside,
  * closes on Escape or a click beside it, and gives the focus back to the element
  * that had it before. The content is a form, so Enter in a field submits.
  */

@@ -20,16 +20,6 @@ const CONNECTOR_GROUPS: {
   { key: "files", titleKey: "wizard.groupFiles", kinds: ["excel", "csv"] },
 ];
 
-const KIND_TONE: Record<SourceKind, string> = {
-  api: "brand",
-  mcp: "accent",
-  jira: "brand",
-  tidi: "warn",
-  excel: "good",
-  csv: "neutral",
-  sql: "accent",
-};
-
 /**
  * New source application (admin only), like "Add new source application" in
  * eazyBI: first the connector catalog, then the same settings page that edits a saved source.
@@ -39,50 +29,35 @@ export default async function NewSourcePage({ searchParams }: { searchParams: Pr
   if (!user) redirect("/api/auth/login");
   if (!isAdmin(user.role)) redirect("/data");
 
-  const t = await getTranslations("settings.sources");
+  const [t, w] = await Promise.all([getTranslations("settings.sources"), getTranslations("workspace")]);
   const params = await searchParams;
   const kind = (SOURCE_KINDS as readonly string[]).includes(params.kind ?? "") ? (params.kind as SourceKind) : null;
-  const back = { href: "/data", label: "Source Data" };
+  const back = { href: "/data", label: w("sources") };
 
   if (!kind) {
     return (
-      <div className="src-catalog-wrap">
-        <div className="src-catalog-nav">
-          <Link className="back-link" href={back.href}>
-            <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-              <path d="m15 18-6-6 6-6" />
-            </svg>
-            {back.label}
-          </Link>
-        </div>
-
+      <>
+        <PageHead back={back} title={t("wizard.typeTitle")} lede={t("wizard.typeHint")} />
         <div className="src-catalog">
-          <header className="src-catalog-hero">
-            <h1>{t("wizard.typeTitle")}</h1>
-            <p>{t("wizard.typeHint")}</p>
-          </header>
-
           {CONNECTOR_GROUPS.map((group) => (
             <section key={group.key} className="src-catalog-group">
-              <div className="src-catalog-group-head">
-                <span className="src-catalog-rule" aria-hidden="true" />
+              <div className="section-head">
                 <h2>
                   {t(group.titleKey)}
                   <span className="count">{group.kinds.length}</span>
                 </h2>
-                <span className="src-catalog-rule" aria-hidden="true" />
               </div>
-              <div className="src-catalog-grid">
+              <div className="connector-list">
                 {group.kinds.map((k) => (
                   <Link
                     key={k}
-                    className={`src-catalog-card tone-${KIND_TONE[k]}`}
+                    className="connector-link"
                     href={`/data/sources/new?kind=${k}`}
                   >
                     <span className="src-catalog-icon">
                       <SourceIcon kind={k} className="source-icon" />
                     </span>
-                    <strong className="src-catalog-name">{t(`types.${k}`)}</strong>
+                    <span><strong>{t(`types.${k}`)}</strong><small>{w(`sourceHelp.${k}`)}</small></span>
                   </Link>
                 ))}
               </div>
@@ -160,7 +135,7 @@ export default async function NewSourcePage({ searchParams }: { searchParams: Pr
             </div>
           </div>
         </div>
-      </div>
+      </>
     );
   }
 

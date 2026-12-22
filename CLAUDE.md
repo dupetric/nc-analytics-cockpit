@@ -72,9 +72,9 @@ DB-gestützte Rate-Limits/Sessions (#4) und die OIDC-User-Spiegelung.
   variable goes into the schema and into `.env.example` with a comment.
 - Language:
   - Identifiers, comments, log lines and API error codes: English.
-  - UI text, API error messages shown to users, and LLM prompts: German. There is no
-    i18n. UI strings live directly in the components. Exception: the report editor
-    is English (see "Cube engine and report builder").
+  - Localize shared navigation, workspace views and Settings with next-intl (`messages/de.json`
+    and `messages/en.json`). User-authored titles and stored cube labels are data. The report
+    editor keeps its English tool vocabulary (see "Cube engine and report builder").
   - Numbers and dates are formatted with `de-DE` and time zone `Europe/Berlin`
     (`src/components/format.ts`).
 - Server-only code (anything importing `config`, `session`, `llm`, `tidi`) must never be
@@ -448,7 +448,7 @@ cockpit CSS variables (dark/light via `globals.css`, every new color in both blo
   one-sentence lede, actions). Sections use `.section-head`; page tabs use `.tabs`;
   status flags use `.pill-tag`. No card inside a card.
 - Logo: a cube, the same as the cube sections of the Reports page. The menu draws it
-  inline in `--title` (`CubeMark` in `SideNav.tsx`); `public/logo.svg` is the same cube
+  inline in `--title` (`BrandMark.tsx`); `public/logo.svg` is the same cube
   as an image (About, settings preview). Favicon: in the netcup design `src/app/icon.svg`
   via Next's icon file convention (with content hash); in the Anexia design
   `public/brand/cockpit-mark.svg` via `generateMetadata` (replaces the file-based
@@ -476,7 +476,7 @@ cockpit CSS variables (dark/light via `globals.css`, every new color in both blo
   Look der Controls nicht gescoped umdefinieren – nur Abstand/Größe über die globale Klasse.
 - Konsistente `:focus-visible`-Ringe; `prefers-reduced-motion` respektieren (global).
 - Every screen must work on a phone (16px side gutter, no horizontal page scroll) and on
-  a desktop. Below 760px the top bar has three lines (brand and icons, menu, search).
+  a desktop. At 760px and below the top bar has two rows (brand/search/account, then destinations).
 - Page order: greeting with filters, question field with suggestion chips, then the
   sections Überblick (`#lage`), Handlungsbedarf (`#handlung`), Ticketfluss (`#fluss`),
   Teamstatistik (`#team`). The menu has one entry for the start page, "Home" (since
@@ -714,8 +714,9 @@ Read `docs/datenmodell.md` first. In short:
   The search stands in the flow (never absolutely centered): it shrinks to
   200px before anything else gives way, widens while focused, folds to its lens
   below 1180px (focus opens the field over the menu, the user button stays put),
-  and the brand keeps only its mark below 900px. Phones: three lines (brand and
-  user icon, menu, search). Do not size anything in the bar with `vw`.
+  and the brand keeps only its mark on tablets up to 900px. On phones the search
+  expands across the brand's grid cell; all four destinations stay on the second row.
+  Active navigation follows the committed URL. The progress bar signals a pending transition.
 - Result table (since 2026-12-03, N-level v2 since 2026-12-11): the engine result names
   the fields on its axes (`rowFields`, `columnField`, and v2 `columnFields` /
   `measuresAxis`). For single-level selections and all v1 reports, ONE rule holds: a
@@ -815,7 +816,7 @@ Read `docs/datenmodell.md` first. In short:
   `cockpit-dashboards-view` so the server knows it: previews are only computed for
   the dashboards of the open level, and only for tiles. Labels and menu items
   (Name, Reports, Created, Owner, Updated, Actions; Rename, Move to space …,
-  Delete; "New space") are English like on the Reports page, other texts German.
+  Delete; "New space") follow the user's locale, as on the Reports page.
   After changes run `npm run dashboard:check`.
 
 ## Reports page (since 2026-11-23)
@@ -823,9 +824,9 @@ Read `docs/datenmodell.md` first. In short:
 - Laid out like the eazyBI "Analyze" tab (`src/components/report/ReportBrowser.tsx`,
   CSS prefix `.rp-`): "Select cube:" (default "All Cubes"), reports grouped by cube,
   inside a cube optionally in folders. List columns: Name, Created, Owner, Updated,
-  Updated by, Actions. Tiles show the name only. These labels and the menu items
-  (Rename, Make Private, Export Definition, Delete; folders: Edit, Delete) are
-  English on purpose; the other texts of the page are German.
+  Updated by, Actions. Tiles show the name only. Labels, filters and menus follow
+  the user's locale. Cube tools contain scoped creation, transfers and a per-cube
+  filter; the page filter also finds reports inside folders.
 - Folders (`src/lib/report/folders.ts`) belong to one cube and may carry "data
   access roles": only people with one of the roles see the folder and its reports,
   admins always. A report is moved by dragging it onto a folder or the cube heading.
@@ -845,7 +846,7 @@ Read `docs/datenmodell.md` first. In short:
   mappings of its cubes.
 - Source applications are one table like eazyBI (`SourcesSection.tsx`, CSS
   `.sd-sources`): columns Application, Source Selection, Created, Cube, Status,
-  Actions (headers and action labels English on purpose). Actions per row:
+  Actions (localized headers and action labels). Actions per row:
   **Import** (POST `/api/data/cubes/{id}/refresh` with `{"async":true}`, HTTP 202, then poll `/api/data/sync-runs?jobId=…` while `npm run worker` processes the job, without a cube it opens the
   settings at the Data Mapping tab, where the cube is created), **Edit** (the
   settings page) and **⋯** (`ActionMenu`: Rename, Enable/Disable, Open

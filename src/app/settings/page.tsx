@@ -5,10 +5,15 @@ import { isDatabaseConfigured, query } from "@/lib/db/pool";
 import { isAdmin } from "@/lib/roles";
 import { loadBrand } from "@/lib/brand";
 import { SettingsPage } from "@/components/settings/SettingsPage";
+import { PageHead } from "@/components/PageHead";
 // Styles for the embedded data-sources table (.sd-sources)
 import "../(analyze)/data/data.css";
 
 export const dynamic = "force-dynamic";
+export async function generateMetadata() {
+  const [brand, t] = await Promise.all([loadBrand(), getTranslations("settings")]);
+  return { title: `${t("title")} · ${brand.name}` };
+}
 
 async function loadTeamNames(keys: readonly string[]): Promise<Map<string, string>> {
   const names = new Map<string, string>();
@@ -52,11 +57,7 @@ export default async function Settings() {
 
   return (
     <main className="settings-shell">
-      <div className="settings-head">
-        <div className="settings-title-row">
-          <h1 className="settings-title">{t("title")}</h1>
-        </div>
-      </div>
+      <PageHead title={t("title")} lede={t(isAdmin(user.role) ? "workspaceIntroAdmin" : "workspaceIntro")} />
       <SettingsPage
         isAdmin={isAdmin(user.role)}
         viewer={viewer}

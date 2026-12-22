@@ -162,8 +162,13 @@ export function AppFrame({ brandName, brandLogo, children }: { brandName?: strin
   return (
     <div className="app">
       {watcher}
+      <a className="skip-content" href="#workspace-content" onClick={e => {
+        // Settings uses the hash for its section. Move focus without changing it.
+        e.preventDefault();
+        document.getElementById("workspace-content")?.focus();
+      }}>{tNav("skipContent")}</a>
       <Nav brandName={brandName} brandLogo={brandLogo} navLoading={visible} />
-      <div className="nav-stage" data-nav-loading={visible ? "true" : undefined} aria-busy={pending ? "true" : undefined}>
+      <div id="workspace-content" tabIndex={-1} className="nav-stage" data-nav-loading={visible ? "true" : undefined} aria-busy={pending ? "true" : undefined}>
         {children}
       </div>
       {liveStatus}

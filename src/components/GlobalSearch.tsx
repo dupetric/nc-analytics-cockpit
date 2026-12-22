@@ -1,7 +1,8 @@
 "use client";
 
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useId, useRef, useState } from "react";
+import { useTranslations } from "next-intl";
 import { SEARCH_MIN, type SearchHit, type SearchResult } from "@/lib/search";
 import { notifyNavStart } from "./navProgress";
 
@@ -12,56 +13,74 @@ import { notifyNavStart } from "./navProgress";
  * split into "Reports" and "Dashboards" – a group only appears when it has hits.
  *
  * Keys: Ctrl+K (⌘K) focuses the field, ↑/↓ choose a hit, Enter opens it,
- * Escape closes the list (a second Escape empties the field).
+ * Escape dismisses the search and returns to the shortcut's opener.
  */
 export function GlobalSearch() {
+  const t = useTranslations("workspace");
   const router = useRouter();
+  const pathname = usePathname();
   const listId = useId();
   const inputRef = useRef<HTMLInputElement>(null);
   const boxRef = useRef<HTMLDivElement>(null);
+  const shortcutOpener = useRef<HTMLElement | null>(null);
   const [text, setText] = useState("");
-  const [result, setResult] = useState<SearchResult | null>(null);
-  const [loading, setLoading] = useState(false);
+  const [response, setResponse] = useState<{ term: string; data?: SearchResult } | null>(null);
+  const [attempt, setAttempt] = useState(0);
   const [open, setOpen] = useState(false);
   const [active, setActive] = useState(0);
 
   const query = text.trim();
+  const current = response?.term === query ? response : null;
+  const result = current?.data;
   const hits: (SearchHit & { group: "reports" | "dashboards" })[] = result
     ? [...result.reports.map((h) => ({ ...h, group: "reports" as const })), ...result.dashboards.map((h) => ({ ...h, group: "dashboards" as const }))]
     : [];
 
   // search while typing, a moment after the last key; an older answer never overwrites a newer one
   useEffect(() => {
-    if (query.length < SEARCH_MIN) {
-      setResult(null);
-      setLoading(false);
-      return;
-    }
+    if (!open || query.length < SEARCH_MIN) return;
     const ctrl = new AbortController();
-    setLoading(true);
+    setResponse(null);
     const timer = window.setTimeout(() => {
       fetch(`/api/search?q=${encodeURIComponent(query)}`, { signal: ctrl.signal })
-        .then((r) => (r.ok ? (r.json() as Promise<SearchResult>) : { reports: [], dashboards: [] }))
+        .then((r) => {
+          if (!r.ok) throw new Error("search unavailable");
+          return r.json() as Promise<SearchResult>;
+        })
         .then((data) => {
-          setResult(data);
+          if (ctrl.signal.aborted) return;
+          setResponse({ term: query, data });
           setActive(0);
-          setLoading(false);
         })
         .catch(() => {
-          if (!ctrl.signal.aborted) setLoading(false);
+          if (!ctrl.signal.aborted) setResponse({ term: query });
         });
     }, 150);
     return () => {
       ctrl.abort();
       window.clearTimeout(timer);
     };
-  }, [query]);
+  }, [query, open, attempt]);
+
+  useEffect(() => {
+    const reset = () => {
+      shortcutOpener.current = null;
+      setOpen(false);
+      setText("");
+    };
+    reset();
+    window.addEventListener("popstate", reset);
+    return () => window.removeEventListener("popstate", reset);
+  }, [pathname]);
 
   // Ctrl+K / ⌘K from anywhere
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
+        if (e.defaultPrevented || (e.target instanceof Element && e.target.closest('[aria-modal="true"], dialog[open]'))) return;
         e.preventDefault();
+        const from = document.activeElement;
+        if (from instanceof HTMLElement && !boxRef.current?.contains(from)) shortcutOpener.current = from;
         inputRef.current?.focus();
         inputRef.current?.select();
         setOpen(true);
@@ -90,15 +109,7 @@ export function GlobalSearch() {
   }
 
   function onKeyDown(e: React.KeyboardEvent<HTMLInputElement>) {
-    if (e.key === "Escape") {
-      if (open && query) setOpen(false);
-      else {
-        setText("");
-        inputRef.current?.blur();
-      }
-      return;
-    }
-    if (!hits.length) return;
+    if (!open || !hits.length) return;
     if (e.key === "ArrowDown" || e.key === "ArrowUp") {
       e.preventDefault();
       setOpen(true);
@@ -110,6 +121,9 @@ export function GlobalSearch() {
   }
 
   const showList = open && query.length >= SEARCH_MIN;
+  useEffect(() => {
+    if (showList) document.getElementById(`${listId}-${active}`)?.scrollIntoView({ block: "nearest" });
+  }, [listId, active, showList]);
   const group = (key: "reports" | "dashboards", label: string) => {
     const items = hits.map((h, i) => ({ h, i })).filter((x) => x.h.group === key);
     if (!items.length) return null;
@@ -123,12 +137,13 @@ export function GlobalSearch() {
             key={h.href}
             id={`${listId}-${i}`}
             role="option"
+            tabIndex={-1}
             aria-selected={i === active}
             className={`gs-hit${i === active ? " active" : ""}`}
             href={h.href}
             onMouseEnter={() => setActive(i)}
             onClick={(e) => {
-              if (e.ctrlKey || e.metaKey || e.shiftKey || e.button !== 0) return;
+              if (e.ctrlKey || e.metaKey || e.shiftKey || e.altKey || e.button !== 0) return;
               e.preventDefault();
               go(h);
             }}
@@ -155,7 +170,22 @@ export function GlobalSearch() {
   };
 
   return (
-    <div className="gs" ref={boxRef}>
+    <div className="gs" ref={boxRef}
+      onBlur={e => {
+        if (!e.currentTarget.contains(e.relatedTarget)) {
+          shortcutOpener.current = null;
+          setOpen(false);
+        }
+      }}
+      onKeyDown={e => {
+        if (e.key !== "Escape") return;
+        e.preventDefault();
+        setOpen(false);
+        setText("");
+        const opener = shortcutOpener.current;
+        if (opener?.isConnected && opener !== document.body) opener.focus({ preventScroll: true });
+        else if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
+      }}>
       {/* two lenses, the design decides which shows (globals.css, [data-design]): the round one and the octagon of the Anexia Icon Kit */}
       <svg className="gs-lens gs-lens-default" viewBox="0 0 24 24" aria-hidden="true">
         <circle cx="11" cy="11" r="7" />
@@ -169,11 +199,11 @@ export function GlobalSearch() {
         className="gs-input"
         type="search"
         value={text}
-        placeholder="Reports und Dashboards suchen …"
-        aria-label="Reports und Dashboards suchen"
+        placeholder={t("search")}
+        aria-label={t("search")}
         role="combobox"
         aria-expanded={showList}
-        aria-controls={listId}
+        aria-controls={showList ? listId : undefined}
         aria-autocomplete="list"
         aria-activedescendant={showList && hits.length ? `${listId}-${active}` : undefined}
         autoComplete="off"
@@ -186,20 +216,21 @@ export function GlobalSearch() {
         onKeyDown={onKeyDown}
       />
       <kbd className="gs-kbd" aria-hidden="true">
-        Ctrl K
+        Ctrl / ⌘ K
       </kbd>
       {showList && (
-        <div className="gs-list" id={listId} role="listbox" aria-label="Suchergebnisse">
-          {hits.length > 0 ? (
-            <>
-              {group("reports", "Reports")}
-              {group("dashboards", "Dashboards")}
-            </>
-          ) : (
-            <p className="gs-empty">{loading || !result ? "Suche …" : `Nichts gefunden für „${query}“.`}</p>
-          )}
+        <div className="gs-list">
+          <div id={listId} role="listbox" aria-label={t("results")} aria-busy={!current}>
+            {group("reports", t("reports"))}
+            {group("dashboards", t("dashboards"))}
+          </div>
+          <div className={hits.length ? "sr-only" : "gs-empty"} role="status">
+            {!current ? t("searching") : !result ? t("searchError") : hits.length ? t("found", { n: hits.length }) : t("noMatches", { query })}
+          </div>
+          {current && !result && <button type="button" className="btn small" onClick={() => { inputRef.current?.focus(); setAttempt(n => n + 1); }}>{t("retry")}</button>}
         </div>
       )}
+      {open && query.length > 0 && query.length < SEARCH_MIN && <div className="gs-list gs-empty" role="status">{t("typeMore", { n: SEARCH_MIN })}</div>}
     </div>
   );
 }
