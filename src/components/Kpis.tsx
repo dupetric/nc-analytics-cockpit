@@ -66,11 +66,12 @@ function Value({ value }: { value: number }) {
 
 export function Kpis({ kpis }: { kpis: Kpi[] }) {
   const [ref, spans] = useBalancedRows(kpis.length);
+  if (kpis.length === 0) return null;
   return (
     <div ref={ref} className="kpis" data-n={kpis.length} style={{ "--kpi-cols": kpis.length } as React.CSSProperties}>
       {kpis.map((k, i) => (
         <div
-          key={k.label}
+          key={`${k.label}-${i}`}
           className={`kpi ${k.status}`}
           style={spans ? ({ "--kpi-span": spans[i] } as React.CSSProperties) : undefined}
         >

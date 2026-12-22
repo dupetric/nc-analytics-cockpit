@@ -7,6 +7,7 @@ import { backlogAction, capacityAction, sortActions, trendActions, waitingAction
 import { fetchTeamAiAnswers, rangeWindows, type AiAnswerStats, type RangeWindows } from "./ai-answers";
 import { tidiGet, tidiTeamId } from "./api";
 import { allActiveTickets, teamActiveTickets, type ActiveTicket } from "./tickets";
+import { queuePressure, type QueuePressure } from "./queue-pressure";
 
 /** Tickets per calendar week (oldest first); the last week is the running one. */
 export type WeeklyFlow = {
@@ -29,6 +30,7 @@ export type MemberRow = {
   team?: string;
   availability: string;
   open: number;
+  capacityUsed?: number;
   maxActive: number;
   waiting: number;
   answered: number;
@@ -45,6 +47,7 @@ export type TeamStats =
 
 /** Live data of one team, both teams or all of TiDi. */
 export type Situation = {
+  queuePressure: QueuePressure[];
   kpis: Record<Range, Kpi[]>;
   ai: AiAnswerStats;
   weekly: WeeklyFlow;
@@ -137,8 +140,8 @@ function weeklyIncoming(weekly: WeeklyFlow, flow: { buckets: string[]; incoming:
   return weekly.starts.map((start, w) => {
     const days = Array.from({ length: 7 }, (_, k) => addDays(start, k)).filter((d) => d <= today);
     const running = w === weekly.starts.length - 1;
-    if (!running && days.some((d) => !perDay.has(d))) return null;
-    return days.reduce((a, d) => a + (perDay.get(d) ?? 0), 0);
+    if (!days.length || (!running && days.length !== 7) || days.some((d) => perDay.get(d) == null)) return null;
+    return days.reduce((a, d) => a + perDay.get(d)!, 0);
   });
 }
 
@@ -210,7 +213,7 @@ async function teamSituation(teams: Team[]): Promise<Situation> {
   // Load: Tickets counting toward capacity vs. the members' maximum
   const capacityUsed = sum(members.map((m) => m.capacityTicketCount ?? m.openTicketCount));
   const capacityMax = sum(members.map((m) => m.maxActiveTickets));
-  const load = capacityMax ? Math.round((capacityUsed / capacityMax) * 100) : 0;
+  const load = capacityMax ? Math.round((capacityUsed / capacityMax) * 100) : null;
   const online = members.filter((m) => m.availability === "online").length;
 
   const kpis = Object.fromEntries(
@@ -226,22 +229,29 @@ async function teamSituation(teams: Team[]): Promise<Situation> {
       const list: Kpi[] = [
         { label: "Aktive Tickets (jetzt)", value: active, hint: { post: "bereit oder in Bearbeitung" }, status: "neutral" },
         { label: "Wartende Tickets (jetzt)", value: waiting, hint: { post: "warten auf Rückmeldung" }, status: "neutral" },
-        { label: "Beantwortet", value: answered, hint: { post: "im gewählten Zeitraum" }, status: "neutral" },
-        {
+      ];
+      // Unknown totals (including an unconfigured capacity) are not measured zeroes.
+      if (data.every(d => d.stats[k].totals.answered != null)) {
+        list.push({ label: "Beantwortet", value: answered, hint: { post: "im gewählten Zeitraum" }, status: "neutral" });
+      }
+      if (data.every(d => d.stats[k].totals.closed != null)) {
+        list.push({
           label: "Geschlossen",
           value: closed,
           hint: reopenRate == null ? undefined : { pre: "Reopen-Quote", bold: `${fmt(reopenRate)} %` },
           status: "neutral",
-        },
-        {
+        });
+      }
+      if (load !== null) {
+        list.push({
           label: "Auslastung (jetzt)",
           value: load,
           suffix: "%",
           hint: { bold: `${online} von ${members.length}`, post: "online" },
           // 100 % = every member at their configured maximum of active Tickets
           status: load >= 100 ? "bad" : load >= 85 ? "warn" : "ok",
-        },
-      ];
+        });
+      }
       return [r, list];
     }),
   ) as Record<Range, Kpi[]>;
@@ -263,6 +273,7 @@ async function teamSituation(teams: Team[]): Promise<Situation> {
             team: showTeam ? TEAM_LABEL[d.team].replace("Team ", "") : undefined,
             availability: m.availability,
             open: m.openTicketCount,
+            capacityUsed: m.capacityTicketCount ?? m.openTicketCount,
             maxActive: m.maxActiveTickets,
             waiting: m.waitingTicketCount,
             answered: s?.answered ?? 0,
@@ -277,14 +288,13 @@ async function teamSituation(teams: Team[]): Promise<Situation> {
 
   const weekly = toWeekly(data[0].weekly.buckets, addSeries(data.map((d) => d.weekly.totals)));
   const tickets = data.flatMap((d) => d.tickets);
-  const overMax = members
-    .filter((m) => m.maxActiveTickets > 0 && (m.capacityTicketCount ?? m.openTicketCount) > m.maxActiveTickets)
-    .map((m) => m.displayName);
+  const overMax = members.filter((m) => m.maxActiveTickets > 0 && (m.capacityTicketCount ?? m.openTicketCount) > m.maxActiveTickets).length;
 
   const fetchedAt = new Date().toISOString();
   return {
     kpis,
     ai: { totals: ai, fetchedAt },
+    queuePressure: queuePressure(tickets, Date.parse(fetchedAt)),
     weekly,
     teamStats: { kind: "members", rows },
     actions: sortActions([...waitingActions(tickets), capacityAction(overMax), ...trendActions(weekly)]),
@@ -387,6 +397,7 @@ async function systemSituation(): Promise<Situation> {
     kpis,
     ai: { totals: Object.fromEntries(ranges.map((r, k) => [r, ai[k]])) as AiAnswerStats["totals"], fetchedAt },
     weekly: weeklyFlow,
+    queuePressure: queuePressure(tickets, Date.parse(fetchedAt)),
     teamStats: { kind: "teams", rows },
     // No names here – "Alle Teams" holds no per-person data
     actions: sortActions([

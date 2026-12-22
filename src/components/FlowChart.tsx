@@ -1,27 +1,40 @@
 "use client";
 
+import { format } from "echarts/core";
+
 import { useCallback, useMemo } from "react";
+import { useTranslations } from "next-intl";
 import type { Flow } from "@/lib/report/schema";
 import { EChart, type ChartOption, type ChartTheme } from "./EChart";
-import { fmt } from "./format";
+import { fmt, keepUnits } from "./format";
+import "./home.css";
 
 const EMPTY = "-"; // ECharts' marker for "no value at this point"
 
 type TooltipParam = { dataIndex: number };
 
-export function FlowChart({ flow }: { flow: Flow }) {
+type Props = {
+  flow: Flow;
+  headingLevel?: "h2" | "h3";
+  teamLabel?: string;
+  sourceNote?: string;
+};
+
+export function FlowChart({ flow, headingLevel = "h3", teamLabel, sourceNote }: Props) {
+  const t = useTranslations("dashboard.weekly");
+  const Heading = headingLevel;
   const history = Math.min(flow.incoming.length, flow.closed.length);
   const n = Math.min(flow.weeks.length, history + flow.forecast.length);
-  const forecast = useMemo(() => flow.forecast.slice(0, n - history), [flow, n, history]);
+  const forecast = useMemo(() => flow.forecast.slice(0, Math.max(0, n - history)), [flow, n, history]);
   const range = forecast.length
     ? `${fmt(Math.min(...forecast.map((f) => f.low)))}–${fmt(Math.max(...forecast.map((f) => f.high)))}`
     : "";
 
   const build = useCallback(
-    (t: ChartTheme): ChartOption => {
+    (th: ChartTheme): ChartOption => {
       const weeks = flow.weeks.slice(0, n);
       const last = flow.incoming[history - 1];
-      const pad = (k: number) => Array<number | string>(k).fill(EMPTY);
+      const pad = (k: number) => Array<number | string>(Math.max(0, k)).fill(EMPTY);
       // Forecast series start at the last real week so the lines connect
       const fc = (pick: (f: Flow["forecast"][number]) => number) => [...pad(history - 1), last, ...forecast.map(pick)];
       const low = fc((f) => f.low);
@@ -31,17 +44,22 @@ export function FlowChart({ flow }: { flow: Flow }) {
         grid: { left: 8, right: 16, top: 28, bottom: 4, containLabel: true },
         tooltip: {
           trigger: "axis",
-          axisPointer: { type: "line", lineStyle: { color: t.ink3, type: "dashed" } },
+          axisPointer: { type: "line", lineStyle: { color: th.ink3, type: "dashed" } },
           formatter: (raw: unknown) => {
             const i = (raw as TooltipParam[])[0]?.dataIndex ?? 0;
-            const rows: string[] = [`<b>${weeks[i]}</b>`];
+            const rows: string[] = [`<b>${format.encodeHTML(weeks[i])}</b>`];
             if (i < history) {
-              rows.push(`Eingang: <b>${fmt(flow.incoming[i])}</b>`, `Geschlossen: <b>${fmt(flow.closed[i])}</b>`);
+              rows.push(`${t("incoming")}: <b>${fmt(flow.incoming[i])}</b>`, `${t("closed")}: <b>${fmt(flow.closed[i])}</b>`);
             } else {
               const f = forecast[i - history];
-              rows.push(`Prognose: <b>${fmt(f.mid)}</b>`, `80 %-Band: ${fmt(f.low)}–${fmt(f.high)}`);
+              if (f) {
+                rows.push(
+                  `${t("snapshotForecastLabel")}: <b>${fmt(f.mid)}</b>`,
+                  `${t("snapshotBand")}: ${fmt(f.low)}–${fmt(f.high)}`,
+                );
+              }
             }
-            rows.push(`<span style="color:${t.bad}">Kapazität: ${fmt(flow.capacityPerWeek)}</span>`);
+            rows.push(`<span style="color:${th.bad}">${t("snapshotCapShort")}: ${fmt(flow.capacityPerWeek)}</span>`);
             return rows.join("<br>");
           },
         },
@@ -49,25 +67,24 @@ export function FlowChart({ flow }: { flow: Flow }) {
           type: "category",
           data: weeks,
           boundaryGap: false,
-          axisLine: { lineStyle: { color: t.line } },
+          axisLine: { lineStyle: { color: th.line } },
           axisTick: { show: false },
-          axisLabel: { color: t.ink2, hideOverlap: true, margin: 12 },
+          axisLabel: { color: th.ink2, hideOverlap: true, margin: 12 },
         },
         yAxis: {
           type: "value",
           min: (v: { min: number }) => Math.floor((v.min - 10) / 50) * 50,
           max: (v: { max: number }) => Math.ceil((v.max + 10) / 50) * 50,
           splitNumber: 3,
-          splitLine: { lineStyle: { color: t.line } },
-          axisLabel: { color: t.ink2, hideOverlap: true, formatter: (v: number) => fmt(v) },
+          splitLine: { lineStyle: { color: th.line } },
+          axisLabel: { color: th.ink2, hideOverlap: true, formatter: (v: number) => fmt(v) },
         },
         series: [
           {
-            name: "Eingang",
+            name: t("incoming"),
             type: "line",
             data: [...flow.incoming.slice(0, history), ...pad(n - history)],
-            // Eingang and its forecast in series 1, Geschlossen in series 2
-            color: t.series[0],
+            color: th.series[0],
             lineStyle: { width: 2.2 },
             symbol: "circle",
             symbolSize: 5,
@@ -76,31 +93,29 @@ export function FlowChart({ flow }: { flow: Flow }) {
               silent: true,
               symbol: "none",
               data: [
-                // Where real data ends and the forecast begins
                 {
                   xAxis: weeks[history - 1],
-                  lineStyle: { color: t.ink3, type: "dashed", width: 1 },
-                  label: { formatter: "Datenstand", color: t.ink2, position: "end" },
+                  lineStyle: { color: th.ink3, type: "dashed", width: 1 },
+                  label: { formatter: t("snapshotDataAsOf"), color: th.ink2, position: "end" },
                 },
                 {
                   yAxis: flow.capacityPerWeek,
-                  lineStyle: { color: t.bad, type: [2, 4], width: 1.5 },
-                  label: { formatter: `≈ ${fmt(flow.capacityPerWeek)} / Woche`, color: t.bad, position: "insideEndTop" },
+                  lineStyle: { color: th.bad, type: [2, 4], width: 1.5 },
+                  label: { formatter: `≈ ${fmt(flow.capacityPerWeek)} ${t("snapshotPerWeek")}`, color: th.bad, position: "insideEndTop" },
                 },
               ],
             },
           },
           {
-            name: "Geschlossen",
+            name: t("closed"),
             type: "line",
             data: [...flow.closed.slice(0, history), ...pad(n - history)],
-            color: t.series[1],
+            color: th.series[1],
             lineStyle: { width: 2 },
             symbol: "circle",
             symbolSize: 5,
             showSymbol: false,
           },
-          // 80 % band: invisible base at "low", then the band width stacked on top
           {
             name: "band-low",
             type: "line",
@@ -116,15 +131,15 @@ export function FlowChart({ flow }: { flow: Flow }) {
             stack: "band",
             data: width,
             lineStyle: { opacity: 0 },
-            areaStyle: { color: t.series[0], opacity: 0.16 },
+            areaStyle: { color: th.series[0], opacity: 0.16 },
             symbol: "none",
             silent: true,
           },
           {
-            name: "Prognose",
+            name: t("snapshotForecastLabel"),
             type: "line",
             data: fc((f) => f.mid),
-            color: t.series[0],
+            color: th.series[0],
             lineStyle: { width: 2, type: [5, 4] },
             symbol: "circle",
             symbolSize: 5,
@@ -133,26 +148,38 @@ export function FlowChart({ flow }: { flow: Flow }) {
         ],
       };
     },
-    [flow, history, n, forecast],
+    [flow, history, n, forecast, t],
   );
 
   return (
-    <div className="card" id="fluss">
-      <h3>Ticketfluss und Prognose</h3>
-      <div className="sub">
-        Eingehende und geschlossene Tickets pro Woche, mit Vorhersage für die nächsten {forecast.length} Wochen
+    <div className="card">
+      <div className="hm-card-head">
+        <div className="hm-card-title-wrap">
+          <Heading className="hm-card-title">{t("snapshotTitle")}</Heading>
+        </div>
       </div>
-      <div className="legend">
-        <span><i style={{ background: "var(--chart-1)" }} />Eingang</span>
-        <span><i style={{ background: "var(--chart-2)" }} />Geschlossen</span>
-        <span><i style={{ background: "var(--chart-1)", opacity: 0.35, height: 8 }} />Prognose Eingang (80{"\u00A0"}%-Band)</span>
-        <span><i style={{ background: "var(--bad)" }} />Kapazität bei aktueller Besetzung</span>
-      </div>
-      <EChart
-        build={build}
-        height={280}
-        ariaLabel={`Wochenverlauf Eingang und Abschlüsse; Prognose ${range} Tickets pro Woche, Kapazität ${fmt(flow.capacityPerWeek)}`}
-      />
+
+      {history === 0 ? (
+        <p className="empty">{t("empty")}</p>
+      ) : (
+        <>
+          <div className="hm-sub">
+            {teamLabel ? t("snapshotSub", { team: teamLabel, weeks: forecast.length }) : keepUnits(t("snapshotSub", { team: t("title"), weeks: forecast.length }))}
+          </div>
+          <div className="legend">
+            <span><i style={{ background: "var(--chart-1)" }} />{t("incoming")}</span>
+            <span><i style={{ background: "var(--chart-2)" }} />{t("closed")}</span>
+            <span><i style={{ background: "var(--chart-1)", opacity: 0.35, height: 8 }} />{keepUnits(t("snapshotForecast"))}</span>
+            <span><i style={{ background: "var(--bad)" }} />{t("snapshotCapacity")}</span>
+          </div>
+          <EChart
+            build={build}
+            height={256}
+            ariaLabel={t("snapshotAria", { range, capacity: fmt(flow.capacityPerWeek) })}
+          />
+          {sourceNote && <div className="src-note">{sourceNote}</div>}
+        </>
+      )}
     </div>
   );
 }

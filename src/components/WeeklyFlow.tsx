@@ -1,51 +1,69 @@
 "use client";
 
 import { useCallback, useMemo } from "react";
+import { useTranslations } from "next-intl";
 import type { WeeklyFlow as Weekly } from "@/lib/tidi/situation";
+import { askCockpit } from "./askBus";
 import { EChart, type ChartOption, type ChartTheme } from "./EChart";
-import { fmt } from "./format";
+import { fmt, keepUnits } from "./format";
 
 type SeriesKey = "incoming" | "closed" | "reopened";
 
-// Eingang (series 2) next to Geschlossen (series 1), Wiedereröffnet (calmer series token)
-const ALL_SERIES: { key: SeriesKey; label: string; cssVar: string; color: (t: ChartTheme) => string }[] = [
-  { key: "incoming", label: "Eingang", cssVar: "--chart-2", color: (t) => t.series[1] },
-  { key: "closed", label: "Geschlossen", cssVar: "--chart-1", color: (t) => t.series[0] },
-  { key: "reopened", label: "Wiedereröffnet", cssVar: "--chart-reopen", color: (t) => t.chartReopen },
-];
-
-/** Tickets per calendar week, live from TiDi. The running week is drawn lighter. */
+/** Tickets per calendar week, live from the connected data source. The running week is drawn lighter. */
 export function WeeklyFlow({ weekly, scopeLabel }: { weekly: Weekly; scopeLabel: string }) {
+  const t = useTranslations("dashboard.weekly");
   const n = weekly.weeks.length;
-  // TiDi only has incoming Tickets system-wide ("Alle Teams") and for the last 30 days
+  // Incoming is only provided system-wide ("All teams") and for the source's 30-day window.
   const hasIncoming = weekly.incoming.some((v) => v != null);
-  const series = useMemo(() => ALL_SERIES.filter((s) => s.key !== "incoming" || hasIncoming), [hasIncoming]);
-  // First week with incoming numbers (moves forward as TiDi's 30-day window moves), e.g. "KW 43"
-  const firstIncoming = weekly.weeks[weekly.incoming.findIndex((v) => v != null)];
+
+  const series = useMemo(() => {
+    const all: { key: SeriesKey; label: string; cssVar: string; color: (th: ChartTheme) => string }[] = [
+      { key: "incoming", label: t("incoming"), cssVar: "--chart-2", color: (th) => th.series[1] },
+      { key: "closed", label: t("closed"), cssVar: "--chart-1", color: (th) => th.series[0] },
+      { key: "reopened", label: t("reopened"), cssVar: "--chart-reopen", color: (th) => th.chartReopen },
+    ];
+    return all.filter((s) => s.key !== "incoming" || hasIncoming);
+  }, [hasIncoming, t]);
+
+  const firstIncomingIdx = weekly.incoming.findIndex((v) => v != null);
+  const firstIncoming = firstIncomingIdx >= 0 ? weekly.weeks[firstIncomingIdx] : undefined;
+
+  // Summary metrics from the latest complete week (n - 2) and the running partial week (n - 1).
+  const lastCompleteIdx = n >= 2 ? n - 2 : null;
+  const lastCompleteClosed = lastCompleteIdx !== null ? weekly.closed[lastCompleteIdx] : null;
+  const lastCompleteReopened = lastCompleteIdx !== null ? weekly.reopened[lastCompleteIdx] : null;
+  const lastCompleteIncoming = lastCompleteIdx !== null ? weekly.incoming[lastCompleteIdx] : null;
+  const lastCompleteReopenPct =
+    lastCompleteClosed && lastCompleteClosed > 0 && lastCompleteReopened !== null
+      ? Math.round((lastCompleteReopened / lastCompleteClosed) * 1000) / 10
+      : null;
+  const lastCompleteNet =
+    lastCompleteIncoming != null && lastCompleteClosed !== null ? lastCompleteIncoming - lastCompleteClosed : null;
+  const runningClosed = n > 0 ? weekly.closed[n - 1] : null;
 
   const build = useCallback(
-    (t: ChartTheme): ChartOption => ({
+    (th: ChartTheme): ChartOption => ({
       grid: { left: 8, right: 8, top: 16, bottom: 4, containLabel: true },
       tooltip: {
         trigger: "axis",
-        axisPointer: { type: "shadow", shadowStyle: { color: t.hover } },
+        axisPointer: { type: "shadow", shadowStyle: { color: th.hover } },
         formatter: (raw: unknown) => {
           const i = (raw as { dataIndex: number }[])[0]?.dataIndex ?? 0;
-          const closed = weekly.closed[i] ?? 0;
-          const reopened = weekly.reopened[i] ?? 0;
+          const closed = weekly.closed[i];
+          const reopened = weekly.reopened[i];
           const incoming = weekly.incoming[i];
-          const running = i === n - 1 ? " · läuft noch" : "";
-          const rows = [`<b>${weekly.weeks[i]}</b> <span style="color:${t.ink3}">${weekly.spans[i]}${running}</span>`];
+          const running = i === n - 1 ? ` · ${t("running")}` : "";
+          const rows = [`<b>${weekly.weeks[i]}</b> <span style="color:${th.ink3}">${weekly.spans[i]}${running}</span>`];
           if (hasIncoming) {
             rows.push(
               incoming == null
-                ? `Eingang: <span style="color:${t.ink3}">nicht verfügbar</span>`
-                : `Eingang: <b>${fmt(incoming)}</b> <span style="color:${t.ink3}">(${incoming - closed >= 0 ? "+" : ""}${fmt(incoming - closed)} zu Geschlossen)</span>`,
+                ? `${t("incoming")}: <span style="color:${th.ink3}">${t("notAvailable")}</span>`
+                : `${t("incoming")}: <b>${fmt(incoming)}</b>${closed == null ? "" : ` (${incoming - closed >= 0 ? "+" : ""}${fmt(incoming - closed)} ${t("vsClosed")})`}`,
             );
           }
           rows.push(
-            `Geschlossen: <b>${fmt(closed)}</b>`,
-            `Wiedereröffnet: <b>${fmt(reopened)}</b>${closed ? ` (${fmt(Math.round((reopened / closed) * 1000) / 10)}\u00A0%)` : ""}`,
+            `${t("closed")}: <b>${closed == null ? t("notAvailable") : fmt(closed)}</b>`,
+            `${t("reopened")}: <b>${reopened == null ? t("notAvailable") : fmt(reopened)}</b>${closed && reopened != null ? ` (${fmt(Math.round((reopened / closed) * 1000) / 10)}\u00A0%)` : ""}`,
           );
           return rows.join("<br>");
         },
@@ -53,57 +71,116 @@ export function WeeklyFlow({ weekly, scopeLabel }: { weekly: Weekly; scopeLabel:
       xAxis: {
         type: "category",
         data: weekly.weeks,
-        axisLine: { lineStyle: { color: t.line } },
+        axisLine: { lineStyle: { color: th.line } },
         axisTick: { show: false },
-        // hide overlapping week labels on narrow viewports; tilt when there are many
-        axisLabel: { color: t.ink2, hideOverlap: true, rotate: n > 14 ? 45 : 0, margin: 10 },
+        axisLabel: { color: th.ink2, hideOverlap: true, rotate: n > 14 ? 45 : 0, margin: 10 },
       },
       yAxis: {
         type: "value",
         splitNumber: 4,
-        splitLine: { lineStyle: { color: t.line } },
-        axisLabel: { color: t.ink2, hideOverlap: true, formatter: (v: number) => fmt(v) },
+        splitLine: { lineStyle: { color: th.line } },
+        axisLabel: { color: th.ink2, hideOverlap: true, formatter: (v: number) => fmt(v) },
       },
       series: series.map((s) => ({
         name: s.label,
         type: "bar" as const,
         barMaxWidth: 18,
         barGap: "15%",
-        itemStyle: { color: s.color(t), borderRadius: [4, 4, 0, 0] },
-        // "-" = no value (incoming outside TiDi's 30 days), so no bar instead of a 0
+        itemStyle: { color: s.color(th), borderRadius: [4, 4, 0, 0] },
+        // "-" = no value (incoming outside the source's 30-day window), never a fake 0 bar
         data: weekly[s.key].map((v, i) => (v == null ? "-" : { value: v, itemStyle: i === n - 1 ? { opacity: 0.45 } : undefined })),
       })),
     }),
-    [weekly, n, hasIncoming, series],
+    [weekly, n, hasIncoming, series, t],
   );
 
   return (
-    <div className="card" id="fluss">
-      <h3>Ticketfluss pro Kalenderwoche</h3>
-      <div className="sub">
-        {scopeLabel}: {hasIncoming ? "Eingang, geschlossene und wiedereröffnete" : "geschlossene und wiedereröffnete"} Tickets je KW,
-        seit Beginn der Daten. Die laufende Woche ({weekly.weeks[n - 1]}) ist heller dargestellt, weil sie noch nicht
-        abgeschlossen ist.
-        {hasIncoming &&
-          ` Den Eingang liefert die Quelle nur für die letzten 30 Tage, deshalb gibt es ihn erst ab ${firstIncoming} – für ältere Wochen fehlt dieser Balken.`}
+    <div className="card">
+      <div className="hm-card-head">
+        <div className="hm-card-title-wrap">
+          <h2 className="hm-card-title">{t("liveTitle")}</h2>
+        </div>
+        {!hasIncoming && (
+          <div className="hm-card-meta">
+            <span className="pill-tag">{t("inflowUnavailableChip")}</span>
+          </div>
+        )}
       </div>
-      <div className="legend">
-        {series.map((s) => (
-          <span key={s.key}>
-            <i style={{ background: `var(${s.cssVar})`, height: 8 }} />
-            {s.label}
-            {s.key === "incoming" && firstIncoming && <span className="legend-note"> (erst ab {firstIncoming})</span>}
-          </span>
-        ))}
-      </div>
+
       {n === 0 ? (
-        <p className="empty">Für diese Auswahl liefert die Quelle noch keine Wochenwerte.</p>
+        <div className="hm-empty-box">
+          <p>{t("empty")}</p>
+          <div className="hm-empty-actions">
+            <button type="button" className="btn small" onClick={() => askCockpit(t("emptyAsk"))}>
+              {t("emptyAction")}
+            </button>
+          </div>
+        </div>
       ) : (
-        <EChart build={build} height={280} ariaLabel={`Tickets pro Kalenderwoche, ${weekly.weeks[0]} bis ${weekly.weeks[n - 1]}`} />
+        <>
+          <div className="hm-sub">
+            {keepUnits(
+              hasIncoming
+                ? t("subtitleWithIncoming", { scope: scopeLabel, running: weekly.weeks[n - 1] })
+                : t("subtitleWithoutIncoming", { scope: scopeLabel, running: weekly.weeks[n - 1] }),
+            )}
+            {hasIncoming && firstIncoming ? ` ${keepUnits(t("incomingWindowNote", { week: firstIncoming }))}` : ""}
+          </div>
+
+          <div className="hm-summary-strip">
+            {lastCompleteIdx !== null && lastCompleteClosed !== null && (
+              <span className="hm-summary-item">
+                {keepUnits(t("lastComplete", { week: weekly.weeks[lastCompleteIdx] }))}:
+                <strong>{fmt(lastCompleteClosed)}</strong> {t("closed").toLowerCase()}
+                {lastCompleteReopenPct !== null && (
+                  <span>
+                    · {t("reopenRate")} <strong>{fmt(lastCompleteReopenPct)}{"\u00A0"}%</strong>
+                  </span>
+                )}
+              </span>
+            )}
+            {lastCompleteNet !== null && (
+              <>
+                <span className="hm-summary-sep" aria-hidden="true">·</span>
+                <span className="hm-summary-item">
+                  {t("netFlow")}:
+                  <span className={`pill-tag ${lastCompleteNet > 0 ? "warn" : "good"}`}>
+                    {`${lastCompleteNet > 0 ? "+" : lastCompleteNet < 0 ? "−" : "±"}${fmt(Math.abs(lastCompleteNet))}`}
+                  </span>
+                </span>
+              </>
+            )}
+            {runningClosed !== null && (
+              <>
+                {lastCompleteIdx !== null && <span className="hm-summary-sep" aria-hidden="true">·</span>}
+                <span className="hm-summary-item">
+                  {keepUnits(t("runningWeek", { week: weekly.weeks[n - 1] }))}:
+                  <strong>{fmt(runningClosed)}</strong> {t("closed").toLowerCase()}
+                </span>
+              </>
+            )}
+          </div>
+
+          <div className="legend">
+            {series.map((s) => (
+              <span key={s.key}>
+                <i style={{ background: `var(${s.cssVar})`, height: 8 }} />
+                {s.label}
+                {s.key === "incoming" && firstIncoming && (
+                  <span className="legend-note"> {keepUnits(t("fromWeek", { week: firstIncoming }))}</span>
+                )}
+              </span>
+            ))}
+          </div>
+
+          <EChart
+            build={build}
+            height={256}
+            ariaLabel={t("chartAria", { from: weekly.weeks[0], to: weekly.weeks[n - 1] })}
+          />
+          <div className="src-note">{hasIncoming ? t("liveNote") : t("inflowUnavailableNote")}</div>
+        </>
       )}
-      <div className="src-note">
-        {hasIncoming ? "Live." : "Live. Einen Eingang pro Team liefert die Quelle nicht; er ist nur unter „Alle Teams“ zu sehen."}
-      </div>
     </div>
   );
 }

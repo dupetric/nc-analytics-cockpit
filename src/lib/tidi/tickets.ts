@@ -76,7 +76,7 @@ export function ageHours(t: ActiveTicket, now = Date.now()): number {
  * customer follow-ups or internal notes, so call it "ohne Kommentar", never "ohne Erstantwort".
  */
 export function withoutComment(t: ActiveTicket): boolean {
-  return (t.commentCount ?? 0) === 0;
+  return t.commentCount === 0;
 }
 
 /** TiDi mixes "medium" (priority) and "Medium" (priorityTier) – one spelling per level */
