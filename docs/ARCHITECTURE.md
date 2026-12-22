@@ -188,6 +188,6 @@ V1 ist ein unvollständiges Exportformat. Die neue CLI verweigert dessen Restore
 
 | Datum | Änderung | Betroffene Bereiche |
 |---|---|---|
-| 2026-12-22 | V2-Backup und Restore, JSON-Projektmigration, 0003-Upgrade und 0007 für Team-Keys, Eigentümer ohne lokalen Benutzer, Wiederherstellungstests und GitHub Actions. | PostgreSQL, ClickHouse, Dateien, Reports, Betrieb, CI |
+| 2026-12-22 | V2-Backup und Restore, JSON-Projektmigration, 0003-Upgrade und 0007 für Team-Keys, Eigentümer ohne lokalen Benutzer, Wiederherstellungstests, gemeinsamer Node-22-kompatibler CLI-Start und GitHub Actions. | PostgreSQL, ClickHouse, Dateien, Reports, Betrieb, CI |
 | 2026-12-18 | Initiale lebende Architektur-Dokumentation angelegt (`docs/ARCHITECTURE.md`) und verbindliche Pflege-Regel in `CLAUDE.md` verankert. | Dokumentation, Governance |
 | 2026-12-18 | Production Data Pipeline implementiert: `safeFetch` SSRF-/DNS-Pinning, Streaming-Ingestion, ClickHouse Bronze→Silver-Materialisierung, `production.xml` Hardening (Log-TTLs, RAM-Caps, Query-Cache), PostgreSQL-Migration `0006` (Metadaten + `sync_jobs`/`sync_runs`), asynchroner Ingestion-Worker (`npm run worker`), Schema-Drift-Policies, dynamische Teams, Sync-Verlaufs-API/UI und Backup/Restore-CLI (`npm run backup`). | Ingestion, ClickHouse, PostgreSQL, Security, Worker, Ops |

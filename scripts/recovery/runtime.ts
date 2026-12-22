@@ -1,13 +1,7 @@
-// The same server-only shim as sync-worker.ts. Install before loading application modules.
-import Module from "node:module";
+import "../server-runtime";
 import { loadEnvConfig } from "@next/env";
 
 loadEnvConfig(process.cwd());
-const loader = Module as unknown as { _resolveFilename: (...args: unknown[]) => string };
-const resolve = loader._resolveFilename;
-loader._resolveFilename = function (request, ...rest) {
-  return request === "server-only" ? "node:path" : resolve.call(this, request, ...rest);
-};
 
 export function fail(message: string): never {
   throw new RecoveryError(message);

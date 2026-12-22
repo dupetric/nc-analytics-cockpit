@@ -11,21 +11,11 @@
  * Flags:
  *   --once    Evaluate schedules, drain all currently due jobs, and exit (ideal for K8s CronJob).
  */
-import Module from "node:module";
+import "./server-runtime";
 import os from "node:os";
 import { loadEnvConfig } from "@next/env";
 
 loadEnvConfig(process.cwd());
-
-// Allow Next.js `import "server-only"` modules in standalone `tsx` worker process
-const origResolve = (Module as unknown as { _resolveFilename: (...args: unknown[]) => string })._resolveFilename;
-(Module as unknown as { _resolveFilename: (...args: unknown[]) => string })._resolveFilename = function (
-  request: unknown,
-  ...rest: unknown[]
-) {
-  if (request === "server-only") return "node:path";
-  return origResolve.call(this, request, ...rest);
-};
 
 const runOnce = process.argv.includes("--once");
 const workerId = `${os.hostname()}-${process.pid}`;

@@ -16,21 +16,12 @@ import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { readFile } from "node:fs/promises";
 import http from "node:http";
-import Module from "node:module";
+import "./server-runtime";
 import path from "node:path";
 import { loadEnvConfig } from "@next/env";
 import { newDb } from "pg-mem";
 
 loadEnvConfig(process.cwd());
-
-const origResolve = (Module as unknown as { _resolveFilename: (...args: unknown[]) => string })._resolveFilename;
-(Module as unknown as { _resolveFilename: (...args: unknown[]) => string })._resolveFilename = function (
-  request: unknown,
-  ...rest: unknown[]
-) {
-  if (request === "server-only") return "node:path";
-  return origResolve.call(this, request, ...rest);
-};
 
 async function testSafeFetch(): Promise<void> {
   const { safeFetch, SsrfBlockedError } = await import("../src/lib/net/safe-fetch");

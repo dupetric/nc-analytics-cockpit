@@ -13,20 +13,10 @@
  */
 
 import assert from "node:assert/strict";
-import Module from "node:module";
+import "./server-runtime";
 import { loadEnvConfig } from "@next/env";
 
 loadEnvConfig(process.cwd());
-
-// Allow running Next.js `import "server-only"` modules in standalone `tsx` CLI checks
-const origResolve = (Module as unknown as { _resolveFilename: (...args: unknown[]) => string })._resolveFilename;
-(Module as unknown as { _resolveFilename: (...args: unknown[]) => string })._resolveFilename = function (
-  request: unknown,
-  ...rest: unknown[]
-) {
-  if (request === "server-only") return "node:path";
-  return origResolve.call(this, request, ...rest);
-};
 
 import { sqlResultToCubeResult } from "../src/lib/sql/adapter";
 import {
