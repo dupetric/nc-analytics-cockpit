@@ -12,12 +12,7 @@ import { fetchSettingsJson, formatSettingsError, toSettingsFetchError, type Sett
 import { SettingsLoadError } from "./SettingsLoadError";
 import { SourceIcon } from "./SourceIcon";
 
-/** Answer of POST /api/data/cubes/{id}/refresh (only the fields the UI needs). */
-type RefreshResult = {
-  ok: boolean;
-  rowCount: number;
-  asOf: string;
-};
+import { followImport, jobLabel } from "@/components/data/import-job";
 
 const WHEN = new Intl.DateTimeFormat("de-DE", {
   day: "2-digit",
@@ -81,7 +76,12 @@ export function SourcesSection({
   const [loadError, setLoadError] = useState<SettingsFetchError | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [flash, setFlash] = useState<{ text: string; href?: string } | null>(null);
-  const [importing, setImporting] = useState<string | null>(null);
+  const [importing, setImporting] = useState<Record<string,string>>({});
+  const watchers = useRef(new Map<string,AbortController>());
+  useEffect(() => {
+    const active = watchers.current;
+    return () => { for(const controller of active.values()) controller.abort(); active.clear(); };
+  }, []);
   // the last failed import per source key, shown in its status cell
   const [failed, setFailed] = useState<Record<string, string>>({});
   const reqIdRef = useRef(0);
@@ -154,24 +154,33 @@ export function SourcesSection({
     if (!link) return router.push(`/data/sources/${s.id}?tab=mapping`);
     setError(null);
     setFlash(null);
-    setImporting(s.key);
+    if(watchers.current.has(s.key)) return;
+    const controller = new AbortController();
+    watchers.current.set(s.key, controller);
+    const progress = (text:string) => setImporting(prev=>({...prev,[s.key]:text}));
+    progress("Wird eingereiht …");
     setFailed((f) => {
       const next = { ...f };
       delete next[s.key];
       return next;
     });
     try {
-      let res: RefreshResult | null = null;
-      for (const cube of cubesOf(s)) res = await fetchSettingsJson<RefreshResult>(`/api/data/cubes/${cube.cubeId}/refresh`, { method: "POST" });
-      if (res) {
-        const label = cubesOf(s).map((c) => c.cubeLabel).join(", ");
-        setFlash({ text: t("refreshed", { label, rows: fmt(res.rowCount), asOf: WHEN.format(new Date(res.asOf)) }), href: `/data/sources/${s.id}?tab=mapping` });
-      }
+      const cubes = cubesOf(s);
+      // Cubes sharing a physical source require only one refresh.
+      const unique = [...new Map(cubes.map(c=>[c.sourceId,c])).values()];
+      await Promise.all(unique.map(c=>followImport(c.cubeId,controller.signal,job=>progress(jobLabel(job)))));
+      if (controller.signal.aborted) return;
+      const label = cubes.map(c=>c.cubeLabel).join(", ");
+      setFlash({text: "Import abgeschlossen · " + label, href: `/data/sources/${s.id}?tab=mapping`});
       await load();
     } catch (e) {
-      setFailed((f) => ({ ...f, [s.key]: formatSettingsError(e, tErr("actionFailed")) }));
+      if (!controller.signal.aborted) setFailed(f=>({...f,[s.key]:e instanceof Error ? e.message : tErr("actionFailed")}));
     } finally {
-      setImporting(null);
+      if(watchers.current.get(s.key)===controller) {
+        watchers.current.delete(s.key);
+        controller.abort();
+        progress("");
+      }
     }
   }
 
@@ -186,12 +195,12 @@ export function SourcesSection({
 
   function status(s: DataSource) {
     const link = linkFor(s);
-    if (importing === s.key) return <span className="pill-tag brand">Import läuft …</span>;
+    if (importing[s.key]) return <span role="status" className="sd-status-meta">{importing[s.key]}</span>;
     const err = failed[s.key];
     if (err) {
       return (
         <>
-          <span className="pill-tag bad">Import fehlgeschlagen</span>
+          <span className="pill-tag bad">Import prüfen</span>
           <span className="sd-status-meta err" title={err}>
             {err}
           </span>
@@ -304,7 +313,7 @@ export function SourcesSection({
                 {sources.map((s) => {
                   const link = linkFor(s);
                   const sel = selectionOf(s);
-                  const busy = importing === s.key;
+                  const busy = Boolean(importing[s.key]);
                   return (
                     <tr key={s.id} className={s.enabled ? undefined : "off"}>
                       <td data-label="Application">
@@ -344,7 +353,7 @@ export function SourcesSection({
                           <button
                             type="button"
                             className="btn small"
-                            disabled={importing !== null || !s.enabled}
+                            disabled={busy || !s.enabled}
                             title={!s.enabled ? "Die Quelle ist deaktiviert." : link ? `Daten neu in „${link.cubeLabel}“ laden` : "Noch kein Cube: öffnet das Data Mapping, um einen anzulegen"}
                             onClick={() => void runImport(s)}
                           >

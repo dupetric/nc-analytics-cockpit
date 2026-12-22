@@ -1,5 +1,7 @@
 import "server-only";
 import { mkdir, readFile } from "node:fs/promises";
+import { lock } from "proper-lockfile";
+import type { PoolClient } from "pg";
 import path from "node:path";
 import { writeFileAtomic } from "@/lib/atomic-write";
 import { getConfig } from "@/lib/config";
@@ -77,9 +79,11 @@ function jobsFile(): string {
 async function readJsonArray<T>(file: string): Promise<T[]> {
   try {
     const raw = JSON.parse((await readFile(file, "utf8")).replace(/^\uFEFF/, "")) as unknown;
-    return Array.isArray(raw) ? (raw as T[]) : [];
-  } catch {
-    return [];
+    if (!Array.isArray(raw)) throw new Error("Invalid sync store");
+    return raw as T[];
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === "ENOENT") return [];
+    throw error;
   }
 }
 
@@ -111,8 +115,7 @@ function mapJobRow(row: Record<string, unknown>): SyncJobRecord {
 }
 
 function mapRunRow(row: Record<string, unknown>): SyncRunRecord {
-  const toStrArray = (v: unknown): string[] =>
-    Array.isArray(v) ? v.map((x) => String(x)) : [];
+  const toStrArray = (v: unknown): string[] => (Array.isArray(v) ? v.map((x) => String(x)) : []);
   return {
     id: Number(row.id),
     jobId: row.job_id !== null && row.job_id !== undefined ? Number(row.job_id) : null,
@@ -125,7 +128,7 @@ function mapRunRow(row: Record<string, unknown>): SyncRunRecord {
     rowsLoaded: Number(row.rows_loaded ?? 0),
     columnsAdded: toStrArray(row.columns_added),
     columnsRemoved: toStrArray(row.columns_removed),
-    driftPolicy: (String(row.drift_policy || "evolve") as SchemaDriftPolicy),
+    driftPolicy: String(row.drift_policy || "evolve") as SchemaDriftPolicy,
     extractionMode: row.extraction_mode ? String(row.extraction_mode) : null,
     durationMs: Number(row.duration_ms ?? 0),
     errorMessage: row.error_message ? String(row.error_message) : null,
@@ -136,10 +139,39 @@ function mapRunRow(row: Record<string, unknown>): SyncRunRecord {
 
 // ── Sync Jobs (Queue) ────────────────────────────────────────────────────────
 
-/**
- * Enqueues a sync job if no `queued` or `running` job already exists for `targetId`.
- * Returns `{ job, deduplicated }`.
- */
+// Hold locks only around short queue mutations. Never hold a connection during network I/O.
+async function atomic<T>(fn: (db?: PoolClient) => Promise<T>): Promise<T> {
+  if (!isDatabaseConfigured()) {
+    await mkdir(path.dirname(jobsFile()), { recursive: true });
+    const release = await lock(jobsFile(), {
+      realpath: false,
+      stale: 30000,
+      retries: { retries: 60, minTimeout: 15, maxTimeout: 150, randomize: true },
+    });
+    try {
+      return await fn();
+    } finally {
+      await release();
+    }
+  }
+  const db = await getPool().connect();
+  try {
+    await db.query("BEGIN");
+    const result = await fn(db);
+    await db.query("COMMIT");
+    return result;
+  } catch (error) {
+    await db.query("ROLLBACK").catch(() => undefined);
+    throw error;
+  } finally {
+    db.release();
+  }
+}
+
+function active(job: SyncJobRecord) {
+  return job.status === "running" || job.status === "queued";
+}
+
 export async function enqueueSyncJob(input: {
   targetType?: "cube_source" | "data_source";
   targetId: string;
@@ -147,209 +179,196 @@ export async function enqueueSyncJob(input: {
   requestedBy?: string | null;
   options?: Record<string, unknown>;
   maxAttempts?: number;
+  // Suppress a scheduled enqueue if another worker finished this slot during evaluation.
+  scheduledSince?: string;
 }): Promise<{ job: SyncJobRecord; deduplicated: boolean }> {
   const targetType = input.targetType ?? "cube_source";
   const triggerKind = input.triggerKind ?? "manual";
   const maxAttempts = Math.max(1, Math.min(10, input.maxAttempts ?? 3));
-
-  if (isDatabaseConfigured()) {
-    const existing = await query<Record<string, unknown>>(
-      `SELECT * FROM sync_jobs
-       WHERE target_type = $1 AND target_id = $2 AND status IN ('queued', 'running')
-       ORDER BY id DESC LIMIT 1`,
-      [targetType, input.targetId],
-    );
-    if (existing[0]) {
-      return { job: mapJobRow(existing[0]), deduplicated: true };
+  return atomic(async (db) => {
+    if (db) {
+      // The advisory lock and the SELECT must be separate statements under READ COMMITTED.
+      await db.query("SELECT pg_advisory_xact_lock(6217, hashtext($1))", [input.targetId]);
+      const existing = await db.query(
+        `SELECT * FROM sync_jobs WHERE target_id=$1 AND
+          (status IN ('queued','running') OR started_at >= $2::timestamptz)
+          ORDER BY (status IN ('queued','running')) DESC,id DESC LIMIT 1`,
+        [input.targetId, input.scheduledSince ?? null],
+      );
+      if (existing.rows.length) return { job: mapJobRow(existing.rows[0]), deduplicated: true };
+      const res = await db.query(
+        `INSERT INTO sync_jobs (target_type,target_id,status,trigger_kind,requested_by,options,max_attempts)
+          VALUES ($1,$2,'queued',$3,$4,$5::jsonb,$6) RETURNING *`,
+        [
+          targetType,
+          input.targetId,
+          triggerKind,
+          input.requestedBy ?? null,
+          JSON.stringify(input.options ?? {}),
+          maxAttempts,
+        ],
+      );
+      return { job: mapJobRow(res.rows[0]), deduplicated: false };
     }
-    const pool = getPool();
-    const res = await pool.query(
-      `INSERT INTO sync_jobs (target_type, target_id, status, trigger_kind, requested_by, options, max_attempts)
-       VALUES ($1, $2, 'queued', $3, $4, $5::jsonb, $6)
-       RETURNING *`,
-      [
-        targetType,
-        input.targetId,
-        triggerKind,
-        input.requestedBy ?? null,
-        JSON.stringify(input.options ?? {}),
-        maxAttempts,
-      ],
+    const jobs = await readJsonArray<SyncJobRecord>(jobsFile());
+    const dup = jobs.find(
+      (j) =>
+        j.targetId === input.targetId &&
+        (active(j) || (input.scheduledSince && j.startedAt && j.startedAt >= input.scheduledSince)),
     );
-    return { job: mapJobRow(res.rows[0] as Record<string, unknown>), deduplicated: false };
-  }
-
-  const jobs = await readJsonArray<SyncJobRecord>(jobsFile());
-  const dup = jobs.find(
-    (j) => j.targetType === targetType && j.targetId === input.targetId && (j.status === "queued" || j.status === "running"),
-  );
-  if (dup) return { job: dup, deduplicated: true };
-
-  const now = new Date().toISOString();
-  const nextId = jobs.reduce((m, j) => Math.max(m, j.id), 0) + 1;
-  const job: SyncJobRecord = {
-    id: nextId,
-    targetType,
-    targetId: input.targetId,
-    status: "queued",
-    triggerKind,
-    requestedBy: input.requestedBy ?? null,
-    options: input.options ?? {},
-    attempts: 0,
-    maxAttempts,
-    runAfter: now,
-    lockedAt: null,
-    lockedBy: null,
-    startedAt: null,
-    finishedAt: null,
-    lastError: null,
-    createdAt: now,
-    updatedAt: now,
-  };
-  await writeJsonArray(jobsFile(), [job, ...jobs].slice(0, MAX_FILE_JOBS));
-  return { job, deduplicated: false };
-}
-
-/**
- * Claims the next due sync job atomically (`FOR UPDATE SKIP LOCKED` in PostgreSQL).
- * Also reclaims stale `running` jobs whose worker crashed (>15 minutes old).
- */
-export async function claimNextSyncJob(workerId: string): Promise<SyncJobRecord | null> {
-  if (isDatabaseConfigured()) {
-    const pool = getPool();
-    // Reclaim crashed worker locks older than STALE_LOCK_MINUTES
-    await pool.query(
-      `UPDATE sync_jobs
-       SET status = CASE WHEN attempts >= max_attempts THEN 'dead' ELSE 'queued' END,
-           locked_at = NULL,
-           locked_by = NULL,
-           last_error = COALESCE(last_error, 'Worker lock expired (reclaimed)'),
-           updated_at = now()
-       WHERE status = 'running'
-         AND locked_at < now() - ($1::int * interval '1 minute')`,
-      [STALE_LOCK_MINUTES],
-    );
-
-    const res = await pool.query(
-      `WITH next_job AS (
-         SELECT id
-         FROM sync_jobs
-         WHERE status = 'queued' AND run_after <= now()
-         ORDER BY run_after ASC, id ASC
-         FOR UPDATE SKIP LOCKED
-         LIMIT 1
-       )
-       UPDATE sync_jobs j
-       SET status = 'running',
-           attempts = j.attempts + 1,
-           locked_at = now(),
-           locked_by = $1,
-           started_at = now(),
-           updated_at = now()
-       FROM next_job
-       WHERE j.id = next_job.id
-       RETURNING j.*`,
-      [workerId],
-    );
-    return res.rows[0] ? mapJobRow(res.rows[0] as Record<string, unknown>) : null;
-  }
-
-  const jobs = await readJsonArray<SyncJobRecord>(jobsFile());
-  const nowMs = Date.now();
-  const staleCutoff = nowMs - STALE_LOCK_MINUTES * 60_000;
-  let dirty = false;
-
-  for (const j of jobs) {
-    if (j.status === "running" && j.lockedAt && new Date(j.lockedAt).getTime() < staleCutoff) {
-      j.status = j.attempts >= j.maxAttempts ? "dead" : "queued";
-      j.lockedAt = null;
-      j.lockedBy = null;
-      j.lastError = j.lastError ?? "Worker lock expired (reclaimed)";
-      j.updatedAt = new Date(nowMs).toISOString();
-      dirty = true;
-    }
-  }
-
-  const due = jobs
-    .filter((j) => j.status === "queued" && new Date(j.runAfter).getTime() <= nowMs)
-    .sort((a, b) => a.id - b.id)[0];
-
-  if (!due) {
-    if (dirty) await writeJsonArray(jobsFile(), jobs);
-    return null;
-  }
-
-  const nowIso = new Date(nowMs).toISOString();
-  due.status = "running";
-  due.attempts += 1;
-  due.lockedAt = nowIso;
-  due.lockedBy = workerId;
-  due.startedAt = nowIso;
-  due.updatedAt = nowIso;
-  await writeJsonArray(jobsFile(), jobs);
-  return { ...due };
-}
-
-/** Marks a claimed sync job as succeeded. */
-export async function completeSyncJob(jobId: number): Promise<void> {
-  if (isDatabaseConfigured()) {
-    await getPool().query(
-      `UPDATE sync_jobs
-       SET status = 'succeeded', locked_at = NULL, locked_by = NULL, finished_at = now(), updated_at = now()
-       WHERE id = $1`,
-      [jobId],
-    );
-    return;
-  }
-  const jobs = await readJsonArray<SyncJobRecord>(jobsFile());
-  const nowIso = new Date().toISOString();
-  const next = jobs.map((j) =>
-    j.id === jobId ? { ...j, status: "succeeded" as const, lockedAt: null, lockedBy: null, finishedAt: nowIso, updatedAt: nowIso } : j,
-  );
-  await writeJsonArray(jobsFile(), next);
-}
-
-/** Marks a claimed sync job as failed, retrying with exponential backoff or moving to `dead`. */
-export async function failSyncJob(jobId: number, errorMessage: string, retryable = true): Promise<void> {
-  const trimmed = errorMessage.slice(0, 1000);
-  if (isDatabaseConfigured()) {
-    await getPool().query(
-      `UPDATE sync_jobs
-       SET status = CASE WHEN $3::boolean AND attempts < max_attempts THEN 'queued' ELSE 'dead' END,
-           run_after = CASE
-             WHEN $3::boolean AND attempts < max_attempts
-             THEN now() + (power(2, GREATEST(attempts - 1, 0))::int * interval '60 seconds')
-             ELSE run_after
-           END,
-           locked_at = NULL,
-           locked_by = NULL,
-           finished_at = CASE WHEN NOT $3::boolean OR attempts >= max_attempts THEN now() ELSE NULL END,
-           last_error = $2,
-           updated_at = now()
-       WHERE id = $1`,
-      [jobId, trimmed, retryable],
-    );
-    return;
-  }
-  const jobs = await readJsonArray<SyncJobRecord>(jobsFile());
-  const nowMs = Date.now();
-  const nowIso = new Date(nowMs).toISOString();
-  const next = jobs.map((j) => {
-    if (j.id !== jobId) return j;
-    const willRetry = retryable && j.attempts < j.maxAttempts;
-    const backoffMs = Math.pow(2, Math.max(0, j.attempts - 1)) * 60_000;
-    return {
-      ...j,
-      status: willRetry ? ("queued" as const) : ("dead" as const),
-      runAfter: willRetry ? new Date(nowMs + backoffMs).toISOString() : j.runAfter,
+    if (dup) return { job: dup, deduplicated: true };
+    const now = new Date().toISOString();
+    const nextId = jobs.reduce((m, j) => Math.max(m, j.id), 0) + 1;
+    const job: SyncJobRecord = {
+      id: nextId,
+      targetType,
+      targetId: input.targetId,
+      status: "queued",
+      triggerKind,
+      requestedBy: input.requestedBy ?? null,
+      options: input.options ?? {},
+      attempts: 0,
+      maxAttempts,
+      runAfter: now,
       lockedAt: null,
       lockedBy: null,
-      finishedAt: willRetry ? null : nowIso,
-      lastError: trimmed,
-      updatedAt: nowIso,
+      startedAt: null,
+      finishedAt: null,
+      lastError: null,
+      createdAt: now,
+      updatedAt: now,
     };
+    const retained = [job, ...jobs];
+    let history = MAX_FILE_JOBS;
+    await writeJsonArray(
+      jobsFile(),
+      retained.filter((j) => active(j) || history-- > 0),
+    );
+    return { job, deduplicated: false };
   });
-  await writeJsonArray(jobsFile(), next);
+}
+
+// A specific ID lets the legacy synchronous endpoint claim only its own request.
+export async function claimNextSyncJob(workerId: string, jobId?: number): Promise<SyncJobRecord | null> {
+  return atomic(async (db) => {
+    if (db) {
+      await db.query(
+        `UPDATE sync_jobs SET status=CASE WHEN attempts>=max_attempts THEN 'dead' ELSE 'queued' END,
+         locked_at=NULL,locked_by=NULL,last_error='Worker lock expired',updated_at=now(),
+         finished_at=CASE WHEN attempts>=max_attempts THEN now() ELSE NULL END
+         WHERE status='running' AND locked_at < now() - ($1::int * interval '1 minute')`,
+        [STALE_LOCK_MINUTES],
+      );
+      const result = await db.query(
+        `WITH next_job AS (
+           SELECT id FROM sync_jobs WHERE status='queued' AND run_after<=now() AND ($2::bigint IS NULL OR id=$2)
+           ORDER BY run_after,id FOR UPDATE SKIP LOCKED LIMIT 1
+         ) UPDATE sync_jobs j SET status='running',attempts=j.attempts+1,locked_at=now(),locked_by=$1,
+           started_at=now(),updated_at=now() FROM next_job WHERE j.id=next_job.id RETURNING j.*`,
+        [workerId, jobId ?? null],
+      );
+      return result.rows[0] ? mapJobRow(result.rows[0]) : null;
+    }
+    const jobs = await readJsonArray<SyncJobRecord>(jobsFile());
+    const now = new Date().toISOString();
+    let dirty = false;
+    for (const j of jobs) {
+      if (j.status === "running" && j.lockedAt && Date.parse(j.lockedAt) < Date.now() - STALE_LOCK_MINUTES * 60000) {
+        j.status = j.attempts >= j.maxAttempts ? "dead" : "queued";
+        j.lockedAt = j.lockedBy = null;
+        j.lastError = "Worker lock expired";
+        j.finishedAt = j.status === "dead" ? now : null;
+        j.updatedAt = now;
+        dirty = true;
+      }
+    }
+    const due = jobs
+      .filter((j) => j.status === "queued" && j.runAfter <= now && (!jobId || j.id === jobId))
+      .sort((a, b) => a.runAfter.localeCompare(b.runAfter) || a.id - b.id)[0];
+    if (due) {
+      due.status = "running";
+      due.attempts++;
+      due.lockedAt = due.startedAt = due.updatedAt = now;
+      due.lockedBy = workerId;
+    }
+    if (due || dirty) await writeJsonArray(jobsFile(), jobs);
+    return due ?? null;
+  });
+}
+
+// attempts is a fencing token even when the same worker ID reclaims an expired job.
+const owned = "id=$1 AND locked_by=$2 AND attempts=$3 AND status='running'";
+function ownerParams(job: SyncJobRecord) {
+  return [job.id, job.lockedBy, job.attempts];
+}
+function current(jobs: SyncJobRecord[], job: SyncJobRecord) {
+  return jobs.find(
+    (j) => j.id === job.id && j.status === "running" && j.attempts === job.attempts && j.lockedBy === job.lockedBy,
+  );
+}
+
+export async function renewSyncJob(job: SyncJobRecord): Promise<boolean> {
+  return atomic(async (db) => {
+    if (db)
+      return (
+        (await db.query("UPDATE sync_jobs SET locked_at=now(),updated_at=now() WHERE " + owned, ownerParams(job)))
+          .rowCount === 1
+      );
+    const jobs = await readJsonArray<SyncJobRecord>(jobsFile());
+    const latest = current(jobs, job);
+    if (!latest) return false;
+    latest.lockedAt = latest.updatedAt = new Date().toISOString();
+    await writeJsonArray(jobsFile(), jobs);
+    return true;
+  });
+}
+
+export class LostClaim extends Error {
+  constructor() {
+    super("Sync job is no longer owned by this attempt");
+  }
+}
+
+export async function settleSyncJob(job: SyncJobRecord, input: RunInput, retryable: boolean): Promise<SyncRunRecord> {
+  const success = input.status === "succeeded";
+  const retry = !success && retryable && job.attempts < job.maxAttempts;
+  const status = success ? "succeeded" : retry ? "queued" : "dead";
+  const delay = 60 * 2 ** (job.attempts - 1);
+  const error = success ? null : (input.errorMessage?.slice(0, 1000) ?? "Import failed");
+  const run = { ...input, jobId: job.id, sourceId: job.targetId };
+  return atomic(async (db) => {
+    if (db) {
+      const updated = await db.query(
+        `UPDATE sync_jobs SET status=$4, locked_at=NULL,locked_by=NULL,
+        last_error=$5,updated_at=now(),finished_at=CASE WHEN $6 THEN NULL ELSE now() END,
+        run_after=CASE WHEN $6 THEN now()+($7::int*interval '1 second') ELSE run_after END
+        WHERE ${owned}`,
+        [...ownerParams(job), status, error, retry, delay],
+      );
+      if (!updated.rowCount) throw new LostClaim();
+      return recordSyncRun(run, db);
+    }
+    const jobs = await readJsonArray<SyncJobRecord>(jobsFile());
+    const latest = current(jobs, job);
+    if (!latest) throw new LostClaim();
+    latest.status = status;
+    latest.lockedAt = latest.lockedBy = null;
+    latest.updatedAt = new Date().toISOString();
+    latest.finishedAt = retry ? null : latest.updatedAt;
+    latest.lastError = error;
+    if (retry) latest.runAfter = new Date(Date.now() + delay * 1000).toISOString();
+    const recorded = await recordSyncRun(run);
+    await writeJsonArray(jobsFile(), jobs);
+    return recorded;
+  });
+}
+
+export async function getSyncJob(id: number): Promise<SyncJobRecord | null> {
+  if (isDatabaseConfigured()) {
+    const [row] = await query("SELECT * FROM sync_jobs WHERE id=$1", [id]);
+    return row ? mapJobRow(row) : null;
+  }
+  return (await readJsonArray<SyncJobRecord>(jobsFile())).find((j) => j.id === id) ?? null;
 }
 
 export async function listSyncJobs(opts?: { status?: SyncJobStatus; limit?: number }): Promise<SyncJobRecord[]> {
@@ -361,19 +380,19 @@ export async function listSyncJobs(opts?: { status?: SyncJobStatus; limit?: numb
           [opts.status, limit],
         )
       : await query<Record<string, unknown>>(
-          `SELECT * FROM sync_jobs ORDER BY created_at DESC, id DESC LIMIT $1`,
+          `SELECT * FROM sync_jobs ORDER BY (status IN ('queued','running')) DESC, created_at DESC, id DESC LIMIT $1`,
           [limit],
         );
     return rows.map(mapJobRow);
   }
   const jobs = await readJsonArray<SyncJobRecord>(jobsFile());
   const filtered = opts?.status ? jobs.filter((j) => j.status === opts.status) : jobs;
-  return filtered.slice(0, limit);
+  return filtered.sort((a, b) => Number(active(b)) - Number(active(a))).slice(0, limit);
 }
 
 // ── Sync Runs (Audit History) ────────────────────────────────────────────────
 
-export async function recordSyncRun(input: {
+type RunInput = {
   jobId?: number | null;
   sourceId: string;
   sourceKey?: string | null;
@@ -390,14 +409,14 @@ export async function recordSyncRun(input: {
   errorMessage?: string | null;
   startedAt: string;
   finishedAt?: string | null;
-}): Promise<SyncRunRecord> {
+};
+async function recordSyncRun(input: RunInput, db?: PoolClient): Promise<SyncRunRecord> {
   const finishedAt = input.finishedAt ?? new Date().toISOString();
   const added = [...(input.columnsAdded ?? [])];
   const removed = [...(input.columnsRemoved ?? [])];
 
-  if (isDatabaseConfigured()) {
-    const pool = getPool();
-    const res = await pool.query(
+  if (db) {
+    const res = await db.query(
       `INSERT INTO sync_runs (
          job_id, source_id, source_key, source_label, trigger_kind, triggered_by,
          status, rows_loaded, columns_added, columns_removed, drift_policy,
@@ -459,10 +478,9 @@ export async function listSyncRuns(opts?: { sourceId?: string; limit?: number })
           `SELECT * FROM sync_runs WHERE source_id = $1 ORDER BY started_at DESC, id DESC LIMIT $2`,
           [opts.sourceId, limit],
         )
-      : await query<Record<string, unknown>>(
-          `SELECT * FROM sync_runs ORDER BY started_at DESC, id DESC LIMIT $1`,
-          [limit],
-        );
+      : await query<Record<string, unknown>>(`SELECT * FROM sync_runs ORDER BY started_at DESC, id DESC LIMIT $1`, [
+          limit,
+        ]);
     return rows.map(mapRunRow);
   }
   const runs = await readJsonArray<SyncRunRecord>(runsFile());

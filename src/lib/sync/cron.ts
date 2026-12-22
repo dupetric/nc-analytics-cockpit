@@ -13,7 +13,10 @@ import type { SourceSchedule } from "@/lib/source-types";
 
 function parseCronField(expr: string, min: number, max: number, normalizeSevenToZero = false): Set<number> | null {
   const out = new Set<number>();
-  const parts = expr.split(",").map((p) => p.trim()).filter(Boolean);
+  const parts = expr
+    .split(",")
+    .map((p) => p.trim())
+    .filter(Boolean);
   if (parts.length === 0) return null;
 
   for (const part of parts) {
@@ -100,15 +103,7 @@ export function cronMatchesDate(cron: ParsedCron, date: Date): boolean {
  */
 export function latestCronTick(cron: ParsedCron, now: Date): Date | null {
   const cursor = new Date(
-    Date.UTC(
-      now.getUTCFullYear(),
-      now.getUTCMonth(),
-      now.getUTCDate(),
-      now.getUTCHours(),
-      now.getUTCMinutes(),
-      0,
-      0,
-    ),
+    Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate(), now.getUTCHours(), now.getUTCMinutes(), 0, 0),
   );
   // Step minute-by-minute across at most 35 days (fast: skips non-matching hours/days directly)
   const limitMs = cursor.getTime() - 35 * 24 * 60 * 60 * 1000;
@@ -154,15 +149,8 @@ function parseTimeHm(time?: string): { hour: number; minute: number } {
  * Determines whether a configured `SourceSchedule` is due at `now` given `lastRunAt`.
  * Guarantees at-most-once execution per scheduled slot (idempotent across worker polls).
  */
-export function isScheduleDue(
-  schedule: SourceSchedule | undefined,
-  lastRunAt: Date | string | null | undefined,
-  now: Date = new Date(),
-): boolean {
-  if (!schedule || schedule.mode === "manual") return false;
-  const lastMs = lastRunAt ? new Date(lastRunAt).getTime() : Number.NaN;
-  const hasLast = Number.isFinite(lastMs);
-
+export function latestSlot(schedule: SourceSchedule | undefined, now: Date): Date | null {
+  if (!schedule || schedule.mode === "manual") return null;
   if (schedule.mode === "hourly") {
     const { minute } = parseTimeHm(schedule.time ?? "00:00");
     const slot = new Date(
@@ -171,27 +159,31 @@ export function isScheduleDue(
     if (slot.getTime() > now.getTime()) {
       slot.setUTCHours(slot.getUTCHours() - 1);
     }
-    return !hasLast || lastMs < slot.getTime();
+    return slot;
   }
 
   if (schedule.mode === "daily") {
     const { hour, minute } = parseTimeHm(schedule.time ?? "02:00");
-    const slot = new Date(
-      Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate(), hour, minute, 0, 0),
-    );
+    const slot = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate(), hour, minute, 0, 0));
     if (slot.getTime() > now.getTime()) {
       slot.setUTCDate(slot.getUTCDate() - 1);
     }
-    return !hasLast || lastMs < slot.getTime();
+    return slot;
   }
 
   if (schedule.mode === "cron") {
     const cron = parseCronExpression(schedule.cron ?? "");
-    if (!cron) return false;
-    const latest = latestCronTick(cron, now);
-    if (!latest) return false;
-    return !hasLast || lastMs < latest.getTime();
+    return cron ? latestCronTick(cron, now) : null;
   }
+  return null;
+}
 
-  return false;
+export function isScheduleDue(
+  schedule: SourceSchedule | undefined,
+  lastRunAt: Date | string | null | undefined,
+  now = new Date(),
+) {
+  const slot = latestSlot(schedule, now);
+  const last = lastRunAt ? new Date(lastRunAt).getTime() : NaN;
+  return !!slot && (!Number.isFinite(last) || last < slot.getTime());
 }

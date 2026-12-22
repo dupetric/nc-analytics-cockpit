@@ -13,12 +13,14 @@
  */
 import "./server-runtime";
 import os from "node:os";
+import { setTimeout as sleep } from "node:timers/promises";
 import { loadEnvConfig } from "@next/env";
 
 loadEnvConfig(process.cwd());
 
 const runOnce = process.argv.includes("--once");
 const workerId = `${os.hostname()}-${process.pid}`;
+const stop = new AbortController();
 let stopping = false;
 
 async function main(): Promise<void> {
@@ -28,11 +30,16 @@ async function main(): Promise<void> {
     import("../src/lib/sync/runner"),
   ]);
 
+  const { closeClickHouseClient } = await import("../src/lib/db/clickhouse");
   const cfg = getConfig();
   const intervalMs = cfg.SYNC_WORKER_INTERVAL_MS;
 
   const tick = async (): Promise<void> => {
-    const scheduled = await enqueueDueScheduledSyncs();
+    const scheduled = await enqueueDueScheduledSyncs().catch(() => {
+      console.error(JSON.stringify({ event: "worker.schedule.failed" }));
+      if (runOnce) process.exitCode = 1;
+      return { checked: 0, enqueued: 0, targets: [] };
+    });
     if (scheduled.enqueued > 0) {
       console.info(
         JSON.stringify({
@@ -46,7 +53,7 @@ async function main(): Promise<void> {
     }
 
     let processed = 0;
-    while (!stopping && processed < 25) {
+    while (!stopping && (runOnce || processed < 25)) {
       const res = await processNextSyncJob(workerId);
       if (!res) break;
       processed += 1;
@@ -76,14 +83,16 @@ async function main(): Promise<void> {
 
   process.on("SIGINT", () => {
     stopping = true;
+    stop.abort();
   });
   process.on("SIGTERM", () => {
     stopping = true;
+    stop.abort();
   });
 
   if (runOnce) {
     await tick();
-    await closePool();
+    await Promise.all([closePool(), closeClickHouseClient()]);
     return;
   }
 
@@ -100,11 +109,11 @@ async function main(): Promise<void> {
       );
     }
     if (stopping) break;
-    await new Promise((resolve) => setTimeout(resolve, intervalMs));
+    await sleep(intervalMs, undefined, { signal: stop.signal }).catch(() => undefined);
   }
 
   console.info(JSON.stringify({ event: "worker.stopped", workerId }));
-  await closePool();
+  await Promise.all([closePool(), closeClickHouseClient()]);
 }
 
 main().catch((err) => {

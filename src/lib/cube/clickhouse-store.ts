@@ -109,6 +109,7 @@ function cellToString(v: unknown): string {
 }
 
 export interface ClickHouseStreamWriter {
+  extendColumns(extra: string[]): Promise<void>;
   /** Streams one batch of rows directly into the ClickHouse staging table (constant RAM). */
   writeBatch(rows: readonly SourceRow[]): Promise<void>;
   /** Atomically swaps staging into the live Bronze table (`EXCHANGE TABLES` / `RENAME TABLE`). */
@@ -134,6 +135,7 @@ export async function createClickHouseStreamWriter(
   const staging = `${table}__stg_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`;
   const client = getClickHouseClient();
 
+  const staged = [...columns];
   const colDefs = columns.map((c) => `${quoteColumn(c)} String`).join(",\n  ");
   const fqTarget = `${quoteIdent(db)}.${quoteIdent(table)}`;
   const fqStaging = `${quoteIdent(db)}.${quoteIdent(staging)}`;
@@ -151,6 +153,13 @@ export async function createClickHouseStreamWriter(
   let closed = false;
 
   return {
+    async extendColumns(extra: string[]) {
+      if (closed) throw new Error("ClickHouseStreamWriter is already closed.");
+      if (!extra.length) return;
+      const add = extra.map(c => "ADD COLUMN " + quoteColumn(c) + " String").join(", ");
+      await client.command({ query: "ALTER TABLE " + fqStaging + " " + add });
+      staged.push(...extra);
+    },
     async writeBatch(rows: readonly SourceRow[]): Promise<void> {
       if (closed) throw new Error("ClickHouseStreamWriter is already closed.");
       if (rows.length === 0) return;
@@ -161,7 +170,7 @@ export async function createClickHouseStreamWriter(
         for (let i = offset; i < end; i++) {
           const src = rows[i] ?? {};
           const rec: Record<string, string | number> = { _row_ord: rowOrd++ };
-          for (const c of columns) {
+          for (const c of staged) {
             rec[c] = cellToString(src[c]);
           }
           batch.push(rec);
@@ -199,7 +208,7 @@ export async function createClickHouseStreamWriter(
           database: db,
           table,
           rows: rowOrd,
-          columns: columns.length,
+          columns: staged.length,
         }),
       );
       return {

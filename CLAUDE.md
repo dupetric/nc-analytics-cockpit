@@ -846,7 +846,7 @@ Read `docs/datenmodell.md` first. In short:
 - Source applications are one table like eazyBI (`SourcesSection.tsx`, CSS
   `.sd-sources`): columns Application, Source Selection, Created, Cube, Status,
   Actions (headers and action labels English on purpose). Actions per row:
-  **Import** (POST `/api/data/cubes/{id}/refresh`; without a cube it opens the
+  **Import** (POST `/api/data/cubes/{id}/refresh` with `{"async":true}`, HTTP 202, then poll `/api/data/sync-runs?jobId=…` while `npm run worker` processes the job, without a cube it opens the
   settings at the Data Mapping tab, where the cube is created), **Edit** (the
   settings page) and **⋯** (`ActionMenu`: Rename, Enable/Disable, Open
   mapping, Delete). Status comes from `/api/data/cubes/links` (last import time,

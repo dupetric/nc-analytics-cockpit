@@ -4,7 +4,7 @@ import { isBuiltinCube } from "@/lib/cube/builtin";
 import { loadDefinition, loadSourceTable } from "@/lib/cube/definition-store";
 import { isAdmin } from "@/lib/roles";
 import { enqueueSyncJob } from "@/lib/sync/queue";
-import { runCubeSourceSync } from "@/lib/sync/runner";
+import { processNextSyncJob } from "@/lib/sync/runner";
 
 export const runtime = "nodejs";
 
@@ -12,9 +12,9 @@ export const runtime = "nodejs";
  * POST /api/data/cubes/{id}/refresh – reloads the rows of a cube from its
  * API/MCP/Jira/Excel source (admin only).
  *
- * - Default (synchronous): runs `runCubeSourceSync` with Schema-Drift Guard,
+ * - Default (synchronous): claims its own queued job with Schema-Drift Guard,
  *   streaming ClickHouse Bronze ingestion, Silver pre-materialization, and
- *   `sync_runs` audit logging. Live tables stay untouched on error or drift block.
+ *   `sync_runs` audit logging. Strict drift blocks publication.
  * - With `{ async: true }`: enqueues a durable job in `sync_jobs` for the
  *   dedicated background worker (`npm run worker`) and returns HTTP 202.
  */
@@ -36,26 +36,19 @@ export async function POST(req: NextRequest, ctx: { params: Promise<{ id: string
   const body = (await req.json().catch(() => null)) as { mode?: unknown; async?: unknown } | null;
   const forceMcpMode = body?.mode === "llm" || body?.mode === "recipe" ? body.mode : undefined;
 
-  if (body?.async === true) {
-    const { job, deduplicated } = await enqueueSyncJob({
-      targetType: "cube_source",
-      targetId: def.source,
-      triggerKind: "manual",
-      requestedBy: user.name,
-      options: forceMcpMode ? { forceMcpMode } : {},
-    });
-    return NextResponse.json(
-      { ok: true, queued: true, jobId: job.id, deduplicated },
-      { status: 202 },
-    );
-  }
-
-  const { result, run } = await runCubeSourceSync({
-    sourceId: def.source,
+  const background = body?.async === true;
+  const { job, deduplicated } = await enqueueSyncJob({
+    targetId: def.source,
     triggerKind: "manual",
-    triggeredBy: user.name,
-    ...(forceMcpMode ? { forceMcpMode } : {}),
+    requestedBy: user.name,
+    maxAttempts: background ? 3 : 1,
+    options: forceMcpMode ? { forceMcpMode } : {},
   });
+  const executed = background || deduplicated ? null : await processNextSyncJob("web-" + crypto.randomUUID(), job.id);
+  if (!executed) {
+    return NextResponse.json({ ok: true, queued: true, jobId: job.id, deduplicated }, { status: 202 });
+  }
+  const { result, run } = executed;
 
   if (!result.ok) {
     console.log(

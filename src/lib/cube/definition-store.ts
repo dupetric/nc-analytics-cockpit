@@ -588,30 +588,18 @@ export async function detachApiSource(id: string): Promise<void> {
   await writeRecord("sources", id, rest, { sourceKind: "api" });
 }
 
-class SchemaDriftAbortError extends Error {
-  constructor(
-    public readonly added: string[],
-    public readonly removed: string[],
-    public readonly policy: SchemaDriftPolicy,
-    message: string,
-  ) {
-    super(message);
-    this.name = "SchemaDriftAbortError";
-  }
-}
-
 /**
  * Reloads an API/MCP/Jira/Excel source table from its stored connection.
  *
  * - Enforces `schemaPolicy` (`evolve` | `warn` | `strict`) BEFORE swapping live tables.
  * - Streams paginated HTTP/CSV batches directly into a ClickHouse staging table when
  *   ClickHouse is configured, swapping atomically on success (`EXCHANGE TABLES`).
- * - On any error or strict drift block, live Bronze & Silver tables stay 100% intact.
+ * - Check drift over all pages before publishing. Failed staging leaves live rows unchanged.
  */
 export async function refreshApiSource(
   id: string,
   updatedBy?: string,
-  opts?: { forceMcpMode?: "llm" | "recipe"; schemaPolicy?: SchemaDriftPolicy },
+  opts?: { forceMcpMode?: "llm" | "recipe"; schemaPolicy?: SchemaDriftPolicy; assertLease?: () => Promise<void> },
 ): Promise<
   | {
       ok: true;
@@ -632,6 +620,7 @@ export async function refreshApiSource(
   | {
       ok: false;
       error: string;
+      retryable?: boolean;
       driftBlocked?: boolean;
       added?: string[];
       removed?: string[];
@@ -642,13 +631,14 @@ export async function refreshApiSource(
 > {
   const raw = await readRecord("sources", id);
   const parsed = storedApiSourceSchema.safeParse(raw);
-  if (!parsed.success) return { ok: false, error: "Die Quellentabelle dieses Cubes ist keine API- oder MCP-Quelle." };
+  if (!parsed.success) return { ok: false, retryable: false, error: "Die Quellentabelle dieses Cubes ist keine API- oder MCP-Quelle." };
   const current = parsed.data;
 
   // When linked to a saved data source, use its latest connection and schema policy.
   const linkedSource = current.sourceKey
     ? (await listSources()).find((s) => s.key === current.sourceKey)
     : undefined;
+  if (linkedSource && !linkedSource.enabled) return { ok: false, retryable: false, error: "Die Quelle wurde deaktiviert." };
   const effectiveConnection: SourceConnection =
     linkedSource?.config.connection ?? decryptConnection(current.connection);
   const driftPolicy = normalizeSchemaDriftPolicy(opts?.schemaPolicy ?? linkedSource?.config.schemaPolicy);
@@ -666,18 +656,15 @@ export async function refreshApiSource(
       ...(useClickHouse
         ? {
             onBatch: async (batchRows, fields) => {
-              if (!writer) {
+              if (fields.length > 160) throw new Error("Maximal 160 Quellspalten erlaubt.");
+              if (!writer || !streamedColumns) {
                 streamedColumns = [...fields];
-                const driftCheck = evaluateSchemaDrift(current.columns, streamedColumns, driftPolicy);
-                if (!driftCheck.allowed) {
-                  throw new SchemaDriftAbortError(
-                    driftCheck.added,
-                    driftCheck.removed,
-                    driftCheck.policy,
-                    driftCheck.blockReason ?? "Schema-Drift blockiert.",
-                  );
-                }
                 writer = await createClickHouseStreamWriter(current.id, streamedColumns);
+              } else {
+                // Optional fields may first occur on a later page. Keep earlier rows in staging.
+                const extra = fields.filter(c => !streamedColumns!.includes(c));
+                await writer.extendColumns(extra);
+                streamedColumns.push(...extra);
               }
               if (sample.length < 8) {
                 const take = Math.min(8 - sample.length, batchRows.length);
@@ -741,12 +728,12 @@ export async function refreshApiSource(
 
     let chTarget: ClickHouseTarget | undefined;
     if (useClickHouse) {
-      if (writer) {
-        const committed = await (writer as ClickHouseStreamWriter).commit();
-        chTarget = committed.target;
-      } else {
-        chTarget = await replaceClickHouseSourceTable(current.id, columns, returnedRows);
+      if (!writer) {
+        writer = await createClickHouseStreamWriter(current.id, columns);
+        await writer.writeBatch(returnedRows);
       }
+      await opts?.assertLease?.();
+      chTarget = (await (writer as ClickHouseStreamWriter).commit()).target;
     }
 
     if (sample.length === 0) {
@@ -754,6 +741,7 @@ export async function refreshApiSource(
       for (const r of srcSample.slice(0, 8)) sample.push(r);
     }
 
+    await opts?.assertLease?.();
     // Persist newly discovered MCP recipe onto both the cube table and the saved source (Hybrid mode).
     let nextConnection: SourceConnection = effectiveConnection;
     if (effectiveConnection.mcp && fetched.recipe) {
@@ -781,6 +769,7 @@ export async function refreshApiSource(
       fetchedAt: new Date().toISOString(),
       ...(updatedBy ? { fetchedBy: updatedBy } : {}),
     };
+    await opts?.assertLease?.();
     await writeRecord("sources", next.id, next, { sourceKind: "api", updatedBy });
 
     return {
@@ -801,18 +790,6 @@ export async function refreshApiSource(
     };
   } catch (err) {
     if (writer) await (writer as ClickHouseStreamWriter).abort();
-    if (err instanceof SchemaDriftAbortError) {
-      return {
-        ok: false,
-        error: err.message,
-        driftBlocked: true,
-        added: err.added,
-        removed: err.removed,
-        driftPolicy: err.policy,
-        sourceKey: current.sourceKey,
-        sourceLabel: current.label,
-      };
-    }
     return {
       ok: false,
       error: err instanceof Error ? err.message : "Die Quelle konnte nicht geladen werden.",
