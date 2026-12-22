@@ -976,8 +976,9 @@
 .home-cockpit .hm-summary-item {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  white-space: nowrap;
+  flex-wrap: wrap;
+  max-width: 100%;
+  gap: 2px 6px;
 }
 
 .home-cockpit .hm-summary-item strong {
