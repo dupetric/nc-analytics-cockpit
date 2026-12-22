@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
+import { followImport, jobLabel } from "./import-job";
 import { fmt } from "@/components/format";
 import {
   cubeFromDefinition,
@@ -533,47 +534,31 @@ export function MappingEditor({
     else setMessage({ ok: false, text: "Deleting failed." });
   }
 
-  /**
-   * Reloads an API cube from its stored connection (A2). On success the
-   * editor's own source state (rows, columns, "as of", preview) comes from the
-   * answer — no page reload. On any error (422 …) the state stays untouched.
-   */
-  async function refresh() {
-    setRefreshing(true);
+  const watcher = useRef<AbortController | null>(null);
+  useEffect(() => {
+    setRefreshing(false);
     setRefreshMsg(null);
+    return () => watcher.current?.abort();
+  }, [def.id]);
+
+  async function refresh() {
+    const controller = new AbortController();
+    watcher.current = controller;
+    setRefreshing(true);
+    setRefreshMsg({ok: true, text:"Queueing import…"});
     try {
-      const res = await fetch(`/api/data/cubes/${def.id}/refresh`, {
-        method: "POST",
-      });
-      const data = (await res.json().catch(() => null)) as {
-        ok?: boolean;
-        rowCount?: number;
-        columns?: string[];
-        asOf?: string;
-        removed?: string[];
-        preview?: SourceRow[];
-        error?: string;
-      } | null;
-      if (!res.ok || data?.ok !== true) {
-        setRefreshMsg({ ok: false, text: data?.error ?? "Reloading failed." });
-        return;
-      }
-      setSrc((s) => ({
-        ...s,
-        rowCount: data.rowCount ?? s.rowCount,
-        columns: data.columns ?? s.columns,
-        asOf: data.asOf ?? s.asOf,
-      }));
-      if (data.preview) setPreviewRows(data.preview);
-      setRemovedCols(data.removed ?? []);
-      setRefreshMsg({
-        ok: true,
-        text: `Updated: ${fmt(data.rowCount ?? 0)} rows · as of ${stand(data.asOf ?? "")}`,
-      });
-    } catch {
-      setRefreshMsg({ ok: false, text: "Network error while reloading." });
+      const { source: fresh, preview } = await followImport(def.id,controller.signal,
+        job=>setRefreshMsg({ok:true,text:jobLabel(job,true)}),true);
+      if(controller.signal.aborted) return;
+      if(!fresh || !preview) throw new Error("Import completed. Reopen the mapping to reload the preview.");
+      setRemovedCols(src.columns.filter(column=>!fresh.columns.includes(column)));
+      setSrc(fresh);
+      setPreviewRows(preview);
+      setRefreshMsg({ok:true,text:`Updated: ${fmt(fresh.rowCount)} rows · as of ${stand(fresh.asOf)}`});
+    } catch(error) {
+      if(!controller.signal.aborted) setRefreshMsg({ok:false,text:error instanceof Error?error.message:"Import failed."});
     } finally {
-      setRefreshing(false);
+      if(!controller.signal.aborted) setRefreshing(false);
     }
   }
 

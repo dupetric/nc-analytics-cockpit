@@ -119,7 +119,7 @@ Migration `migrations/0006_production_pipeline.sql` ergänzt das bestehende Sche
   - `dashboards` & `dashboard_spaces`
   - `report_folders`
 - **Asynchrone Sync-Steuerung (`src/lib/sync/queue.ts`, `runner.ts`, `cron.ts`, `drift.ts`):**
-  - `sync_jobs` (Queue mit `status`: `queued | running | succeeded | failed | dead`, `attempts`, `max_attempts`, `run_after`, `locked_by`, `locked_at`, `trigger_kind`: `schedule | manual | api`; ohne `DATABASE_URL` nahtloser JSON-Fallback in `data/sync-jobs.json`)
+  - `sync_jobs` (Queue mit `status`: `queued | running | succeeded | failed | dead`, `attempts`, `max_attempts`, `run_after`, `locked_by`, `locked_at`, `trigger_kind`: `schedule | manual | api`; ohne `DATABASE_URL` nahtloser JSON-Fallback in `data/data-model/sync-jobs.json`)
   - `sync_runs` (vollständige Laufhistorie mit `duration_ms`, `rows_loaded`, `columns_added`, `columns_removed`, `drift_policy`, `extraction_mode`, `status`: `running | succeeded | failed | drift_blocked`, `error_message`, `triggered_by`; ohne `DATABASE_URL` Ringpuffer in `data/sync-runs.json`)
 - **Dynamische Teams (`teams`-Tabelle aus `0003`):**
   - `src/lib/teams.ts` (`TEAM_KEY_RE`, `isDynamicTeamKey`, `teamDisplayLabel`), `src/lib/report/editor/store.ts` und Report-Views unterstützen dynamische Team-Keys (`^[a-z0-9][a-z0-9_-]{0,63}$`) zusätzlich zu den vorinstallierten Standard-Teams (`basic`, `technical`).
@@ -132,7 +132,11 @@ Migration `0007_report_team_keys.sql` gleicht den CHECK auf `reports.team` an di
 - Läuft als eigenständiger Prozess (`scripts/sync-worker.ts`, Flag `--once` für CronJobs/CI oder Daemon-Modus mit `SYNC_WORKER_INTERVAL_MS`).
 - **Scheduler-Loop:** Prüft alle aktiven Datenquellen mit `schedule.mode` (`hourly`, `daily`, 5-Felder-`cron`) über `src/lib/sync/cron.ts` und stellt fällige Jobs idempotent in `sync_jobs` ein (Deduplizierung gegen laufende/wartende Jobs).
 - **Worker-Loop:** Claimt Jobs atomar via `SELECT ... FOR UPDATE SKIP LOCKED`, führt Streaming-Import + Schema-Drift-Prüfung + Bronze→Silver-Vormaterialisierung aus, schreibt `sync_runs` und wiederholt fehlgeschlagene Jobs mit exponentiellem Backoff (`60s * 2^(attempts-1)`). Drift-Blocks (`strict`) werden nicht sinnlos wiederholt.
-- **Stale-Lock-Recovery:** Abgestürzte Worker-Locks älter als `15 min` werden automatisch zurückgesetzt.
+- Der Worker erneuert seine Sperre alle 60 Sekunden. Nach 15 Minuten ohne Lebenszeichen kann der nächste Worker den Auftrag übernehmen. Bei ausgeschöpften Versuchen endet er mit `dead`. Nur der aktuelle Worker mit passender Versuchsnummer darf abschließen.
+- PostgreSQL serialisiert das Einreihen pro Quelle über einen Transaktions-Lock und speichert Abschluss und Verlauf in einer Transaktion. Lokal schützt eine gemeinsame Dateisperre die JSON-Dateien unter `DATA_MODEL_DIR`. Die beiden Dateiänderungen sind bei Absturz nicht gemeinsam atomar. Auch PostgreSQL und ClickHouse bilden keine gemeinsame Transaktion. Nach einem Absturz kann die Extraktion erneut laufen.
+- Die Import-Schaltflächen senden als Admin `POST /api/data/cubes/{id}/refresh` mit `{"async":true}`. HTTP 202 liefert `jobId` und `deduplicated`. Ohne diese Option bleibt der synchrone Aufruf möglich. Bei bereits belegter Quelle oder Übernahme durch den Worker kommt auch dann HTTP 202. Der Status steht unter `GET /api/data/sync-runs?jobId=…`. Mit zusätzlicher `cubeId` erhält der Editor nach Erfolg die aktuelle Vorschau der zugehörigen Quelle. Ein Seitenwechsel beendet nur die Anzeige.
+- Spätere Seiten dürfen zusätzliche Spalten in der Staging-Tabelle anlegen. Erst das Gesamtschema entscheidet über die Freigabe. Scheitert Silver nach Veröffentlichung von Bronze, zeigt der Verlauf den Fehler mit geladener Zeilenzahl. Vor einem manuellen Neustart die Zuordnungen prüfen.
+- Web und Worker benötigen dieselben Datenbanken, Schlüssel und Dateiverzeichnisse. SIGTERM beendet den Daemon nach dem laufenden Auftrag. `--once` verarbeitet alle aktuell fälligen Jobs ohne auf spätere Wiederholungen zu warten. Die Tests in `scripts/worker-check.ts` laufen über `recovery:check` und `recovery:integration`.
 
 ---
 
@@ -188,6 +192,7 @@ V1 ist ein unvollständiges Exportformat. Die neue CLI verweigert dessen Restore
 
 | Datum | Änderung | Betroffene Bereiche |
 |---|---|---|
+| 2026-12-22 | Asynchrone Importe, Statusabfrage, Sperrverlängerung, Wiederanlauf und Tests mit parallelen Zugriffen. | Worker, Datenmodell, API, UI, Docker |
 | 2026-12-22 | V2-Backup und Restore, JSON-Projektmigration, 0003-Upgrade und 0007 für Team-Keys, Eigentümer ohne lokalen Benutzer, Wiederherstellungstests, gemeinsamer Node-22-kompatibler CLI-Start und GitHub Actions. | PostgreSQL, ClickHouse, Dateien, Reports, Betrieb, CI |
 | 2026-12-18 | Initiale lebende Architektur-Dokumentation angelegt (`docs/ARCHITECTURE.md`) und verbindliche Pflege-Regel in `CLAUDE.md` verankert. | Dokumentation, Governance |
 | 2026-12-18 | Production Data Pipeline implementiert: `safeFetch` SSRF-/DNS-Pinning, Streaming-Ingestion, ClickHouse Bronze→Silver-Materialisierung, `production.xml` Hardening (Log-TTLs, RAM-Caps, Query-Cache), PostgreSQL-Migration `0006` (Metadaten + `sync_jobs`/`sync_runs`), asynchroner Ingestion-Worker (`npm run worker`), Schema-Drift-Policies, dynamische Teams, Sync-Verlaufs-API/UI und Backup/Restore-CLI (`npm run backup`). | Ingestion, ClickHouse, PostgreSQL, Security, Worker, Ops |

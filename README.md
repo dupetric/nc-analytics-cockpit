@@ -331,3 +331,9 @@ src/lib/report/editor/   report editor: JSON store, blocks, allowlist tag-scan (
 src/lib/report/mdx/      server-side MDX render: allowlist, widgets, report context
 scripts/                 report generation CLI
 ```
+
+## Hintergrundimporte
+
+Für den Import bestehender API-Quellen über die Oberfläche in einem zweiten Terminal `npm run worker` starten. Ohne Worker bleiben Aufträge in der Warteschlange. Im Sync-Verlauf unter `/data` sind Status und Wiederholungen sichtbar. Für einen einzelnen Durchlauf genügt `npm run worker -- --once`.
+
+Das separate Worker-Image entsteht mit `docker build --target worker -t cockpit-worker .`. Web und Worker mit denselben Datenbankzugängen, Schlüsseln und gemeinsamen Datenverzeichnissen betreiben. Vor einem Restore beide Prozesse anhalten. Details stehen in [Abschnitt 4.1 der Architektur](docs/ARCHITECTURE.md).

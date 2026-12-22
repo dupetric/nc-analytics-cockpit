@@ -19,7 +19,11 @@ const root = path.resolve(__dirname, "..");
 
 function cli(cwd: string, args: string[], config: Record<string, string> = {}, failure = "") {
   const script =
-    args[0] === "--readback" ? "recovery-check.ts" : args[0] === "import" ? "import-project.ts" : "backup-restore.ts";
+    args[0] === "--worker" || args[0] === "--readback"
+      ? "recovery-check.ts"
+      : args[0] === "import"
+        ? "import-project.ts"
+        : "backup-restore.ts";
   const result = spawnSync(
     process.execPath,
     [
@@ -180,7 +184,12 @@ async function compareFiles(from: string, to: string) {
   }
 }
 
+function testWorker(dir: string, config: Record<string, string> = {}) {
+  console.log(cli(dir, ["--worker"], { ...config, OUTBOUND_ALLOW_HOSTS: "127.0.0.1" }).trim());
+}
+
 async function fileSuite(dir: string) {
+  testWorker(dir);
   const from = path.join(dir, "file-source"),
     to = path.join(dir, "file-target"),
     out = path.join(dir, "bundle");
@@ -343,6 +352,7 @@ async function integration(dir: string) {
     assert.equal(exact.rows[0].value, "9007199254740993.215");
     const rs = await ch.query({ query: "SELECT value FROM " + table + " ORDER BY _row_ord", format: "JSONEachRow" });
     assert.deepEqual(await rs.json(), [{ value: "42" }, { value: "€\n😀" }]);
+    testWorker(dir, output);
     console.log("PostgreSQL and ClickHouse: upgrade, dry-run, rollback, replay, recovery and read-back passed");
   } finally {
     await ch.command({ query: "DROP TABLE IF EXISTS " + table + " SYNC" });
@@ -393,6 +403,7 @@ async function readback() {
 }
 
 async function main() {
+  if (process.argv.includes("--worker")) return (await import("./worker-check")).workerChecks();
   if (process.argv.includes("--readback")) return readback();
   const dir = await mkdtemp(path.join(os.tmpdir(), "cockpit-recovery-"));
   try {

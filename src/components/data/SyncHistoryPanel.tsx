@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import { jobLabel, type JobStatus } from "./import-job";
 import { fmt } from "@/components/format";
 
 type SyncRunItem = {
@@ -23,15 +24,7 @@ type SyncRunItem = {
   finishedAt: string | null;
 };
 
-type SyncJobItem = {
-  id: number;
-  targetId: string;
-  status: "queued" | "running" | "succeeded" | "failed" | "dead";
-  triggerKind: "manual" | "schedule" | "api";
-  attempts: number;
-  maxAttempts: number;
-  createdAt: string;
-};
+type SyncJobItem = JobStatus & { targetId: string };
 
 const WHEN = new Intl.DateTimeFormat("de-DE", {
   day: "2-digit",
@@ -70,16 +63,20 @@ export function SyncHistoryPanel() {
   const [jobs, setJobs] = useState<SyncJobItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [triggering, setTriggering] = useState(false);
+  const [error, setError] = useState<string | null>(null);
   const [note, setNote] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     setLoading(true);
     try {
       const res = await fetch("/api/data/sync-runs?limit=15", { cache: "no-store" });
-      if (!res.ok) return;
+      if (!res.ok) throw new Error();
       const body = (await res.json()) as { runs?: SyncRunItem[]; jobs?: SyncJobItem[] };
+      setError(null);
       setRuns(Array.isArray(body.runs) ? body.runs : []);
       setJobs(Array.isArray(body.jobs) ? body.jobs : []);
+    } catch {
+      setError("Sync-Verlauf nicht erreichbar. Bitte erneut versuchen.");
     } finally {
       setLoading(false);
     }
@@ -89,6 +86,21 @@ export function SyncHistoryPanel() {
     void load();
   }, [load]);
 
+  const active = jobs.some((j) => j.status === "queued" || j.status === "running");
+  useEffect(() => {
+    const update = () => {
+      if (!document.hidden) void load();
+    };
+    const timer = setInterval(update, active ? 3000 : 15000);
+    window.addEventListener("cockpit:sync", update);
+    document.addEventListener("visibilitychange", update);
+    return () => {
+      clearInterval(timer);
+      window.removeEventListener("cockpit:sync", update);
+      document.removeEventListener("visibilitychange", update);
+    };
+  }, [active, load]);
+
   async function triggerDue() {
     setTriggering(true);
     setNote(null);
@@ -96,15 +108,15 @@ export function SyncHistoryPanel() {
       const res = await fetch("/api/data/sync-jobs", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ action: "triggerDue", runNow: true }),
+        body: JSON.stringify({ action: "triggerDue" }),
       });
       if (res.ok) {
         const body = (await res.json()) as { checked?: number; enqueued?: number; processed?: number };
-        setNote(
-          `Geprüft: ${body.checked ?? 0} geplante Quelle(n), eingereiht: ${body.enqueued ?? 0}, ausgeführt: ${body.processed ?? 0}.`,
-        );
+        setNote(`Geprüft: ${body.checked ?? 0} geplante Quelle(n), eingereiht: ${body.enqueued ?? 0}.`);
         await load();
-      }
+      } else throw new Error();
+    } catch {
+      setNote("Zeitpläne konnten nicht geprüft werden.");
     } finally {
       setTriggering(false);
     }
@@ -129,7 +141,7 @@ export function SyncHistoryPanel() {
             className="btn quiet"
             disabled={triggering}
             onClick={() => void triggerDue()}
-            title="Prüft alle geplanten Quellen (hourly/daily/cron) und führt fällige Imports direkt aus"
+            title="Prüft alle geplanten Quellen (hourly/daily/cron) und stellt fällige Imports in die Warteschlange"
           >
             {triggering ? "Prüfe Zeitpläne …" : "Fällige Syncs prüfen"}
           </button>
@@ -139,6 +151,40 @@ export function SyncHistoryPanel() {
         </div>
       </div>
 
+      {error && (
+        <p role="alert" className="err">
+          {error}
+        </p>
+      )}
+      {pendingJobs.length > 0 && (
+        <div className="table-card">
+          <table className="admin-table sd-sources">
+            <thead>
+              <tr>
+                <th>Quelle</th>
+                <th>Status</th>
+                <th>Versuch</th>
+              </tr>
+            </thead>
+            <tbody>
+              {pendingJobs.map((j) => (
+                <tr key={j.id}>
+                  <td data-label="Quelle">
+                    <strong>{j.targetId}</strong>
+                  </td>
+                  <td data-label="Status">
+                    {jobLabel(j)}
+                    {j.lastError && <div className="sd-status-meta err">{j.lastError}</div>}
+                  </td>
+                  <td data-label="Versuch">
+                    {j.attempts} / {j.maxAttempts}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
       {note && (
         <p className="hint-text" role="status" style={{ marginBottom: 10 }}>
           {note}
@@ -149,7 +195,7 @@ export function SyncHistoryPanel() {
         <div className="card">
           <p className="empty">Sync-Verlauf wird geladen …</p>
         </div>
-      ) : runs.length === 0 ? (
+      ) : runs.length === 0 && pendingJobs.length ? null : runs.length === 0 ? (
         <div className="card">
           <p className="empty">
             Noch keine Import-Läufe protokolliert. Jeder manuelle Import oder Hintergrund-Sync (
@@ -201,7 +247,12 @@ export function SyncHistoryPanel() {
                           <div
                             className={`sd-status-meta${r.status !== "succeeded" ? " err" : ""}`}
                             title={r.errorMessage}
-                            style={{ maxWidth: 320, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}
+                            style={{
+                              maxWidth: 320,
+                              overflow: "hidden",
+                              textOverflow: "ellipsis",
+                              whiteSpace: "nowrap",
+                            }}
                           >
                             {r.errorMessage}
                           </div>
