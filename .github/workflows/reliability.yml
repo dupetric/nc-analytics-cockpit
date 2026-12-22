@@ -1,0 +1,70 @@
+name: Cockpit reliability
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      NEXT_TELEMETRY_DISABLED: "1"
+      AUTH_MODE: dev
+      SESSION_SECRET: disposable-ci-only-never-use-in-production
+      DATABASE_URL: postgresql://postgres:ci-only@127.0.0.1:5432/cockpit_recovery_test
+      CLICKHOUSE_URL: http://127.0.0.1:8123
+      CLICKHOUSE_DATABASE: cockpit_recovery_test
+      CLICKHOUSE_USER: test
+      CLICKHOUSE_PASSWORD: ci-only
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_PASSWORD: ci-only
+          POSTGRES_DB: cockpit_recovery_test
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres -d cockpit_recovery_test"
+          --health-interval 5s --health-timeout 5s --health-retries 20
+      clickhouse:
+        image: clickhouse/clickhouse-server:24.8-alpine
+        env:
+          CLICKHOUSE_DB: cockpit_recovery_test
+          CLICKHOUSE_USER: test
+          CLICKHOUSE_PASSWORD: ci-only
+        ports: ["8123:8123"]
+        options: >-
+          --health-cmd "clickhouse-client --user test --password ci-only --database cockpit_recovery_test --query 'SELECT 1'"
+          --health-interval 5s --health-timeout 5s --health-retries 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm run lint
+      - run: npx --no-install eslint scripts/recovery scripts/recovery-check.ts scripts/import-project.ts scripts/backup-restore.ts scripts/db-smoke.ts scripts/production-pipeline-check.ts
+      - run: npm run db:smoke
+      - run: npm run recovery:integration
+      - run: npm run pipeline:check
+      - name: Report and dashboard regressions
+        run: |
+          for suite in cube guard builder engine time olap olap2 table golden builder2 dashboard; do
+            npm run "$suite:check"
+          done
+      - run: npm run build
+        env:
+          AUTH_MODE: oidc
+          OIDC_ISSUER: https://invalid.example
+          OIDC_CLIENT_ID: ci-only
+          DATABASE_URL: ""
+          CLICKHOUSE_URL: ""
