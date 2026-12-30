@@ -1,4 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
+import { recordAudit } from "@/lib/audit";
 import { getUser } from "@/lib/auth";
 import { isAdmin } from "@/lib/roles";
 import { loadAiConfig, saveAiConfig } from "@/lib/ai-config";
@@ -6,9 +7,9 @@ import { AI_KINDS, API_KEY_MASK, type AiConfig } from "@/lib/ai-types";
 
 export const dynamic = "force-dynamic";
 
-async function forbidden(): Promise<boolean> {
+async function requireAdmin() {
   const user = await getUser();
-  return !user || !isAdmin(user.role);
+  return user && isAdmin(user.role) ? user : null;
 }
 
 function httpUrl(v: unknown): string | undefined {
@@ -48,7 +49,7 @@ function validate(input: unknown): AiConfig {
 }
 
 export async function GET() {
-  if (await forbidden()) return NextResponse.json({ error: "Kein Zugriff" }, { status: 403 });
+  if (!(await requireAdmin())) return NextResponse.json({ error: "Kein Zugriff" }, { status: 403 });
   const config = await loadAiConfig();
   // API-Key maskieren – der echte Wert existiert nur serverseitig (Laufzeit).
   return NextResponse.json({
@@ -58,7 +59,8 @@ export async function GET() {
 }
 
 export async function PUT(req: NextRequest) {
-  if (await forbidden()) return NextResponse.json({ error: "Kein Zugriff" }, { status: 403 });
+  const admin = await requireAdmin();
+  if (!admin) return NextResponse.json({ error: "Kein Zugriff" }, { status: 403 });
   try {
     const input = validate(await req.json().catch(() => null));
     const existing = await loadAiConfig();
@@ -75,6 +77,18 @@ export async function PUT(req: NextRequest) {
     };
 
     await saveAiConfig(merged);
+    await recordAudit({
+      actorSub: admin.sub,
+      actorName: admin.name,
+      action: "admin.settings.ai.update",
+      targetType: "settings",
+      targetId: "ai",
+      outcome: "ok",
+      meta: {
+        providerCount: merged.providers.length,
+        chatModel: merged.assignments.chat?.model ?? null,
+      },
+    });
     // Antwort wieder maskiert.
     const config = await loadAiConfig();
     return NextResponse.json({

@@ -63,6 +63,11 @@ export default async function Settings() {
         brandName={brand.name}
         brandLogo={brand.logo}
         brandRepoUrl={brand.repoUrl}
+        brandSupportEmail={brand.supportEmail}
+        brandSupportUrl={brand.supportUrl}
+        brandImprintUrl={brand.imprintUrl}
+        brandPrivacyUrl={brand.privacyUrl}
+        brandCopyright={brand.copyright}
       />
     </main>
   );

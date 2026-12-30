@@ -1,4 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
+import { recordAudit } from "@/lib/audit";
 import { getUser } from "@/lib/auth";
 import { isAdmin } from "@/lib/roles";
 import { createToken, listTokens } from "@/lib/api/tokens";
@@ -19,6 +20,20 @@ export async function POST(req: NextRequest) {
       name: String(body.name ?? ""),
       scopes: Array.isArray(body.scopes) ? (body.scopes as string[]) : [],
       expiresInDays: body.expiresInDays !== null && body.expiresInDays !== undefined ? Number(body.expiresInDays) : null,
+    });
+    await recordAudit({
+      actorSub: user.sub,
+      actorName: user.name,
+      action: "admin.token.create",
+      targetType: "token",
+      targetId: result.record.id,
+      outcome: "ok",
+      meta: {
+        userId: result.record.userId,
+        name: result.record.name,
+        scopes: result.record.scopes,
+        expiresAt: result.record.expiresAt,
+      },
     });
     return NextResponse.json(result, { status: 201 });
   } catch (err) {

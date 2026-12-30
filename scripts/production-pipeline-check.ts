@@ -24,17 +24,23 @@ import { newDb } from "pg-mem";
 loadEnvConfig(process.cwd());
 
 async function testSafeFetch(): Promise<void> {
-  const { safeFetch, SsrfBlockedError } = await import("../src/lib/net/safe-fetch");
+  const { checkResolvedIp, safeFetch, SsrfBlockedError } = await import("../src/lib/net/safe-fetch");
 
   const mustBlock = [
     "http://127.0.0.1:8080/secret",
     "http://localhost:3000/api/health",
     "http://[::1]:3000/",
+    "http://[0:0:0:0:0:0:0:1]:3000/",
+    "http://[0:0:0:0:0:0:0:0]/",
+    "http://[0:0:0:0:0:ffff:127.0.0.1]/",
+    "http://[0:0:0:0:0:ffff:169.254.169.254]/latest/meta-data/",
+    "http://[0:0:0:0:0:ffff:a9fe:a9fe]/latest/meta-data/",
     "http://10.0.0.1/internal",
     "http://172.16.5.4/internal",
     "http://192.168.1.10/router",
     "http://169.254.169.254/latest/meta-data/",
     "http://[fd00:ec2::254]/latest/meta-data/",
+    "http://[fd00:0ec2:0000:0000:0000:0000:0000:0254]/latest/meta-data/",
     "file:///etc/passwd",
     "ftp://example.com/data.csv",
   ];
@@ -51,17 +57,40 @@ async function testSafeFetch(): Promise<void> {
     assert.equal(blocked, true, `safeFetch MUST block ${url} under production policy`);
   }
 
-  // Cloud metadata must remain blocked EVEN when CIDR allowlist includes link-local and allowLocalhost is true!
-  let metadataStillBlocked = false;
-  try {
-    await safeFetch("http://169.254.169.254/latest/meta-data/", {
-      timeoutMs: 1500,
-      policy: { allowLocalhost: true, allowCidrs: ["169.254.0.0/16"] },
-    });
-  } catch (err) {
-    metadataStillBlocked = err instanceof SsrfBlockedError;
+  // Canonical & expanded IPv6 / IPv4-mapped checks directly against checkResolvedIp
+  for (const expanded of [
+    "0:0:0:0:0:ffff:169.254.169.254",
+    "0:0:0:0:0:ffff:a9fe:a9fe",
+    "0:0:0:0:0:ffff:127.0.0.1",
+    "0:0:0:0:0:0:0:1",
+    "[0:0:0:0:0:0:0:1]",
+    "0:0:0:0:0:0:0:0",
+    "fd00:0ec2:0000:0000:0000:0000:0000:0254",
+  ]) {
+    assert.notEqual(
+      checkResolvedIp(expanded, "evil.example", prodPolicy),
+      null,
+      `checkResolvedIp MUST block expanded IPv6 ${expanded}`,
+    );
   }
-  assert.equal(metadataStillBlocked, true, "Cloud metadata 169.254.169.254 must stay unconditionally blocked");
+
+  // Cloud metadata must remain blocked EVEN when CIDR allowlist includes link-local and allowLocalhost is true!
+  for (const metaUrl of [
+    "http://169.254.169.254/latest/meta-data/",
+    "http://[0:0:0:0:0:ffff:169.254.169.254]/latest/meta-data/",
+    "http://[fd00:0ec2:0000:0000:0000:0000:0000:0254]/latest/meta-data/",
+  ]) {
+    let metadataStillBlocked = false;
+    try {
+      await safeFetch(metaUrl, {
+        timeoutMs: 1500,
+        policy: { allowLocalhost: true, allowCidrs: ["169.254.0.0/16"] },
+      });
+    } catch (err) {
+      metadataStillBlocked = err instanceof SsrfBlockedError;
+    }
+    assert.equal(metadataStillBlocked, true, `Cloud metadata ${metaUrl} must stay unconditionally blocked`);
+  }
 
   // Spin up local HTTP test server for allowlisted fetch, redirect check, and size cap
   let seenAuthOnTarget: string | undefined;

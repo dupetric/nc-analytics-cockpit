@@ -4,6 +4,7 @@ import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react"
 import { useTranslations } from "next-intl";
 import { AboutSection } from "./AboutSection";
 import { AiSettingsSection } from "./AiSettingsSection";
+import { AuditSection } from "./AuditSection";
 import { DesignSection } from "./DesignSection";
 import { OverviewSection } from "./OverviewSection";
 import { ProfileSection, type SettingsViewer } from "./ProfileSection";
@@ -27,6 +28,11 @@ type Props = {
   brandName?: string;
   brandLogo?: string;
   brandRepoUrl?: string;
+  brandSupportEmail?: string;
+  brandSupportUrl?: string;
+  brandImprintUrl?: string;
+  brandPrivacyUrl?: string;
+  brandCopyright?: string;
 };
 
 export function SettingsPage({
@@ -35,6 +41,11 @@ export function SettingsPage({
   brandName,
   brandLogo = "/logo.svg",
   brandRepoUrl,
+  brandSupportEmail,
+  brandSupportUrl,
+  brandImprintUrl,
+  brandPrivacyUrl,
+  brandCopyright,
 }: Props) {
   const t = useTranslations("settings");
   const [active, setActive] = useState<SettingsSectionId>(() => defaultSection(isAdmin));
@@ -129,8 +140,26 @@ export function SettingsPage({
   // Defense in depth: never render an admin section for a regular user.
   const safeActive: SettingsSectionId = canAccessSection(active, isAdmin) ? active : defaultSection(isAdmin);
 
-  const sectionTitle = t(`sections.${safeActive}`);
-  const sectionSub = t(`descriptions.${safeActive}`);
+  const sectionLabel = useCallback(
+    (id: SettingsSectionId) => {
+      if (t.has(`sections.${id}`)) return t(`sections.${id}`);
+      if (id === "audit") return "Audit-Protokoll";
+      return id;
+    },
+    [t],
+  );
+
+  const sectionDescription = useCallback(
+    (id: SettingsSectionId) => {
+      if (t.has(`descriptions.${id}`)) return t(`descriptions.${id}`);
+      if (id === "audit") return "Protokoll administrativer Änderungen, Anmeldungen und Sicherheitsereignisse.";
+      return "";
+    },
+    [t],
+  );
+
+  const sectionTitle = sectionLabel(safeActive);
+  const sectionSub = sectionDescription(safeActive);
   const activeDef = getSection(safeActive);
   const activeGroupLabel = activeDef.adminOnly
     ? `${t("adminSettingsTitle")} · ${t(`groups.${activeDef.group}`)}`
@@ -189,11 +218,22 @@ export function SettingsPage({
       // Administration sections (admins only)
       case "overview":
         return isAdmin ? <OverviewSection /> : null;
+      case "audit":
+        return isAdmin ? <AuditSection /> : null;
       case "branding":
         return isAdmin ? <DesignSection /> : null;
       case "about":
         return isAdmin ? (
-          <AboutSection brandName={brandName} brandLogo={brandLogo} repoUrl={brandRepoUrl} />
+          <AboutSection
+            brandName={brandName}
+            brandLogo={brandLogo}
+            repoUrl={brandRepoUrl}
+            supportEmail={brandSupportEmail}
+            supportUrl={brandSupportUrl}
+            imprintUrl={brandImprintUrl}
+            privacyUrl={brandPrivacyUrl}
+            copyright={brandCopyright}
+          />
         ) : null;
       case "users":
         return isAdmin ? <UsersSection /> : null;
@@ -224,7 +264,7 @@ export function SettingsPage({
                 aria-current={safeActive === item.id ? "page" : undefined}
                 onClick={() => select(item.id)}
               >
-                <span>{t(`sections.${item.id}`)}</span>
+                <span>{sectionLabel(item.id)}</span>
               </button>
             </li>
           ))}

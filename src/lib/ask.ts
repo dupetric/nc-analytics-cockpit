@@ -1,7 +1,8 @@
 import { z } from "zod";
+import { loadBrand } from "./brand";
 import { getConfig } from "./config";
 import { getChatConnection } from "./ai-config";
-import { parseJsonObject, runAgent, setLlmConnection } from "./llm";
+import { parseJsonObject, runAgent } from "./llm";
 import { RANGE_LABEL, type Range } from "./report/schema";
 import type { User } from "./session";
 import { SCOPE_LABEL, scopeTeams, type Scope } from "./teams";
@@ -54,12 +55,13 @@ export type Answer = z.infer<typeof answerSchema> & { chart?: AnswerChart };
 
 export type AskInput = { question: string; team: Scope; range: Range; queue?: string };
 
-function systemPrompt(user: User, input: AskInput): string {
+function systemPrompt(user: User, input: AskInput, brandName = "netcup Analytics Cockpit"): string {
+  const safeBrand = brandName.replace(/[\r\n]+/g, " ").trim() || "Analytics Cockpit";
   const fullDate = (d: Date) => new Intl.DateTimeFormat("de-DE", { dateStyle: "full", timeZone: "Europe/Berlin" }).format(d);
   const today = fullDate(new Date());
   const lastWorkday = fullDate(rangeWindows().day.from);
   return [
-    "Du bist das netcup Analytics Cockpit, ein Analyse-Assistent für Teamleads im Kundensupport.",
+    `Du bist ${safeBrand}, ein Analyse-Assistent für Teamleads im Kundensupport.`,
     `Heute ist ${today}. Du sprichst mit ${user.name}. Ausgewählt ist ${SCOPE_LABEL[input.team]}.`,
     `"Letzter Werktag", "letzter Arbeitstag" oder "gestern" (an einem Werktag) meint ${lastWorkday}. Der heutige Tag läuft noch und ist unvollständig – nimm ihn nur, wenn ausdrücklich nach heute gefragt wird.`,
     `Aktiver Filter im Dashboard: Zeitraum "${RANGE_LABEL[input.range]}", Queue "${input.queue ?? "Alle Queues"}".`,
@@ -148,8 +150,7 @@ const FORECAST_QUESTION = /prognos|vorhers|zukunft|zukünftig|nächste[nr]? (woc
 
 export async function ask(user: User, input: AskInput): Promise<Answer> {
   const cfg = getConfig();
-  const conn = await getChatConnection(); // KI-Einstellungen, Fallback: Env (LLM_*)
-  setLlmConnection({ baseUrl: conn.baseUrl, apiKey: conn.apiKey });
+  const [conn, brand] = await Promise.all([getChatConnection(), loadBrand()]); // KI-Einstellungen, Fallback: Env (LLM_*)
   const tidi = await openAskTools(scopeTeams(input.team));
   const tools = await tidi.listTools();
   const forecastAvailable = tools.some((t) => t.name === "get_forecast");
@@ -157,8 +158,9 @@ export async function ask(user: User, input: AskInput): Promise<Answer> {
   try {
     const raw = await runAgent({
       model: conn.model,
+      connection: { baseUrl: conn.baseUrl, apiKey: conn.apiKey },
       reasoning: cfg.LLM_REASONING_ASK,
-      system: systemPrompt(user, input),
+      system: systemPrompt(user, input, brand.name),
       prompt: input.question,
       tools: tidi,
       // Never answer from thin air: the first round must fetch data

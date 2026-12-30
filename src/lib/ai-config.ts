@@ -1,3 +1,6 @@
+import { mkdir, readFile, rm } from "node:fs/promises";
+import path from "node:path";
+import { writeFileAtomic } from "./atomic-write";
 import { getPool, isDatabaseConfigured, query } from "./db/pool";
 import { getConfig } from "./config";
 import { decryptSecret, encryptSecret, isEncrypted } from "./secrets";
@@ -7,23 +10,29 @@ export { AI_KINDS, AI_TASKS, newProviderId, type AiConfig, type AiKind, type AiT
 
 /*
  * KI-Provider-Konfiguration (LLMs wie in shiryo in den KI-Einstellungen pflegbar,
- * netcup LLM nur ein möglicher Anbieter). Persistiert in settings['ai'] (jsonb);
- * Env (LLM_*) dient als Fallback.
+ * netcup LLM nur ein möglicher Anbieter). Persistiert in settings['ai'] (jsonb)
+ * bzw. SETTINGS_DIR/ai.json ohne DB; Env (LLM_*) dient als Fallback.
  */
 
 const EMPTY: AiConfig = { providers: [], assignments: {} };
 
-export async function loadAiConfig(): Promise<AiConfig> {
-  if (!isDatabaseConfigured()) return EMPTY;
-  try {
-    const rows = await query<{ value: unknown }>(`SELECT value FROM settings WHERE key = 'ai'`);
-    const v = rows[0]?.value as Partial<AiConfig> | undefined;
-    if (!v || typeof v !== "object") return EMPTY;
-    const providers = Array.isArray(v.providers)
-      ? (v.providers.filter(
+function aiFile(): string {
+  return path.resolve(process.cwd(), getConfig().SETTINGS_DIR, "ai.json");
+}
+
+function parseAiConfig(raw: unknown): AiConfig {
+  const v = raw as Partial<AiConfig> | undefined;
+  if (!v || typeof v !== "object") return EMPTY;
+  const providers = Array.isArray(v.providers)
+    ? (v.providers
+        .filter(
           (p): p is NonNullable<AiConfig["providers"]>[number] =>
-            !!p && typeof p === "object" && typeof (p as { id?: unknown }).id === "string" && typeof (p as { name?: unknown }).name === "string",
-        ).map((p) => {
+            !!p &&
+            typeof p === "object" &&
+            typeof (p as { id?: unknown }).id === "string" &&
+            typeof (p as { name?: unknown }).name === "string",
+        )
+        .map((p) => {
           const apiKey = typeof p.apiKey === "string" && p.apiKey ? p.apiKey : undefined;
           return {
             id: p.id,
@@ -34,15 +43,28 @@ export async function loadAiConfig(): Promise<AiConfig> {
             apiKey: apiKey ? (isEncrypted(apiKey) ? decryptSecret(apiKey) ?? apiKey : apiKey) : undefined,
           };
         }) as AiConfig["providers"])
-      : [];
-    const assignments: AiConfig["assignments"] = {};
-    for (const task of AI_TASKS) {
-      const a = v.assignments?.[task];
-      if (a && typeof a === "object" && typeof (a as { providerId?: unknown }).providerId === "string") {
-        assignments[task] = { providerId: a.providerId, model: typeof (a as { model?: unknown }).model === "string" ? (a as { model: string }).model : "" };
-      }
+    : [];
+  const assignments: AiConfig["assignments"] = {};
+  for (const task of AI_TASKS) {
+    const a = v.assignments?.[task];
+    if (a && typeof a === "object" && typeof (a as { providerId?: unknown }).providerId === "string") {
+      assignments[task] = {
+        providerId: a.providerId,
+        model: typeof (a as { model?: unknown }).model === "string" ? (a as { model: string }).model : "",
+      };
     }
-    return { providers, assignments };
+  }
+  return { providers, assignments };
+}
+
+export async function loadAiConfig(): Promise<AiConfig> {
+  try {
+    if (isDatabaseConfigured()) {
+      const rows = await query<{ value: unknown }>(`SELECT value FROM settings WHERE key = 'ai'`);
+      return parseAiConfig(rows[0]?.value);
+    }
+    const raw = JSON.parse(await readFile(aiFile(), "utf8")) as unknown;
+    return parseAiConfig(raw);
   } catch {
     return EMPTY;
   }
@@ -66,12 +88,27 @@ export async function saveAiConfig(config: AiConfig): Promise<void> {
       clean.assignments[task] = { providerId: a.providerId, model: a.model?.trim() || "" };
     }
   }
-  const pool = getPool();
-  await pool.query(
-    `INSERT INTO settings (key, value, updated_at) VALUES ('ai', $1, now())
-     ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_at = now()`,
-    [JSON.stringify(clean)],
-  );
+  const value = JSON.stringify(clean);
+  if (isDatabaseConfigured()) {
+    await getPool().query(
+      `INSERT INTO settings (key, value, updated_at) VALUES ('ai', $1, now())
+       ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_at = now()`,
+      [value],
+    );
+    return;
+  }
+  const file = aiFile();
+  await mkdir(path.dirname(file), { recursive: true });
+  await writeFileAtomic(file, value);
+}
+
+/** Clears persisted AI provider overrides so env defaults (`LLM_*`) apply again. */
+export async function resetAiConfig(): Promise<void> {
+  if (isDatabaseConfigured()) {
+    await getPool().query(`DELETE FROM settings WHERE key = 'ai'`);
+    return;
+  }
+  await rm(aiFile(), { force: true });
 }
 
 export type AiChatConnection = { baseUrl: string; apiKey: string; model: string };

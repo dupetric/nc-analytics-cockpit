@@ -27,6 +27,25 @@ const DAY = new Intl.DateTimeFormat("de-DE", { day: "2-digit", month: "2-digit",
 /** "Source Selection": what the source reads – the endpoint as host + path, or a local file path. */
 function selectionOf(s: DataSource): { text: string; title?: string } {
   const conn = s.config.connection ?? {};
+  if (s.kind === "db" || conn.db?.host) {
+    const db = conn.db;
+    if (!db?.host?.trim()) return { text: "–" };
+    const port = db.port ? `:${db.port}` : "";
+    const target = `${db.dialect}://${db.host.trim()}${port}/${(db.database ?? "").trim()}`;
+    const sqlSnippet = (db.sql ?? "").trim().replace(/\s+/g, " ").slice(0, 140);
+    return {
+      text: target,
+      title: sqlSnippet ? `${target}\n${sqlSnippet}` : target,
+    };
+  }
+  if (s.kind === "sql" || (conn.sql ?? "").trim()) {
+    const sql = (conn.sql ?? "").trim().replace(/\s+/g, " ");
+    if (!sql) return { text: "–" };
+    return {
+      text: sql.length > 48 ? `${sql.slice(0, 48)}…` : sql,
+      title: sql,
+    };
+  }
   const raw = (conn.url || conn.baseUrl || "").trim();
   if (!raw) return { text: "–" };
   if (raw.startsWith("/")) return { text: raw, title: raw };

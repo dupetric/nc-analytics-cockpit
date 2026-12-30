@@ -17,7 +17,20 @@ type Token =
   | { kind: "word"; value: string; upper: string }
   | { kind: "quoted"; value: string }
   | { kind: "string"; value: string }
-  | { kind: "punct"; value: string };
+  | { kind: "punct"; value: string; pos: number };
+
+function isIdentChar(ch: string): boolean {
+  return (ch >= "A" && ch <= "Z") || (ch >= "a" && ch <= "z") || (ch >= "0" && ch <= "9") || ch === "_";
+}
+
+function unquoteIdentifier(quoted: string): string {
+  if (quoted.length < 2) return "";
+  const quote = quoted[0]!;
+  const inner = quoted.slice(1, -1);
+  if (quote === '"') return inner.replace(/""/g, '"').replace(/\\"/g, '"');
+  if (quote === "`") return inner.replace(/``/g, "`").replace(/\\`/g, "`");
+  return inner;
+}
 
 /**
  * Dangerous ClickHouse table / external / introspection functions blocked at the
@@ -67,8 +80,11 @@ const BLOCKED_FUNCTIONS = new Set([
   "sleepeachrow",
 ]);
 
-/** Tokenizes ClickHouse SQL cleanly while handling strings, quoted identifiers, and nested comments. */
-function tokenizeSql(src: string): { ok: true; tokens: Token[] } | { ok: false; error: string } {
+/** Tokenizes SQL cleanly while handling strings, quoted identifiers, and nested comments. */
+function tokenizeSql(
+  src: string,
+  dialect: "clickhouse" | "postgres" = "clickhouse",
+): { ok: true; tokens: Token[] } | { ok: false; error: string } {
   const tokens: Token[] = [];
   const n = src.length;
   let i = 0;
@@ -83,13 +99,13 @@ function tokenizeSql(src: string): { ok: true; tokens: Token[] } | { ok: false; 
     }
 
     // Line comments: `-- ...` or `# ...` (ClickHouse supports `#` and `#!` line comments)
-    if ((ch === "-" && src[i + 1] === "-") || ch === "#") {
+    if ((ch === "-" && src[i + 1] === "-") || (dialect === "clickhouse" && ch === "#")) {
       i += ch === "-" ? 2 : 1;
       while (i < n && src[i] !== "\n") i += 1;
       continue;
     }
 
-    // Block comments `/* ... */` (ClickHouse supports nested block comments)
+    // Block comments `/* ... */` (ClickHouse and PostgreSQL support nested block comments)
     if (ch === "/" && src[i + 1] === "*") {
       let depth = 1;
       i += 2;
@@ -108,13 +124,20 @@ function tokenizeSql(src: string): { ok: true; tokens: Token[] } | { ok: false; 
       continue;
     }
 
-    // Single-quoted string literal (supports `''` and `\'` escapes)
+    // Single-quoted string literal
+    // PostgreSQL (standard_conforming_strings=on) treats `\'` as literal unless prefixed with E'...'
     if (ch === "'") {
       const start = i;
+      const isPgEscaped =
+        dialect === "postgres" &&
+        i > 0 &&
+        (src[i - 1] === "e" || src[i - 1] === "E") &&
+        (i === 1 || !isIdentChar(src[i - 2]!));
+      const allowBackslash = dialect === "clickhouse" || isPgEscaped;
       i += 1;
       let closed = false;
       while (i < n) {
-        if (src[i] === "\\" && i + 1 < n) {
+        if (allowBackslash && src[i] === "\\" && i + 1 < n) {
           i += 2;
           continue;
         }
@@ -134,6 +157,22 @@ function tokenizeSql(src: string): { ok: true; tokens: Token[] } | { ok: false; 
       continue;
     }
 
+    // PostgreSQL dollar-quoted strings (`$$...$$` or `$tag$...$tag$`)
+    if (dialect === "postgres" && ch === "$") {
+      const tagMatch = /^\$([A-Za-z_][A-Za-z0-9_]*)?\$/.exec(src.slice(i));
+      if (tagMatch) {
+        const tag = tagMatch[0];
+        const endIdx = src.indexOf(tag, i + tag.length);
+        if (endIdx === -1) {
+          return { ok: false, error: `Nicht geschlossenes Dollar-String-Literal (${tag}) in SQL.` };
+        }
+        const closePos = endIdx + tag.length;
+        tokens.push({ kind: "string", value: src.slice(i, closePos) });
+        i = closePos;
+        continue;
+      }
+    }
+
     // Quoted identifiers (`...` or "...")
     if (ch === "`" || ch === '"') {
       const quote = ch;
@@ -141,7 +180,7 @@ function tokenizeSql(src: string): { ok: true; tokens: Token[] } | { ok: false; 
       i += 1;
       let closed = false;
       while (i < n) {
-        if (src[i] === "\\" && i + 1 < n) {
+        if (dialect === "clickhouse" && src[i] === "\\" && i + 1 < n) {
           i += 2;
           continue;
         }
@@ -180,7 +219,7 @@ function tokenizeSql(src: string): { ok: true; tokens: Token[] } | { ok: false; 
 
     // Punctuation of interest
     if (ch === "(" || ch === ")" || ch === ";" || ch === "." || ch === ",") {
-      tokens.push({ kind: "punct", value: ch });
+      tokens.push({ kind: "punct", value: ch, pos: i });
       i += 1;
       continue;
     }
@@ -200,7 +239,10 @@ export type SqlValidationResult =
  * Strips one harmless trailing semicolon (after optional trailing whitespace/comments)
  * and enforces single-statement read-only ClickHouse `SELECT`/`WITH` rules.
  */
-export function validateSqlQuery(rawSql: string): SqlValidationResult {
+export function validateSqlQuery(
+  rawSql: string,
+  opts?: { dialect?: "clickhouse" | "postgres" },
+): SqlValidationResult {
   if (typeof rawSql !== "string") {
     return { ok: false, error: "SQL-Abfrage fehlt." };
   }
@@ -215,7 +257,8 @@ export function validateSqlQuery(rawSql: string): SqlValidationResult {
     return { ok: false, error: "Ungültige Steuerzeichen in der SQL-Abfrage." };
   }
 
-  const lexed = tokenizeSql(trimmed);
+  const dialect = opts?.dialect ?? "clickhouse";
+  const lexed = tokenizeSql(trimmed, dialect);
   if (!lexed.ok) return lexed;
   const { tokens } = lexed;
   if (tokens.length === 0) {
@@ -233,13 +276,13 @@ export function validateSqlQuery(rawSql: string): SqlValidationResult {
 
   // Check single-statement rule, top-level FORMAT / SETTINGS / INTO OUTFILE, system.*, and blocked functions
   let parenDepth = 0;
-  let seenTrailingSemi = false;
+  let trailingSemiPos: number | null = null;
 
   for (let idx = 0; idx < tokens.length; idx += 1) {
     const tok = tokens[idx]!;
     const next = tokens[idx + 1];
 
-    if (seenTrailingSemi) {
+    if (trailingSemiPos !== null) {
       return { ok: false, error: "Es ist immer nur eine einzelne SQL-Anweisung erlaubt (kein Semikolon zwischen Abfragen)." };
     }
 
@@ -250,23 +293,24 @@ export function validateSqlQuery(rawSql: string): SqlValidationResult {
         if (parenDepth < 0) return { ok: false, error: "Unerwartete schließende Klammer „)“ in SQL." };
       } else if (tok.value === ";") {
         if (parenDepth > 0) return { ok: false, error: "Ungültiges Semikolon innerhalb von Klammern." };
-        seenTrailingSemi = true;
+        trailingSemiPos = tok.pos;
       }
       continue;
     }
 
-    if (tok.kind === "word") {
-      const lower = tok.value.toLowerCase();
+    if (tok.kind === "word" || tok.kind === "quoted") {
+      const ident = tok.kind === "word" ? tok.value : unquoteIdentifier(tok.value);
+      const lower = ident.toLowerCase();
 
-      // Block dangerous external/system/sleep functions anywhere
+      // Block dangerous external/system/sleep functions anywhere (including quoted identifiers)
       if (next?.kind === "punct" && next.value === "(" && BLOCKED_FUNCTIONS.has(lower)) {
         return {
           ok: false,
-          error: `Die Funktion „${tok.value}()“ ist in der SQL-Sandbox aus Sicherheitsgründen gesperrt.`,
+          error: `Die Funktion „${ident}()“ ist in der SQL-Sandbox aus Sicherheitsgründen gesperrt.`,
         };
       }
 
-      // Block `system.*` & `information_schema.*` references (defense-in-depth on top of deny-by-default RBAC)
+      // Block `system.*` & `information_schema.*` references (including quoted identifiers)
       if ((lower === "system" || lower === "information_schema") && next?.kind === "punct" && next.value === ".") {
         return {
           ok: false,
@@ -274,8 +318,8 @@ export function validateSqlQuery(rawSql: string): SqlValidationResult {
         };
       }
 
-      // Top-level clauses that must not appear in user SQL
-      if (parenDepth === 0) {
+      // Top-level clauses remain keyword-only (`word`) so quoted column names like `"format"` stay allowed
+      if (tok.kind === "word" && parenDepth === 0) {
         if (tok.upper === "SETTINGS") {
           return { ok: false, error: "Inline-SETTINGS-Klauseln sind im SQL-Editor nicht erlaubt." };
         }
@@ -293,8 +337,8 @@ export function validateSqlQuery(rawSql: string): SqlValidationResult {
     return { ok: false, error: "Nicht geschlossene Klammer „(“ in SQL." };
   }
 
-  // Strip a single trailing semicolon cleanly so ClickHouse HTTP receives clean SQL
-  const cleaned = trimmed.replace(/;\s*$/, "").trim();
+  // Strip a single trailing semicolon cleanly (even when followed by trailing whitespace/comments)
+  const cleaned = (trailingSemiPos !== null ? trimmed.slice(0, trailingSemiPos) : trimmed).trim();
   return { ok: true, sql: cleaned };
 }
 

@@ -1,8 +1,12 @@
-import { NextResponse } from "next/server";
+import { NextResponse, type NextRequest } from "next/server";
 
 export const dynamic = "force-dynamic";
 
-export async function GET() {
+export async function GET(req: NextRequest) {
+  if (req.nextUrl.searchParams.get("probe") === "live") {
+    return NextResponse.json({ ok: true, probe: "live" }, { status: 200 });
+  }
+
   const { databaseEnabled } = await import("@/lib/db/history").catch(() => ({
     databaseEnabled: () => false as boolean,
   }));
@@ -10,14 +14,12 @@ export async function GET() {
 
   let dbConnected = false;
   if (dbConfigured) {
-    const { query, closePool } = await import("@/lib/db/pool");
+    const { query } = await import("@/lib/db/pool");
     try {
       await query<{ ok: number }>(`SELECT 1 AS ok`);
       dbConnected = true;
     } catch {
       dbConnected = false;
-    } finally {
-      await closePool().catch(() => undefined);
     }
   }
 
@@ -26,13 +28,18 @@ export async function GET() {
   }));
   const ch = await checkClickHouseHealth();
 
-  return NextResponse.json({
-    ok: (!dbConfigured || dbConnected) && (!ch.configured || ch.reachable),
-    db: { configured: dbConfigured, connected: dbConnected },
-    clickhouse: {
-      configured: ch.configured,
-      connected: ch.reachable,
-      ...("database" in ch ? { database: ch.database } : {}),
+  const ok = (!dbConfigured || dbConnected) && (!ch.configured || ch.reachable);
+
+  return NextResponse.json(
+    {
+      ok,
+      db: { configured: dbConfigured, connected: dbConnected },
+      clickhouse: {
+        configured: ch.configured,
+        connected: ch.reachable,
+        ...("database" in ch ? { database: ch.database } : {}),
+      },
     },
-  });
+    { status: ok ? 200 : 503 },
+  );
 }

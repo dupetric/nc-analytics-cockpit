@@ -35,12 +35,12 @@ const ALWAYS_BLOCKED_HOSTS = new Set([
   "instance-data",
 ]);
 
-const ALWAYS_BLOCKED_IPS = new Set([
-  "169.254.169.254",
-  "169.254.170.2",
-  "100.100.100.200", // Alibaba Cloud metadata
-  "fd00:ec2::254",   // AWS IPv6 IMDS
-]);
+const ALWAYS_BLOCKED_CIDRS = [
+  "169.254.169.254/32",
+  "169.254.170.2/32",
+  "100.100.100.200/32", // Alibaba Cloud metadata
+  "fd00:ec2::254/128",  // AWS IPv6 IMDS
+];
 
 /** Parses dotted IPv4 into unsigned 32-bit int, or null if invalid. */
 function ipv4ToInt(ip: string): number | null {
@@ -58,7 +58,7 @@ function ipv4ToInt(ip: string): number | null {
 
 /** Expands IPv6 string (incl. `::` shorthand and IPv4-mapped `::ffff:a.b.c.d`) into 128-bit BigInt. */
 function ipv6ToBigInt(raw: string): bigint | null {
-  const ip = raw.toLowerCase().replace(/^\[|\]$/g, "").split("%")[0] ?? "";
+  const ip = raw.trim().toLowerCase().replace(/^\[|\]$/g, "").split("%")[0] ?? "";
   if (!ip.includes(":")) return null;
 
   // Handle IPv4-mapped suffix like ::ffff:127.0.0.1
@@ -120,20 +120,20 @@ export function ipMatchesCidr(ip: string, cidr: string): boolean {
   return false;
 }
 
-/** Extracts underlying IPv4 from IPv4-mapped IPv6 (`::ffff:127.0.0.1` -> `127.0.0.1`). */
-function unwrapMappedIpv4(ip: string): string {
-  const lower = ip.toLowerCase();
-  if (lower.startsWith("::ffff:")) {
-    const rest = lower.slice(7);
-    if (net.isIPv4(rest)) return rest;
-    const parts = rest.split(":");
-    if (parts.length === 2 && /^[0-9a-f]{1,4}$/.test(parts[0]!) && /^[0-9a-f]{1,4}$/.test(parts[1]!)) {
-      const hi = parseInt(parts[0]!, 16);
-      const lo = parseInt(parts[1]!, 16);
-      return `${(hi >> 8) & 0xff}.${hi & 0xff}.${(lo >> 8) & 0xff}.${lo & 0xff}`;
-    }
+/**
+ * Normalizes IPv6 brackets/zone IDs and extracts the underlying IPv4 from any
+ * IPv4-mapped IPv6 form (compressed or expanded, e.g. `0:0:0:0:0:ffff:a9fe:a9fe`
+ * or `::ffff:127.0.0.1` -> `127.0.0.1`).
+ */
+function unwrapMappedIpv4(rawIp: string): string {
+  const cleaned = rawIp.trim().toLowerCase().replace(/^\[|\]$/g, "").split("%")[0] ?? "";
+  if (net.isIPv4(cleaned)) return cleaned;
+  const v6 = ipv6ToBigInt(cleaned);
+  if (v6 !== null && (v6 >> 32n) === 0xffffn) {
+    const v4 = v6 & 0xffffffffn;
+    return `${(v4 >> 24n) & 0xffn}.${(v4 >> 16n) & 0xffn}.${(v4 >> 8n) & 0xffn}.${v4 & 0xffn}`;
   }
-  return ip;
+  return cleaned;
 }
 
 export type IpPolicyOptions = {
@@ -150,35 +150,44 @@ export type IpPolicyOptions = {
  * Cloud metadata IPs (`169.254.169.254`, etc.) are ALWAYS blocked regardless of allowlists.
  */
 export function checkResolvedIp(rawIp: string, hostname: string, opts: IpPolicyOptions = {}): string | null {
-  const ip = unwrapMappedIpv4(rawIp.trim());
-  const lowerHost = hostname.toLowerCase().replace(/\.$/, "");
+  const ip = unwrapMappedIpv4(rawIp);
+  const lowerHost = hostname.trim().toLowerCase().replace(/^\[|\]$/g, "").replace(/\.$/, "");
 
-  if (ALWAYS_BLOCKED_HOSTS.has(lowerHost) || ALWAYS_BLOCKED_IPS.has(ip.toLowerCase())) {
-    return `SSRF-Schutz: Cloud-Metadaten-Adresse „${ip}“ ist immer gesperrt.`;
+  if (ALWAYS_BLOCKED_HOSTS.has(lowerHost) || ALWAYS_BLOCKED_CIDRS.some((c) => ipMatchesCidr(ip, c))) {
+    return `SSRF-Schutz: Cloud-Metadaten-Adresse „${ip || rawIp}“ ist immer gesperrt.`;
   }
 
-  // Link-local metadata subnet (169.254.0.0/16) is unconditionally blocked
+  if (!net.isIP(ip)) {
+    return `SSRF-Schutz: Ungültige Zieladresse „${rawIp}“.`;
+  }
+
+  // Link-local metadata subnet (169.254.0.0/16) and IPv6 link-local (fe80::/10) are unconditionally blocked
   if (ipMatchesCidr(ip, "169.254.0.0/16") || ipMatchesCidr(ip, "fe80::/10")) {
     return `SSRF-Schutz: Link-Local-/Metadaten-Adresse „${ip}“ ist gesperrt.`;
   }
 
-  // Unspecified / broadcast / multicast always blocked
+  // Unspecified / broadcast / multicast always blocked (all expanded & compressed IPv6 forms via CIDR)
   if (
     ipMatchesCidr(ip, "0.0.0.0/8") ||
     ipMatchesCidr(ip, "224.0.0.0/4") ||
     ipMatchesCidr(ip, "240.0.0.0/4") ||
-    ip === "::" ||
+    ipMatchesCidr(ip, "::/128") ||
     ipMatchesCidr(ip, "ff00::/8")
   ) {
     return `SSRF-Schutz: Reservierte Zieladresse „${ip}“ ist nicht erlaubt.`;
   }
 
-  // Loopback check
-  const isLoopback = ipMatchesCidr(ip, "127.0.0.0/8") || ip === "::1";
+  // Loopback check (catches 127.0.0.0/8, ::1, 0:0:0:0:0:0:0:1, ::ffff:127.0.0.1, etc.)
+  const isLoopback = ipMatchesCidr(ip, "127.0.0.0/8") || ipMatchesCidr(ip, "::1/128");
   if (isLoopback) {
     const allowedByCidr = (opts.allowCidrs ?? []).some((c) => ipMatchesCidr(ip, c));
     if (opts.allowLocalhost || allowedByCidr) return null;
     return `SSRF-Schutz: Loopback-Ziel „${ip}“ ist im Produktivbetrieb gesperrt.`;
+  }
+
+  // Deprecated IPv4-compatible IPv6 range (::/96 other than :: and ::1 already handled above)
+  if (ipMatchesCidr(ip, "::/96")) {
+    return `SSRF-Schutz: Reservierte Zieladresse „${ip}“ ist nicht erlaubt.`;
   }
 
   // Private / internal network check (RFC1918, CGNAT, IPv6 ULA)
@@ -250,12 +259,13 @@ export function defaultOutboundPolicy(overrides?: IpPolicyOptions): IpPolicyOpti
 }
 
 export type SafeFetchOptions = {
-  method?: "GET" | "POST" | "PUT" | "HEAD";
+  method?: "GET" | "POST" | "PUT" | "HEAD" | "DELETE";
   headers?: Record<string, string>;
   body?: string | Buffer;
   timeoutMs?: number;
   maxRedirects?: number;
   maxResponseBytes?: number;
+  signal?: AbortSignal;
   policy?: IpPolicyOptions;
 };
 
@@ -319,23 +329,36 @@ function sendPinnedRequest(
       }
     }
 
+    const cleanTargetHost = target.hostname.replace(/^\[|\]$/g, "");
     const reqOptions: https.RequestOptions = {
       protocol: target.protocol,
-      hostname: target.hostname,
+      hostname: cleanTargetHost,
       port: target.port || (isHttps ? 443 : 80),
       path: `${target.pathname}${target.search}`,
       method: opts.method ?? "GET",
       headers: reqHeaders,
       lookup,
       timeout: timeoutMs,
-      ...(isHttps ? { servername: net.isIP(target.hostname) ? undefined : target.hostname } : {}),
+      ...(isHttps ? { servername: net.isIP(cleanTargetHost) ? undefined : cleanTargetHost } : {}),
     };
+
+    if (opts.signal?.aborted) {
+      reject(opts.signal.reason instanceof Error ? opts.signal.reason : new Error("Aborted"));
+      return;
+    }
 
     const transport = isHttps ? https : http;
     let settled = false;
+    let onAbort: (() => void) | undefined;
+    const cleanupSignal = () => {
+      if (opts.signal && onAbort) {
+        opts.signal.removeEventListener("abort", onAbort);
+      }
+    };
     const done = (fn: () => void) => {
       if (settled) return;
       settled = true;
+      cleanupSignal();
       fn();
     };
 
@@ -372,6 +395,14 @@ function sendPinnedRequest(
       req.destroy(new Error(`Zeitüberschreitung nach ${timeoutMs} ms.`));
     });
     req.on("error", (err) => done(() => reject(err)));
+
+    if (opts.signal) {
+      onAbort = () => {
+        const reason = opts.signal?.reason instanceof Error ? opts.signal.reason : new Error("Aborted");
+        req.destroy(reason);
+      };
+      opts.signal.addEventListener("abort", onAbort, { once: true });
+    }
 
     if (bodyBuf) req.write(bodyBuf);
     req.end();

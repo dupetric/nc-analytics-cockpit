@@ -1,8 +1,10 @@
 "use client";
 
-import { useState } from "react";
+import { useId, useState } from "react";
 import { useTranslations } from "next-intl";
 import {
+  type DbDialect,
+  type DbSourceConfig,
   type McpDiscoveredTool,
   type McpRefreshMode,
   type McpSourceConfig,
@@ -61,24 +63,40 @@ function KvRows({
  */
 export function SourceConnectionForm({
   kind,
+  sourceId,
   value,
   onChange,
 }: {
   kind: SourceKind;
+  sourceId?: number;
   value: SourceConnection;
   onChange: (c: SourceConnection) => void;
 }) {
   const t = useTranslations("settings.sources");
   const tc = useTranslations("common");
+  const sslSwitchId = useId();
   const [discoverBusy, setDiscoverBusy] = useState(false);
   const [discoverErr, setDiscoverErr] = useState<string | null>(null);
   const [discoveredTools, setDiscoveredTools] = useState<McpDiscoveredTool[] | null>(null);
 
+  const tt = (k: string, fallback: string) => (t.has(k) ? t(k) : fallback);
   const set = (patch: Partial<SourceConnection>) => onChange({ ...value, ...patch });
   const setAuth = (patch: Partial<SourceAuth>) => set({ auth: { type: "none", ...(value.auth ?? {}), ...patch } });
   const setPag = (patch: Partial<SourcePagination>) => set({ pagination: { mode: "none", ...(value.pagination ?? {}), ...patch } });
   const setMcp = (patch: Partial<McpSourceConfig>) =>
     set({ mcp: { prompt: "", refreshMode: "recipe", ...(value.mcp ?? {}), ...patch } });
+  const setDb = (patch: Partial<DbSourceConfig>) =>
+    set({
+      db: {
+        dialect: "postgres",
+        host: "",
+        database: "",
+        ssl: false,
+        sql: "",
+        ...(value.db ?? {}),
+        ...patch,
+      },
+    });
 
   const url = value.url ?? value.baseUrl ?? "";
   const method = value.method ?? "GET";
@@ -102,6 +120,182 @@ export function SourceConnectionForm({
           />
           <span className="hint-text">{t("conn.sqlHint")}</span>
         </label>
+      </div>
+    );
+  }
+
+  /* ── Direkte externe SQL-Datenbank (PostgreSQL oder ClickHouse) ── */
+  if (kind === "db") {
+    const db: DbSourceConfig = {
+      dialect: "postgres",
+      host: "",
+      database: "",
+      ssl: false,
+      sql: "",
+      ...(value.db ?? {}),
+    };
+    const defaultPort = db.dialect === "clickhouse" ? (db.ssl ? "8443" : "8123") : "5432";
+
+    return (
+      <div className="conn-form">
+        <div className="conn-grid">
+          <label className="field-row">
+            <span className="field-label">{tt("conn.dbDialect", "Datenbank-Typ")}</span>
+            <select
+              className="field-input"
+              value={db.dialect}
+              onChange={(e) => setDb({ dialect: e.target.value as DbDialect })}
+            >
+              <option value="postgres">{tt("conn.dbDialectPostgres", "PostgreSQL")}</option>
+              <option value="clickhouse">{tt("conn.dbDialectClickhouse", "ClickHouse")}</option>
+            </select>
+          </label>
+          <label className="field-row">
+            <span className="field-label">{tt("conn.dbDatabase", "Datenbank")}</span>
+            <input
+              className="field-input mono"
+              value={db.database}
+              placeholder={db.dialect === "clickhouse" ? "analytics" : "app_db"}
+              onChange={(e) => setDb({ database: e.target.value })}
+            />
+          </label>
+        </div>
+
+        <div className="conn-grid">
+          <label className="field-row">
+            <span className="field-label">{tt("conn.dbHost", "Host")}</span>
+            <input
+              className="field-input mono"
+              value={db.host}
+              placeholder="db.example.com"
+              onChange={(e) => setDb({ host: e.target.value })}
+            />
+          </label>
+          <label className="field-row">
+            <span className="field-label">{tt("conn.dbPort", "Port")}</span>
+            <input
+              className="field-input mono"
+              type="number"
+              min={1}
+              max={65535}
+              value={db.port ?? ""}
+              placeholder={defaultPort}
+              onChange={(e) => {
+                const raw = e.target.value.trim();
+                if (!raw) {
+                  setDb({ port: undefined });
+                  return;
+                }
+                const n = Number(raw);
+                if (Number.isFinite(n)) setDb({ port: Math.floor(n) });
+              }}
+            />
+          </label>
+        </div>
+
+        <div className="conn-grid">
+          <label className="field-row">
+            <span className="field-label">{t("conn.username")}</span>
+            <input
+              className="field-input"
+              value={db.username ?? ""}
+              autoComplete="off"
+              placeholder={db.dialect === "clickhouse" ? "readonly_user" : "cockpit_ro"}
+              onChange={(e) => setDb({ username: e.target.value })}
+            />
+          </label>
+          <label className="field-row">
+            <span className="field-label">{t("conn.password")}</span>
+            <input
+              className="field-input"
+              type="password"
+              value={db.password ?? ""}
+              autoComplete="new-password"
+              onChange={(e) => setDb({ password: e.target.value })}
+            />
+          </label>
+        </div>
+
+        <div className="settings-form-row">
+          <div className="settings-pref-text">
+            <label className="settings-pref-label" htmlFor={sslSwitchId}>
+              {tt("conn.dbSsl", "TLS / SSL erzwingen")}
+            </label>
+            <p className="hint-text">
+              {tt("conn.dbSslHint", "Verschlüsselte Verbindung mit Server-Zertifikatsprüfung (SNI).")}
+            </p>
+          </div>
+          <label className="switch">
+            <input
+              id={sslSwitchId}
+              type="checkbox"
+              role="switch"
+              checked={Boolean(db.ssl)}
+              onChange={(e) => setDb({ ssl: e.target.checked })}
+            />
+            <span className="track" />
+          </label>
+        </div>
+
+        <label className="field-row">
+          <span className="field-label">{tt("conn.dbSql", "Schreibgeschützte SELECT-Abfrage")}</span>
+          <textarea
+            className="field-input mono"
+            rows={9}
+            spellCheck={false}
+            value={db.sql}
+            placeholder={
+              db.dialect === "clickhouse"
+                ? "SELECT event_date, team, count() AS total\nFROM events\nGROUP BY event_date, team\nORDER BY event_date ASC"
+                : "SELECT id, created_at, team, status\nFROM tickets\nWHERE created_at >= now() - interval '90 days'\nORDER BY created_at DESC"
+            }
+            onChange={(e) => setDb({ sql: e.target.value })}
+          />
+          <span className="hint-text">
+            {tt(
+              "conn.dbSqlHint",
+              "Nur einzelne SELECT- oder WITH-Abfragen erlaubt. Läuft schreibgeschützt (READ ONLY / readonly=1) und per SSRF-/DNS-Pinning abgesichert.",
+            )}
+          </span>
+        </label>
+
+        <div className="conn-grid">
+          <label className="field-row">
+            <span className="field-label">{tt("conn.dbMaxRows", "Max. Zeilen (optional)")}</span>
+            <input
+              className="field-input mono"
+              type="number"
+              min={1}
+              max={500000}
+              value={db.maxRows ?? ""}
+              placeholder="100000"
+              onChange={(e) => {
+                const raw = e.target.value.trim();
+                if (!raw) {
+                  setDb({ maxRows: undefined });
+                  return;
+                }
+                const n = Number(raw);
+                if (Number.isFinite(n) && n >= 1) setDb({ maxRows: Math.min(500000, Math.floor(n)) });
+              }}
+            />
+            <span className="hint-text">
+              {tt("conn.dbMaxRowsHint", "Im Verbindungstest immer auf max. 500 Zeilen begrenzt.")}
+            </span>
+          </label>
+          <label className="field-row">
+            <span className="field-label">{t("conn.timeout")}</span>
+            <input
+              className="field-input mono timeout-input"
+              type="number"
+              min={1000}
+              step={500}
+              value={value.timeoutMs ?? 15000}
+              onChange={(e) => set({ timeoutMs: Number(e.target.value) })}
+            />
+            <span className="hint-text">{tt("conn.dbTimeoutHint", "Verbindungs- & Abfrage-Timeout in ms (Standard 15000).")}</span>
+          </label>
+        </div>
       </div>
     );
   }
@@ -350,7 +544,10 @@ export function SourceConnectionForm({
         const res = await fetch("/api/admin/sources/mcp-tools", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ connection: value }),
+          body: JSON.stringify({
+            connection: value,
+            ...(sourceId !== undefined ? { sourceId } : {}),
+          }),
         });
         const data = (await res.json().catch(() => null)) as
           | { ok?: boolean; tools?: McpDiscoveredTool[]; error?: string }

@@ -1,3 +1,5 @@
+import { getChatConnection } from "../ai-config";
+import { loadBrand } from "../brand";
 import { getConfig } from "../config";
 import { parseJsonObject, runAgent } from "../llm";
 import { TEAM_LABEL, type Team } from "../teams";
@@ -8,9 +10,10 @@ import { snapshotSchema, type Snapshot } from "./schema";
 const ASSESSMENTS =
   'strong = deutlich über Median bei guter Qualität; ok = im Rahmen; overloaded = viele offene Tickets; below_median = Worklogs unter Median; check_quality = Reopen-Quote deutlich über Median; talk = über längere Zeit klar unter Median';
 
-function prompt(team: Team, example: Snapshot): string {
+function prompt(team: Team, example: Snapshot, brandName = "netcup Analytics Cockpit"): string {
+  const safeBrand = brandName.replace(/[\r\n]+/g, " ").trim() || "Analytics Cockpit";
   return [
-    `Erstelle den Tagesbericht für das netcup Analytics Cockpit, ${TEAM_LABEL[team]} (team="${team}").`,
+    `Erstelle den Tagesbericht für ${safeBrand}, ${TEAM_LABEL[team]} (team="${team}").`,
     "Hole alle Zahlen über die TiDi-Tools. Erfinde nichts – fehlt etwas, nimm 0 bzw. eine leere Liste und erwähne es in actions.",
     "",
     "Inhalt:",
@@ -31,15 +34,18 @@ export async function generateSnapshot(team: Team): Promise<Snapshot> {
   const cfg = getConfig();
   if (cfg.TIDI_MODE === "mock") return mockSnapshot(team);
 
+  const [chat, brand] = await Promise.all([getChatConnection(), loadBrand()]);
+  const safeBrand = brand.name.replace(/[\r\n]+/g, " ").trim() || "Analytics Cockpit";
   const tidi = await openTidi([team]);
   try {
-    const base = prompt(team, mockSnapshot(team));
+    const base = prompt(team, mockSnapshot(team), safeBrand);
     let lastError = "";
     for (let attempt = 1; attempt <= 2; attempt++) {
       const raw = await runAgent({
         model: cfg.LLM_MODEL_REPORTS,
+        connection: { baseUrl: chat.baseUrl, apiKey: chat.apiKey },
         reasoning: cfg.LLM_REASONING_REPORTS,
-        system: "Du bist ein sorgfältiger Datenanalyst für den netcup Kundensupport. Du arbeitest nur mit Daten aus den Tools.",
+        system: `Du bist ein sorgfältiger Datenanalyst für ${safeBrand}. Du arbeitest nur mit Daten aus den Tools.`,
         prompt: lastError ? `${base}\n\nDein letzter Versuch war ungültig: ${lastError}` : base,
         tools: tidi,
         maxSteps: 20,

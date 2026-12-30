@@ -3,5 +3,5 @@
  * free of server-only imports (no node:*, no pg) so client components can import it.
  */
 export const DEFAULT_SCOPE = "read";
-export const TOKEN_SCOPE_GROUPS = ["situation", "actions", "teamstats", "reports", "forecast"] as const;
+export const TOKEN_SCOPE_GROUPS = ["situation", "actions", "teamstats", "reports", "forecast", "cubes"] as const;
 export type TokenScopeGroup = (typeof TOKEN_SCOPE_GROUPS)[number];

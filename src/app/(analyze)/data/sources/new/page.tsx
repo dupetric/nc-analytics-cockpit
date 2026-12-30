@@ -16,7 +16,7 @@ const CONNECTOR_GROUPS: {
   titleKey: "wizard.groupIntegrations" | "wizard.groupFiles";
   kinds: readonly SourceKind[];
 }[] = [
-  { key: "integrations", titleKey: "wizard.groupIntegrations", kinds: ["api", "mcp", "jira", "tidi"] },
+  { key: "integrations", titleKey: "wizard.groupIntegrations", kinds: ["api", "mcp", "jira", "db", "tidi"] },
   { key: "files", titleKey: "wizard.groupFiles", kinds: ["excel", "csv"] },
 ];
 
@@ -24,6 +24,7 @@ const KIND_TONE: Record<SourceKind, string> = {
   api: "brand",
   mcp: "accent",
   jira: "brand",
+  db: "accent",
   tidi: "warn",
   excel: "good",
   csv: "neutral",
@@ -82,7 +83,9 @@ export default async function NewSourcePage({ searchParams }: { searchParams: Pr
                     <span className="src-catalog-icon">
                       <SourceIcon kind={k} className="source-icon" />
                     </span>
-                    <strong className="src-catalog-name">{t(`types.${k}`)}</strong>
+                    <strong className="src-catalog-name">
+                      {t.has(`types.${k}`) ? t(`types.${k}`) : k === "db" ? "SQL-Datenbank" : k}
+                    </strong>
                   </Link>
                 ))}
               </div>

@@ -1,8 +1,10 @@
 import { NextResponse } from "next/server";
-import { openApiSpec } from "@/lib/api/spec";
+import { buildOpenApiSpec } from "@/lib/api/spec";
+import { loadBrand } from "@/lib/brand";
 
 export const dynamic = "force-dynamic";
 
 export async function GET() {
-  return NextResponse.json(openApiSpec);
+  const brand = await loadBrand();
+  return NextResponse.json(buildOpenApiSpec(brand.name));
 }

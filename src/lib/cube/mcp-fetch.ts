@@ -3,7 +3,14 @@ import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
 import { getChatConnection } from "@/lib/ai-config";
 import { isClickHouseConfigured } from "@/lib/db/clickhouse";
-import { parseJsonObject, runAgent, setLlmConnection } from "@/lib/llm";
+import { parseJsonObject, runAgent } from "@/lib/llm";
+import {
+  defaultOutboundPolicy,
+  safeFetch,
+  SsrfBlockedError,
+  validateOutboundUrl,
+  type IpPolicyOptions,
+} from "@/lib/net/safe-fetch";
 import type {
   FetchedRow,
   McpDiscoveredTool,
@@ -34,6 +41,7 @@ const COMMIT_TOOL_NAME = "commit_dataset";
 async function buildMcpHeaders(
   conn: SourceConnection,
   timeoutMs: number,
+  policy?: IpPolicyOptions,
 ): Promise<{ ok: true; headers: Record<string, string> } | { ok: false; error: string }> {
   const headers: Record<string, string> = {};
   const auth = conn.auth;
@@ -59,7 +67,7 @@ async function buildMcpHeaders(
         }
         try {
           const basic = Buffer.from(`${auth.clientId}:${auth.clientSecret ?? ""}`).toString("base64");
-          const res = await fetch(auth.tokenUrl, {
+          const res = await safeFetch(auth.tokenUrl, {
             method: "POST",
             headers: {
               authorization: `Basic ${basic}`,
@@ -67,7 +75,9 @@ async function buildMcpHeaders(
               accept: "application/json",
             },
             body: "grant_type=client_credentials",
-            signal: AbortSignal.timeout(Math.min(timeoutMs, 15_000)),
+            timeoutMs: Math.min(timeoutMs, 15_000),
+            maxResponseBytes: 1_048_576,
+            policy,
           });
           if (!res.ok) {
             return { ok: false, error: `OAuth2: Token-Endpunkt antwortete mit HTTP ${res.status}.` };
@@ -78,6 +88,9 @@ async function buildMcpHeaders(
           }
           headers.Authorization = `Bearer ${data.access_token}`;
         } catch (err) {
+          if (err instanceof SsrfBlockedError) {
+            return { ok: false, error: err.message };
+          }
           return {
             ok: false,
             error: `OAuth2-Token konnte nicht abgerufen werden (${err instanceof Error ? err.message : String(err)}).`,
@@ -100,25 +113,79 @@ async function buildMcpHeaders(
   return { ok: true, headers };
 }
 
+/** Creates a FetchLike wrapper backed by DNS-pinned, SSRF-hardened `safeFetch`. */
+function createSafeMcpFetch(
+  timeoutMs: number,
+  policy: IpPolicyOptions,
+): (url: string | URL, init?: RequestInit) => Promise<Response> {
+  return async (input, init) => {
+    const reqUrl = typeof input === "string" ? input : input.toString();
+    const rawMethod = (init?.method ?? "GET").toUpperCase();
+    const method: "GET" | "POST" | "PUT" | "HEAD" | "DELETE" =
+      rawMethod === "POST" || rawMethod === "PUT" || rawMethod === "HEAD" || rawMethod === "DELETE"
+        ? rawMethod
+        : "GET";
+
+    const headers: Record<string, string> = {};
+    if (init?.headers) {
+      new Headers(init.headers).forEach((v, k) => {
+        headers[k] = v;
+      });
+    }
+
+    let body: string | Buffer | undefined;
+    if (typeof init?.body === "string") {
+      body = init.body;
+    } else if (init?.body instanceof Uint8Array) {
+      body = Buffer.from(init.body);
+    } else if (init?.body instanceof ArrayBuffer) {
+      body = Buffer.from(init.body);
+    }
+
+    const res = await safeFetch(reqUrl, {
+      method,
+      headers,
+      body,
+      timeoutMs,
+      maxResponseBytes: MAX_CAPTURE_BYTES,
+      signal: init?.signal ?? undefined,
+      policy,
+    });
+
+    const isNullBody = res.status === 204 || res.status === 205 || res.status === 304 || method === "HEAD";
+    const respBody = isNullBody ? null : new Uint8Array(await res.buffer());
+    return new Response(respBody, {
+      status: res.status,
+      statusText: res.statusText,
+      headers: res.headers,
+    });
+  };
+}
+
 /** Connects an MCP client over Streamable HTTP (never stdio). Caller MUST close in `finally`. */
 async function connectMcpClient(
   conn: SourceConnection,
   timeoutMs: number,
+  policyOverrides?: IpPolicyOptions,
 ): Promise<{ ok: true; client: Client; url: URL } | { ok: false; error: string }> {
+  const policy = defaultOutboundPolicy(policyOverrides);
   const rawUrl = (conn.url ?? conn.baseUrl ?? "").trim();
-  const checked = validateMcpEndpointUrl(rawUrl);
-  if (!checked.ok) return checked;
+  const mcpCheck = validateMcpEndpointUrl(rawUrl, { allowLocalhost: true });
+  if (!mcpCheck.ok) return mcpCheck;
+  const outboundCheck = validateOutboundUrl(rawUrl, policy);
+  if (!outboundCheck.ok) return outboundCheck;
 
-  const targetUrl = new URL(checked.url.toString());
+  const targetUrl = new URL(outboundCheck.url.toString());
   if (conn.auth?.type === "apikey" && conn.auth.paramName?.trim() && conn.auth.apiKey) {
     targetUrl.searchParams.set(conn.auth.paramName.trim(), conn.auth.apiKey);
   }
 
-  const hdrs = await buildMcpHeaders(conn, timeoutMs);
+  const hdrs = await buildMcpHeaders(conn, timeoutMs, policy);
   if (!hdrs.ok) return hdrs;
 
   const client = new Client({ name: "netcup-analytics-cockpit", version: "0.1.0" });
   const transport = new StreamableHTTPClientTransport(targetUrl, {
+    fetch: createSafeMcpFetch(timeoutMs, policy),
     requestInit: {
       headers: hdrs.headers,
       signal: AbortSignal.timeout(timeoutMs),
@@ -130,6 +197,9 @@ async function connectMcpClient(
     return { ok: true, client, url: targetUrl };
   } catch (err) {
     await client.close().catch(() => undefined);
+    if (err instanceof SsrfBlockedError) {
+      return { ok: false, error: err.message };
+    }
     const msg = err instanceof Error ? err.message : String(err);
     return { ok: false, error: `Keine Verbindung zum MCP-Server (${msg}).` };
   }
@@ -165,10 +235,11 @@ function fieldsOf(rows: readonly FetchedRow[]): string[] {
  */
 export async function discoverMcpTools(
   conn: SourceConnection,
+  opts?: { policy?: IpPolicyOptions },
 ): Promise<{ ok: true; tools: McpDiscoveredTool[]; ms: number } | { ok: false; error: string; ms: number }> {
   const t0 = Date.now();
   const timeoutMs = Number.isFinite(conn.timeoutMs) ? Math.max(2_000, conn.timeoutMs!) : 20_000;
-  const connected = await connectMcpClient(conn, timeoutMs);
+  const connected = await connectMcpClient(conn, timeoutMs, opts?.policy);
   if (!connected.ok) return { ok: false, error: connected.error, ms: Date.now() - t0 };
 
   try {
@@ -193,6 +264,8 @@ export type FetchMcpOptions = {
   expectedColumns?: string[];
   /** Deterministic reference date `"YYYY-MM-DD"` for `{{today}}` templates (defaults to UTC today). */
   today?: string;
+  /** Optional SSRF/IP policy override (used in security checks & custom egress rules). */
+  policy?: IpPolicyOptions;
 };
 
 type CapturedPayload = {
@@ -242,7 +315,7 @@ export async function fetchMcpSourceData(
     };
   }
 
-  const connected = await connectMcpClient(conn, timeoutMs);
+  const connected = await connectMcpClient(conn, timeoutMs, opts?.policy);
   if (!connected.ok) {
     return { ok: false, error: connected.error, ms: Date.now() - t0 };
   }
@@ -357,7 +430,6 @@ export async function fetchMcpSourceData(
         ms: Date.now() - t0,
       };
     }
-    setLlmConnection({ baseUrl: chat.baseUrl, apiKey: chat.apiKey });
 
     const captures = new Map<string, CapturedPayload>();
     let totalCaptureBytes = 0;
@@ -534,6 +606,7 @@ export async function fetchMcpSourceData(
     try {
       finalAnswer = await runAgent({
         model: chat.model,
+        connection: { baseUrl: chat.baseUrl, apiKey: chat.apiKey },
         system: systemPrompt,
         prompt,
         tools: capturingProvider,

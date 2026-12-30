@@ -27,7 +27,7 @@ flowchart LR
   end
 
   subgraph OLTP["PostgreSQL 17 (OLTP · Single Source of Truth)"]
-    META["Users, Teams, Sources, Cubes, Source Metadata, Dashboards, Spaces, Folders, Reports, Settings"]
+    META["Users, Teams, Sources, Cubes, Source Metadata, Dashboards, Spaces, Folders, Reports, Settings, Audit Logs"]
     QUEUE["sync_jobs & sync_runs (Queue, Retries, Watermarks, Schema-Drift-Audit)"]
   end
 
@@ -83,9 +83,21 @@ Alle ausgehenden HTTP(S)-Verbindungen (`API`, `CSV`, `Excel`, `Jira`, `OAuth2`, 
   - `GET /api/data/sync-runs` – liefert aktuelle Sync-Läufe (`sync_runs`) und offene Queue-Jobs (`sync_jobs`) für das Panel „Sync-Verlauf & Queue“ auf `/data`.
   - `POST /api/data/sync-jobs` – reiht einzelne Jobs ein (`action: "enqueue"`) oder prüft & startet fällige Zeitpläne (`action: "triggerDue"`).
 
+### 2.4 Direkte externe SQL-Datenbank-Konnektoren (`kind: "db"`, `src/lib/cube/db-fetch.ts`)
+Zusätzlich zu HTTP/Datei-Konnektoren und dem internen ClickHouse-SQL-Dataset (`kind: "sql"`) bindet `kind: "db"` externe **PostgreSQL**- und **ClickHouse**-Datenbanken direkt schreibgeschützt an:
+- **Lexikalischer SQL-Guard (`validateDbSql`):** Baut auf `validateSqlQuery` auf (ausschließlich einzelne `SELECT`-/`WITH`-Abfragen, kein DDL/DML auch nicht in schreibbaren CTEs, kein `FORMAT`/`SETTINGS`/`INTO OUTFILE`), sperrt zusätzlich PostgreSQL-Gefahrenfunktionen (`pg_sleep*`, `pg_read_file`, `pg_read_binary_file`, `pg_ls_dir`, `pg_stat_file`, `dblink*`, `lo_import`/`lo_export`, `query_to_xml`), sensitive Systemansichten (`pg_stat_activity`, `pg_shadow`, `pg_authid`) sowie `SELECT ... INTO`.
+- **DNS-Rebinding-Schutz (`resolveAndPinHost`):** Löst den Ziel-Host einmalig auf, prüft alle zurückgelieferten IPs gegen `checkResolvedIp` (`defaultOutboundPolicy()`) und pinnt die Client-Verbindung fest auf die verifizierte IP (bei TLS unter Beibehaltung von SNI `servername: host` bzw. `Host`-Header). Cloud-Metadaten-Endpunkte bleiben immer gesperrt.
+- **Read-Only-Ausführung & Streaming:**
+  - **PostgreSQL:** `pg.Client` mit `BEGIN TRANSACTION READ ONLY`, `SET LOCAL statement_timeout`, serverseitigem `DECLARE cockpit_src NO SCROLL CURSOR FOR …` und begrenztem `FETCH` in Batches (max. 500 Zeilen im Test-Preview, max. `SOURCE_MAX_PAGES * 500` bzw. 100.000 im Sync), sauberem `ROLLBACK` im `finally`.
+  - **ClickHouse:** `createClickHouseClient(..., { compression: { response: false, request: false } })` (verhindert `enable_http_compression`-Fehler bei `readonly = 1`-Benutzern), `readonly: "1"`, `max_execution_time` und `FORMAT JSONCompact`.
+
+### 2.5 Secret-Schutz für Konnektoren & LLM-Isolation
+- **Maskierung am API-/RSC-Boundary (`src/lib/source-secrets.ts`):** `SOURCE_SECRET_MASK` (`"••••••••"`) ersetzt `token`, `password`, `auth.{apiKey,password,clientSecret}`, `db.password` sowie sensitive Header (`Authorization`, `X-API-Key`, `Api-Key`, `X-Auth-Token`, `X-Access-Token`) beim Ausliefern an Browser-Clients und Server-Component-Props (`maskDataSource` / `maskSourceConfig`). Beim `PATCH /api/admin/sources/[id]`, Verbindungstest (`POST /api/admin/sources/test`) und MCP-Tool-Discovery (`POST /api/admin/sources/mcp-tools`) mit optionaler `sourceId` löst `mergeMaskedSourceConfig` maskierte Felder serverseitig gegen den verschlüsselt gespeicherten Zustand auf.
+- **Request-isolierte LLM-Verbindungen (`src/lib/llm.ts`):** `getLlm(connection)` cachet OpenAI-Clients nach `baseUrl|apiKey` und erhält `connection` explizit über `AgentOptions` (`ask.ts`, `report/ai/generate.ts`, `report/generate.ts`, `mcp-fetch.ts`) ohne veränderlichen globalen Zustand.
+
 ---
 
-## 3. ClickHouse Medallion-Storage (Bronze → Silver → Gold)
+## 3. ClickHouse Medallion-Storage (Bronze → Silver → Gold), API v1 & MCP-Parität
 
 ### 3.1 Schichtenmodell (`src/lib/cube/clickhouse-store.ts`)
 1. **Bronze (`analytics.src_<sourceId>`):**
@@ -108,6 +120,17 @@ Alle ausgehenden HTTP(S)-Verbindungen (`API`, `CSV`, `Excel`, `Jira`, `OAuth2`, 
 - **Per-Scope-Datenbanken:** Mitarbeiter ohne Personenrecht nutzen `cockpit_sql_readonly` → `analytics_sql` (keine Personen-Views/Spalten); Teamleads nutzen `cockpit_sql_scope_<teams>` → `analytics_sql_scope_<teams>` (Personen-Views enthalten unveränderliches `WHERE lowerUTF8(team) IN (...)`); Admins nutzen `cockpit_sql_admin_ro` → `analytics_sql_admin`.
 - **Verbindliche Regel:** Keine `CHANGEABLE_IN_READONLY`-Settings für Sicherheitsgrenzen; alle `<QuerySql sqlB64="..." />`-Widgets werden bei jedem Aufruf serverseitig mit den Rechten des jeweiligen Betrachters ausgeführt.
 
+### 3.3 Drei-Wege-Cube-Parität (UI, OpenAPI `/api/v1/cubes*`, MCP `/mcp`)
+- **Gemeinsamer Read-Only-Service (`src/lib/api/cubes.ts`):** `listCubesForApi`, `getCubeMetadataForApi` und `queryCubeForApi` prüfen in jedem Einstiegspunkt `assertTokenScope(ctx, "cubes")` (`TOKEN_SCOPE_GROUPS` in `src/lib/api/scope-groups.ts`), validieren Anfragen über `cubeQueryAnySchema`, delegieren an `runCubeForViewer(ctx.user, ...)` und übersetzen `E_SCOPE` (z. B. `perPerson`-Cube für reguläre Mitarbeiter) in HTTP `403` bzw. unbekannte Cubes in `404`.
+- **REST-Endpunkte (`/api/v1`):** `GET /api/v1/cubes` (einheitlicher Mapper inkl. `perPerson`-Flag), `GET /api/v1/cubes/[cubeId]/metadata`, `POST /api/v1/cubes/query`.
+- **MCP-Server (`src/lib/mcp/index.ts`):** `list_cubes`, `get_cube_metadata` und `query_cube` (strikt LOW-Risk, read-only, team-scoped, aggregiert — ohne Drillthrough, Schreiboperationen oder LLM-Aufrufe).
+- **White-Label OpenAPI/Docs (`src/lib/api/spec.ts`, `/api/v1/openapi.json`, `/api/v1/docs`):** `buildOpenApiSpec(brandName)` und Swagger UI verwenden dynamisch `loadBrand().name`.
+
+### 3.4 Interaktive Dashboards & i18n-Parität (`DashboardBoard`, `TileGrid`)
+- `DashboardBoard.tsx` ergänzt eine manuelle Aktualisieren-Schaltfläche (`router.refresh()` mit Ladefeedback) und einen in `de-DE` / `Europe/Berlin` formatierten `lastUpdated`-Zeitstempel, der beim Eintreffen aktualisierter `tiles`-Props synchronisiert wird.
+- `TileGrid.tsx` ergänzt im Ansichtsmodus für Nicht-Widget-Kacheln (`!tile.report.startsWith("@")`) einen CSV-Export pro Kachel (strikt nur bei vorhandenem `tile.result`, unter Wiederverwendung von `resultCsv` / `downloadCsv` mit Excel-Formelinjektionsschutz) sowie einen direkten Link zum zugrundeliegenden Report (`/reports/<slug>`).
+- Vollständige Schlüssel-Symmetrie zwischen `messages/de.json` und `messages/en.json` inkl. weißlabel-neutralem `settings.about.text`.
+
 ---
 
 ## 4. PostgreSQL Single Source of Truth & Job-Queue
@@ -126,9 +149,19 @@ Migration `migrations/0006_production_pipeline.sql` ergänzt das bestehende Sche
 
 Migration `0007_report_team_keys.sql` gleicht den CHECK auf `reports.team` an die dynamischen Team-Keys des Editors an. Bestehende Anmelderegeln für Basic/Technical bleiben bestehen. Die Report-Definition bewahrt `ownerSub` auch ohne passenden lokalen Benutzer. Der Fremdschlüssel `owner_sub` verweist nur auf vorhandene Konten. Migration 0003 konvertiert bei noch ausstehenden Upgrades die Altrolle vor der neuen Constraint-Prüfung. Jede Migration läuft auf einer festen PostgreSQL-Verbindung.
 
-**Wechsel von JSON auf PostgreSQL** nach [Betriebsanleitung](RECOVERY.md). `npm run db:migrate` legt das Schema an. `npm run db:import-project` liest direkt aus den Dateispeichern, prüft die Daten in einer Transaktion und rollt standardmäßig zurück. `-- --confirm` übernimmt sie dauerhaft. Konflikte brechen den Import ab. Die Dateien bleiben erhalten. Persönliche Startseiten verwenden weiterhin `DASHBOARDS_DIR/home/`.
+Migration `0008_audit_logs.sql` ergänzt die **19. Anwendungstabelle** `audit_logs` (`actor_sub`, `actor_name`, `action`, `target_type`, `target_id`, `outcome`, `meta` jsonb) samt Indizes auf `created_at` und `(action, created_at)`:
+- **Governance & BetrVG §87(1) Nr. 6:** `src/lib/audit.ts` (`recordAudit`, `listAuditLogs`, `auditLogsToCsv`, `redactAuditMeta`) protokolliert ausschließlich administrative Änderungen, Anmeldungen und Sicherheitsereignisse (Login/Denied, Benutzer-/Team-/Token-CRUD, Passwort-Resets, Brand-/Design-/Theme-/AI-Einstellungen, Datenquellen-CRUD) — niemals Mitarbeiter-Leistungsauswertungen.
+- **Ausfallsicherheit & Secret-Redaktion:** `recordAudit` wirft niemals Exceptions, erzwingt ein nicht-leeres `actor_sub` (Fallback `"anonymous"`), entfernt rekursiv Secret-Felder (`password`, `token`, `secret`, `apiKey`, `authorization`, `cookie`) und nutzt ohne `DATABASE_URL` einen atomaren Ringpuffer unter `SETTINGS_DIR/audit.json` (max. 500 Einträge).
+- **Admin-API & UI:** `GET /api/admin/audit` (admin-only, `?action=&limit=&format=json|csv`, `limit` 1–500, Standard 100) und Einstellungen → **Audit-Protokoll** (`AuditSection.tsx`, Section `audit` in `registry.ts`).
 
-### 4.1 Worker-Betrieb (`npm run worker`)
+### 4.2 Dateispeicher-Parität für White-Label- & Instanz-Einstellungen (`SETTINGS_DIR`)
+Neben `SETTINGS_DIR/design.json` verwenden auch `brand.ts` (`brand.json`), `theme-config.ts` (`theme.json`), `ai-config.ts` (`ai.json`, mit verschlüsselten API-Keys) und `audit.ts` (`audit.json`) atomare JSON-Dateien (`writeFileAtomic`), sobald keine `DATABASE_URL` konfiguriert ist. `Brand` (`src/lib/brand.ts`) unterstützt neben Name, Beschreibung und Logo optional `favicon`, `supportEmail`, `supportUrl`, `imprintUrl`, `privacyUrl` und `copyright` (gerendert in `RootLayout`, `/login`, `/denied` und `AboutSection`).
+
+**Wechsel von JSON auf PostgreSQL** nach [Betriebsanleitung](RECOVERY.md). `npm run db:migrate` legt das Schema an. `npm run db:import-project` liest direkt aus den Dateispeichern (inkl. `SETTINGS_DIR/{design,brand,theme,ai,audit}.json`), prüft die Daten in einer Transaktion und rollt standardmäßig zurück. `-- --confirm` übernimmt sie dauerhaft. Konflikte brechen den Import ab. Die Dateien bleiben erhalten. Persönliche Startseiten verwenden weiterhin `DASHBOARDS_DIR/home/`.
+
+### 4.1 Worker-Betrieb (`npm run worker`) & Self-Hosting-Ops
+- **Health & Readiness (`/api/health`):** Liveness-Probe unter `/api/health?probe=live` liefert immer HTTP `200`, sobald der Node-Prozess lebt; der Standard-Readiness-Check prüft PostgreSQL und ClickHouse (ohne den gemeinsamen `pg.Pool` zu schließen) und liefert HTTP `200` bei `ok: true` bzw. HTTP `503` bei ausgefallenen Abhängigkeiten.
+- **Container & Produktion (`Dockerfile`, `docker-compose.prod.yml`, `npm run preflight`):** Das `worker`-Stage enthält `migrations/` für `db:migrate` und `preflight`; das `run`-Stage legt alle `/app/data/{reports,report-definitions,data-model,dashboards,settings,data-sources}`-Verzeichnisse und Standardpfade an. `docker-compose.prod.yml` orchestriert `db`, `clickhouse` (inkl. `sql-sandbox.xml` und `production.xml`), `migrate` (`preflight && db:migrate`), `app` und `worker` mit identischen Schlüsseln und gemeinsamem `/app/data`-Volume. `npm run preflight` validiert Konfiguration, Produktions-Sicherheitsregeln (`AUTH_MODE`, `SESSION_SECRET`, `APP_URL`, `SECRETS_ENCRYPTION_KEY`), beschreibbare Datenverzeichnisse und optionale DB-/ClickHouse-Konnektivität ohne Ausgabe von Secrets.
 - Läuft als eigenständiger Prozess (`scripts/sync-worker.ts`, Flag `--once` für CronJobs/CI oder Daemon-Modus mit `SYNC_WORKER_INTERVAL_MS`).
 - **Scheduler-Loop:** Prüft alle aktiven Datenquellen mit `schedule.mode` (`hourly`, `daily`, 5-Felder-`cron`) über `src/lib/sync/cron.ts` und stellt fällige Jobs idempotent in `sync_jobs` ein (Deduplizierung gegen laufende/wartende Jobs).
 - **Worker-Loop:** Claimt Jobs atomar via `SELECT ... FOR UPDATE SKIP LOCKED`, führt Streaming-Import + Schema-Drift-Prüfung + Bronze→Silver-Vormaterialisierung aus, schreibt `sync_runs` und wiederholt fehlgeschlagene Jobs mit exponentiellem Backoff (`60s * 2^(attempts-1)`). Drift-Blocks (`strict`) werden nicht sinnlos wiederholt.
@@ -154,7 +187,7 @@ Migration `0007_report_team_keys.sql` gleicht den CHECK auf `reports.team` an di
 
 Vor dem Start alle Schreiber anhalten. Die [Betriebsanleitung](RECOVERY.md) beschreibt Voraussetzungen, Grenzen und Wiederanlauf. Die Werkzeuge benötigen einen vollständigen Checkout. Sie gehören nicht zum Standalone-Web-Image.
 
-1. `npm run backup -- create [--out <neues-Verzeichnis>]` kopiert die konfigurierten JSON-Stores einschließlich Dateizeilen, Reports, Ordnern, Spaces, Startseiten, Snapshots und Queue. Im PostgreSQL-Modus exportiert es zusätzlich alle 18 Anwendungstabellen als Gzip-JSONL mit Sequenzständen in einer Repeatable-Read-Transaktion. Verwaltete Bronze-Tabellen werden aus gespeicherten Quellverweisen ermittelt und in Zeilenreihenfolge gestreamt. Fehlende Tabellen oder unpassende Zeilenzahlen führen zum Abbruch.
+1. `npm run backup -- create [--out <neues-Verzeichnis>]` kopiert die konfigurierten JSON-Stores einschließlich Dateizeilen, Reports, Ordnern, Spaces, Startseiten, Snapshots, Einstellungen (`SETTINGS_DIR/*.json`) und Queue. Im PostgreSQL-Modus exportiert es zusätzlich alle 19 Anwendungstabellen als Gzip-JSONL mit Sequenzständen in einer Repeatable-Read-Transaktion. Verwaltete Bronze-Tabellen werden aus gespeicherten Quellverweisen ermittelt und in Zeilenreihenfolge gestreamt. Fehlende Tabellen oder unpassende Zeilenzahlen führen zum Abbruch.
 2. `npm run backup -- verify <dir>` prüft das Manifest, die SHA-256-Prüfsummen, den Schlüsselprüfwert und die Zeilenströme. Das Bundle selbst ist unverschlüsselt und muss vertraulich gelagert werden. Die Schlüssel und die Git-Version separat sichern.
 3. `npm run backup -- restore <dir> --confirm` erwartet leere Ziele im gleichen Modus, bei PostgreSQL das frisch migrierte Schema mit Seed-Teams. Die CLI prüft den zurückgelesenen Inhalt. PostgreSQL rollt Fehler zurück. Bereits geschriebene Dateien oder Bronze-Tabellen können verbleiben. Dann eine frische Zielinstanz verwenden. Externe Kundentabellen separat sichern. Silver und SQL-Views werden bei Bedarf neu aufgebaut.
 
@@ -169,6 +202,12 @@ V1 ist ein unvollständiges Exportformat. Die neue CLI verweigert dessen Restore
 | `SOURCE_MAX_PAGES` | `200` | Maximale Seitenanzahl pro API-/Jira-Sync-Lauf. |
 | `SOURCE_MAX_RESPONSE_BYTES` | `67108864` (64 MB) | Maximale Gesamtgröße pro API-/Jira-Sync-Lauf. |
 | `SYNC_WORKER_INTERVAL_MS` | `10000` | Polling-Intervall des Ingestion-Workers in Millisekunden. |
+| `BRAND_FAVICON` | *(leer)* | Optionaler lokaler Favicon-Pfad unter `/public` (beginnend mit `/`). |
+| `BRAND_SUPPORT_EMAIL` | *(leer)* | Optionale Support-E-Mail-Adresse für Login-, Zugriffs- und Info-Seiten. |
+| `BRAND_SUPPORT_URL` | *(leer)* | Optionale Support-Portal-URL (`http://` / `https://`). |
+| `BRAND_IMPRINT_URL` | *(leer)* | Optionale Impressum-URL (`http://` / `https://`). |
+| `BRAND_PRIVACY_URL` | *(leer)* | Optionale Datenschutz-URL (`http://` / `https://`). |
+| `BRAND_COPYRIGHT` | *(leer)* | Optionaler Copyright-Hinweis (max. 160 Zeichen). |
 
 ---
 
@@ -177,14 +216,20 @@ V1 ist ein unvollständiges Exportformat. Die neue CLI verweigert dessen Restore
 | Befehl | Prüfumfang |
 |---|---|
 | `npm run typecheck` & `npm run lint` | TypeScript Strict + ESLint |
-| `npm run db:smoke` | Alle acht SQL-Dateien bis 0007 mit eingebettetem PostgreSQL (PGlite) |
-| `npm run recovery:check` | JSON-Restore, Auswertung einer Dashboard-Kachel, Eigentümer- und Ordnerrechte, Prüfsummen und Überschreibschutz |
+| `npm run db:smoke` | Alle neun SQL-Dateien (`0001`–`0008`, 19 Anwendungstabellen inkl. `audit_logs`) mit eingebettetem PostgreSQL (PGlite) |
+| `npm run recovery:check` | JSON-Restore (inkl. `SETTINGS_DIR/{design,brand,theme,ai,audit}.json`), Auswertung einer Dashboard-Kachel, Eigentümer- und Ordnerrechte, Prüfsummen und Überschreibschutz |
 | `npm run recovery:integration` | PostgreSQL 17 und ClickHouse 24.8, Rollen-Upgrade, Probelauf, Konflikt-Rollback, idempotenter Import, Restore und Inhaltsvergleich |
 | `npm run pipeline:check` | SSRF/DNS-Pinning, Streaming-CSV, Bronze→Silver-Materialisierung, Cron-Evaluation, Schema-Drift-Policies, 0006 mit pg-mem und JSON-Wiederherstellung |
 | `npm run sql:check` | ClickHouse 24.8 SQL-Sandbox, BetrVG-Isolation, 10 direkte Engine-Angriffe, View-SQL-Fork |
 | `npm run golden:check` | 1.590 OLAP-Golden-Master-Abfragen |
 | `npm run builder2:check` | 101 Report-Builder-v2- & i18n-Paritätsprüfungen |
 | `npm run mcp:source:check` & `npm run sources:check` | Alle 5 nicht-TiDi-Konnektoren (API, CSV, Excel `.xlsx`, Jira, MCP) |
+| `npm run audit-fixes:check` | `/api/health` Pool-Erhalt & `503`/`?probe=live`, Secret-Maskierung & `db.password`-Merge, LLM-Connection-Isolation, dynamische Team-Keys in Report-APIs |
+| `npm run whitelabel:check` | Atomarer Dateispeicher für `brand`/`theme`/`ai`, erweiterte `Brand`-Validierung, dynamisches `brand.name` in OpenAPI/Swagger/Prompts |
+| `npm run preflight:check` | Produktions-Preflight-Checks (`AUTH_MODE`, `SESSION_SECRET`, `APP_URL`, schreibbare Verzeichnisse, Secret-Redaktion) |
+| `npm run db-sources:check` | Direct External SQL DB Connector (`kind: "db"`): SSRF-/DNS-Pinning, `validateDbSql`, PG Read-Only-Cursor (PGlite) & ClickHouse `readonly = 1` + `db.password`-Maskierung |
+| `npm run api-cubes:check` | Drei-Wege-Cube-Parität (`/api/v1/cubes*`, MCP `list_cubes`/`get_cube_metadata`/`query_cube`, `"cubes"`-Scope, `E_SCOPE` → `403`) & `audit_logs` (PGlite + Ringpuffer + Secret-Redaktion) |
+| `npm run dashboard-polish:check` | Dashboard-/Kachel-CSV-Export (`@widget`-Ausschluss, Formelinjektionsschutz), `messages/{de,en}.json` Tiefenparität & White-Label-Neutralität |
 
 ---
 
@@ -192,6 +237,7 @@ V1 ist ein unvollständiges Exportformat. Die neue CLI verweigert dessen Restore
 
 | Datum | Änderung | Betroffene Bereiche |
 |---|---|---|
+| 2026-12-30 | Self-Hosting & White-Label Production Milestone (M1–M6): `/api/health` Readiness (`200`/`503`) vs `?probe=live`, Prerender-Fix (`/denied`, `RootLayout`), Secret-Maskierung inkl. `sourceId`-Test/MCP-Discovery & `db.password`, Request-isolierte LLM-Connections, dynamische Team-Keys in Report-APIs, `Dockerfile`/`docker-compose.prod.yml`/`npm run preflight`, `SETTINGS_DIR/{brand,theme,ai,audit}.json`-Parität & erweiterte `BRAND_*`-Felder, Direct External SQL DB Connector (`kind: "db"`, PG-Cursor + ClickHouse `readonly = 1`, DNS-Pinning & `validateDbSql`), Drei-Wege-Cube-API (`/api/v1/cubes*`, `"cubes"`-Scope, MCP `list_cubes`/`get_cube_metadata`/`query_cube`), Governance-Audit-Log (`0008_audit_logs.sql`, 19 Tabellen, BetrVG §87(1) Nr. 6, `/api/admin/audit`, Settings → Audit), interaktives Dashboard-Refresh/CSV-Export-Polish & vollständige `de`/`en`-i18n-Parität. | Ops, Security, Branding, Konnektoren, API v1, MCP, Governance, PostgreSQL, UI, i18n, Dokumentation |
 | 2026-12-22 | Asynchrone Importe, Statusabfrage, Sperrverlängerung, Wiederanlauf und Tests mit parallelen Zugriffen. | Worker, Datenmodell, API, UI, Docker |
 | 2026-12-22 | V2-Backup und Restore, JSON-Projektmigration, 0003-Upgrade und 0007 für Team-Keys, Eigentümer ohne lokalen Benutzer, Wiederherstellungstests, gemeinsamer Node-22-kompatibler CLI-Start und GitHub Actions. | PostgreSQL, ClickHouse, Dateien, Reports, Betrieb, CI |
 | 2026-12-18 | Initiale lebende Architektur-Dokumentation angelegt (`docs/ARCHITECTURE.md`) und verbindliche Pflege-Regel in `CLAUDE.md` verankert. | Dokumentation, Governance |

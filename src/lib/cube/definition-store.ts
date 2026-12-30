@@ -149,6 +149,19 @@ export const sourceConnectionSchema = z
       })
       .optional(),
     sql: z.string().max(65_536).optional(),
+    db: z
+      .object({
+        dialect: z.enum(["postgres", "clickhouse"]),
+        host: z.string().min(1).max(255),
+        port: z.number().int().min(1).max(65_535).optional(),
+        database: z.string().min(1).max(128),
+        username: z.string().max(128).optional(),
+        password: z.string().max(500).optional(),
+        ssl: z.boolean().optional(),
+        sql: z.string().min(1).max(65_536),
+        maxRows: z.number().int().min(1).max(500_000).optional(),
+      })
+      .optional(),
     mcp: z
       .object({
         prompt: z.string().max(4_000),
@@ -312,11 +325,17 @@ function info(s: StoredSource): SourceInfo {
 
 function apiInfo(s: StoredApiSource): SourceInfo {
   const url = s.connection.url ?? s.connection.baseUrl;
+  const db = s.connection.db;
+  const description = db
+    ? `Datenbank (${db.dialect === "clickhouse" ? "ClickHouse" : "PostgreSQL"}): ${db.host}/${db.database}.`
+    : s.connection.sql?.trim()
+      ? "ClickHouse SQL-Dataset."
+      : `API-Quelle: ${url ?? "keine URL"}.`;
   return {
     id: s.id,
     label: s.label,
     kind: "api",
-    description: `API-Quelle: ${url ?? "keine URL"}.`,
+    description,
     columns: s.columns,
     rowCount: s.rowCount ?? s.rows.length,
     asOf: s.fetchedAt,

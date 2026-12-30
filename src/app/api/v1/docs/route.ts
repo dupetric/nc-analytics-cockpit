@@ -1,12 +1,21 @@
+import { loadBrand } from "@/lib/brand";
+
 // Self-hosted Swagger UI (no CDN, GDPR). Assets come from /vendor/swagger-ui/*.
 export const dynamic = "force-dynamic";
 
-const HTML = `<!DOCTYPE html>
+function escapeHtml(value: string): string {
+  return value.replace(/[&<>"']/g, (ch) =>
+    ch === "&" ? "&amp;" : ch === "<" ? "&lt;" : ch === ">" ? "&gt;" : ch === '"' ? "&quot;" : "&#39;",
+  );
+}
+
+function renderHtml(brandName: string): string {
+  return `<!DOCTYPE html>
 <html lang="de">
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>netcup Analytics Cockpit · API-Dokumentation</title>
+    <title>${escapeHtml(brandName)} · API-Dokumentation</title>
     <link rel="stylesheet" href="/vendor/swagger-ui/swagger-ui.css" />
   </head>
   <body>
@@ -26,9 +35,11 @@ const HTML = `<!DOCTYPE html>
     </script>
   </body>
 </html>`;
+}
 
 export async function GET() {
-  return new Response(HTML, {
+  const brand = await loadBrand();
+  return new Response(renderHtml(brand.name), {
     headers: { "Content-Type": "text/html; charset=utf-8" },
   });
 }

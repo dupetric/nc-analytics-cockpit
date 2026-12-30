@@ -1,11 +1,37 @@
 /** Client-sichere Konstanten für Datenquellen (kein db/pool – Settings-Komponenten). */
-export const SOURCE_KINDS = ["tidi", "api", "mcp", "jira", "excel", "csv", "sql"] as const;
+export const SOURCE_KINDS = ["tidi", "api", "mcp", "jira", "excel", "csv", "sql", "db"] as const;
 export type SourceKind = (typeof SOURCE_KINDS)[number];
 
 /** Quellentypen, die über CubePicker & MappingEditor direkt einen Cube (ClickHouse) beliefern können. */
 export function isCubeFeedableSourceKind(kind: SourceKind): boolean {
-  return kind === "api" || kind === "mcp" || kind === "jira" || kind === "excel" || kind === "csv" || kind === "sql";
+  return (
+    kind === "api" ||
+    kind === "mcp" ||
+    kind === "jira" ||
+    kind === "excel" ||
+    kind === "csv" ||
+    kind === "sql" ||
+    kind === "db"
+  );
 }
+
+/** Unterstützte externe SQL-Datenbankdialekte für `kind: "db"`. */
+export type DbDialect = "postgres" | "clickhouse";
+
+/** Direkte externe SQL-Datenbankverbindung (`kind: "db"`). */
+export type DbSourceConfig = {
+  dialect: DbDialect;
+  host: string;
+  port?: number;
+  database: string;
+  username?: string;
+  password?: string;
+  ssl?: boolean;
+  /** Schreibgeschützte SELECT- oder WITH-Abfrage (validiert durch `validateSqlQuery` + Dialekt-Guard). */
+  sql: string;
+  /** Optionales Zeilenlimit pro Abfrage (im Preview- und Sync-Modus gedeckelt). */
+  maxRows?: number;
+};
 
 /** Hybrid-Aktualisierungsmodus für MCP-Quellen: deterministisches Rezept oder erneuter LLM-Prompt. */
 export const MCP_REFRESH_MODES = ["recipe", "llm"] as const;
@@ -172,6 +198,8 @@ export type SourceConnection = {
   mcp?: McpSourceConfig;
   /** ClickHouse SQL-Dataset: schreibgeschützte SELECT-Abfrage gegen die kuratierten Views. */
   sql?: string;
+  /** Direkte externe SQL-Datenbankverbindung (PostgreSQL oder ClickHouse). */
+  db?: DbSourceConfig;
 };
 
 export const SCHEMA_DRIFT_POLICIES = ["evolve", "warn", "strict"] as const;

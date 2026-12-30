@@ -1,8 +1,8 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { z } from "zod";
 import { getUser } from "@/lib/auth";
-import { canEditReportsIn } from "@/lib/roles";
-import { type Team } from "@/lib/teams";
+import { canEditReportsIn, isAdmin } from "@/lib/roles";
+import { TEAM_KEY_RE, type TeamKey } from "@/lib/teams";
 import { newDraft, saveReportDefinition, uniqueSlug } from "@/lib/report/editor/store";
 
 export const runtime = "nodejs";
@@ -10,7 +10,7 @@ export const runtime = "nodejs";
 const createSchema = z.object({
   title: z.string().max(160).optional().transform((s) => s?.trim() || ""),
   description: z.string().max(400).optional().transform((s) => s?.trim()),
-  team: z.enum(["basic", "technical"]).optional(),
+  team: z.string().regex(TEAM_KEY_RE).optional(),
 });
 
 /**
@@ -31,12 +31,12 @@ export async function POST(req: NextRequest) {
   }
   const { title, description, team } = parsed.data;
 
-  const teamKey: Team | undefined =
-    team ?? user.teams.find((t) => canEditReportsIn(user, t)) ?? undefined;
+  const teamKey: TeamKey | undefined =
+    team ?? user.teams.find((t) => canEditReportsIn(user, t)) ?? (isAdmin(user.role) ? "basic" : undefined);
   if (!teamKey) {
     return NextResponse.json({ error: "Kein Team, für das du Reports erstellen darfst." }, { status: 403 });
   }
-  if (!user.teams.includes(teamKey) || !canEditReportsIn(user, teamKey)) {
+  if (!(isAdmin(user.role) || (user.teams as readonly string[]).includes(teamKey)) || !canEditReportsIn(user, teamKey)) {
     return NextResponse.json({ error: "Keine Berechtigung, Reports zu erstellen." }, { status: 403 });
   }
 

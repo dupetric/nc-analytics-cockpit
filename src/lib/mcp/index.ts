@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import type { ApiContext } from "../api/data";
+import { getCubeMetadataForApi, listCubesForApi, queryCubeForApi } from "../api/cubes";
 import {
   ApiError,
   getActionsForUser,
@@ -100,6 +101,49 @@ export function buildMcpServer(ctx: ApiContext): McpServer {
     async ({ scope }) => {
       try {
         return text(await getForecastForUser(ctx, scope));
+      } catch (err) {
+        return errorText(err);
+      }
+    },
+  );
+
+  // LOW-risk, read-only, team-scoped, aggregated Cube tools (no drillthrough, no writes, no LLM).
+  server.tool(
+    "list_cubes",
+    "Listet alle verfügbaren OLAP-Cubes inkl. Dimensionen, Kennzahlen und perPerson-Flag auf (Scope: cubes).",
+    {},
+    async () => {
+      try {
+        return text(await listCubesForApi(ctx));
+      } catch (err) {
+        return errorText(err);
+      }
+    },
+  );
+
+  server.tool(
+    "get_cube_metadata",
+    "Liefert das Schema (Dimensionen, Hierarchien, Kennzahlen) eines OLAP-Cubes (Scope: cubes).",
+    { cubeId: z.string().min(1).describe("ID des Cubes (z. B. eingang, queues, mitarbeiter)") },
+    async ({ cubeId }) => {
+      try {
+        return text(await getCubeMetadataForApi(ctx, cubeId));
+      } catch (err) {
+        return errorText(err);
+      }
+    },
+  );
+
+  server.tool(
+    "query_cube",
+    "Führt eine strukturierte v1/v2-Cube-Abfrage aggregiert und rollen-/team-gefiltert aus (Scope: cubes, kein Drillthrough).",
+    {
+      cube: z.string().min(1).describe("ID des Cubes"),
+      query: z.record(z.unknown()).describe("Strukturierte Cube-Query (v1 oder v2 mit measures, rows, columns, filters, ...)"),
+    },
+    async ({ cube, query }) => {
+      try {
+        return text(await queryCubeForApi(ctx, { cube, query }));
       } catch (err) {
         return errorText(err);
       }

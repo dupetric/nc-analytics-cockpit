@@ -48,7 +48,6 @@ import {
 } from "./schema";
 import {
   isTimeLevelKey,
-  matchesTimeFilter,
   RELATIVE_TIME_IDS,
   resolveRelativeTime,
   resolveTimeFilter,

@@ -7,26 +7,37 @@ import type {
 import { getConfig } from "./config";
 import type { ToolProvider } from "./tidi";
 
-let llm: { key: string; client: OpenAI } | undefined;
-let effective: { baseUrl: string; apiKey: string } | undefined;
+export type LlmConnection = { baseUrl: string; apiKey: string };
 
-/** Switches the chat connection (set by the request path from the AI settings, else env). */
-export function setLlmConnection(conn?: { baseUrl: string; apiKey: string }): void {
+const clients = new Map<string, OpenAI>();
+let effective: LlmConnection | undefined;
+
+/**
+ * @deprecated Pass `connection` directly to `getLlm(connection)` or `runAgent({ connection, ... })`
+ * to avoid cross-request global state races.
+ */
+export function setLlmConnection(conn?: LlmConnection): void {
   effective = conn;
-  llm = undefined; // rebuild with the new connection
 }
 
-/** LLM chat client via the OpenAI-compatible API. Connection from setLlmConnection() or env (LLM_*) defaults. */
-export function getLlm(): OpenAI {
+/**
+ * LLM chat client via the OpenAI-compatible API.
+ * Uses the explicit `connection` when given, falling back to `setLlmConnection()` or env (`LLM_*`) defaults.
+ * Clients are cached per `baseUrl|apiKey` so concurrent requests with different connections never interfere.
+ */
+export function getLlm(connection?: LlmConnection): OpenAI {
   const cfg = getConfig();
-  const baseUrl = effective?.baseUrl ?? cfg.LLM_BASE_URL;
-  const apiKey = effective?.apiKey ?? cfg.LLM_API_KEY;
+  const baseUrl = connection?.baseUrl ?? effective?.baseUrl ?? cfg.LLM_BASE_URL;
+  const apiKey = connection?.apiKey ?? effective?.apiKey ?? cfg.LLM_API_KEY;
   if (!apiKey) throw new Error("Kein LLM konfiguriert (LLM_API_KEY oder KI-Einstellungen)");
   const key = `${baseUrl}|${apiKey}`;
-  if (!llm || llm.key !== key) {
-    llm = { key, client: new OpenAI({ baseURL: baseUrl, apiKey, timeout: 180_000, maxRetries: 2 }) };
+  let client = clients.get(key);
+  if (!client) {
+    if (clients.size >= 16) clients.clear();
+    client = new OpenAI({ baseURL: baseUrl, apiKey, timeout: 180_000, maxRetries: 2 });
+    clients.set(key, client);
   }
-  return llm.client;
+  return client;
 }
 
 /* ── Multimodal-Schutz ─────────────────────────────────────────────────────
@@ -94,6 +105,8 @@ export function guardMessageMedia(model: string, messages: ChatCompletionMessage
 
 export type AgentOptions = {
   model: string;
+  /** Explicit LLM connection (baseUrl + apiKey) so concurrent requests stay isolated. */
+  connection?: LlmConnection;
   /** netcup reasoning level (none | low | medium | high | xhigh | max, model-dependent) */
   reasoning?: string;
   system: string;
@@ -151,7 +164,7 @@ export async function runAgent(o: AgentOptions): Promise<string> {
     const mediaGuard = guardMessageMedia(o.model, messages);
     if (!mediaGuard.ok) throw new Error(mediaGuard.error);
 
-    const res = await getLlm().chat.completions.create(params);
+    const res = await getLlm(o.connection).chat.completions.create(params);
     const msg = res.choices[0]?.message;
     if (!msg) throw new Error("Leere Antwort vom LLM");
 
@@ -165,7 +178,7 @@ export async function runAgent(o: AgentOptions): Promise<string> {
       if (o.reasoning) Object.assign(fix, { reasoning_effort: o.reasoning });
       const fixGuard = guardMessageMedia(o.model, messages);
       if (!fixGuard.ok) throw new Error(fixGuard.error);
-      const res2 = await getLlm().chat.completions.create(fix);
+      const res2 = await getLlm(o.connection).chat.completions.create(fix);
       return res2.choices[0]?.message.content ?? content;
     }
 

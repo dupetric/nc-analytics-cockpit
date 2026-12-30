@@ -25,6 +25,7 @@ export const tables = {
   metric_hourly: "id",
   sync_jobs: "id",
   sync_runs: "id",
+  audit_logs: "id",
 } as const;
 export type Table = keyof typeof tables;
 export const names = Object.keys(tables) as Table[];
@@ -40,6 +41,7 @@ const serial = new Set<Table>([
   "metric_hourly",
   "sync_jobs",
   "sync_runs",
+  "audit_logs",
 ]);
 export const pgFile = (name: Table) => "pg-" + name + ".jsonl.gz";
 

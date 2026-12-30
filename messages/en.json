@@ -50,7 +50,10 @@
       "username": "Username",
       "password": "Password",
       "submit": "Sign in",
-      "invalid": "Incorrect username or password. Please try again."
+      "invalid": "Incorrect username or password. Please try again.",
+      "support": "Support",
+      "imprint": "Imprint",
+      "privacy": "Privacy"
     },
     "logoutTitle": "Signed out",
     "logoutText": "You have been signed out.",
@@ -59,7 +62,10 @@
     "deniedTitle": "No access",
     "deniedText": "This tool is only available to selected support team leads. If you need access, contact the support management.",
     "backToDashboard": "Back to overview",
-    "retry": "Try again"
+    "retry": "Try again",
+    "support": "Support",
+    "imprint": "Imprint",
+    "privacy": "Privacy"
   },
   "dashboard": {
     "greeting": {
@@ -201,9 +207,53 @@
         "team": "Team stats"
       }
     },
+    "board": {
+      "allDashboards": "All dashboards",
+      "refresh": "Refresh",
+      "refreshing": "Refreshing…",
+      "lastUpdated": "As of {time}",
+      "editTitle": "Edit dashboard",
+      "deleteButton": "Delete dashboard",
+      "deleteConfirm": "Delete dashboard “{title}”? The reports will remain.",
+      "done": "Done",
+      "edit": "Edit",
+      "titleAria": "Dashboard title",
+      "descAria": "Description",
+      "descPlaceholder": "Add description (optional)",
+      "selectReport": "Select report…",
+      "selectReportAria": "Select report",
+      "addReport": "+ Add report",
+      "noPublishedReports": "No published reports yet. Create and publish an analysis under <reports>Reports</reports> to add it here.",
+      "dragHint": "Drag a tile by its title bar to move it. Drag the bottom-right corner to resize it.",
+      "emptyTitle": "This dashboard is still empty",
+      "emptyEditHint": "Use “Edit” to add published reports and arrange them.",
+      "emptyViewHint": "Reports will appear here once they have been added.",
+      "emptyGridHint": "Add a report above. It will appear as a tile on this grid.",
+      "saveError": "Failed to save.",
+      "networkError": "Network error while saving.",
+      "deleteError": "Failed to delete."
+    },
     "tileGrid": {
       "resizeTile": "Resize tile",
-      "resizeWidth": "Change width"
+      "resizeWidth": "Change width",
+      "exportCsv": "Download CSV",
+      "exportCsvAria": "Download {title} as CSV",
+      "openReport": "Open report",
+      "openReportAria": "Open report {title}",
+      "fullscreen": "Fullscreen",
+      "fullscreenAria": "Show {title} in fullscreen",
+      "closeFullscreen": "Close fullscreen",
+      "closeFullscreenTitle": "Close (Esc)",
+      "loading": "Loading…",
+      "unavailable": "Report unavailable",
+      "unavailableHint": "This report was deleted, unpublished, or is not visible to you.",
+      "multiWidgetOpen": "This report contains multiple blocks. Open →",
+      "remove": "Remove",
+      "removeAria": "Remove {label}",
+      "moveWidgetTitle": "Move {label}",
+      "tileFallback": "Tile",
+      "reportFallback": "Report",
+      "noData": "No data."
     }
   },
   "ask": {
@@ -275,6 +325,7 @@
       "profile": "Profile & account",
       "appearance": "Appearance & views",
       "overview": "System status",
+      "audit": "Audit log",
       "branding": "Theme",
       "about": "Info & version",
       "users": "Users",
@@ -287,6 +338,7 @@
       "profile": "Your account details, global role and team memberships from the active session.",
       "appearance": "Language, color scheme and personal default views for the start page, dashboards and reports.",
       "overview": "Instance counts, system load, dependencies and installed versions.",
+      "audit": "Log of administrative changes, sign-ins and security events.",
       "branding": "Instance-wide theme: corporate design, product name, logo and brand colors.",
       "about": "Instance information, technology stack, documentation and open-source licenses.",
       "users": "Manage local accounts, global roles, team memberships and passwords.",
@@ -294,6 +346,26 @@
       "tokens": "Personal access tokens (PAT) as well as OpenAPI and MCP endpoints for external clients.",
       "sources": "Manage, test and manually refresh connected source systems.",
       "ai": "LLM providers, encrypted API keys and model assignment for the question field."
+    },
+    "audit": {
+      "filterTitle": "Filter & export",
+      "hint": "Records administrative changes, sign-ins and security events only.",
+      "refresh": "Refresh",
+      "exportCsv": "Export CSV",
+      "actionFilter": "Action",
+      "actionPlaceholder": "e.g. auth.login.local, admin.user.create",
+      "limit": "Entries",
+      "apply": "Filter",
+      "reset": "Reset",
+      "empty": "No audit entries found.",
+      "col": {
+        "time": "Timestamp",
+        "actor": "Actor",
+        "action": "Action",
+        "target": "Target",
+        "outcome": "Outcome",
+        "details": "Details"
+      }
     },
     "loadError": {
       "title": "The data could not be loaded.",
@@ -391,7 +463,19 @@
         "description": "Description",
         "descriptionHint": "Short description of the instance for metadata.",
         "logo": "Logo path",
-        "logoHint": "Path under /public (default: /logo.svg for the active design mark)."
+        "logoHint": "Path under /public (default: /logo.svg for the active design mark).",
+        "favicon": "Favicon path",
+        "faviconHint": "Optional local path under /public (e.g. /favicon.svg). Empty = design default.",
+        "supportEmail": "Support email",
+        "supportEmailHint": "Optional: contact address shown on sign-in, access-denied and about views.",
+        "supportUrl": "Support URL",
+        "supportUrlHint": "Optional: link to help portal or service desk (http/https).",
+        "imprintUrl": "Imprint URL",
+        "imprintUrlHint": "Optional: link to legal notice / imprint (http/https).",
+        "privacyUrl": "Privacy URL",
+        "privacyUrlHint": "Optional: link to privacy policy (http/https).",
+        "copyright": "Copyright notice",
+        "copyrightHint": "Optional: footer line on sign-in, access-denied and about views (max 160 chars)."
       },
       "savedHint": "Saved – applies across the cockpit after reload."
     },
@@ -442,6 +526,7 @@
       },
       "depLabels": {
         "db": "Database",
+        "clickhouse": "ClickHouse",
         "ai": "AI (LLM)"
       },
       "depStates": {
@@ -454,12 +539,15 @@
         "next": "Next.js",
         "react": "React",
         "node": "Node",
-        "postgres": "PostgreSQL"
+        "postgres": "PostgreSQL",
+        "clickhouse": "ClickHouse"
       },
       "messagesKeys": {
         "dbOk": "Database connected.",
         "dbDown": "Database configured but unreachable.",
         "dbOff": "No DATABASE_URL – JSON fallback (REPORTS_DIR).",
+        "chOk": "ClickHouse connected.",
+        "chDown": "ClickHouse configured, but unreachable.",
         "snapshotsSome": "{n, plural, one {# snapshot} other {# snapshots}} in the database.",
         "snapshotsNone": "No snapshots in the database yet (npm run reports).",
         "llmOk": "AI configured ({model}).",
@@ -470,7 +558,7 @@
       }
     },
     "about": {
-      "text": "Internal analytics cockpit for reports, dashboards, data sources and AI-assisted analysis.",
+      "text": "Analytics cockpit for reports, dashboards, data sources and AI-assisted analysis.",
       "version": "Version",
       "stack": {
         "next": "Next.js (Node)",
@@ -482,6 +570,10 @@
       "instanceStarted": "Instance started",
       "source": "Source code",
       "docs": "API documentation",
+      "supportEmail": "Support email",
+      "supportUrl": "Support",
+      "imprint": "Imprint",
+      "privacy": "Privacy",
       "notConfigured": "not configured",
       "licenseTitle": "Technology & licenses",
       "licenses": {
@@ -544,6 +636,7 @@
         "api": "API",
         "mcp": "MCP",
         "jira": "Jira",
+        "db": "SQL Database",
         "excel": "Excel",
         "csv": "CSV",
         "sql": "SQL Dataset"
@@ -658,6 +751,19 @@
         "sqlQuery": "ClickHouse SQL query (SELECT / WITH)",
         "sqlPlaceholder": "SELECT\n  toStartOfMonth(eingang) AS monat,\n  team,\n  count() AS tickets\nFROM eingang\nWHERE eingang IS NOT NULL\nGROUP BY monat, team\nORDER BY monat ASC",
         "sqlHint": "Runs strictly read-only inside the ClickHouse SQL sandbox against curated views (e.g. eingang, tickets, mitarbeiter). Results materialize into a refreshable Cube.",
+        "dbDialect": "Database engine",
+        "dbDialectPostgres": "PostgreSQL",
+        "dbDialectClickhouse": "ClickHouse",
+        "dbDatabase": "Database",
+        "dbHost": "Host",
+        "dbPort": "Port",
+        "dbSsl": "Enforce TLS / SSL",
+        "dbSslHint": "Encrypted connection with server certificate verification (SNI).",
+        "dbSql": "Read-only SELECT query",
+        "dbSqlHint": "Only single SELECT or WITH queries allowed. Executes read-only (READ ONLY / readonly=1) with SSRF/DNS-pinning protection.",
+        "dbMaxRows": "Max rows (optional)",
+        "dbMaxRowsHint": "Connection tests are always capped at 500 rows.",
+        "dbTimeoutHint": "Connection & query timeout in ms (default 15000).",
         "kvName": "Name",
         "kvValue": "Value",
         "kvAdd": "Add row"

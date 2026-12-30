@@ -59,6 +59,18 @@ function norm(c: Partial<SourceConfig> | undefined, kind: SourceKind): SourceCon
       ...(kind === "mcp"
         ? { mcp: { prompt: "", refreshMode: "recipe" as const, ...(c?.connection?.mcp ?? {}) } }
         : {}),
+      ...(kind === "db"
+        ? {
+            db: {
+              dialect: "postgres" as const,
+              host: "",
+              database: "",
+              ssl: false,
+              sql: "",
+              ...(c?.connection?.db ?? {}),
+            },
+          }
+        : {}),
     },
     script: c?.script ?? "",
     cube: c?.cube ?? "",
@@ -121,6 +133,7 @@ export function SourceSettings({
   const t = useTranslations("settings.sources");
   const tc = useTranslations("common");
   const wiz = (k: string) => t(`wizard.${k}`);
+  const kindLabel = t.has(`types.${kind}`) ? t(`types.${kind}`) : kind === "db" ? "SQL-Datenbank" : kind;
   const router = useRouter();
 
   const [source, setSource] = useState<DataSource | undefined>(initialSource);
@@ -175,7 +188,21 @@ export function SourceSettings({
             .replace(/[^a-z0-9]+/g, "_")
             .replace(/^_+|_+$/g, "")
             .slice(0, 56)}`.replace(/^sql_$/, "")
-        : keyFromUrl(url)
+        : kind === "db"
+          ? (() => {
+              const h = (config.connection?.db?.host ?? "")
+                .trim()
+                .toLowerCase()
+                .replace(/[^a-z0-9]+/g, "-")
+                .replace(/^-+|-+$/g, "");
+              const d = (config.connection?.db?.database ?? "")
+                .trim()
+                .toLowerCase()
+                .replace(/[^a-z0-9]+/g, "-")
+                .replace(/^-+|-+$/g, "");
+              return [h, d].filter(Boolean).join("-").slice(0, 63);
+            })()
+          : keyFromUrl(url)
       : "";
   const effectiveKey = key.trim() || suggestedKey;
 
@@ -204,6 +231,22 @@ export function SourceSettings({
           tab: "connection",
           text: "Gib eine ClickHouse SELECT-Abfrage für das SQL-Dataset an.",
         };
+      return null;
+    }
+    if (kind === "db") {
+      const db = config.connection?.db;
+      if (!(db?.host ?? "").trim()) {
+        return { tab: "connection", text: "Gib den Host der Datenbankverbindung an." };
+      }
+      if (!(db?.database ?? "").trim()) {
+        return { tab: "connection", text: "Gib den Namen der Zieldatenbank an." };
+      }
+      if (db?.port !== undefined && (!Number.isInteger(db.port) || db.port < 1 || db.port > 65535)) {
+        return { tab: "connection", text: "Der Port muss zwischen 1 und 65535 liegen." };
+      }
+      if (!(db?.sql ?? "").trim()) {
+        return { tab: "connection", text: "Gib eine lesende SELECT- oder WITH-Abfrage an." };
+      }
       return null;
     }
     if (!url)
@@ -259,6 +302,7 @@ export function SourceSettings({
           method: "PATCH",
           body: JSON.stringify({ name: name.trim(), config }),
         });
+        setSource(saved);
       }
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
@@ -485,7 +529,7 @@ export function SourceSettings({
                 </span>
                 <span className="src-kind-text">
                   <span className="field-label">{t("type")}</span>
-                  <b>{t(`types.${kind}`)}</b>
+                  <b>{kindLabel}</b>
                 </span>
                 {creating && (
                   <Link className="src-kind-change" href="/data/sources/new">
@@ -499,7 +543,7 @@ export function SourceSettings({
                   <input
                     className="field-input"
                     value={name}
-                    placeholder={t(`types.${kind}`)}
+                    placeholder={kindLabel}
                     onChange={(e) => setName(e.target.value)}
                   />
                   <span className="hint-text">
@@ -541,11 +585,13 @@ export function SourceSettings({
               <h2>{wiz("connectionTitle")}</h2>
               <SourceConnectionForm
                 kind={kind}
+                sourceId={source?.id}
                 value={config.connection ?? {}}
                 onChange={(connection) => patchConfig({ connection })}
               />
               <SourceTestPanel
                 kind={kind}
+                sourceId={source?.id}
                 connection={config.connection ?? {}}
                 onResult={setLastTest}
                 onRecipe={(recipe) =>
@@ -635,7 +681,7 @@ export function SourceSettings({
               value={config.schedule ?? { ...DEFAULT_SOURCE_SCHEDULE }}
               onChange={(schedule) => patchConfig({ schedule })}
             />
-            <div style={{ marginTop: 24, paddingTop: 18, borderTop: "1px solid var(--border)" }}>
+            <div style={{ marginTop: 24, paddingTop: 18, borderTop: "1px solid var(--line)" }}>
               <h3 style={{ margin: "0 0 6px", fontSize: 15, fontWeight: 600 }}>{t("schemaPolicy.title")}</h3>
               <p className="hint-text" style={{ marginBottom: 12 }}>{t("schemaPolicy.hint")}</p>
               <div className="schedule-modes">
