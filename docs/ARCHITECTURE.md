@@ -175,6 +175,14 @@ Migration `0009_home_and_space_access.sql` ergänzt die **20. Anwendungstabelle*
 - **RBAC auf Dashboard-Spaces (`src/lib/dashboard/spaces.ts`):** Analog zu `report_folders` können Dashboard-Spaces optionale Zugriffsrollen (`roles: Role[]`) tragen (`spaceOpenFor`), durchgesetzt in `/dashboards`, `/dashboards/[slug]`, `/api/dashboards*` und `/api/dashboard-spaces*` samt Rollen-Dialog im `DashboardBrowser`.
 - **Sparsames Sync-History-Polling (`SyncHistoryPanel.tsx`):** Periodisches 3s-Polling läuft ausschließlich, solange Jobs aktiv (`queued`/`running`) sind; im Leerlauf erfolgt Aktualisierung nur über `cockpit:sync`-Events, manuellen Refresh oder Tab-Fokus (≥ 60 s).
 
+Migration `0010_alerts.sql` ergänzt die Anwendungstabellen **#21 `alert_rules`** und **#22 `alert_deliveries`** (`ON DELETE CASCADE` / `ON DELETE SET NULL`) für **Geplante Report-Digests & Schwellwert-Alarme** (`src/lib/alerts/{types,evaluate,store,deliver,runner}.ts`):
+- **Regeltypen & Auswertung:** Zeitgesteuerte Report-Digests (`kind: "digest"`) und KPI-Schwellwert-Alarme (`kind: "threshold"` mit `total`/`latest`/`max`/`min`, Operatoren `>`/`>=`/`<`/`<=`/`=` und Anti-Spam-Cooldown in Minuten) über `src/lib/sync/cron.ts` (`hourly`, `daily`, 5-Felder-`cron` in UTC), ausgeführt auf jedem Tick des Hintergrund-Workers (`scripts/sync-worker.ts` → `runDueAlerts`).
+- **Zustellkanäle & Security (Zero-Dep):**
+  - **Webhooks (Slack Block Kit, MS Teams MessageCard, Generisches JSON):** Ausschließlich über SSRF-gehärtetes `safeFetch` (`maxRedirects: 0`, 10s Timeout, DNS-Pinning & Cloud-Metadata-Block); Webhook-URLs und optionale `Authorization`-Header werden mit AES-256-GCM (`encryptSecret`) verschlüsselt gespeichert und in API-Antworten maskiert (`maskAlertRule`).
+  - **E-Mail (nativer SMTP/SMTPS/STARTTLS-Client):** Optionale Zustellung über `SMTP_*`-Umgebungsvariablen (`node:net`/`node:tls`, `AUTH PLAIN`, UTF-8-Base64-Betreff, RFC-5321-Dot-Stuffing, strikter CR/LF-Header-Injektionsschutz) ohne zusätzliche npm-Abhängigkeiten.
+- **BetrVG- & Zugriffs-Invariante:** `validateAlertReportTarget` und `SYSTEM_NON_PERSONAL_VIEWER` (`role: "employee"`, `teams: []`) sperren personenbezogene Cubes (`perPerson === true`), Entwürfe, private Reports und rollenbeschränkte Ordner strikt gegen automatischen Versand.
+- **Dual-Store, Admin-API & UI:** PostgreSQL (`alert_rules`/`alert_deliveries`) oder atomarer JSON-Fallback (`DATA_MODEL_DIR/alerts-{rules,deliveries}.json`) inkl. V2-Backup/Restore und `db:import-project`; Admin-Endpunkte `/api/admin/alerts`, `/api/admin/alerts/[id]` und `/api/admin/alerts/[id]/run` (mit `recordAudit`) sowie Einstellungen → **Digests & Alarme** (`AlertsSection.tsx`, Section `alerts`, Legacy-Aliases `notifications`/`automations`).
+
 ### 4.2 Dateispeicher-Parität für White-Label- & Instanz-Einstellungen (`SETTINGS_DIR`)
 Neben `SETTINGS_DIR/design.json` verwenden auch `brand.ts` (`brand.json`), `theme-config.ts` (`theme.json`), `ai-config.ts` (`ai.json`, mit verschlüsselten API-Keys) und `audit.ts` (`audit.json`) atomare JSON-Dateien (`writeFileAtomic`), sobald keine `DATABASE_URL` konfiguriert ist. `Brand` (`src/lib/brand.ts`) unterstützt neben Name, Beschreibung und Logo optional `favicon`, `supportEmail`, `supportUrl`, `imprintUrl`, `privacyUrl` und `copyright` (gerendert in `RootLayout`, `/login`, `/denied` und `AboutSection`).
 
@@ -208,7 +216,7 @@ Neben `SETTINGS_DIR/design.json` verwenden auch `brand.ts` (`brand.json`), `them
 
 Vor dem Start alle Schreiber anhalten. Die [Betriebsanleitung](RECOVERY.md) beschreibt Voraussetzungen, Grenzen und Wiederanlauf. Die Werkzeuge benötigen einen vollständigen Checkout. Sie gehören nicht zum Standalone-Web-Image.
 
-1. `npm run backup -- create [--out <neues-Verzeichnis>]` kopiert die konfigurierten JSON-Stores einschließlich Dateizeilen, Reports, Ordnern, Spaces, Startseiten, Snapshots, Einstellungen (`SETTINGS_DIR/*.json`) und Queue. Im PostgreSQL-Modus exportiert es zusätzlich alle 20 Anwendungstabellen (inkl. `user_home_layouts`) als Gzip-JSONL mit Sequenzständen in einer Repeatable-Read-Transaktion. Verwaltete Bronze-Tabellen werden aus gespeicherten Quellverweisen ermittelt und in Zeilenreihenfolge gestreamt. Fehlende Tabellen oder unpassende Zeilenzahlen führen zum Abbruch.
+1. `npm run backup -- create [--out <neues-Verzeichnis>]` kopiert die konfigurierten JSON-Stores einschließlich Dateizeilen, Reports, Ordnern, Spaces, Startseiten, Snapshots, Einstellungen (`SETTINGS_DIR/*.json`), Alert-Regeln/Zustellungen und Queue. Im PostgreSQL-Modus exportiert es zusätzlich alle 22 Anwendungstabellen (inkl. `user_home_layouts`, `alert_rules` und `alert_deliveries`) als Gzip-JSONL mit Sequenzständen in einer Repeatable-Read-Transaktion. Verwaltete Bronze-Tabellen werden aus gespeicherten Quellverweisen ermittelt und in Zeilenreihenfolge gestreamt. Fehlende Tabellen oder unpassende Zeilenzahlen führen zum Abbruch.
 2. `npm run backup -- verify <dir>` prüft das Manifest, die SHA-256-Prüfsummen, den Schlüsselprüfwert und die Zeilenströme. Das Bundle selbst ist unverschlüsselt und muss vertraulich gelagert werden. Die Schlüssel und die Git-Version separat sichern.
 3. `npm run backup -- restore <dir> --confirm` erwartet leere Ziele im gleichen Modus, bei PostgreSQL das frisch migrierte Schema mit Seed-Teams. Die CLI prüft den zurückgelesenen Inhalt. PostgreSQL rollt Fehler zurück. Bereits geschriebene Dateien oder Bronze-Tabellen können verbleiben. Dann eine frische Zielinstanz verwenden. Externe Kundentabellen separat sichern. Silver und SQL-Views werden bei Bedarf neu aufgebaut.
 
@@ -229,6 +237,11 @@ V1 ist ein unvollständiges Exportformat. Die neue CLI verweigert dessen Restore
 | `BRAND_IMPRINT_URL` | *(leer)* | Optionale Impressum-URL (`http://` / `https://`). |
 | `BRAND_PRIVACY_URL` | *(leer)* | Optionale Datenschutz-URL (`http://` / `https://`). |
 | `BRAND_COPYRIGHT` | *(leer)* | Optionaler Copyright-Hinweis (max. 160 Zeichen). |
+| `SMTP_HOST` | *(leer)* | Optionaler SMTP-Server für E-Mail-Digests und Schwellwert-Alarme. |
+| `SMTP_PORT` | `587` | SMTP-Port (`587` STARTTLS, `465` mit `SMTP_SECURE=true`). |
+| `SMTP_USER` / `SMTP_PASSWORD` | *(leer)* | Optionale SMTP-Zugangsdaten (`AUTH PLAIN`). |
+| `SMTP_FROM` | *(leer)* | Absenderadresse für E-Mail-Benachrichtigungen (z. B. `Analytics Cockpit <noreply@example.com>`). |
+| `SMTP_SECURE` | `false` | Aktiviert implizites TLS (SMTPS, z. B. Port `465`). |
 
 ---
 
@@ -237,7 +250,7 @@ V1 ist ein unvollständiges Exportformat. Die neue CLI verweigert dessen Restore
 | Befehl | Prüfumfang |
 |---|---|
 | `npm run typecheck` & `npm run lint` | TypeScript Strict + ESLint |
-| `npm run db:smoke` | Alle zehn SQL-Dateien (`0001`–`0009`, 20 Anwendungstabellen inkl. `audit_logs` & `user_home_layouts`) mit eingebettetem PostgreSQL (PGlite) |
+| `npm run db:smoke` | Alle elf SQL-Dateien (`0001`–`0010`, 22 Anwendungstabellen inkl. `audit_logs`, `user_home_layouts`, `alert_rules` & `alert_deliveries`) mit eingebettetem PostgreSQL (PGlite) |
 | `npm run recovery:check` | JSON-Restore (inkl. `SETTINGS_DIR/{design,brand,theme,ai,audit}.json`), Auswertung einer Dashboard-Kachel, Eigentümer- und Ordnerrechte, Prüfsummen und Überschreibschutz |
 | `npm run recovery:integration` | PostgreSQL 17 und ClickHouse 24.8, Rollen-Upgrade, Probelauf, Konflikt-Rollback, idempotenter Import, Restore und Inhaltsvergleich |
 | `npm run pipeline:check` | SSRF/DNS-Pinning, Streaming-CSV, Bronze→Silver-Materialisierung, Cron-Evaluation, Schema-Drift-Policies, 0006 mit pg-mem und JSON-Wiederherstellung |
@@ -254,6 +267,7 @@ V1 ist ein unvollständiges Exportformat. Die neue CLI verweigert dessen Restore
 | `npm run phase2:check` | ClickHouse OLAP Phase 2: 6-Jahres-Zeitvergleiche (`-1M`, `-1Y`, `-2Y`, `-5Y`, `-18M`, `-730d`, `yearAgo`/`monthAgo` über gefilterte Fenster), `cumulative`, `movingAvg(90)`, `parent`, `tuple(shift(...))`, `cubeScope`-Isolation & `calculatedMembers` (Memory-vs-ClickHouse-Parität offline + optional live) |
 | `npm run dashboard-polish:check` | Dashboard-/Kachel-CSV-Export (`@widget`-Ausschluss, Formelinjektionsschutz), `messages/{de,en}.json` Tiefenparität & White-Label-Neutralität |
 | `npm run dashboard-filters:check` | Globale Dashboard-Filter: URL-Sanitization, Query-String-Roundtrip, nicht-destruktive v1/v2-Overrides, ClickHouse-Phase-2-`shift:base`-Synergie & `cubeScope`-Team-Isolation |
+| `npm run alerts:check` | Geplante Digests & Schwellwert-Alarme: Metrik-Extraktion, Schwellwerte, Cooldown, Slack/Teams/Generic/Email-Formatierung, AES-256-GCM-Verschlüsselung & Maskierung, SSRF-Block, BetrVG-Sperre (`perPerson`/Draft/Privat/Ordner), End-to-End-Webhook- & nativer SMTP-Versand |
 
 ---
 
@@ -261,6 +275,7 @@ V1 ist ein unvollständiges Exportformat. Die neue CLI verweigert dessen Restore
 
 | Datum | Änderung | Betroffene Bereiche |
 |---|---|---|
+| 2026-12-30 | Geplante Report-Digests & Schwellwert-Alarme (`0010_alerts.sql`, 22 Tabellen): Dual-Store (`alert_rules`/`alert_deliveries` + JSON-Fallback mit AES-256-GCM-verschlüsselten Webhook-Secrets), SSRF-gehärteter Webhook-Versand (Slack Block Kit, MS Teams MessageCard, Generisches JSON) & nativer Zero-Dep-SMTP/SMTPS/STARTTLS-Client (`SMTP_*`), strikte BetrVG-Isolation (`perPerson`/Privat/Draft/Ordner gesperrt), Worker-Integration (`scripts/sync-worker.ts`), Backup/Restore & `db:import-project`, Admin-API (`/api/admin/alerts*` mit Audit-Log), Einstellungen → **Digests & Alarme** (`AlertsSection.tsx`, 100 % `de`/`en`-Parität) sowie `npm run alerts:check` + CI-Einbindung. | Alerts, Worker, PostgreSQL, Security, BetrVG, API, UI, i18n, Backup/Import, Tests, CI, Dokumentation |
 | 2026-12-30 | Globale Dashboard-Filter (`src/lib/dashboard/filters.ts`, `DashboardFilterBar.tsx`): URL-synchronisierte Filterleiste (14 relative Zeit-Presets inkl. 3-/5-Jahres- & YTD-Presets, eigener Datumsbereich, dynamische Teams, Link teilen, Druck-Zusammenfassung) + optionale Dashboard-Standardfilter im Bearbeitungsmodus, nicht-destruktive serverseitige Cube-Overrides unter vollem Erhalt von ClickHouse-Phase-2-Zeitvergleichen & `cubeScope`, Verifikationssuite `npm run dashboard-filters:check` + CI-Einbindung. | Dashboards, Zeitvergleiche, ClickHouse OLAP, UI, i18n, Tests, CI, Dokumentation |
 | 2026-12-30 | Foundation Hardening & Live-ClickHouse-CI: Mehrstufige ClickHouse-Baum-Expansion (`CompiledTreeSpec` für `expanded`/`expandAll`/`hiddenParents` mit exakten `depths`/`paths`/`expandable`/`expanded` & Total-Deduplizierung), korrekte HTTP-Fehlercodes (`503`/`403`/`504`/`400`) auf `/api/cubes/{query,drillthrough,[cubeId]/members}`, Migration `0009_home_and_space_access.sql` (20 Tabellen: `user_home_layouts` in PostgreSQL + RBAC-`roles` auf `dashboard_spaces` inkl. Backup/Import & Space-Rollen-Dialog), Leerlauf-Polling in `SyncHistoryPanel` entfernt sowie Live-ClickHouse-24.8-Ausführung von `parity:check`, `phase2:check`, `sql:check` und allen 6 Meilenstein-Suiten in `.github/workflows/reliability.yml` aktiviert. | ClickHouse OLAP, API, PostgreSQL, RBAC, UI, Backup/Import, CI, Dokumentation |
 | 2026-12-30 | ClickHouse OLAP Phase 2 & Langfristige Zeitvergleiche: `MAX_SHIFT_OFFSET = 3660` (10 Jahre auf Tagesebene), `MAX_MOVING_AVG_WINDOW = 366`, 5 neue Langfrist-Zeit-Presets (`last_24_months`, `last_3_years`, `last_5_years`, `ytd`, `prev_year_ytd`), partition-geprunte `shift:base`-Hilfsabfragen (`expandDateBoundsForShifts`) für Mehrjahres-Vergleiche über gefilterte Zeiträume, parallele `AuxQuerySpec`s für `tuple`, `parent`, `cumulative`, `movingAvg` und aggregierte/formelbasierte `calculatedMembers` (mit unveränderlicher `cubeScope`-Team-Isolation), `FormulaDialog`-Schnellvorlagen für Zeitvergleiche sowie `npm run phase2:check`-Paritätssuite. | ClickHouse OLAP, Zeitvergleiche, Formelsprache, UI, i18n, Tests, Dokumentation |

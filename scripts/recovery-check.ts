@@ -171,6 +171,41 @@ async function fixture(dir: string) {
       finishedAt: now,
     },
   ]);
+  await json(dir, "data-model/alerts-rules", [
+    {
+      id: 10,
+      name: "Daily Fixture Digest",
+      kind: "digest",
+      enabled: true,
+      reportSlug: "demo",
+      schedule: { mode: "daily", time: "08:00" },
+      condition: null,
+      channel: { type: "webhook", format: "slack", url: "https://hooks.example.test/fixture" },
+      ownerSub: "oidc-author",
+      ownerName: "Author",
+      lastEvaluatedAt: now,
+      lastTriggeredAt: now,
+      lastStatus: "sent",
+      lastError: null,
+      createdAt: now,
+      updatedAt: now,
+    },
+  ]);
+  await json(dir, "data-model/alerts-deliveries", [
+    {
+      id: 11,
+      ruleId: 10,
+      ruleName: "Daily Fixture Digest",
+      kind: "digest",
+      triggerKind: "schedule",
+      status: "sent",
+      measuredValue: 2,
+      summary: "Daily Fixture Digest · 2",
+      errorMessage: null,
+      durationMs: 15,
+      createdAt: now,
+    },
+  ]);
   const snapshot = mockSnapshot("basic");
   await json(dir, "reports/basic/latest", snapshot);
   await json(dir, "reports/basic/" + snapshot.generatedAt.slice(0, 10), snapshot);
@@ -347,6 +382,7 @@ async function integration(dir: string) {
       token,
     );
     assert.equal((await b.query("SELECT job_id FROM sync_runs")).rows[0].job_id, "20");
+    assert.equal((await b.query("SELECT rule_id FROM alert_deliveries")).rows[0].rule_id, "10");
     assert.equal((await b.query("SELECT * FROM user_teams")).rowCount, 2);
     const exact = await b.query(
       "SELECT value::text AS value FROM metric_hourly WHERE captured_at='2026-01-01T10:00:00.123456Z'",

@@ -67,7 +67,7 @@ jobs:
           DATABASE_URL: ""
           CLICKHOUSE_URL: ""
         run: |
-          for suite in audit-fixes whitelabel preflight db-sources api-cubes dashboard-polish dashboard-filters; do
+          for suite in audit-fixes whitelabel preflight db-sources api-cubes dashboard-polish dashboard-filters alerts; do
             npm run "$suite:check"
           done
       - name: Report and dashboard regressions

@@ -403,6 +403,7 @@
       "teams": "Teams",
       "tokens": "API & access tokens",
       "sources": "Data sources",
+      "alerts": "Digests & alerts",
       "ai": "AI & models"
     },
     "descriptions": {
@@ -416,7 +417,105 @@
       "teams": "Maintain the organization hierarchy of parent teams and subteams.",
       "tokens": "Personal access tokens (PAT) as well as OpenAPI and MCP endpoints for external clients.",
       "sources": "Manage, test and manually refresh connected source systems.",
+      "alerts": "Scheduled report digests and threshold alerts via Slack, MS Teams, webhooks or email.",
       "ai": "LLM providers, encrypted API keys and model assignment for the question field."
+    },
+    "alerts": {
+      "rulesTitle": "Notification rules",
+      "rulesHint": "Evaluates published, non-personal reports in the background worker. Webhook URLs are encrypted at rest and SSRF-protected.",
+      "refresh": "Refresh",
+      "newRule": "New rule",
+      "noEligibleReports": "No published, non-personal reports available yet.",
+      "emptyRules": "No digest or alert rules configured yet.",
+      "kindDigest": "Report digest",
+      "kindThreshold": "Threshold alert",
+      "scheduleDaily": "Daily",
+      "scheduleHourly": "Hourly",
+      "scheduleCron": "Cron (UTC)",
+      "channelWebhook": "Webhook (Slack / Teams / JSON)",
+      "channelEmail": "Email (SMTP)",
+      "enabled": "Active",
+      "paused": "Paused",
+      "testBtn": "Test",
+      "testHint": "Sends an immediate test delivery regardless of threshold and cooldown.",
+      "runBtn": "Run now",
+      "pauseBtn": "Pause",
+      "enableBtn": "Enable",
+      "editBtn": "Edit",
+      "deleteBtn": "Delete",
+      "deleteConfirm": "Really delete rule “{name}”?",
+      "savedCreated": "Notification rule created.",
+      "savedUpdated": "Notification rule updated.",
+      "deleted": "Notification rule deleted.",
+      "runFailed": "Execution failed.",
+      "createTitle": "Create new rule",
+      "editTitle": "Edit rule",
+      "betrvgHint": "Privacy guard (BetrVG): Per-person cubes, private reports and role-restricted folders cannot be sent via automated notifications.",
+      "smtpNotConfigured": "SMTP is not configured on the server (SMTP_HOST and SMTP_FROM required). Email rules can be saved, but deliveries will fail until SMTP is active.",
+      "historyTitle": "Delivery history",
+      "historyHint": "Last 50 evaluations and delivery attempts across all rules.",
+      "emptyHistory": "No executions recorded yet.",
+      "col": {
+        "rule": "Rule & report",
+        "type": "Type",
+        "schedule": "Schedule",
+        "channel": "Channel",
+        "status": "Status",
+        "actions": "Actions"
+      },
+      "historyCol": {
+        "time": "Timestamp",
+        "rule": "Rule",
+        "trigger": "Trigger",
+        "status": "Status",
+        "value": "Value",
+        "details": "Summary / error"
+      },
+      "field": {
+        "name": "Rule name",
+        "namePlaceholder": "e.g. Monday morning digest or SLA escalation",
+        "kind": "Rule type",
+        "report": "Report",
+        "enabled": "Status",
+        "measure": "Measure",
+        "measureAuto": "Automatic (first measure)",
+        "aggregate": "Aggregation",
+        "operator": "Operator",
+        "thresholdValue": "Threshold value",
+        "cooldown": "Cooldown (minutes)",
+        "scheduleMode": "Interval",
+        "timeUtc": "Time (UTC, HH:MM)",
+        "cron": "Cron expression (5 fields, UTC)",
+        "channelType": "Delivery channel",
+        "webhookFormat": "Webhook format",
+        "webhookUrl": "Webhook URL",
+        "authHeader": "Authorization header (optional)",
+        "authHeaderPlaceholder": "e.g. Bearer …",
+        "emailTo": "Recipients (comma-separated)",
+        "subjectPrefix": "Subject prefix (optional)"
+      },
+      "agg": {
+        "total": "Total (summary)",
+        "latest": "Latest row",
+        "max": "Maximum",
+        "min": "Minimum"
+      },
+      "format": {
+        "slack": "Slack (Block Kit)",
+        "teams": "Microsoft Teams (MessageCard)",
+        "generic": "Generic JSON"
+      },
+      "trigger": {
+        "schedule": "Schedule",
+        "manual": "Manual",
+        "test": "Test"
+      },
+      "status": {
+        "sent": "Sent",
+        "ok_no_trigger": "No alert",
+        "cooldown_skipped": "Cooldown",
+        "failed": "Failed"
+      }
     },
     "audit": {
       "filterTitle": "Filter & export",

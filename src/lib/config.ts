@@ -136,6 +136,17 @@ const schema = z.object({
   BRAND_DESIGN: z.enum(["netcup", "anexia"]).default("anexia"),
   /** Settings stored as files when no database is configured (e.g. the chosen design). */
   SETTINGS_DIR: z.string().default("./data/settings"),
+
+  // ── Optional SMTP Delivery for Scheduled Digests & Threshold Alerts ─────
+  SMTP_HOST: optional,
+  SMTP_PORT: z.coerce.number().int().min(1).max(65535).default(587),
+  SMTP_USER: optional,
+  SMTP_PASSWORD: optional,
+  SMTP_FROM: optional,
+  SMTP_SECURE: z
+    .string()
+    .optional()
+    .transform((v) => v === "true"),
 });
 
 export type Config = z.infer<typeof schema>;

@@ -4,6 +4,7 @@ import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react"
 import { useTranslations } from "next-intl";
 import { AboutSection } from "./AboutSection";
 import { AiSettingsSection } from "./AiSettingsSection";
+import { AlertsSection } from "./AlertsSection";
 import { AuditSection } from "./AuditSection";
 import { DesignSection } from "./DesignSection";
 import { OverviewSection } from "./OverviewSection";
@@ -243,6 +244,8 @@ export function SettingsPage({
         return isAdmin ? <TokensSection /> : null;
       case "sources":
         return isAdmin ? <SourcesSection embedded /> : null;
+      case "alerts":
+        return isAdmin ? <AlertsSection /> : null;
       case "ai":
         return isAdmin ? <AiSettingsSection /> : null;
     }

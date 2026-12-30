@@ -18,6 +18,8 @@ function stores() {
     folders: [path.dirname(c.REPORT_DEFINITIONS_DIR), /^report-folders\.json$/],
     reports: [c.REPORT_DEFINITIONS_DIR, id],
     sync: [c.DATA_MODEL_DIR, /^sync-(jobs|runs)\.json$/],
+    alertrules: [c.DATA_MODEL_DIR, /^alerts-rules\.json$/],
+    alertdeliveries: [c.DATA_MODEL_DIR, /^alerts-deliveries\.json$/],
     settings: [c.SETTINGS_DIR, /^(design|brand|theme|ai|audit)\.json$/],
     basic: [path.join(c.REPORTS_DIR, "basic"), snapshot],
     technical: [path.join(c.REPORTS_DIR, "technical"), snapshot],
@@ -47,7 +49,10 @@ export async function projectFiles() {
     }
     for (const file of names.sort()) {
       if (!allowed.test(file)) {
-        if (file.endsWith(".json") && !["sync", "spaces", "folders", "settings"].includes(store)) {
+        if (
+          file.endsWith(".json") &&
+          !["sync", "alertrules", "alertdeliveries", "spaces", "folders", "settings"].includes(store)
+        ) {
           fail("Unexpected JSON filename in " + store);
         }
         continue;

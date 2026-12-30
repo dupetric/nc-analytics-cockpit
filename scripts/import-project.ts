@@ -229,6 +229,51 @@ async function migrate(db: PoolClient) {
         }
         break;
       }
+      case "alertrules":
+      case "alertdeliveries": {
+        const isRules = store === "alertrules";
+        const table: Table = isRules ? "alert_rules" : "alert_deliveries";
+        const cols = isRules
+          ? [
+              "id",
+              "name",
+              "kind",
+              "enabled",
+              "reportSlug",
+              "schedule",
+              "condition",
+              "channel",
+              "ownerSub",
+              "ownerName",
+              "lastEvaluatedAt",
+              "lastTriggeredAt",
+              "lastStatus",
+              "lastError",
+              "createdAt",
+              "updatedAt",
+            ]
+          : [
+              "id",
+              "ruleId",
+              "ruleName",
+              "kind",
+              "triggerKind",
+              "status",
+              "measuredValue",
+              "summary",
+              "errorMessage",
+              "durationMs",
+              "createdAt",
+            ];
+        for (const item of parse(z.array(z.object({ id }).catchall(z.unknown())))) {
+          const values: Record<string, unknown> = {};
+          for (const k of cols) {
+            if (k in item) values[k.replace(/[A-Z]/g, (c) => "_" + c.toLowerCase())] = item[k];
+          }
+          await put(table, ["id"], values);
+        }
+        break;
+      }
       case "settings":
         switch (file) {
           case "design.json":
@@ -339,7 +384,8 @@ async function migrate(db: PoolClient) {
   );
   if (missing.rows.length) fail("Missing source, report folder or dashboard space");
   await advanceSequence(db, "data_sources", nextId);
-  for (const name of ["sync_jobs", "sync_runs", "audit_logs"] as const) await advanceSequence(db, name);
+  for (const name of ["sync_jobs", "sync_runs", "audit_logs", "alert_rules", "alert_deliveries"] as const)
+    await advanceSequence(db, name);
   return { files: files.length, inserted: counts, identical };
 }
 
