@@ -6,6 +6,7 @@
  */
 
 import type { CubeResult } from "@/lib/cube/engine";
+import { renderAlertEmailHtml } from "@/lib/export/brief";
 import type { AlertRuleRecord, ThresholdCondition, ThresholdOp } from "./types";
 
 export interface ExtractedMetric {
@@ -126,12 +127,15 @@ export interface FormattedAlertDelivery {
   summary: string;
   subject: string;
   textBody: string;
+  htmlBody?: string;
   webhookJson: Record<string, unknown>;
 }
 
-/** Formats Slack Block Kit, MS Teams MessageCard, Generic JSON, and Email text payloads. */
+/** Formats Slack Block Kit, MS Teams MessageCard, Generic JSON, and Email (text + branded HTML) payloads. */
 export function formatAlertPayload(opts: {
   brandName: string;
+  accentColor?: string;
+  copyright?: string;
   appUrl: string;
   rule: Pick<AlertRuleRecord, "id" | "name" | "kind" | "reportSlug" | "condition" | "channel">;
   reportTitle: string;
@@ -140,7 +144,7 @@ export function formatAlertPayload(opts: {
   triggered: boolean;
   timestampIso: string;
 }): FormattedAlertDelivery {
-  const { brandName, appUrl, rule, reportTitle, result, extracted, triggered, timestampIso } = opts;
+  const { brandName, accentColor, copyright, appUrl, rule, reportTitle, result, extracted, triggered, timestampIso } = opts;
   const reportUrl = `${appUrl.replace(/\/+$/, "")}/reports/${encodeURIComponent(rule.reportSlug)}`;
   const valText = fmtNum(extracted.value, extracted.decimals, extracted.unit);
   const prefix =
@@ -277,5 +281,26 @@ export function formatAlertPayload(opts: {
     };
   }
 
-  return { summary, subject, textBody, webhookJson };
+  const conditionText =
+    rule.kind === "threshold" && rule.condition
+      ? `Bedingung: ${rule.condition.aggregate} ${rule.condition.op} ${fmtNum(rule.condition.value, extracted.decimals, extracted.unit)}`
+      : undefined;
+
+  const htmlBody = renderAlertEmailHtml({
+    brandName,
+    accentColor: accentColor ?? (rule.kind === "threshold" ? "#d93025" : "#2563eb"),
+    kind: rule.kind,
+    ruleName: rule.name,
+    reportTitle,
+    measureLabel: extracted.measureLabel,
+    formattedValue: valText,
+    rowLabel: extracted.rowLabel,
+    conditionText,
+    rows: previewRows.map((r) => ({ label: r.label, value: r.value })),
+    reportUrl,
+    timestampIso,
+    copyright,
+  });
+
+  return { summary, subject, textBody, htmlBody, webhookJson };
 }

@@ -2714,3 +2714,67 @@ main.entering > :nth-child(n + 6) { animation-delay: 300ms; }
 :root[data-design="anexia"] .switch input:disabled + .track { opacity: 0.45; cursor: not-allowed; }
 :root[data-design="anexia"] .zone[data-pending],
 :root[data-design="anexia"] .rb-result[data-loading] { opacity: 0.52; }
+
+/* ── 10. Clean Executive Print / Save-as-PDF Stylesheet ──────────────────────── */
+@media print {
+  @page {
+    margin: 12mm;
+  }
+  html,
+  body {
+    background: #ffffff !important;
+    color: #111827 !important;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+  .print-hide,
+  nav.side,
+  .nav-progress,
+  .skip-content,
+  .page-actions,
+  .back-link,
+  .db-bar,
+  .db-filter-controls,
+  .db-tile-actions,
+  .hb-side,
+  .hb-toggle,
+  .hb-open-btn {
+    display: none !important;
+  }
+  .app,
+  .nav-stage,
+  .wrap,
+  .db {
+    max-width: none !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    background: #ffffff !important;
+    box-shadow: none !important;
+  }
+  .card,
+  .db-tile,
+  .table-card {
+    background: #ffffff !important;
+    border-color: #d1d5db !important;
+    box-shadow: none !important;
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+  table thead {
+    display: table-header-group;
+  }
+  tr {
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+  .db-filter-print {
+    display: block !important;
+    margin: 0 0 12px !important;
+    padding: 8px 12px !important;
+    border: 1px solid #d1d5db !important;
+    border-left: 3px solid #2563eb !important;
+    background: #f9fafb !important;
+    color: #111827 !important;
+    font-size: 12px !important;
+  }
+}

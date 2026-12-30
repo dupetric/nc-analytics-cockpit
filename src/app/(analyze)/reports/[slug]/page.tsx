@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
+import { getLocale } from "next-intl/server";
 import { compileMDX } from "next-mdx-remote/rsc";
 import { PageHead } from "@/components/PageHead";
 import { PrintButton } from "@/components/report/PrintButton";
@@ -33,9 +34,11 @@ export default async function ReportPage({ params }: { params: Promise<{ slug: s
   const user = await getUser();
   if (!user) redirect("/api/auth/login");
 
-  const { slug } = await params;
+  const [{ slug }, locale] = await Promise.all([params, getLocale()]);
   const report = await loadViewReport(user, slug);
   if (!report) notFound();
+  const briefLocale = locale === "en" ? "en" : "de";
+  const briefHref = `/api/reports/${encodeURIComponent(report.meta.slug)}/brief?download=1&locale=${briefLocale}`;
 
   const validationError = await renderReportError(report.content);
   const [fullSnapshot, cubeResults] = await Promise.all([
@@ -70,10 +73,22 @@ export default async function ReportPage({ params }: { params: Promise<{ slug: s
           <>
             {report.meta.editable && (
               <Link className="btn" href={`/reports/editor/${report.meta.slug}`}>
-                Bearbeiten
+                {briefLocale === "en" ? "Edit" : "Bearbeiten"}
               </Link>
             )}
-            <PrintButton />
+            <a
+              className="btn"
+              href={briefHref}
+              download
+              title={
+                briefLocale === "en"
+                  ? "Download standalone branded HTML Executive Brief"
+                  : "Eigenständiges Executive-Briefing im Marken-Design herunterladen (HTML)"
+              }
+            >
+              Executive Brief
+            </a>
+            <PrintButton label={briefLocale === "en" ? "Print / PDF" : "Als PDF drucken"} />
           </>
         }
       />

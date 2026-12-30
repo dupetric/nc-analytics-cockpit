@@ -1,4 +1,5 @@
 import "server-only";
+import { randomBytes } from "node:crypto";
 import net from "node:net";
 import tls from "node:tls";
 import { getConfig } from "@/lib/config";
@@ -118,7 +119,66 @@ function extractAddress(raw: string): string {
   return sanitizeSingleLine(m ? m[1]! : raw).replace(/[<>]/g, "");
 }
 
-/** Sends a plain-text UTF-8 email via admin-configured `SMTP_*` env vars (SMTPS or STARTTLS). */
+function wrapBase64(text: string): string {
+  const b64 = Buffer.from(text, "utf8").toString("base64");
+  const lines: string[] = [];
+  for (let i = 0; i < b64.length; i += 76) {
+    lines.push(b64.slice(i, i + 76));
+  }
+  return lines.join("\r\n");
+}
+
+function buildMimeMessage(opts: {
+  from: string;
+  recipients: readonly string[];
+  subject: string;
+  textBody: string;
+  htmlBody?: string;
+}): string {
+  const commonHeaders = [
+    `From: ${sanitizeSingleLine(opts.from)}`,
+    `To: ${opts.recipients.join(", ")}`,
+    `Subject: =?UTF-8?B?${Buffer.from(sanitizeSingleLine(opts.subject), "utf8").toString("base64")}?=`,
+    `Date: ${new Date().toUTCString()}`,
+    `MIME-Version: 1.0`,
+  ];
+
+  if (opts.htmlBody) {
+    const boundary = `----=_CockpitBrief_${randomBytes(12).toString("hex")}`;
+    return [
+      ...commonHeaders,
+      `Content-Type: multipart/alternative; boundary="${boundary}"`,
+      "",
+      `--${boundary}`,
+      `Content-Type: text/plain; charset=UTF-8`,
+      `Content-Transfer-Encoding: base64`,
+      "",
+      wrapBase64(opts.textBody.replace(/\r?\n/g, "\r\n")),
+      `--${boundary}`,
+      `Content-Type: text/html; charset=UTF-8`,
+      `Content-Transfer-Encoding: base64`,
+      "",
+      wrapBase64(opts.htmlBody),
+      `--${boundary}--`,
+      ".",
+    ].join("\r\n");
+  }
+
+  const dotStuffedBody = opts.textBody
+    .replace(/\r?\n/g, "\r\n")
+    .replace(/^\./gm, "..");
+
+  return [
+    ...commonHeaders,
+    `Content-Type: text/plain; charset=UTF-8`,
+    `Content-Transfer-Encoding: 8bit`,
+    "",
+    dotStuffedBody,
+    ".",
+  ].join("\r\n");
+}
+
+/** Sends a UTF-8 email (RFC 2046 `multipart/alternative` Text + branded HTML) via `SMTP_*` env vars. */
 export async function deliverEmail(
   channel: Extract<AlertChannel, { type: "email" }>,
   payload: FormattedAlertDelivery,
@@ -179,23 +239,13 @@ export async function deliverEmail(
     }
     await smtpCommand(sock, "DATA", [354]);
 
-    const subject = sanitizeSingleLine(payload.subject);
-    const dotStuffedBody = payload.textBody
-      .replace(/\r?\n/g, "\r\n")
-      .replace(/^\./gm, "..");
-
-    const message = [
-      `From: ${sanitizeSingleLine(cfg.SMTP_FROM)}`,
-      `To: ${recipients.join(", ")}`,
-      `Subject: =?UTF-8?B?${Buffer.from(subject, "utf8").toString("base64")}?=`,
-      `Date: ${new Date().toUTCString()}`,
-      `MIME-Version: 1.0`,
-      `Content-Type: text/plain; charset=UTF-8`,
-      `Content-Transfer-Encoding: 8bit`,
-      "",
-      dotStuffedBody,
-      ".",
-    ].join("\r\n");
+    const message = buildMimeMessage({
+      from: cfg.SMTP_FROM,
+      recipients,
+      subject: payload.subject,
+      textBody: payload.textBody,
+      htmlBody: payload.htmlBody,
+    });
 
     await smtpCommand(sock, message, [250]);
     await smtpCommand(sock, "QUIT", [221]).catch(() => undefined);
