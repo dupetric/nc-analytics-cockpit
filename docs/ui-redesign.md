@@ -1,7 +1,21 @@
 # UI-Überarbeitung nach netcup-CD (Analyze-Seiten)
 
-Stand 2026-11-30. Branch `ui-netcup-branding`. Gilt zusätzlich zu den Design-Regeln in
+Stand 2026-12-22. Gilt zusätzlich zu den Design-Regeln in
 `CLAUDE.md`; bei Widerspruch gewinnt `CLAUDE.md`.
+
+## Gemeinsame Bedienung
+
+- Die Navigation markiert die aktuelle URL. Ein verzögerter Fortschrittsbalken zeigt
+  den Seitenwechsel an. Auf dem Telefon bleiben alle vier Ziele in der zweiten Zeile
+  sichtbar; die Suche öffnet sich in der ersten Zeile neben dem Kontomenü.
+- Die globale Suche findet Reports und Dashboards. Der Filter auf der Reports-Seite
+  durchsucht auch Ordner. „Cube-Werkzeuge“ bündelt die Aktionen und den Filter für
+  jeweils einen Cube. Beide Filter lassen sich unabhängig zurücksetzen.
+- Quellen, Reports, Dashboards und Einstellungen verwenden denselben Seitenkopf. Ihre
+  Navigation und Bedienelemente folgen der gewählten Sprache (Deutsch oder Englisch).
+- Status-Badges unterscheiden Erfolg, Warnung und Fehler durch Beschriftung, Form und
+  Textfarbe. Die Vorschau unter Einstellungen → Theme zeigt die Entwürfe für beide
+  Modi und den Linkkontrast auf der Kartenfläche. Erst Speichern ändert die Instanz.
 
 ## Ausgangslage (Befund)
 
@@ -65,7 +79,7 @@ was man hier tut, rechts die Hauptaktion. Ersetzt die leeren `<header className=
 ## Logo
 
 Ein Würfel (seit 2026-11-30), derselbe wie bei den Cube-Abschnitten auf /reports. Im Menü
-inline in der Titelfarbe des Themes (`CubeMark` in `SideNav.tsx`), `public/logo.svg` ist
+inline in der Titelfarbe des Themes (`BrandMark.tsx`), `public/logo.svg` ist
 derselbe Würfel als Datei (Favicon, Über-Seite). Logo und Name verlinken auf „Home“.
 
 ## Nicht Teil dieser Runde

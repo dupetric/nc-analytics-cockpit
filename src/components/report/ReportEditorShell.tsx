@@ -25,6 +25,8 @@ export type EditorMeta = {
 type Saved = { title: string; description: string; team: TeamKey; mdx: string; status: ReportStatus };
 
 type EditorTab = "builder" | "sql" | "source";
+const EDITOR_TABS: EditorTab[] = ["builder", "sql", "source"];
+const TAB_LABEL = { builder: "Builder", sql: "SQL", source: "Source" };
 
 /**
  * The report editor (`/reports/editor/[slug]`) with two views of the same report:
@@ -104,7 +106,7 @@ export function ReportEditorShell({
 
   async function save(status?: ReportStatus): Promise<boolean> {
     if (!meta.title.trim()) {
-      setSaveError("The report needs a title.");
+      setSaveError("Enter a title to save the report.");
       return false;
     }
     setSaving(true);
@@ -118,7 +120,7 @@ export function ReportEditorShell({
       });
       const data = (await res.json().catch(() => null)) as { report?: { status?: ReportStatus }; error?: string } | null;
       if (!res.ok) {
-        setSaveError(data?.error ?? "Saving failed.");
+        setSaveError(data?.error ?? "The report could not be saved.");
         return false;
       }
       const nextStatus = data?.report?.status ?? meta.status;
@@ -144,10 +146,12 @@ export function ReportEditorShell({
   }, [isDraft, dirty, meta.title, meta.description, meta.team, mdx]);
 
   async function remove() {
-    if (!window.confirm(`Delete report “${meta.title}” permanently?`)) return;
-    const res = await fetch(`/api/reports/${def.slug}`, { method: "DELETE" });
-    if (res.ok) window.location.href = "/reports";
-    else setSaveError("Deleting failed.");
+    if (!window.confirm(`Permanently delete report “${meta.title}”?`)) return;
+    try {
+      const res = await fetch(`/api/reports/${def.slug}`, { method: "DELETE" });
+      if (res.ok) window.location.href = "/reports";
+      else setSaveError("The report could not be deleted.");
+    } catch { setSaveError("Network error while deleting."); }
   }
 
   const isSqlMode = useMemo(() => tab === "sql" || sqlReportFromMdx(mdx) !== null, [tab, mdx]);
@@ -158,7 +162,8 @@ export function ReportEditorShell({
   }, [isSqlMode, builderCubeId, mdx, initialCube, cubes]);
 
   return (
-    <div className="report-shell">
+    <div className="report-shell" lang="en">
+      <h1 className="sr-only">Report editor: {saved.title}</h1>
       <div className="report-shell-top">
         <div className="report-shell-nav">
           {back && (
@@ -190,15 +195,15 @@ export function ReportEditorShell({
         </div>
 
         <div className="report-shell-mode" role="tablist" aria-label="Editor view">
-          <button type="button" role="tab" aria-selected={tab === "builder"} onClick={() => setTab("builder")}>
-            Builder
-          </button>
-          <button type="button" role="tab" aria-selected={tab === "sql"} onClick={() => setTab("sql")}>
-            SQL
-          </button>
-          <button type="button" role="tab" aria-selected={tab === "source"} onClick={() => setTab("source")}>
-            Source
-          </button>
+          {EDITOR_TABS.map((key, i) => <button key={key} type="button" role="tab" id={`mode-${key}`} aria-controls={`panel-${key}`}
+            aria-selected={tab === key} tabIndex={tab === key ? 0 : -1} onClick={() => setTab(key)} onKeyDown={e => {
+              const n = EDITOR_TABS.length;
+              const next = e.key === "Home" ? 0 : e.key === "End" ? n - 1 : e.key === "ArrowRight" ? (i + 1) % n : e.key === "ArrowLeft" ? (i + n - 1) % n : -1;
+              if (next < 0) return;
+              e.preventDefault();
+              setTab(EDITOR_TABS[next]);
+              document.getElementById(`mode-${EDITOR_TABS[next]}`)?.focus();
+            }}>{TAB_LABEL[key]}</button>)}
         </div>
 
         <div className="report-shell-toolbar">
@@ -226,15 +231,15 @@ export function ReportEditorShell({
             value={meta.description}
             maxLength={400}
             aria-label="Description"
-            placeholder="Add description (optional)"
+            placeholder="Description (optional)"
             onChange={(e) => onMetaChange({ description: e.target.value })}
           />
         </div>
         <div className="rb-actions">
-          <span className={`rb-state${saveError ? " err" : ""}`} role="status">
-            {saveError ?? (saving ? "Saving…" : dirty ? (isDraft ? "Unsaved changes" : "Changes not published yet") : "Saved")}
+          <span className={`pill-tag${isDraft ? "" : " good"}`}>{isDraft ? "Draft" : "Published"}</span>
+          <span className={`rb-state${saveError ? " err" : dirty ? " pending-save" : ""}`} role="status">
+            {saveError ?? (saving ? "Saving…" : dirty ? (isDraft ? "Unsaved changes" : "Unpublished changes") : "Saved")}
           </span>
-          {!isDraft && <span className="badge published">Published</span>}
           {!isDraft && dirty && (
             <button type="button" className="btn small primary" disabled={saving} onClick={() => void save()}>
               Publish changes
@@ -242,14 +247,14 @@ export function ReportEditorShell({
           )}
           {!isDraft && (
             <a className="btn small" href={`/reports/${def.slug}`}>
-              View
+              View report
             </a>
           )}
           <button
             type="button"
             className={`btn small${isDraft ? " primary" : ""}`}
             disabled={saving || (isDraft && !mdx.trim())}
-            title={isDraft && !mdx.trim() ? "Build a report first" : undefined}
+            title={isDraft && !mdx.trim() ? "Build a report before publishing." : undefined}
             onClick={() => void save(isDraft ? "published" : "draft")}
           >
             {isDraft ? "Publish" : "Withdraw"}
@@ -260,7 +265,7 @@ export function ReportEditorShell({
         </div>
       </div>
 
-      <div style={{ display: tab === "builder" ? undefined : "none" }}>
+      <div role="tabpanel" id="panel-builder" aria-labelledby="mode-builder" style={{ display: tab === "builder" ? undefined : "none" }}>
         <ReportBuilder
           def={def}
           cubes={cubes}
@@ -276,7 +281,7 @@ export function ReportEditorShell({
         />
       </div>
 
-      <div style={{ display: tab === "sql" ? undefined : "none" }}>
+      <div role="tabpanel" id="panel-sql" aria-labelledby="mode-sql" style={{ display: tab === "sql" ? undefined : "none" }}>
         <SqlWorkbench
           active={tab === "sql"}
           mdx={mdx}
@@ -287,7 +292,7 @@ export function ReportEditorShell({
         />
       </div>
 
-      <div className="report-shell-pane" style={{ display: tab === "source" ? undefined : "none" }}>
+      <div role="tabpanel" id="panel-source" aria-labelledby="mode-source" className="report-shell-pane" style={{ display: tab === "source" ? undefined : "none" }}>
         <ReportEditor
           def={def}
           editableTeams={editableTeams}
@@ -297,8 +302,8 @@ export function ReportEditorShell({
           onMdxChange={onMdxChange}
         />
         <div className="editor-preview report-shell-preview">
-          <div className="editor-pane-label">Preview (last saved state)</div>
-          <iframe key={previewKey} src={`/preview/${def.slug}?v=${previewKey}`} title="Preview of the report" className="editor-preview-frame" />
+          <div className="editor-pane-label">Preview of the saved report</div>
+          {tab === "source" && <iframe key={previewKey} src={`/preview/${def.slug}?v=${previewKey}`} title="Preview of the saved report" className="editor-preview-frame" />}
         </div>
       </div>
 

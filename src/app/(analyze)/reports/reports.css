@@ -135,7 +135,7 @@
 .save-note.ok { color: var(--good); }
 .save-note.err { color: var(--bad); }
 
-.report-create-err { color: var(--bad); font-size: 13px; }
+.report-create-err { color: var(--error-text); font-size: 13px; }
 
 .editor-toolbar {
   display: flex;
@@ -333,7 +333,7 @@ main .preview-error { margin: 0; max-width: none; }
 .rb-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .rb-actions .badge { margin: 0; }
 .rb-state { font-size: 12.5px; color: var(--ink-3); margin-right: 4px; }
-.rb-state.err { color: var(--bad); }
+.rb-state.err { color: var(--error-text); }
 
 .rb-body { display: grid; grid-template-columns: 280px minmax(0, 1fr); gap: 12px; align-items: start; }
 /* With a cube: dimensions + page filters + rows fill the left column, the zones
@@ -1253,7 +1253,7 @@ main .preview-error { margin: 0; max-width: none; }
 .rl-tabs { display: inline-flex; gap: 2px; background: var(--panel); border: 1px solid var(--border-strong); border-radius: var(--r-ctl); padding: 2px; }
 .rl-tabs button { border: 0; background: transparent; color: var(--ink-3); font: inherit; font-size: 12.5px; font-weight: 600; padding: 6px 10px; border-radius: 6px; cursor: pointer; display: inline-flex; align-items: center; transition: color var(--fast) var(--ease), background-color var(--fast) var(--ease); }
 .rl-tabs button:hover { color: var(--ink); }
-.rl-tabs button[aria-checked="true"] { background: color-mix(in srgb, var(--link) 16%, transparent); color: var(--link); }
+.rl-tabs button:is([aria-checked="true"],[aria-pressed="true"]) { background: color-mix(in srgb, var(--link) 16%, transparent); color: var(--link); }
 .rl-view { margin-left: auto; }
 
 @media (max-width: 760px) {
@@ -1295,6 +1295,13 @@ main .preview-error { margin: 0; max-width: none; }
 .rp-cube-row { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 12px; }
 .rp-cube-meta { display: inline-flex; align-items: center; flex-wrap: wrap; gap: 6px; font-size: 12px; color: var(--ink-3); padding: 2px 10px; border-radius: 999px; background: var(--surface-2); border: 1px solid var(--line); }
 .rp-cube-actions { display: flex; align-items: center; justify-content: flex-end; flex-wrap: wrap; gap: 8px; }
+.rp-tools { max-width: 100%; }
+.rp-tools summary { width: fit-content; margin-inline-start: auto; padding: 5px 9px; font-size: .8125rem; border-radius: var(--r-ctl); color: var(--link); cursor: pointer; overflow-wrap: anywhere; }
+.rp-tools summary:hover { background: var(--hover); }
+.rp-tools[open] { flex-basis: 100%; }
+.rp-tools[open] .rp-cube-actions { margin-top: 6px; padding: 10px; background: var(--surface-2); border: 1px solid var(--line); border-radius: var(--r-ctl); }
+.rp-no-match { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; padding: 14px; color: var(--ink-2); border: 1px dashed var(--border-strong); border-radius: var(--r-card); }
+.rb-state.pending-save { color: var(--warning-text); }
 .rp-cube-search { width: 190px; flex: 0 0 auto; background: var(--panel); border: 1px solid var(--border-strong); border-radius: var(--r-ctl); color: var(--ink); font: inherit; font-size: 12.5px; padding: 5px 10px; outline: none; box-sizing: border-box; }
 .rp-cube-search::placeholder { color: var(--ink-3); }
 .rp-cube-search:hover { border-color: var(--border-hover); }
@@ -1308,6 +1315,19 @@ main .preview-error { margin: 0; max-width: none; }
 .rp-table { overflow-x: auto; }
 .rp-row { display: grid; grid-template-columns: minmax(320px, 3.2fr) 136px minmax(92px, 0.7fr) 136px minmax(92px, 0.7fr) 64px; gap: 12px; align-items: center; padding: 8px 16px; border-top: 1px solid var(--line); font-size: 13px; color: var(--ink-2); min-width: 780px; }
 .rp-row:hover { background: var(--hover); }
+@media (max-width: 760px) {
+  .rp .rp-table .rp-head { position: absolute; width: 1px; min-width: 0; height: 1px; padding: 0; overflow: hidden; clip-path: inset(50%); }
+  .rp .rp-table .rp-row:not(.rp-head) { grid-template-columns: repeat(2, minmax(0,1fr)); gap: 6px 12px; min-width: 0; padding: 12px; position: relative; }
+  .rp .rp-row .rp-name { grid-column: 1/-1; padding-inline-end: 36px; flex-wrap: wrap; }
+  .rp .rp-row .rp-name a { white-space: normal; overflow-wrap: anywhere; }
+  .rp .rp-row .rp-actions { position: absolute; top: 8px; inset-inline-end: 8px; }
+  .rp-row [data-label] { min-width: 0; overflow-wrap: anywhere; }
+  .rp-row [data-label]::before { content: attr(data-label); display: block; font-size: .75rem; color: var(--ink-3); }
+  .report-filters { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; }
+  .report-filters .rp-select, .report-filters .rp-select .select { min-width: 0; max-width: 100%; }
+  .report-filters .rl-view { grid-area: 1 / 2; }
+  .report-filters .rl-search-wrap { grid-column: 1 / -1; }
+}
 .rp-row[draggable="true"], .rp-tile[draggable="true"] { cursor: grab; }
 .rp-head { border-top: 0; }
 .rp-head:hover { background: var(--surface-2); }

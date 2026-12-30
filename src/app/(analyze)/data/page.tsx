@@ -1,9 +1,9 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
+import { getFormatter, getTranslations } from "next-intl/server";
 import { PageHead } from "@/components/PageHead";
 import { SourceFiles, type SourceFileRow } from "@/components/data/SourceFiles";
 import { SyncHistoryPanel } from "@/components/data/SyncHistoryPanel";
-import { fmt } from "@/components/format";
 import { SourceIcon } from "@/components/settings/SourceIcon";
 import { SourcesSection } from "@/components/settings/SourcesSection";
 import { getUser } from "@/lib/auth";
@@ -12,8 +12,6 @@ import { listDefinitions, listSourceTables } from "@/lib/cube/definition-store";
 import { isAdmin } from "@/lib/roles";
 
 export const dynamic = "force-dynamic";
-
-const WHEN = new Intl.DateTimeFormat("de-DE", { day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit", timeZone: "Europe/Berlin" });
 
 /**
  * Analyze → Source Data, laid out like the eazyBI tab of the same name: the page
@@ -35,11 +33,14 @@ export default async function SourceDataPage({ searchParams }: { searchParams: P
   // set by the source settings page after saving (a source key, looked up in the list)
   const notice = query.created ? { kind: "created" as const, key: query.created } : query.saved ? { kind: "saved" as const, key: query.saved } : undefined;
   const admin = isAdmin(user.role);
-  const [defs, tables, chHealth] = await Promise.all([
+  const [defs, tables, chHealth, t, f] = await Promise.all([
     listDefinitions(),
     listSourceTables(),
     checkClickHouseHealth(),
+    getTranslations("workspace"),
+    getFormatter(),
   ]);
+  const stamp = (iso: string) => f.dateTime(new Date(iso), { dateStyle: "medium", timeStyle: "short", timeZone: "Europe/Berlin" });
 
   // uploaded files only; tables loaded from an API belong to their source application
   const files: SourceFileRow[] = tables.flatMap((t) => {
@@ -52,7 +53,7 @@ export default async function SourceDataPage({ searchParams }: { searchParams: P
       cubeLabel: cube?.label,
       rows: t.rowCount,
       columns: t.columns.length,
-      importedAt: WHEN.format(new Date(t.asOf)),
+      importedAt: stamp(t.asOf),
       importedBy: t.uploadedBy,
     };
   });
@@ -60,61 +61,31 @@ export default async function SourceDataPage({ searchParams }: { searchParams: P
 
   return (
     <>
-      <PageHead title="Source Data" />
-
-      <div className="notice-text" role="status" style={{ marginBottom: 16 }}>
-        <div className="test-fields">
-          <svg
-            width="15"
-            height="15"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="2"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            aria-hidden="true"
-            style={{ flex: "none" }}
-          >
-            <circle cx="12" cy="12" r="10" />
-            <path d="M12 16v-4" />
-            <path d="M12 8h.01" />
-          </svg>
-          <span
-            className={`pill-tag ${
-              chHealth.configured ? (chHealth.reachable ? "good" : "bad") : "warn"
-            }`}
-            title={
-              chHealth.configured
-                ? chHealth.reachable
-                  ? `Alle Auswertungen laufen über ClickHouse (${chHealth.database}).`
-                  : `ClickHouse nicht erreichbar (${chHealth.error}).`
-                : "Keine ClickHouse-URL konfiguriert – In-Memory-Fallback aktiv."
-            }
-          >
-            {chHealth.configured
-              ? chHealth.reachable
-                ? `ClickHouse aktiv (${chHealth.database})`
-                : "ClickHouse offline"
-              : "In-Memory"}
-          </span>
-        </div>
-      </div>
-
-      <div className="tabs" role="tablist" aria-label="Source Data">
-        <Link role="tab" aria-selected={tab === "applications"} href="/data">
-          Source applications
-        </Link>
-        <Link role="tab" aria-selected={tab === "files"} href="/data?tab=files">
-          Source files
-        </Link>
-      </div>
+      <PageHead
+        title={t("sources")}
+        lede={t("sourcesIntro")}
+        actions={
+          <div className="engine-state">
+            <span>{t("engine")}</span>
+            <span
+              className={`pill-tag${!chHealth.configured ? "" : chHealth.reachable ? " good" : " bad"}`}
+              title={admin && chHealth.configured ? (chHealth.reachable ? chHealth.database : chHealth.error) : undefined}
+            >
+              {t(!chHealth.configured ? "inMemory" : chHealth.reachable ? "connected" : "offline")}
+            </span>
+          </div>
+        }
+      />
+      <nav className="tabs" aria-label={t("sources")}>
+        <Link aria-current={tab === "applications" ? "page" : undefined} href="/data">{t("connections")}</Link>
+        <Link aria-current={tab === "files" ? "page" : undefined} href="/data?tab=files">{t("files")}</Link>
+      </nav>
 
       {tab === "applications" ? (
         <>
           {!admin ? (
             <div className="card">
-              <p className="empty">Source applications richten Admins ein.</p>
+              <p className="empty">{t("adminSources")}</p>
             </div>
           ) : (
             <>
@@ -127,7 +98,7 @@ export default async function SourceDataPage({ searchParams }: { searchParams: P
             <section className="report-section">
               <div className="section-head">
                 <h2>
-                  Mitgelieferte Beispieldaten <span className="count">1</span>
+                  {t("sampleSources")} <span className="count">1</span>
                 </h2>
               </div>
               {/* same columns as the source applications; sample data has no import and no actions */}
@@ -136,9 +107,9 @@ export default async function SourceDataPage({ searchParams }: { searchParams: P
                   <table className="admin-table sd-sources">
                     <thead>
                       <tr>
-                        <th>Application</th>
-                        <th>Source Selection</th>
-                        <th>Created</th>
+                        <th>{t("source")}</th>
+                        <th>{t("selection")}</th>
+                        <th>{t("created")}</th>
                         <th>Cube</th>
                         <th>Status</th>
                         <th aria-hidden="true" />
@@ -146,7 +117,7 @@ export default async function SourceDataPage({ searchParams }: { searchParams: P
                     </thead>
                     <tbody>
                       <tr>
-                        <td data-label="Application">
+                        <td>
                           <span className="sd-app">
                             <span className="sd-app-icon">
                               <SourceIcon kind="excel" />
@@ -156,14 +127,14 @@ export default async function SourceDataPage({ searchParams }: { searchParams: P
                             </span>
                           </span>
                         </td>
-                        <td className="sd-sample-desc" data-label="Source Selection">{sample.description}</td>
-                        <td data-label="Created">–</td>
+                        <td className="sd-sample-desc" data-label={t("selection")}>{sample.description}</td>
+                        <td data-label={t("created")}>–</td>
                         <td data-label="Cube">
                           <span className="sd-cube-list">
                             {defs
                               .filter((d) => d.source === sample.id)
                               .map((d) => (
-                                <Link key={d.id} href={`/data/${d.id}`} title="Zuordnung der Spalten ansehen">
+                                <Link key={d.id} href={`/data/${d.id}`} title={t("openMapping")}>
                                   {d.label}
                                 </Link>
                               ))}
@@ -171,9 +142,9 @@ export default async function SourceDataPage({ searchParams }: { searchParams: P
                         </td>
                         <td data-label="Status">
                           <span className="sd-status">
-                            <span className="pill-tag">Beispieldaten</span>
+                            <span className="pill-tag">{t("sample")}</span>
                             <span className="sd-status-meta">
-                              {fmt(sample.rowCount)} Zeilen, {WHEN.format(new Date(sample.asOf))}
+                              {t("rowsAsOf", { n: f.number(sample.rowCount), date: stamp(sample.asOf) })}
                             </span>
                           </span>
                         </td>

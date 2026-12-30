@@ -1,11 +1,12 @@
 "use client";
 
-import { useCallback, useEffect, useId, useRef, useState } from "react";
-import { useLocale, useTranslations } from "next-intl";
+import { useCallback, useEffect, useId, useRef, useState, type CSSProperties } from "react";
+import { useFormatter, useLocale, useTranslations } from "next-intl";
+import { useRouter } from "next/navigation";
 import { CockpitMark } from "@/components/CockpitMark";
 import type { Brand } from "@/lib/brand";
 import { DESIGNS, type Design } from "@/lib/design-tokens";
-import { THEME_COLOR_KEYS, type ThemeColorKey, type ThemeConfig } from "@/lib/theme-tokens";
+import { THEME_COLOR_KEYS, contrastRatio, type ThemeColorKey, type ThemeColors, type ThemeConfig } from "@/lib/theme-tokens";
 import { fetchSettingsJson, formatSettingsError, toSettingsFetchError, type SettingsFetchError } from "./api";
 import { SettingsLoadError } from "./SettingsLoadError";
 
@@ -128,6 +129,7 @@ function DesignPicker() {
  * save so the API contract stays intact.
  */
 function BrandIdentityCard() {
+  const router = useRouter();
   const t = useTranslations("settings.basics");
   const tErr = useTranslations("settings.loadError");
   const tc = useTranslations("common");
@@ -187,6 +189,7 @@ function BrandIdentityCard() {
         body: JSON.stringify({ ...form, repoUrl }),
       });
       setForm({ ...EMPTY_BRAND, ...savedBrand });
+      router.refresh();
       setRepoUrl(savedBrand.repoUrl);
       setSaved(true);
       if (timerRef.current !== null) window.clearTimeout(timerRef.current);
@@ -452,8 +455,24 @@ function BrandIdentityCard() {
   );
 }
 
+function PaletteSample({ colors }: { colors: ThemeColors }) {
+  const t = useTranslations("workspace");
+  const f = useFormatter();
+  const contrast = contrastRatio(colors.link, colors.panel);
+  return <figure className="palette-sample" style={Object.fromEntries(THEME_COLOR_KEYS.map(k => [`--sample-${k}`, colors[k]])) as CSSProperties}>
+    <div className="palette-surface" aria-hidden="true">
+      <span>{t("previewLink")}</span>
+      <div className="palette-bars"><i /><i /><i /></div>
+    </div>
+    <figcaption>{t("colorPreview")} · {t("linkContrast", { ratio: f.number(contrast, { maximumFractionDigits: 2 }) })}
+      {contrast < 4.5 && <small>{t("lowContrast")}</small>}
+    </figcaption>
+  </figure>;
+}
+
 /** Combined Theme settings section (Corporate Design, Brand Identity, Brand Colors). */
 export function DesignSection() {
+  const router = useRouter();
   const t = useTranslations("settings.design");
   const tErr = useTranslations("settings.loadError");
   const tc = useTranslations("common");
@@ -508,6 +527,7 @@ export function DesignSection() {
         method: "PUT",
         body: JSON.stringify({ light: draft.light, dark: draft.dark }),
       });
+      router.refresh();
       setSaved(true);
       if (timerRef.current !== null) window.clearTimeout(timerRef.current);
       timerRef.current = window.setTimeout(() => {
@@ -530,6 +550,7 @@ export function DesignSection() {
   const column = (side: "light" | "dark", title: string) => (
     <div className="settings-color-col">
       <div className="settings-subhead">{title}</div>
+      {draft && <PaletteSample colors={draft[side]} />}
       {draft &&
         THEME_COLOR_KEYS.map((key) => {
           const inputId = `${baseId}-${side}-${key}`;

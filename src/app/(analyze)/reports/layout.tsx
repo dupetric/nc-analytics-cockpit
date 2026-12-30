@@ -1,10 +1,11 @@
 import type { Metadata } from "next";
+import { getTranslations } from "next-intl/server";
 import { loadBrand } from "@/lib/brand";
 import "./reports.css";
 
 export async function generateMetadata(): Promise<Metadata> {
-  const brand = await loadBrand();
-  return { title: `Reports · ${brand.name}`, description: "Auswertungen auf den Cubes: erstellen, speichern, veröffentlichen" };
+  const [brand, t] = await Promise.all([loadBrand(), getTranslations("workspace")]);
+  return { title: `${t("reports")} · ${brand.name}`, description: t("reportsIntro") };
 }
 
 /** Analyze → Reports: analyses built on a cube. */

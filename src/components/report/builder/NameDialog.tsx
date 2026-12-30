@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Dialog } from "./Dialog";
+import { Dialog } from "@/components/Dialog";
 
 /**
  * Asks for the name of a report: before the first "Save" of a report that still

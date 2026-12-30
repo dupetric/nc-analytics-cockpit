@@ -2,6 +2,8 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import { useTranslations } from "next-intl";
+import { notifyNavStart } from "@/components/navProgress";
 
 /**
  * Creates a draft report immediately and jumps straight into the editor – the
@@ -14,6 +16,7 @@ import { useRouter } from "next/navigation";
  */
 export function NewReportButton({ defaultTeam, cube, small }: { defaultTeam: string; cube?: string; small?: boolean }) {
   const router = useRouter();
+  const t = useTranslations("workspace");
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
 
@@ -29,13 +32,15 @@ export function NewReportButton({ defaultTeam, cube, small }: { defaultTeam: str
       });
       const data = (await res.json().catch(() => null)) as { slug?: string; error?: string } | null;
       if (!res.ok || !data?.slug) {
-        setErr(data?.error ?? "Report konnte nicht angelegt werden.");
+        setErr(data?.error ?? t("createFailed"));
         setBusy(false);
         return;
       }
-      router.push(cube ? `/reports/editor/${data.slug}?cube=${encodeURIComponent(cube)}` : `/reports/editor/${data.slug}`);
+      const href = cube ? `/reports/editor/${data.slug}?cube=${encodeURIComponent(cube)}` : `/reports/editor/${data.slug}`;
+      notifyNavStart(href);
+      router.push(href);
     } catch {
-      setErr("Netzwerkfehler beim Anlegen.");
+      setErr(t("networkError"));
       setBusy(false);
     }
   }
@@ -43,7 +48,7 @@ export function NewReportButton({ defaultTeam, cube, small }: { defaultTeam: str
   return (
     <>
       <button className={small ? "btn small accent" : "btn primary"} type="button" disabled={busy} onClick={() => void create()}>
-        {busy ? "Wird erstellt …" : small ? "New report" : "+ Neuer Report"}
+        {busy ? t("creating") : `${small ? "" : "+ "}${t("newReport")}`}
       </button>
       {err && (
         <span className="report-create-err" role="alert">

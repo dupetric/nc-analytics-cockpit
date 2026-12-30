@@ -37,3 +37,22 @@ export function normalizeColor(value: string): string | undefined {
   }
   return undefined;
 }
+
+/** WCAG contrast of two normalized sRGB colors, independent of the selected design. */
+export function contrastRatio(a: string, b: string): number {
+  const luminance = (hex: string) => {
+    const [r, g, blue] = [1, 3, 5].map(i => {
+      const v = parseInt(hex.slice(i, i + 2), 16) / 255;
+      return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4;
+    });
+    return 0.2126 * r + 0.7152 * g + 0.0722 * blue;
+  };
+  const x = luminance(a), y = luminance(b);
+  return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05);
+}
+
+/** Keep the brand's intended foreground when legible; adapt labels on custom fills. */
+export function onFill(fill: string, preferred: string): string {
+  if (contrastRatio(fill, preferred) >= 4.5) return preferred;
+  return contrastRatio(fill, "#ffffff") >= contrastRatio(fill, "#000000") ? "#ffffff" : "#000000";
+}

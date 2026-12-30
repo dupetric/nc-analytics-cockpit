@@ -1,4 +1,5 @@
 import { Suspense } from "react";
+import { getTranslations } from "next-intl/server";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { PageHead } from "@/components/PageHead";
@@ -39,7 +40,7 @@ export default async function DashboardsPage({ searchParams }: { searchParams: P
   const user = await getUser();
   if (!user) redirect("/api/auth/login");
 
-  const [all, spaces, jar, params] = await Promise.all([listDashboards(), listSpaces(), cookies(), searchParams]);
+  const [all, spaces, jar, params, t] = await Promise.all([listDashboards(), listSpaces(), cookies(), searchParams, getTranslations("workspace")]);
   const wanted = typeof params.space === "string" && params.space ? params.space : null;
   const current = wanted ? (spaces.find((s) => s.id === wanted) ?? null) : null;
   // a space that was deleted meanwhile: back to the overview
@@ -74,7 +75,8 @@ export default async function DashboardsPage({ searchParams }: { searchParams: P
   return (
     <>
       <PageHead
-        title="Dashboards"
+        title={t("dashboards")}
+        lede={t("dashboardsIntro")}
         actions={
           canEdit ? (
             <>

@@ -24,6 +24,7 @@
     "ch:sync": "tsx scripts/ch-sync.ts",
     "table:check": "tsx scripts/table-check.ts",
     "search:check": "tsx scripts/search-check.ts",
+    "theme:check": "tsx scripts/theme-check.ts",
     "atomic-write:check": "tsx scripts/atomic-write-check.ts",
     "dashboard:check": "tsx scripts/dashboard-check.ts",
     "db:migrate": "tsx scripts/db-migrate.ts",

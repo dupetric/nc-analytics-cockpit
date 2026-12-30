@@ -7,7 +7,7 @@ import { MdxQueryError } from "@/lib/cube/mdx";
 import { compileDimensionCalculatedMembers, type MemberDimLike } from "@/lib/cube/member-expr";
 import { CUBE_LIMITS } from "@/lib/cube/query";
 import { hierarchyOf, type CubeLogicalDimension } from "@/lib/cube/schema";
-import { Dialog } from "./Dialog";
+import { Dialog } from "@/components/Dialog";
 import { calculatedMemberKey, type CalculatedMemberV2 } from "./measures";
 import type { Member } from "./model";
 
