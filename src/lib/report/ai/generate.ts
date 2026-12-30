@@ -10,6 +10,7 @@
 import "server-only";
 import { CUBES, getCube } from "@/lib/cube/cubes";
 import { cubeQueryError, parseAnyCubeQuery } from "@/lib/cube/query";
+import { getChatConnection } from "@/lib/ai-config";
 import { getConfig } from "@/lib/config";
 import { parseJsonObject, runAgent } from "@/lib/llm";
 import { CHART_KINDS, isChartKind, type AnyAnalysis } from "@/lib/report/editor/builder/spec";
@@ -129,9 +130,11 @@ export async function runAiChat(o: {
   current?: AnyAnalysis | null;
 }): Promise<AiChatResult> {
   const cfg = getConfig();
+  const chat = await getChatConnection();
   const tools = createReportAiTools();
   const agent = (prompt: string) => ({
     model: cfg.LLM_MODEL_REPORTS,
+    connection: { baseUrl: chat.baseUrl, apiKey: chat.apiKey },
     reasoning: cfg.LLM_REASONING_REPORTS,
     system: o.system,
     prompt,

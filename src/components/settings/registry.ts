@@ -19,6 +19,7 @@ export type SettingsSectionId =
   | "profile"
   | "appearance"
   | "overview"
+  | "audit"
   | "branding"
   | "about"
   | "users"
@@ -53,6 +54,7 @@ export const SETTINGS_SECTIONS: readonly SettingsSectionDef[] = [
 
   // Administration (admins only)
   { id: "overview", group: "adminInstance", adminOnly: true },
+  { id: "audit", group: "adminInstance", adminOnly: true },
   { id: "branding", group: "adminInstance", adminOnly: true },
   { id: "about", group: "adminInstance", adminOnly: true },
 
@@ -78,7 +80,6 @@ export const LEGACY_SECTION_ALIASES: Readonly<Record<string, SettingsSectionId>>
   theme: "branding",
   auth: "users",
   automations: "sources",
-  audit: "overview",
   versionRetention: "overview",
   notifications: "overview",
   search: "overview",

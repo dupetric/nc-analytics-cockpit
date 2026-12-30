@@ -16,7 +16,7 @@ const CONNECTOR_GROUPS: {
   titleKey: "wizard.groupIntegrations" | "wizard.groupFiles";
   kinds: readonly SourceKind[];
 }[] = [
-  { key: "integrations", titleKey: "wizard.groupIntegrations", kinds: ["api", "mcp", "jira", "tidi"] },
+  { key: "integrations", titleKey: "wizard.groupIntegrations", kinds: ["api", "mcp", "jira", "db", "tidi"] },
   { key: "files", titleKey: "wizard.groupFiles", kinds: ["excel", "csv"] },
 ];
 
@@ -57,7 +57,10 @@ export default async function NewSourcePage({ searchParams }: { searchParams: Pr
                     <span className="src-catalog-icon">
                       <SourceIcon kind={k} className="source-icon" />
                     </span>
-                    <span><strong>{t(`types.${k}`)}</strong><small>{w(`sourceHelp.${k}`)}</small></span>
+                    <span>
+                      <strong>{t.has(`types.${k}`) ? t(`types.${k}`) : k === "db" ? "SQL-Datenbank" : k}</strong>
+                      {w.has(`sourceHelp.${k}`) && <small>{w(`sourceHelp.${k}`)}</small>}
+                    </span>
                   </Link>
                 ))}
               </div>

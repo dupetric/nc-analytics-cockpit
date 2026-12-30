@@ -2,6 +2,8 @@ import { NextResponse, type NextRequest } from "next/server";
 import { getUser } from "@/lib/auth";
 import { discoverMcpTools } from "@/lib/cube/mcp-fetch";
 import { isAdmin } from "@/lib/roles";
+import { mergeMaskedSourceConfig } from "@/lib/source-secrets";
+import { listSources } from "@/lib/sources";
 import type { SourceConnection } from "@/lib/source-types";
 
 export const runtime = "nodejs";
@@ -18,9 +20,9 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: "Kein Zugriff" }, { status: 403 });
   }
 
-  let body: { connection?: SourceConnection };
+  let body: { connection?: SourceConnection; sourceId?: number };
   try {
-    body = (await req.json()) as { connection?: SourceConnection };
+    body = (await req.json()) as { connection?: SourceConnection; sourceId?: number };
   } catch {
     return NextResponse.json({ error: "Ungültiger JSON-Body." }, { status: 400 });
   }
@@ -29,6 +31,12 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: "Keine Verbindung angegeben (connection fehlt)." }, { status: 400 });
   }
 
-  const result = await discoverMcpTools(conn);
+  let resolvedConn = conn;
+  if (typeof body.sourceId === "number" && Number.isInteger(body.sourceId)) {
+    const existing = (await listSources()).find((s) => s.id === body.sourceId);
+    resolvedConn = mergeMaskedSourceConfig({ connection: conn }, existing?.config).connection ?? conn;
+  }
+
+  const result = await discoverMcpTools(resolvedConn);
   return NextResponse.json(result, { status: result.ok ? 200 : 422 });
 }

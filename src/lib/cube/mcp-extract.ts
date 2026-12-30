@@ -68,6 +68,46 @@ export function classifyMcpTool(
   };
 }
 
+function parsePureIpv4(ip: string): number | null {
+  const parts = ip.split(".");
+  if (parts.length !== 4) return null;
+  let out = 0;
+  for (const p of parts) {
+    if (!/^\d{1,3}$/.test(p)) return null;
+    const n = Number(p);
+    if (n < 0 || n > 255) return null;
+    out = (out << 8) | n;
+  }
+  return out >>> 0;
+}
+
+function parsePureIpv6(raw: string): bigint | null {
+  const ip = raw.trim().toLowerCase().replace(/^\[|\]$/g, "").split("%")[0] ?? "";
+  if (!ip.includes(":")) return null;
+  let normalized = ip;
+  const lastColon = ip.lastIndexOf(":");
+  const tail = ip.slice(lastColon + 1);
+  if (tail.includes(".")) {
+    const v4 = parsePureIpv4(tail);
+    if (v4 === null) return null;
+    normalized = `${ip.slice(0, lastColon + 1)}${((v4 >>> 16) & 0xffff).toString(16)}:${(v4 & 0xffff).toString(16)}`;
+  }
+  const halves = normalized.split("::");
+  if (halves.length > 2) return null;
+  const left = halves[0] ? halves[0].split(":").filter(Boolean) : [];
+  const right = halves.length === 2 && halves[1] ? halves[1].split(":").filter(Boolean) : [];
+  const missing = 8 - (left.length + right.length);
+  if ((halves.length === 1 && missing !== 0) || missing < 0) return null;
+  const groups = [...left, ...Array<string>(missing).fill("0"), ...right];
+  if (groups.length !== 8) return null;
+  let acc = 0n;
+  for (const g of groups) {
+    if (!/^[0-9a-f]{1,4}$/.test(g)) return null;
+    acc = (acc << 16n) | BigInt(parseInt(g, 16));
+  }
+  return acc;
+}
+
 /**
  * Validates that an MCP endpoint URL is remote HTTP(S) and does not point to
  * cloud metadata / link-local endpoints (or localhost in production).
@@ -89,21 +129,45 @@ export function validateMcpEndpointUrl(
   if (parsed.protocol !== "https:" && parsed.protocol !== "http:") {
     return { ok: false, error: "Nur HTTP(S)-Endpunkte sind als MCP-Datenquelle erlaubt (kein stdio/file)." };
   }
+  if (parsed.username || parsed.password) {
+    return { ok: false, error: "Zugangsdaten direkt in der URL sind nicht erlaubt – bitte Auth-Felder nutzen." };
+  }
 
-  const host = parsed.hostname.toLowerCase().replace(/^\[|\]$/g, "");
+  const rawHost = parsed.hostname.toLowerCase().replace(/^\[|\]$/g, "").split("%")[0]?.replace(/\.$/, "") ?? "";
+  let host = rawHost;
+  const v6 = parsePureIpv6(rawHost);
+  if (v6 !== null && (v6 >> 32n) === 0xffffn) {
+    const v4 = v6 & 0xffffffffn;
+    host = `${(v4 >> 24n) & 0xffn}.${(v4 >> 16n) & 0xffn}.${(v4 >> 8n) & 0xffn}.${v4 & 0xffn}`;
+  }
+
+  const v4Int = parsePureIpv4(host);
+  const isV4Unspecified = v4Int !== null && (v4Int >>> 24) === 0;
+  const isV4LinkLocal = v4Int !== null && (v4Int >>> 16) === ((169 << 8) | 254);
+  const isV4Loopback = v4Int !== null && (v4Int >>> 24) === 127;
+  const isV6Unspecified = v6 !== null && v6 === 0n && host.includes(":");
+  const isV6Loopback = v6 !== null && v6 === 1n && host.includes(":");
+  const isV6LinkLocal = v6 !== null && (v6 >> 118n) === 0x3fan && host.includes(":"); // fe80::/10
+  const isV6AwsImds = v6 !== null && v6 === 0xfd000ec2000000000000000000000254n && host.includes(":");
+
   if (
-    host === "0.0.0.0" ||
-    host === "169.254.169.254" ||
+    !host ||
     host === "metadata.google.internal" ||
     host === "metadata.goog" ||
-    host.startsWith("169.254.") ||
-    host.startsWith("fe80:")
+    host === "metadata" ||
+    host === "instance-data" ||
+    host === "100.100.100.200" ||
+    isV4Unspecified ||
+    isV4LinkLocal ||
+    isV6Unspecified ||
+    isV6LinkLocal ||
+    isV6AwsImds
   ) {
-    return { ok: false, error: `Der Host „${host}“ ist aus Sicherheitsgründen blockiert.` };
+    return { ok: false, error: `Der Host „${host || rawHost}“ ist aus Sicherheitsgründen blockiert.` };
   }
 
   const allowLocal = opts?.allowLocalhost ?? process.env.NODE_ENV !== "production";
-  if (!allowLocal && (host === "localhost" || host === "127.0.0.1" || host === "::1" || host.endsWith(".localhost"))) {
+  if (!allowLocal && (host === "localhost" || host.endsWith(".localhost") || isV4Loopback || isV6Loopback)) {
     return { ok: false, error: "Lokale Loopback-Endpunkte sind im Produktionsbetrieb nicht erlaubt." };
   }
 

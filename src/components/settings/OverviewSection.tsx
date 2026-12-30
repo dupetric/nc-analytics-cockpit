@@ -79,6 +79,25 @@ export function OverviewSection() {
     return { cls, label: t(`depStates.${cls}`) };
   };
 
+  const depLabel = (dep: "db" | "clickhouse" | "ai") => {
+    if (dep === "clickhouse" && !t.has("depLabels.clickhouse")) return "ClickHouse";
+    return t(`depLabels.${dep}`);
+  };
+
+  const versionLabel = (key: "app" | "next" | "react" | "node" | "postgres" | "clickhouse") => {
+    if (key === "clickhouse" && !t.has("versionRows.clickhouse")) return "ClickHouse";
+    return t(`versionRows.${key}`);
+  };
+
+  const renderMessageText = (m: OverviewStats["messages"][number]) => {
+    if (t.has(`messagesKeys.${m.key}`)) {
+      return t(`messagesKeys.${m.key}`, m.params ?? {});
+    }
+    if (m.key === "chOk") return "ClickHouse verbunden.";
+    if (m.key === "chDown") return "ClickHouse konfiguriert, aber nicht erreichbar.";
+    return m.key;
+  };
+
   return (
     <section className="settings-section">
       <div className="stat-grid">
@@ -141,12 +160,12 @@ export function OverviewSection() {
         <div className="admin-card">
           <h3 className="card-title">{t("deps")}</h3>
           <dl className="settings-kv">
-            {(["db", "ai"] as const).map((dep) => {
-              const info = dep === "db" ? deps.db : deps.llm;
-              const row = depRow(info.enabled, info.healthy);
+            {(["db", "clickhouse", "ai"] as const).map((dep) => {
+              const info = dep === "db" ? deps.db : dep === "clickhouse" ? deps.clickhouse : deps.llm;
+              const row = depRow(info?.enabled, info?.healthy);
               return (
                 <div key={dep} className="settings-kv-row">
-                  <dt>{t(`depLabels.${dep}`)}</dt>
+                  <dt>{depLabel(dep)}</dt>
                   <dd className={`dep-state ${row.cls}`}>{row.label}</dd>
                 </div>
               );
@@ -160,7 +179,7 @@ export function OverviewSection() {
             {messages.length === 0 && <li className="empty-text">{t("noMessages")}</li>}
             {messages.map((m, i) => (
               <li key={i} className={`msg ${m.level}`}>
-                {t(`messagesKeys.${m.key}`, m.params ?? {})}
+                {renderMessageText(m)}
               </li>
             ))}
           </ul>
@@ -177,10 +196,11 @@ export function OverviewSection() {
               ["react", versions.react],
               ["node", versions.node],
               ["postgres", versions.postgres],
+              ["clickhouse", versions.clickhouse],
             ] as const
           ).map(([key, value]) => (
             <div key={key} className="settings-kv-row">
-              <dt>{t(`versionRows.${key}`)}</dt>
+              <dt>{versionLabel(key)}</dt>
               <dd className="mono">{value || "–"}</dd>
             </div>
           ))}

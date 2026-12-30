@@ -17,11 +17,13 @@ import type {
  */
 export function SourceTestPanel({
   kind,
+  sourceId,
   connection,
   onResult,
   onRecipe,
 }: {
   kind?: SourceKind;
+  sourceId?: number;
   connection: SourceConnection;
   onResult?: (r: SourceFetchResult) => void;
   onRecipe?: (recipe: McpExtractionRecipe) => void;
@@ -31,6 +33,7 @@ export function SourceTestPanel({
   const [result, setResult] = useState<SourceFetchResult | null>(null);
 
   const isMcp = kind === "mcp" || Boolean(connection.mcp);
+  const isDb = kind === "db" || Boolean(connection.db);
   const hasSavedRecipe = Boolean(connection.mcp?.recipe && connection.mcp.recipe.steps.length > 0);
 
   async function run(forceMode?: "llm" | "recipe") {
@@ -40,7 +43,11 @@ export function SourceTestPanel({
       const res = await fetch("/api/admin/sources/test", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ connection, ...(forceMode ? { forceMode } : {}) }),
+        body: JSON.stringify({
+          connection,
+          ...(sourceId !== undefined ? { sourceId } : {}),
+          ...(forceMode ? { forceMode } : {}),
+        }),
       });
       const data = (await res.json().catch(() => null)) as SourceFetchResult | null;
       const out: SourceFetchResult = data && typeof data === "object" && "ok" in data
@@ -101,7 +108,7 @@ export function SourceTestPanel({
                 <span className="test-chip ok">{t("wizard.testOk")}</span>
                 {modeLabel && <span className="chip">{modeLabel}</span>}
                 <span className="test-meta">
-                  {result.status && !isMcp && kind !== "sql" ? `HTTP ${result.status} · ` : ""}
+                  {result.status && !isMcp && kind !== "sql" && !isDb ? `HTTP ${result.status} · ` : ""}
                   {result.ms ?? 0} ms · {t("wizard.testRows", { rows: rows.length })}
                   {(result.pages ?? 1) > 1 ? ` · ${t("wizard.testPages", { pages: result.pages ?? 1 })}` : ""}
                 </span>

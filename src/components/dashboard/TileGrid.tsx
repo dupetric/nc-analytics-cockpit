@@ -4,6 +4,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } fr
 import { useTranslations } from "next-intl";
 import { ChartIcon } from "@/components/report/ChartIcon";
 import { CubeView } from "@/components/report/CubeView";
+import { downloadCsv, resultCsv } from "@/components/report/builder/csv";
 import type { CubeResult } from "@/lib/cube/engine";
 import {
   assignGridRows,
@@ -84,6 +85,25 @@ export type BoardTile = {
 };
 
 export type AvailableReport = { slug: string; title: string; chart?: ChartKind; cubeLabel?: string };
+
+/**
+ * Whether a dashboard or start-page tile can be exported as CSV:
+ * strictly for non-widget tiles (`!tile.report.startsWith("@")`) with a valid `result`
+ * (never for `@widget`, link-only, errored, or empty tiles).
+ */
+export function canExportTileCsv(
+  tile: Pick<BoardTile, "report" | "result" | "linkOnly" | "error"> | undefined,
+): tile is Pick<BoardTile, "report" | "result" | "linkOnly" | "error"> & { result: CubeResult } {
+  return Boolean(tile && !tile.report.startsWith("@") && !tile.linkOnly && !tile.error && tile.result);
+}
+
+/** Formats a tile's `CubeResult` as an Excel-compatible UTF-8/semicolon CSV string, or `null` if not exportable. */
+export function tileCsvContent(
+  tile: Pick<BoardTile, "report" | "result" | "linkOnly" | "error"> | undefined,
+): string | null {
+  if (!canExportTileCsv(tile)) return null;
+  return resultCsv(tile.result);
+}
 
 /** `minW`/`minH`: smallest grid span while resizing. */
 type Drag = {
@@ -734,7 +754,7 @@ export function TileGrid({
             <button
               type="button"
               className="btn small db-remove"
-              aria-label={`${label} entfernen`}
+              aria-label={tGrid("removeAria", { label })}
               disabled={busy}
               onPointerDown={(e) => e.stopPropagation()}
               onClick={() => {
@@ -742,7 +762,7 @@ export function TileGrid({
                 onLayout(packedMode ? assignGridRows(readingOrder(remaining)) : remaining, true);
               }}
             >
-              Entfernen
+              {tGrid("remove")}
             </button>
           );
 
@@ -753,14 +773,14 @@ export function TileGrid({
           return (
             <div key={place.id} ref={(el) => { if (el) tileEls.current.set(place.id, el); else tileEls.current.delete(place.id); }} className={`db-tile db-widget${editing ? " editing" : ""}${dragged ? " dragged" : ""}`} style={style}>
               {editing && (
-                <header className="db-widget-bar" title={`${widget.label} verschieben`} onPointerDown={(e) => begin(e, place, "move")}>
+                <header className="db-widget-bar" title={tGrid("moveWidgetTitle", { label: widget.label })} onPointerDown={(e) => begin(e, place, "move")}>
                   {/* the widget brings its own heading; this bar only moves and removes it */}
                   <span className="sr-only">{widget.label}</span>
                   {remove(widget.label)}
                 </header>
               )}
               <div className="db-content">
-                <div className="db-inner">{widgets?.[widget.key] ?? <p className="empty">Keine Daten.</p>}</div>
+                <div className="db-inner">{widgets?.[widget.key] ?? <p className="empty">{tGrid("noData")}</p>}</div>
               </div>
               {editing && !narrow && (
                 <span
@@ -778,29 +798,70 @@ export function TileGrid({
         const chrome = chromes[place.id] ?? (tile?.description ? 150 : 116);
         const inner = narrow ? 240 : Math.max(CHART_MIN_PX, Math.floor(box.height - chrome));
         // a tile that was just dropped is computed by the server after the save
-        const title = tile ? tile.title : "Wird geladen …";
+        const title = tile ? tile.title : tGrid("loading");
+        const reportHref = `/reports/${encodeURIComponent(place.report)}`;
+        const canCsv = !editing && canExportTileCsv(tile);
+        const canOpenReport = !editing && Boolean(tile && tile.title !== null && !tile.report.startsWith("@"));
+        const canFullscreen = !editing && Boolean(tile?.result && tile.chart);
+        const actionTitle = title ?? place.report;
         return (
           <section key={place.id} ref={(el) => { if (el) tileEls.current.set(place.id, el); else tileEls.current.delete(place.id); }} className={`card db-tile${dragged ? " dragged" : ""}${full === place.id ? " db-in-full" : ""}`} style={style}>
             <header onPointerDown={(e) => begin(e, place, "move")}>
-              <h3>{title === null ? "Report nicht verfügbar" : editing || !tile ? title : <a href={`/reports/${place.report}`}>{title}</a>}</h3>
-              {remove(title ?? "Kachel")}
-              {!editing && tile?.result && tile.chart && (
-                <button type="button" className="db-full-btn" title="Vollbild" aria-label={`${title} im Vollbild anzeigen`} onClick={() => setFull(place.id)}>
-                  <svg viewBox="0 0 24 24" aria-hidden="true">
-                    <path d="M9 4H4v5M15 4h5v5M9 20H4v-5M15 20h5v-5" />
-                  </svg>
-                </button>
+              <h3>{title === null ? tGrid("unavailable") : editing || !tile ? title : <a href={reportHref}>{title}</a>}</h3>
+              {remove(title ?? tGrid("tileFallback"))}
+              {!editing && (canCsv || canOpenReport || canFullscreen) && (
+                <div style={{ display: "inline-flex", alignItems: "center", gap: 4, flex: "none" }}>
+                  {canCsv && (
+                    <button
+                      type="button"
+                      className="db-full-btn"
+                      title={tGrid("exportCsv")}
+                      aria-label={tGrid("exportCsvAria", { title: actionTitle })}
+                      onClick={() => downloadCsv(actionTitle, tile!.result!)}
+                    >
+                      <svg viewBox="0 0 24 24" aria-hidden="true">
+                        <path d="M12 3v12M7 10l5 5 5-5M5 21h14" />
+                      </svg>
+                    </button>
+                  )}
+                  {canOpenReport && (
+                    <a
+                      className="db-full-btn"
+                      href={reportHref}
+                      title={tGrid("openReport")}
+                      aria-label={tGrid("openReportAria", { title: actionTitle })}
+                      style={{ textDecoration: "none" }}
+                    >
+                      <svg viewBox="0 0 24 24" aria-hidden="true">
+                        <path d="M7 17L17 7M9 7h8v8" />
+                      </svg>
+                    </a>
+                  )}
+                  {canFullscreen && (
+                    <button
+                      type="button"
+                      className="db-full-btn"
+                      title={tGrid("fullscreen")}
+                      aria-label={tGrid("fullscreenAria", { title: actionTitle })}
+                      onClick={() => setFull(place.id)}
+                    >
+                      <svg viewBox="0 0 24 24" aria-hidden="true">
+                        <path d="M9 4H4v5M15 4h5v5M9 20H4v-5M15 20h5v-5" />
+                      </svg>
+                    </button>
+                  )}
+                </div>
               )}
             </header>
             {tile?.description && <div className="sub">{renderMarkdown(tile.description)}</div>}
             <div className="db-content">
               <div className="db-inner">
                 {!tile ? null : tile.title === null ? (
-                  <p className="empty">Der Report wurde gelöscht, zurückgezogen oder ist für dich nicht sichtbar.</p>
+                  <p className="empty">{tGrid("unavailableHint")}</p>
                 ) : tile.linkOnly ? (
-                  <a className="db-link" href={`/reports/${tile.report}`}>
+                  <a className="db-link" href={`/reports/${encodeURIComponent(tile.report)}`}>
                     <ChartIcon kind="text" />
-                    Dieser Report enthält mehrere Bausteine. Öffnen →
+                    {tGrid("multiWidgetOpen")}
                   </a>
                 ) : tile.error ? (
                   <p className="empty">{tile.error}</p>
@@ -824,17 +885,43 @@ export function TileGrid({
 
       {/* Full screen of one report tile: overlay over the page, Escape or "×" closes it */}
       {fullTile?.result && fullTile.chart && (
-        <div className={`db-full${closing ? " closing" : ""}`} role="dialog" aria-modal="true" aria-label={fullTile.title ?? "Report"} onClick={(e) => e.target === e.currentTarget && closeFull()}>
+        <div className={`db-full${closing ? " closing" : ""}`} role="dialog" aria-modal="true" aria-label={fullTile.title ?? tGrid("reportFallback")} onClick={(e) => e.target === e.currentTarget && closeFull()}>
           <section ref={fullCard} className="card db-full-card">
             <header>
               <h3>
-                <a href={`/reports/${fullTile.report}`}>{fullTile.title}</a>
+                <a href={`/reports/${encodeURIComponent(fullTile.report)}`}>{fullTile.title}</a>
               </h3>
-              <button type="button" className="db-full-btn" title="Schließen (Esc)" aria-label="Vollbild schließen" autoFocus onClick={closeFull}>
-                <svg viewBox="0 0 24 24" aria-hidden="true">
-                  <path d="M6 6l12 12M18 6L6 18" />
-                </svg>
-              </button>
+              <div style={{ display: "inline-flex", alignItems: "center", gap: 4, flex: "none" }}>
+                {canExportTileCsv(fullTile) && (
+                  <button
+                    type="button"
+                    className="db-full-btn"
+                    title={tGrid("exportCsv")}
+                    aria-label={tGrid("exportCsvAria", { title: fullTile.title ?? fullTile.report })}
+                    onClick={() => downloadCsv(fullTile.title ?? fullTile.report, fullTile.result)}
+                  >
+                    <svg viewBox="0 0 24 24" aria-hidden="true">
+                      <path d="M12 3v12M7 10l5 5 5-5M5 21h14" />
+                    </svg>
+                  </button>
+                )}
+                <a
+                  className="db-full-btn"
+                  href={`/reports/${encodeURIComponent(fullTile.report)}`}
+                  title={tGrid("openReport")}
+                  aria-label={tGrid("openReportAria", { title: fullTile.title ?? fullTile.report })}
+                  style={{ textDecoration: "none" }}
+                >
+                  <svg viewBox="0 0 24 24" aria-hidden="true">
+                    <path d="M7 17L17 7M9 7h8v8" />
+                  </svg>
+                </a>
+                <button type="button" className="db-full-btn" title={tGrid("closeFullscreenTitle")} aria-label={tGrid("closeFullscreen")} autoFocus onClick={closeFull}>
+                  <svg viewBox="0 0 24 24" aria-hidden="true">
+                    <path d="M6 6l12 12M18 6L6 18" />
+                  </svg>
+                </button>
+              </div>
             </header>
             {fullTile.description && <div className="sub">{renderMarkdown(fullTile.description)}</div>}
             <div className="db-content">

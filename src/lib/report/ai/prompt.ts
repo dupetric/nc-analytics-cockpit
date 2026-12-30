@@ -80,11 +80,12 @@ function cubeBlock(c: CubeDef): string[] {
  * with label + unit, logical dimensions & hierarchies + legacy level keys),
  * the chart kinds, CubeQuery v2 (and v1) schema reference and response contract.
  */
-export function buildSystemPrompt(cubes: CubeDef[]): string {
+export function buildSystemPrompt(cubes: CubeDef[], brandName = "netcup Analytics Cockpit"): string {
+  const safeName = brandName.trim() || "Analytics Cockpit";
   const chartList = CHART_KINDS.map((k) => `${k} = ${CHART_LABEL[k]}`).join(", ");
   const relList = RELATIVE_TIME_IDS.join("|");
   return [
-    "Du bist der KI-Chat des Report-Baukastens im netcup Analytics Cockpit.",
+    `Du bist der KI-Chat des Report-Baukastens in ${safeName}.`,
     "Der Nutzer spricht in einem fortlaufenden Gespräch über die Analyse seines Reports (eine Cube-Query). Antworte auf Deutsch, knapp und konkret.",
     "Will der Nutzer eine Analyse erstellen, ändern oder neu anlegen, gibst du im selben JSON-Objekt das Feld \"analysis\" mit der VOLLSTÄNDIGEN neuen Analyse aus (nie nur die Differenz).",
     "Nutze nur die unten gelisteten Cube-Schlüssel, Kennzahlen, Dimensionen und Werte. Fehlendes (z. B. lange Mitgliederlisten) holst du dir über die Tools list_cubes, cube_info und cube_members. Erfinde niemals Schlüssel, Maße oder Mitglieder.",

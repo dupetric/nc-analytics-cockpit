@@ -47,6 +47,14 @@ const PATHS: Record<SourceKind, React.ReactNode> = {
       <path d="M4 11v6c0 1.66 3.58 3 8 3s8-1.34 8-3v-6" />
     </>
   ),
+  db: (
+    <>
+      <ellipse cx="12" cy="5" rx="7.5" ry="2.8" />
+      <path d="M4.5 5v14c0 1.55 3.36 2.8 7.5 2.8s7.5-1.25 7.5-2.8V5" />
+      <path d="M4.5 10c0 1.55 3.36 2.8 7.5 2.8s7.5-1.25 7.5-2.8" />
+      <path d="M4.5 15c0 1.55 3.36 2.8 7.5 2.8s7.5-1.25 7.5-2.8" />
+    </>
+  ),
 };
 
 const ANEXIA_PATHS: Record<SourceKind, React.ReactNode> = {
@@ -110,6 +118,15 @@ const ANEXIA_PATHS: Record<SourceKind, React.ReactNode> = {
       <path d="M16 25.5L44 37.5L72 25.5" />
       <path d="M16 44L44 56L72 44" />
       <circle cx="44" cy="25.5" r="2.26" fill="currentColor" stroke="none" />
+    </>
+  ),
+  db: (
+    <>
+      <ellipse cx="44" cy="23" rx="26" ry="9" />
+      <path d="M18 23V65C18 70 29.6 74 44 74C58.4 74 70 70 70 65V23" />
+      <path d="M18 37C18 42 29.6 46 44 46C58.4 46 70 42 70 37" />
+      <path d="M18 51C18 56 29.6 60 44 60C58.4 60 70 56 70 51" />
+      <circle cx="58" cy="23" r="2.26" fill="currentColor" stroke="none" />
     </>
   ),
 };

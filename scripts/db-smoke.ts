@@ -38,21 +38,47 @@ async function main() {
     if (!round || round === "null") {
       throw new Error("Round-Trip hat keinen Wert zurückgegeben.");
     }
-    console.log("Round-Trip (write → read) ok, Tabellenumfang:");
+
+    await pool.query(
+      `INSERT INTO audit_logs (actor_sub, actor_name, action, target_type, target_id, outcome, meta)
+       VALUES ($1, $2, $3, $4, $5, $6, $7::jsonb)`,
+      ["smoke-admin", "Smoke Admin", "smoke.check", "system", "0008", "ok", JSON.stringify({ check: true })],
+    );
+    const auditRead = (await pool.query(
+      `SELECT actor_sub, action, outcome, meta FROM audit_logs WHERE action = 'smoke.check' ORDER BY id DESC LIMIT 1`,
+    )) as { rows: Array<{ actor_sub: string; action: string; outcome: string; meta: unknown }> };
+    if (auditRead.rows[0]?.actor_sub !== "smoke-admin" || auditRead.rows[0]?.outcome !== "ok") {
+      throw new Error("audit_logs Round-Trip fehlgeschlagen.");
+    }
+
+    const appTables = (await pool.query(
+      `SELECT tablename FROM pg_tables WHERE schemaname = current_schema() AND tablename <> '_migrations' ORDER BY tablename`,
+    )) as { rows: Array<{ tablename: string }> };
+    if (appTables.rows.length !== 19) {
+      throw new Error(`Erwartet 19 Anwendungstabellen, gefunden: ${appTables.rows.length} (${appTables.rows.map((r) => r.tablename).join(", ")})`);
+    }
+    console.log(`Round-Trip (write → read) ok, Tabellenumfang (${appTables.rows.length} Tabellen):`);
 
     for (const table of [
+      "users",
+      "teams",
+      "user_teams",
+      "tokens",
+      "settings",
+      "data_sources",
+      "source_tables",
+      "cube_definitions",
+      "dashboard_spaces",
+      "dashboards",
+      "report_folders",
+      "reports",
+      "report_runs",
       "snapshots",
       "metric_daily",
       "metric_hourly",
-      "users",
-      "data_sources",
-      "reports",
-      "report_runs",
-      "cube_definitions",
-      "source_tables",
-      "dashboards",
       "sync_jobs",
       "sync_runs",
+      "audit_logs",
     ]) {
       const r = (await pool.query(`SELECT count(*)::text AS n FROM ${table}`)) as {
         rows: Array<{ n: string }>;

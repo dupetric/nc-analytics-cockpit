@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import { CockpitMark } from "@/components/CockpitMark";
 import type { OverviewStats } from "@/app/api/admin/stats/route";
+import type { Brand } from "@/lib/brand";
 import { fetchSettingsJson } from "./api";
 
 const LICENSE_VALUES: Record<string, string> = {
@@ -16,12 +17,32 @@ const LICENSE_VALUES: Record<string, string> = {
 
 const STACK_KEYS = ["next", "react", "postgres", "llm", "mcp"] as const;
 
-type Props = { brandName?: string; brandLogo?: string; repoUrl?: string };
+type Props = {
+  brandName?: string;
+  brandLogo?: string;
+  repoUrl?: string;
+  supportEmail?: string;
+  supportUrl?: string;
+  imprintUrl?: string;
+  privacyUrl?: string;
+  copyright?: string;
+};
 
-export function AboutSection({ brandName = "Analytics Cockpit", brandLogo = "/logo.svg", repoUrl }: Props) {
+export function AboutSection({
+  brandName = "Analytics Cockpit",
+  brandLogo = "/logo.svg",
+  repoUrl,
+  supportEmail,
+  supportUrl,
+  imprintUrl,
+  privacyUrl,
+  copyright: copyrightProp,
+}: Props) {
   const t = useTranslations("settings.about");
   const locale = useLocale();
+  const isEn = locale === "en";
   const [stats, setStats] = useState<OverviewStats | null>(null);
+  const [brand, setBrand] = useState<Brand | null>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -30,32 +51,47 @@ export function AboutSection({ brandName = "Analytics Cockpit", brandLogo = "/lo
         if (!cancelled) setStats(d);
       })
       .catch(() => undefined);
+    fetchSettingsJson<Brand>("/api/admin/settings/brand")
+      .then((b) => {
+        if (!cancelled) setBrand(b);
+      })
+      .catch(() => undefined);
     return () => {
       cancelled = true;
     };
   }, []);
 
+  const label = (key: string, de: string, en: string) => (t.has(key) ? t(key) : isEn ? en : de);
+
+  const effectiveName = brand?.name ?? brandName;
+  const effectiveLogo = brand?.logo ?? brandLogo;
+  const effectiveRepoUrl = brand ? brand.repoUrl : repoUrl;
+  const effectiveSupportEmail = brand ? brand.supportEmail : supportEmail;
+  const effectiveSupportUrl = brand ? brand.supportUrl : supportUrl;
+  const effectiveImprintUrl = brand ? brand.imprintUrl : imprintUrl;
+  const effectivePrivacyUrl = brand ? brand.privacyUrl : privacyUrl;
+  const effectiveCopyright = (brand ? brand.copyright : copyrightProp) || `© ${new Date().getFullYear()} ${effectiveName}`.trim();
+
   const appVersion = stats?.versions.app;
   const startedAt = stats ? new Date(Date.now() - stats.system.uptimeHours * 3_600_000) : null;
   const fmt = (d: Date) =>
     new Intl.DateTimeFormat(locale, { dateStyle: "medium", timeStyle: "short" }).format(d);
-  const copyright = `© ${new Date().getFullYear()} ${brandName}`.trim();
 
   return (
     <section className="settings-section">
       <div className="admin-card">
         <div className="about-brand">
-          {brandLogo === "/logo.svg" ? (
+          {effectiveLogo === "/logo.svg" ? (
             <>
               {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={brandLogo} alt="" className="about-logo brand-mark-cube" />
+              <img src={effectiveLogo} alt="" className="about-logo brand-mark-cube" />
               <CockpitMark className="about-logo brand-mark-anexia" />
             </>
           ) : (
             // eslint-disable-next-line @next/next/no-img-element
-            <img src={brandLogo} alt="" className="about-logo" />
+            <img src={effectiveLogo} alt="" className="about-logo" />
           )}
-          <h3 className="about-name">{brandName}</h3>
+          <h3 className="about-name">{effectiveName}</h3>
           {appVersion && <span className="pill-tag brand">{t("version")} {appVersion}</span>}
         </div>
         <p className="about-desc">{t("text")}</p>
@@ -72,9 +108,9 @@ export function AboutSection({ brandName = "Analytics Cockpit", brandLogo = "/lo
           <div className="settings-kv-row">
             <dt>{t("source")}</dt>
             <dd>
-              {repoUrl ? (
-                <a className="about-link" href={repoUrl} target="_blank" rel="noreferrer">
-                  {repoUrl}
+              {effectiveRepoUrl ? (
+                <a className="about-link" href={effectiveRepoUrl} target="_blank" rel="noreferrer">
+                  {effectiveRepoUrl}
                 </a>
               ) : (
                 <span className="muted">{t("notConfigured")}</span>
@@ -89,9 +125,49 @@ export function AboutSection({ brandName = "Analytics Cockpit", brandLogo = "/lo
               </a>
             </dd>
           </div>
+          {effectiveSupportEmail && (
+            <div className="settings-kv-row">
+              <dt>{label("supportEmail", "Support-E-Mail", "Support email")}</dt>
+              <dd>
+                <a className="about-link" href={`mailto:${effectiveSupportEmail}`}>
+                  {effectiveSupportEmail}
+                </a>
+              </dd>
+            </div>
+          )}
+          {effectiveSupportUrl && (
+            <div className="settings-kv-row">
+              <dt>{label("supportUrl", "Support", "Support")}</dt>
+              <dd>
+                <a className="about-link" href={effectiveSupportUrl} target="_blank" rel="noreferrer">
+                  {effectiveSupportUrl}
+                </a>
+              </dd>
+            </div>
+          )}
+          {effectiveImprintUrl && (
+            <div className="settings-kv-row">
+              <dt>{label("imprint", "Impressum", "Imprint")}</dt>
+              <dd>
+                <a className="about-link" href={effectiveImprintUrl} target="_blank" rel="noreferrer">
+                  {effectiveImprintUrl}
+                </a>
+              </dd>
+            </div>
+          )}
+          {effectivePrivacyUrl && (
+            <div className="settings-kv-row">
+              <dt>{label("privacy", "Datenschutz", "Privacy")}</dt>
+              <dd>
+                <a className="about-link" href={effectivePrivacyUrl} target="_blank" rel="noreferrer">
+                  {effectivePrivacyUrl}
+                </a>
+              </dd>
+            </div>
+          )}
         </dl>
 
-        <p className="about-copyright">{copyright}</p>
+        <p className="about-copyright">{effectiveCopyright}</p>
       </div>
 
       <div className="admin-card">

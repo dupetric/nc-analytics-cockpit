@@ -2,7 +2,8 @@ import { NextResponse, type NextRequest } from "next/server";
 import { z } from "zod";
 import { getUser } from "@/lib/auth";
 import { loadFolder } from "@/lib/report/folders";
-import { canEditReportsIn } from "@/lib/roles";
+import { canEditReportsIn, isAdmin } from "@/lib/roles";
+import { TEAM_KEY_RE } from "@/lib/teams";
 import { renderReportError } from "@/lib/report/editor/validate";
 import {
   applyEdit,
@@ -19,7 +20,7 @@ const updateSchema = z
     description: z.string().max(400).nullable().optional().transform((s) => (s === null ? "" : s?.trim())),
     mdx: z.string().max(200_000).optional(),
     status: z.enum(["draft", "published"]).optional(),
-    team: z.enum(["basic", "technical"]).optional(),
+    team: z.string().regex(TEAM_KEY_RE).optional(),
     /** Folder id inside the cube of the report; null = top level. */
     folder: z.string().max(40).nullable().optional(),
     private: z.boolean().optional(),
@@ -61,7 +62,7 @@ export async function PUT(req: NextRequest, ctx: { params: Promise<{ slug: strin
   // Moving a report to another team requires editor rights in the *target* team too,
   // so a report_editor of team A cannot hand a report over to team B unseen.
   const targetTeam = patch.team ?? current.team;
-  if (!canEditReportsIn(user, targetTeam)) {
+  if ((!isAdmin(user.role) && !(user.teams as readonly string[]).includes(targetTeam)) || !canEditReportsIn(user, targetTeam)) {
     return NextResponse.json({ error: "Keine Berechtigung für diesen Report." }, { status: 403 });
   }
 

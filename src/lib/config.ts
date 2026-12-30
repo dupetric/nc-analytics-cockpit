@@ -118,8 +118,20 @@ const schema = z.object({
   BRAND_DESCRIPTION: z.string().default("Analytics und Berichte"),
   /** Logo/Favicon (Pfad unter /public). */
   BRAND_LOGO: z.string().default("/logo.svg"),
+  /** Optionales Favicon (lokaler Pfad unter /public, z. B. /favicon.svg). */
+  BRAND_FAVICON: optional,
   /** Optional: Repo-/Quellcode-URL; ohne Wert werden keine externen Links angezeigt. */
   BRAND_REPO_URL: optional,
+  /** Optional: Support-E-Mail-Adresse für Login-/Fehlerseiten und Info-Bereich. */
+  BRAND_SUPPORT_EMAIL: optional,
+  /** Optional: Support-Portal-URL (http/https). */
+  BRAND_SUPPORT_URL: optional,
+  /** Optional: Impressum-URL (http/https). */
+  BRAND_IMPRINT_URL: optional,
+  /** Optional: Datenschutz-URL (http/https). */
+  BRAND_PRIVACY_URL: optional,
+  /** Optional: Copyright-Hinweis (max. 160 Zeichen). */
+  BRAND_COPYRIGHT: optional,
   /** Corporate design of the whole interface: anexia (default) or netcup. Overridable in Settings → Design. */
   BRAND_DESIGN: z.enum(["netcup", "anexia"]).default("anexia"),
   /** Settings stored as files when no database is configured (e.g. the chosen design). */

@@ -43,6 +43,13 @@
     "pipeline:check": "tsx scripts/production-pipeline-check.ts",
     "worker": "tsx scripts/sync-worker.ts",
     "backup": "tsx scripts/backup-restore.ts",
+    "preflight": "tsx scripts/preflight.ts",
+    "audit-fixes:check": "tsx scripts/audit-fixes-check.ts",
+    "whitelabel:check": "tsx scripts/whitelabel-check.ts",
+    "preflight:check": "tsx scripts/preflight-check.ts",
+    "db-sources:check": "tsx scripts/sources-db-check.ts",
+    "api-cubes:check": "tsx scripts/api-cubes-audit-check.ts",
+    "dashboard-polish:check": "tsx scripts/dashboard-polish-check.ts",
     "tidi:check": "tsx scripts/tidi-check.ts"
   },
   "engines": {

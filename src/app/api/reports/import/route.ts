@@ -1,7 +1,8 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { z } from "zod";
 import { getUser } from "@/lib/auth";
-import { canEditReportsIn } from "@/lib/roles";
+import { canEditReportsIn, isAdmin } from "@/lib/roles";
+import { TEAM_KEY_RE } from "@/lib/teams";
 import { newDraft, saveReportDefinition, uniqueSlug } from "@/lib/report/editor/store";
 
 export const runtime = "nodejs";
@@ -10,7 +11,7 @@ const itemSchema = z
   .object({
     title: z.string().max(160).optional().transform((s) => s?.trim() ?? ""),
     description: z.string().max(400).optional().transform((s) => s?.trim()),
-    team: z.enum(["basic", "technical"]).optional(),
+    team: z.string().regex(TEAM_KEY_RE).optional(),
     mdx: z.string(),
   })
   .passthrough();
@@ -33,7 +34,7 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: "Ungültige Import-Datei: " + parsed.error.issues[0]?.message }, { status: 400 });
   }
 
-  const defaultTeam = user.teams.find((t) => canEditReportsIn(user, t));
+  const defaultTeam = user.teams.find((t) => canEditReportsIn(user, t)) ?? (isAdmin(user.role) ? "basic" : undefined);
   if (!defaultTeam) {
     return NextResponse.json({ error: "Kein Team, für das du Reports erstellen darfst." }, { status: 403 });
   }
@@ -42,7 +43,9 @@ export async function POST(req: NextRequest) {
   for (const item of parsed.data.reports) {
     const title = item.title || "Importierter Report";
     const team =
-      item.team && user.teams.includes(item.team) && canEditReportsIn(user, item.team) ? item.team : defaultTeam;
+      item.team && (isAdmin(user.role) || (user.teams as readonly string[]).includes(item.team)) && canEditReportsIn(user, item.team)
+        ? item.team
+        : defaultTeam;
     const slug = await uniqueSlug(title);
     const def = newDraft({
       slug,

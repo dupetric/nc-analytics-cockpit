@@ -1,9 +1,10 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { z } from "zod";
 import { getUser } from "@/lib/auth";
+import { loadBrand } from "@/lib/brand";
 import { CUBES } from "@/lib/cube/cubes";
 import { ensureCubes } from "@/lib/cube/definition-store";
-import { canEditReportsIn } from "@/lib/roles";
+import { canEditReportsIn, isAdmin } from "@/lib/roles";
 import { buildSystemPrompt } from "@/lib/report/ai/prompt";
 import { runAiChat } from "@/lib/report/ai/generate";
 import { anyAnalysisFromMdx } from "@/lib/report/editor/builder/spec";
@@ -55,7 +56,7 @@ export async function POST(req: NextRequest) {
   if (!parsed.success) return NextResponse.json({ error: "Ungültige Anfrage" }, { status: 400 });
   const input = parsed.data;
 
-  if (!user.teams.some((t) => canEditReportsIn(user, t))) {
+  if (!isAdmin(user.role) && !user.teams.some((t) => canEditReportsIn(user, t))) {
     return NextResponse.json({ error: "Kein Team, für das du Reports bearbeiten darfst." }, { status: 403 });
   }
 
@@ -73,8 +74,8 @@ export async function POST(req: NextRequest) {
   }
 
   // Registered cubes (stored definitions) + the vocabulary system prompt.
-  await ensureCubes();
-  const system = buildSystemPrompt(CUBES);
+  const [, brand] = await Promise.all([ensureCubes(), loadBrand()]);
+  const system = buildSystemPrompt(CUBES, brand.name);
   // The current analysis of the report, when the slug's MDX is one the builder can show.
   const current = def ? anyAnalysisFromMdx(def.mdx) : null;
 

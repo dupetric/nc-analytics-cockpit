@@ -9,6 +9,7 @@ import {
   listSourceCubeLinks,
 } from "@/lib/cube/source-links";
 import { isAdmin } from "@/lib/roles";
+import { maskDataSource } from "@/lib/source-secrets";
 import { isCubeFeedableSourceKind, SOURCE_TABS, type SourceTab } from "@/lib/source-types";
 import { listSources } from "@/lib/sources";
 
@@ -30,16 +31,17 @@ export default async function SourceSettingsPage({
   if (!Number.isInteger(id)) notFound();
   const source = (await listSources()).find((s) => s.id === id);
   if (!source) notFound();
+  const maskedSource = maskDataSource(source);
 
   const [links, t, query] = await Promise.all([
     listSourceCubeLinks(),
     getTranslations("settings.sources"),
     searchParams,
   ]);
-  const linked = links.find((l) => l.sourceKey === source.key) ?? null;
+  const linked = links.find((l) => l.sourceKey === maskedSource.key) ?? null;
   const mapping = linked ? await loadMappingData(user, linked.cubeId) : null;
   const cubes =
-    isCubeFeedableSourceKind(source.kind) ? await cubePickerOptions(source.key, links) : [];
+    isCubeFeedableSourceKind(maskedSource.kind) ? await cubePickerOptions(maskedSource.key, links) : [];
   const tab = (SOURCE_TABS as readonly string[]).includes(query.tab ?? "")
     ? (query.tab as SourceTab)
     : undefined;
@@ -48,11 +50,11 @@ export default async function SourceSettingsPage({
     <>
       <PageHead
         back={{ href: "/data", label: "Source Data" }}
-        title={t("dialog.title", { name: source.name })}
+        title={t("dialog.title", { name: maskedSource.name })}
       />
       <SourceSettings
-        kind={source.kind}
-        source={source}
+        kind={maskedSource.kind}
+        source={maskedSource}
         linked={linked}
         mapping={mapping}
         cubes={cubes}

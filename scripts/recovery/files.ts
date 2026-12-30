@@ -18,7 +18,7 @@ function stores() {
     folders: [path.dirname(c.REPORT_DEFINITIONS_DIR), /^report-folders\.json$/],
     reports: [c.REPORT_DEFINITIONS_DIR, id],
     sync: [c.DATA_MODEL_DIR, /^sync-(jobs|runs)\.json$/],
-    settings: [c.SETTINGS_DIR, /^design\.json$/],
+    settings: [c.SETTINGS_DIR, /^(design|brand|theme|ai|audit)\.json$/],
     basic: [path.join(c.REPORTS_DIR, "basic"), snapshot],
     technical: [path.join(c.REPORTS_DIR, "technical"), snapshot],
   } as const;

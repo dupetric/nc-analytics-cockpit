@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useId, useRef, useState, type CSSProperties } from "react";
-import { useFormatter, useTranslations } from "next-intl";
+import { useFormatter, useLocale, useTranslations } from "next-intl";
 import { useRouter } from "next/navigation";
 import { CockpitMark } from "@/components/CockpitMark";
 import type { Brand } from "@/lib/brand";
@@ -17,7 +17,13 @@ const EMPTY_BRAND: Brand = {
   sub: "Cockpit",
   description: "Analytics und Berichte",
   logo: "/logo.svg",
+  favicon: undefined,
   repoUrl: undefined,
+  supportEmail: undefined,
+  supportUrl: undefined,
+  imprintUrl: undefined,
+  privacyUrl: undefined,
+  copyright: undefined,
 };
 
 function clone(t: ThemeConfig): ThemeConfig {
@@ -127,6 +133,7 @@ function BrandIdentityCard() {
   const t = useTranslations("settings.basics");
   const tErr = useTranslations("settings.loadError");
   const tc = useTranslations("common");
+  const isEn = useLocale() === "en";
   const baseId = useId();
   const [form, setForm] = useState<Brand>(EMPTY_BRAND);
   const [repoUrl, setRepoUrl] = useState<string | undefined>(undefined);
@@ -138,6 +145,8 @@ function BrandIdentityCard() {
   const [saved, setSaved] = useState(false);
   const timerRef = useRef<number | null>(null);
   const reqIdRef = useRef(0);
+
+  const label = (key: string, de: string, en: string) => (t.has(key) ? t(key) : isEn ? en : de);
 
   const set = <K extends keyof Brand>(key: K, value: Brand[K]) => {
     setSaved(false);
@@ -274,6 +283,155 @@ function BrandIdentityCard() {
                 value={form.logo}
                 onChange={(e) => set("logo", e.target.value)}
                 placeholder="/logo.svg"
+              />
+            </div>
+          </div>
+
+          <div className="settings-form-row">
+            <div className="settings-pref-text">
+              <label className="settings-pref-label" htmlFor={`${baseId}-favicon`}>
+                {label("field.favicon", "Favicon-Pfad", "Favicon path")}
+              </label>
+              <p className="hint-text">
+                {label(
+                  "field.faviconHint",
+                  "Optionaler lokaler Pfad unter /public (z. B. /favicon.svg). Leer = Design-Standard.",
+                  "Optional local path under /public (e.g. /favicon.svg). Empty = design default.",
+                )}
+              </p>
+            </div>
+            <div className="settings-form-control">
+              <input
+                id={`${baseId}-favicon`}
+                className="field-input"
+                value={form.favicon ?? ""}
+                onChange={(e) => set("favicon", e.target.value)}
+                placeholder="/brand/cockpit-mark.svg"
+              />
+            </div>
+          </div>
+
+          <div className="settings-form-row">
+            <div className="settings-pref-text">
+              <label className="settings-pref-label" htmlFor={`${baseId}-support-email`}>
+                {label("field.supportEmail", "Support-E-Mail", "Support email")}
+              </label>
+              <p className="hint-text">
+                {label(
+                  "field.supportEmailHint",
+                  "Optional: Kontaktadresse auf Login-, Zugriffs- und Info-Seiten.",
+                  "Optional: contact address shown on sign-in, access-denied and about views.",
+                )}
+              </p>
+            </div>
+            <div className="settings-form-control">
+              <input
+                id={`${baseId}-support-email`}
+                type="email"
+                className="field-input"
+                value={form.supportEmail ?? ""}
+                onChange={(e) => set("supportEmail", e.target.value)}
+                placeholder="support@example.com"
+              />
+            </div>
+          </div>
+
+          <div className="settings-form-row">
+            <div className="settings-pref-text">
+              <label className="settings-pref-label" htmlFor={`${baseId}-support-url`}>
+                {label("field.supportUrl", "Support-URL", "Support URL")}
+              </label>
+              <p className="hint-text">
+                {label(
+                  "field.supportUrlHint",
+                  "Optional: Link zu Hilfeportal oder Ticketsystem (http/https).",
+                  "Optional: link to help portal or service desk (http/https).",
+                )}
+              </p>
+            </div>
+            <div className="settings-form-control">
+              <input
+                id={`${baseId}-support-url`}
+                type="url"
+                className="field-input"
+                value={form.supportUrl ?? ""}
+                onChange={(e) => set("supportUrl", e.target.value)}
+                placeholder="https://support.example.com"
+              />
+            </div>
+          </div>
+
+          <div className="settings-form-row">
+            <div className="settings-pref-text">
+              <label className="settings-pref-label" htmlFor={`${baseId}-imprint-url`}>
+                {label("field.imprintUrl", "Impressum-URL", "Imprint URL")}
+              </label>
+              <p className="hint-text">
+                {label(
+                  "field.imprintUrlHint",
+                  "Optional: Link zum Impressum (http/https).",
+                  "Optional: link to legal notice / imprint (http/https).",
+                )}
+              </p>
+            </div>
+            <div className="settings-form-control">
+              <input
+                id={`${baseId}-imprint-url`}
+                type="url"
+                className="field-input"
+                value={form.imprintUrl ?? ""}
+                onChange={(e) => set("imprintUrl", e.target.value)}
+                placeholder="https://example.com/imprint"
+              />
+            </div>
+          </div>
+
+          <div className="settings-form-row">
+            <div className="settings-pref-text">
+              <label className="settings-pref-label" htmlFor={`${baseId}-privacy-url`}>
+                {label("field.privacyUrl", "Datenschutz-URL", "Privacy URL")}
+              </label>
+              <p className="hint-text">
+                {label(
+                  "field.privacyUrlHint",
+                  "Optional: Link zur Datenschutzerklärung (http/https).",
+                  "Optional: link to privacy policy (http/https).",
+                )}
+              </p>
+            </div>
+            <div className="settings-form-control">
+              <input
+                id={`${baseId}-privacy-url`}
+                type="url"
+                className="field-input"
+                value={form.privacyUrl ?? ""}
+                onChange={(e) => set("privacyUrl", e.target.value)}
+                placeholder="https://example.com/privacy"
+              />
+            </div>
+          </div>
+
+          <div className="settings-form-row">
+            <div className="settings-pref-text">
+              <label className="settings-pref-label" htmlFor={`${baseId}-copyright`}>
+                {label("field.copyright", "Copyright-Hinweis", "Copyright notice")}
+              </label>
+              <p className="hint-text">
+                {label(
+                  "field.copyrightHint",
+                  "Optional: Fußzeile auf Login-, Fehler- und Info-Seiten (max. 160 Zeichen).",
+                  "Optional: footer line on sign-in, access-denied and about views (max 160 chars).",
+                )}
+              </p>
+            </div>
+            <div className="settings-form-control">
+              <input
+                id={`${baseId}-copyright`}
+                className="field-input"
+                maxLength={160}
+                value={form.copyright ?? ""}
+                onChange={(e) => set("copyright", e.target.value)}
+                placeholder="© 2026 Company GmbH"
               />
             </div>
           </div>

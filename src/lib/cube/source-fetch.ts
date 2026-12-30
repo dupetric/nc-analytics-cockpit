@@ -638,6 +638,15 @@ export async function fetchSourceData(
   opts?: FetchSourceOptions,
 ): Promise<SourceFetchResult> {
   if (!conn) return { ok: false, error: "Keine Verbindung konfiguriert." };
+  if (conn.db) {
+    const { fetchDbSourceData } = await import("./db-fetch");
+    return fetchDbSourceData(conn.db, {
+      mode: opts?.mode,
+      timeoutMs: conn.timeoutMs,
+      onBatch: opts?.onBatch,
+      policy: opts?.policy,
+    });
+  }
   if (typeof conn.sql === "string" && conn.sql.trim()) {
     const t0 = Date.now();
     const { executeSqlForViewer } = await import("@/lib/sql/execute");

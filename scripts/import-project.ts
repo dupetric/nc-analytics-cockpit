@@ -229,8 +229,53 @@ async function migrate(db: PoolClient) {
         break;
       }
       case "settings":
-        parse(z.object({ design: z.enum(["netcup", "anexia"]) }));
-        await put("settings", ["key"], { key: "design", value: raw });
+        switch (file) {
+          case "design.json":
+            parse(z.object({ design: z.enum(["netcup", "anexia"]) }));
+            await put("settings", ["key"], { key: "design", value: raw });
+            break;
+          case "brand.json":
+            parse(z.object({ name: z.string().min(1) }).passthrough());
+            await put("settings", ["key"], { key: "brand", value: raw });
+            break;
+          case "theme.json":
+            parse(z.object({ light: z.record(z.unknown()).optional(), dark: z.record(z.unknown()).optional() }).passthrough());
+            await put("settings", ["key"], { key: "theme", value: raw });
+            break;
+          case "ai.json":
+            parse(z.object({ providers: z.array(z.unknown()), assignments: z.record(z.unknown()) }).passthrough());
+            await put("settings", ["key"], { key: "ai", value: raw });
+            break;
+          case "audit.json": {
+            const auditItem = z.object({
+              id,
+              createdAt: z.string(),
+              actorSub: z.string().min(1),
+              actorName: z.string().nullable().optional(),
+              action: z.string().min(1),
+              targetType: z.string().nullable().optional(),
+              targetId: z.string().nullable().optional(),
+              outcome: z.string().optional(),
+              meta: z.record(z.unknown()).optional(),
+            });
+            for (const item of parse(z.array(auditItem))) {
+              await put("audit_logs", ["id"], {
+                id: item.id,
+                created_at: item.createdAt,
+                actor_sub: item.actorSub,
+                actor_name: item.actorName ?? null,
+                action: item.action,
+                target_type: item.targetType ?? null,
+                target_id: item.targetId ?? null,
+                outcome: item.outcome ?? "ok",
+                meta: item.meta ?? {},
+              });
+            }
+            break;
+          }
+          default:
+            fail("Unsupported settings file: " + name);
+        }
         break;
       case "home":
         parse(homeSchema); // personal layouts stay file-backed in both modes
@@ -286,7 +331,7 @@ async function migrate(db: PoolClient) {
   );
   if (missing.rows.length) fail("Missing source, report folder or dashboard space");
   await advanceSequence(db, "data_sources", nextId);
-  for (const name of ["sync_jobs", "sync_runs"] as const) await advanceSequence(db, name);
+  for (const name of ["sync_jobs", "sync_runs", "audit_logs"] as const) await advanceSequence(db, name);
   return { files: files.length, inserted: counts, identical };
 }
 

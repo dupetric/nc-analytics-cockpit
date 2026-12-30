@@ -1,4 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
+import { recordAudit } from "@/lib/audit";
 import { getUser } from "@/lib/auth";
 import { isAdmin } from "@/lib/roles";
 import { createUser, listUsers } from "@/lib/admin";
@@ -18,7 +19,21 @@ export async function POST(req: NextRequest) {
   }
   try {
     const body = await req.json();
-    return NextResponse.json(await createUser(body), { status: 201 });
+    const created = await createUser(body);
+    await recordAudit({
+      actorSub: user.sub,
+      actorName: user.name,
+      action: "admin.user.create",
+      targetType: "user",
+      targetId: created.id,
+      outcome: "ok",
+      meta: {
+        username: created.username,
+        role: created.role,
+        teams: created.memberships.map((m) => m.team),
+      },
+    });
+    return NextResponse.json(created, { status: 201 });
   } catch (err) {
     return NextResponse.json({ error: err instanceof Error ? err.message : "Ungültige Anfrage" }, { status: 400 });
   }

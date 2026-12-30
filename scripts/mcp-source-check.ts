@@ -10,8 +10,10 @@
  *   5. Live end-to-end Streamable HTTP MCP server round-trip (tool discovery + recipe replay + date templates)
  */
 
+import "./server-runtime";
 import assert from "node:assert/strict";
 import http from "node:http";
+import { loadEnvConfig } from "@next/env";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
@@ -25,6 +27,14 @@ import {
   validateMcpEndpointUrl,
 } from "../src/lib/cube/mcp-extract";
 import { isCubeFeedableSourceKind } from "../src/lib/source-types";
+
+loadEnvConfig(process.cwd());
+if (!process.env.SESSION_SECRET) {
+  process.env.SESSION_SECRET = "test-session-secret-at-least-32-chars-long";
+}
+if (!process.env.APP_URL) {
+  process.env.APP_URL = "http://localhost:3000";
+}
 
 function checkToolClassification(): void {
   assert.equal(classifyMcpTool({ name: "list_tickets" }).readOnly, true);
@@ -53,9 +63,15 @@ function checkUrlValidation(): void {
   assert.equal(validateMcpEndpointUrl("http://localhost:8080/mcp", { allowLocalhost: true }).ok, true);
   assert.equal(validateMcpEndpointUrl("http://localhost:8080/mcp", { allowLocalhost: false }).ok, false);
   assert.equal(validateMcpEndpointUrl("http://127.0.0.1:8080/mcp", { allowLocalhost: false }).ok, false);
+  assert.equal(validateMcpEndpointUrl("http://[0:0:0:0:0:0:0:1]:8080/mcp", { allowLocalhost: false }).ok, false);
+  assert.equal(validateMcpEndpointUrl("http://[0:0:0:0:0:0:0:0]:8080/mcp").ok, false);
   assert.equal(validateMcpEndpointUrl("http://169.254.169.254/latest/meta-data").ok, false);
+  assert.equal(validateMcpEndpointUrl("http://[::ffff:a9fe:a9fe]/latest/meta-data").ok, false);
+  assert.equal(validateMcpEndpointUrl("http://[0:0:0:0:0:ffff:169.254.169.254]/latest/meta-data").ok, false);
+  assert.equal(validateMcpEndpointUrl("http://[fd00:ec2::254]/latest/meta-data").ok, false);
   assert.equal(validateMcpEndpointUrl("http://metadata.google.internal/computeMetadata/v1").ok, false);
   assert.equal(validateMcpEndpointUrl("http://0.0.0.0:9000/mcp").ok, false);
+  assert.equal(validateMcpEndpointUrl("https://user:pass@mcp.example.com/mcp").ok, false);
   assert.equal(validateMcpEndpointUrl("stdio://npx-server").ok, false);
   assert.equal(validateMcpEndpointUrl("file:///etc/passwd").ok, false);
   assert.equal(validateMcpEndpointUrl("").ok, false);
@@ -219,6 +235,83 @@ async function checkLiveMcpRoundTrip(): Promise<void> {
     } finally {
       await client.close();
     }
+
+    // Also verify mcp-fetch.ts safeFetch-backed transport + SSRF enforcement
+    const { discoverMcpTools, fetchMcpSourceData } = await import("../src/lib/cube/mcp-fetch");
+    const prodPolicy = { allowLocalhost: false, allowHosts: [] as string[], allowCidrs: [] as string[] };
+    const allowLoopback = { allowLocalhost: false, allowHosts: [] as string[], allowCidrs: ["127.0.0.0/8"] };
+
+    // 1. Strict prod policy blocks loopback MCP endpoint
+    const blockedTools = await discoverMcpTools(
+      { url, auth: { type: "bearer", apiKey: "test-secret-token" } },
+      { policy: prodPolicy },
+    );
+    assert.equal(blockedTools.ok, false);
+
+    // 2. OAuth2 tokenUrl pointing to metadata/private IP is blocked via safeFetch
+    const blockedOauth = await discoverMcpTools(
+      {
+        url: "https://mcp.example.com/mcp",
+        auth: {
+          type: "oauth2",
+          tokenUrl: "http://169.254.169.254/oauth/token",
+          clientId: "cid",
+          clientSecret: "csec",
+        },
+      },
+      { policy: { allowLocalhost: true, allowCidrs: ["169.254.0.0/16"] } },
+    );
+    assert.equal(blockedOauth.ok, false);
+    if (!blockedOauth.ok) {
+      assert.ok(blockedOauth.error.includes("SSRF-Schutz"), `Expected SSRF error, got: ${blockedOauth.error}`);
+    }
+
+    const blockedPrivateOauth = await discoverMcpTools(
+      {
+        url: "https://mcp.example.com/mcp",
+        auth: {
+          type: "oauth2",
+          tokenUrl: "http://10.0.0.5/oauth/token",
+          clientId: "cid",
+          clientSecret: "csec",
+        },
+      },
+      { policy: prodPolicy },
+    );
+    assert.equal(blockedPrivateOauth.ok, false);
+    if (!blockedPrivateOauth.ok) {
+      assert.ok(blockedPrivateOauth.error.includes("SSRF-Schutz"));
+    }
+
+    // 3. With CIDR allowlist, discoverMcpTools & fetchMcpSourceData succeed over safeFetch-wrapped StreamableHTTPClientTransport
+    const allowedTools = await discoverMcpTools(
+      { url, auth: { type: "bearer", apiKey: "test-secret-token" } },
+      { policy: allowLoopback },
+    );
+    assert.equal(allowedTools.ok, true, `discoverMcpTools failed: ${allowedTools.ok ? "" : allowedTools.error}`);
+    if (allowedTools.ok) {
+      assert.equal(allowedTools.tools.find((t) => t.name === "list_tickets")?.readOnly, true);
+    }
+
+    const fetchedMcp = await fetchMcpSourceData(
+      {
+        url,
+        auth: { type: "bearer", apiKey: "test-secret-token" },
+        mcp: {
+          prompt: "Tickets laden",
+          refreshMode: "recipe",
+          recipe: {
+            steps: [{ tool: "list_tickets", args: { from: "{{today-30d}}", to: "{{today}}" }, dataPath: "tickets" }],
+            generatedAt: "2026-12-17T00:00:00.000Z",
+            prompt: "Tickets laden",
+          },
+        },
+      },
+      { forceMode: "recipe", today: "2026-12-17", policy: allowLoopback },
+    );
+    assert.equal(fetchedMcp.ok, true, `fetchMcpSourceData failed: ${fetchedMcp.error}`);
+    assert.equal(fetchedMcp.rows?.length, 2);
+    assert.equal(fetchedMcp.rows?.[0]?.from, "2026-11-17");
   } finally {
     await new Promise<void>((resolve) => server.close(() => resolve()));
   }

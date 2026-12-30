@@ -47,8 +47,17 @@ function slug(label: string): string {
   );
 }
 
-function hasConnectionTarget(conn: { url?: string; baseUrl?: string; sql?: string }): boolean {
-  return Boolean((conn.url ?? "").trim() || (conn.baseUrl ?? "").trim() || (conn.sql ?? "").trim());
+function hasConnectionTarget(conn: SourceConnection): boolean {
+  return Boolean(
+    (conn.url ?? "").trim() ||
+      (conn.baseUrl ?? "").trim() ||
+      (conn.sql ?? "").trim() ||
+      Boolean(
+        (conn.db?.host ?? "").trim() &&
+          (conn.db?.database ?? "").trim() &&
+          (conn.db?.sql ?? "").trim(),
+      ),
+  );
 }
 
 /**
@@ -96,8 +105,8 @@ export async function POST(req: NextRequest) {
     return NextResponse.json(
       {
         error: sourceKey
-          ? `Die Quelle "${sourceKey}" hat keine nutzbare Verbindung (URL oder SQL fehlt).`
-          : "Keine nutzbare Verbindung angegeben (URL oder SQL fehlt).",
+          ? `Die Quelle "${sourceKey}" hat keine nutzbare Verbindung (URL, SQL oder Datenbank fehlt).`
+          : "Keine nutzbare Verbindung angegeben (URL, SQL oder Datenbank fehlt).",
       },
       { status: 400 },
     );

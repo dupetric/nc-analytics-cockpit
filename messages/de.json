@@ -44,7 +44,7 @@
     "failed": "Die Aktion ist fehlgeschlagen.", "networkError": "Netzwerkfehler. Bitte erneut versuchen.", "path": "Pfad", "inFolder": "Reports in {name}", "folderEmpty": "Dieser Ordner ist leer.",
     "createFailed": "Report konnte nicht angelegt werden.", "lastImport": "Letzter Import: {date}",
     "colorPreview": "Farbvorschau", "previewLink": "Report öffnen", "linkContrast": "Link auf Karte: {ratio}:1", "lowContrast": "Für bessere Lesbarkeit eine dunklere oder hellere Linkfarbe wählen (4,5:1).",
-    "sourceHelp": { "api": "Datensätze aus einem HTTP-Endpunkt lesen.", "mcp": "Werkzeuge eines MCP-Servers verbinden.", "jira": "Vorgänge aus einem Jira-Projekt importieren.", "tidi": "Supporttickets und Queues verbinden.", "excel": "Eine Arbeitsmappe einlesen.", "csv": "Zeilen aus einer Texttabelle einlesen." }
+    "sourceHelp": { "api": "Datensätze aus einem HTTP-Endpunkt lesen.", "mcp": "Werkzeuge eines MCP-Servers verbinden.", "jira": "Vorgänge aus einem Jira-Projekt importieren.", "db": "Schreibgeschützte SQL-Abfrage gegen PostgreSQL oder ClickHouse.", "tidi": "Supporttickets und Queues verbinden.", "excel": "Eine Arbeitsmappe einlesen.", "csv": "Zeilen aus einer Texttabelle einlesen." }
   },
   "common": {
     "loading": "Lädt …",
@@ -98,7 +98,10 @@
       "username": "Benutzername",
       "password": "Passwort",
       "submit": "Anmelden",
-      "invalid": "Benutzername oder Passwort ist falsch. Versuche es erneut."
+      "invalid": "Benutzername oder Passwort ist falsch. Versuche es erneut.",
+      "support": "Support",
+      "imprint": "Impressum",
+      "privacy": "Datenschutz"
     },
     "logoutTitle": "Abgemeldet",
     "logoutText": "Du hast dich von der Anwendung abgemeldet.",
@@ -107,7 +110,10 @@
     "deniedTitle": "Kein Zugriff",
     "deniedText": "Die Anwendung ist nur für ausgewählte Teamleads im Kundensupport freigegeben. Wenn du Zugriff brauchst, wende dich an die Supportleitung.",
     "backToDashboard": "Zurück zur Übersicht",
-    "retry": "Erneut anmelden"
+    "retry": "Erneut anmelden",
+    "support": "Support",
+    "imprint": "Impressum",
+    "privacy": "Datenschutz"
   },
   "dashboard": {
     "greeting": {
@@ -249,9 +255,53 @@
         "team": "Teamstatistik"
       }
     },
+    "board": {
+      "allDashboards": "Alle Dashboards",
+      "refresh": "Aktualisieren",
+      "refreshing": "Aktualisiert …",
+      "lastUpdated": "Stand {time} Uhr",
+      "editTitle": "Dashboard bearbeiten",
+      "deleteButton": "Dashboard löschen",
+      "deleteConfirm": "Dashboard „{title}“ löschen? Die Reports bleiben erhalten.",
+      "done": "Fertig",
+      "edit": "Bearbeiten",
+      "titleAria": "Titel des Dashboards",
+      "descAria": "Beschreibung",
+      "descPlaceholder": "Beschreibung hinzufügen (optional)",
+      "selectReport": "Report auswählen …",
+      "selectReportAria": "Report auswählen",
+      "addReport": "+ Report hinzufügen",
+      "noPublishedReports": "Es gibt noch keine veröffentlichten Reports. Erstelle unter <reports>Reports</reports> eine Auswertung und veröffentliche sie; danach kannst du sie hier hinzufügen.",
+      "dragHint": "Kachel an der Titelzeile ziehen, um sie zu verschieben. An der Ecke unten rechts ziehen, um die Größe zu ändern.",
+      "emptyTitle": "Dieses Dashboard ist noch leer",
+      "emptyEditHint": "Über „Bearbeiten“ fügst du veröffentlichte Reports hinzu und ordnest sie an.",
+      "emptyViewHint": "Hier erscheinen Reports, sobald sie hinzugefügt wurden.",
+      "emptyGridHint": "Füge oben einen Report hinzu. Er erscheint als Kachel auf diesem Raster.",
+      "saveError": "Speichern fehlgeschlagen.",
+      "networkError": "Netzwerkfehler beim Speichern.",
+      "deleteError": "Löschen fehlgeschlagen."
+    },
     "tileGrid": {
       "resizeTile": "Größe ändern",
-      "resizeWidth": "Breite ändern"
+      "resizeWidth": "Breite ändern",
+      "exportCsv": "Als CSV herunterladen",
+      "exportCsvAria": "{title} als CSV herunterladen",
+      "openReport": "Report öffnen",
+      "openReportAria": "Report {title} öffnen",
+      "fullscreen": "Vollbild",
+      "fullscreenAria": "{title} im Vollbild anzeigen",
+      "closeFullscreen": "Vollbild schließen",
+      "closeFullscreenTitle": "Schließen (Esc)",
+      "loading": "Wird geladen …",
+      "unavailable": "Report nicht verfügbar",
+      "unavailableHint": "Der Report wurde gelöscht, zurückgezogen oder ist für dich nicht sichtbar.",
+      "multiWidgetOpen": "Dieser Report enthält mehrere Bausteine. Öffnen →",
+      "remove": "Entfernen",
+      "removeAria": "{label} entfernen",
+      "moveWidgetTitle": "{label} verschieben",
+      "tileFallback": "Kachel",
+      "reportFallback": "Report",
+      "noData": "Keine Daten."
     }
   },
   "ask": {
@@ -325,6 +375,7 @@
       "profile": "Profil & Konto",
       "appearance": "Darstellung & Ansichten",
       "overview": "Systemstatus",
+      "audit": "Audit-Protokoll",
       "branding": "Theme",
       "about": "Info & Version",
       "users": "Benutzer",
@@ -337,6 +388,7 @@
       "profile": "Deine Kontodaten, globale Rolle und Team-Zuordnungen aus der aktiven Sitzung.",
       "appearance": "Sprache, Farbschema und persönliche Standard-Ansichten für Startseite, Dashboards und Berichte.",
       "overview": "Kennzahlen der Instanz, Systemauslastung, Abhängigkeiten und installierte Versionen.",
+      "audit": "Protokoll administrativer Änderungen, Anmeldungen und Sicherheitsereignisse.",
       "branding": "Instanzweites Theme: Corporate Design, Produktname, Logo und Markenfarben.",
       "about": "Instanz-Informationen, eingesetzte Technologien, Dokumentation und Open-Source-Lizenzen.",
       "users": "Lokale Konten, globale Rollen, Team-Mitgliedschaften und Passwörter verwalten.",
@@ -344,6 +396,26 @@
       "tokens": "Persönliche Zugriffstokens (PAT) sowie OpenAPI- und MCP-Schnittstellen für externe Clients.",
       "sources": "Angebundene Quellsysteme verwalten, testen und manuell importieren.",
       "ai": "LLM-Anbieter, verschlüsselte API-Keys und Modell-Zuordnung für das Fragefeld."
+    },
+    "audit": {
+      "filterTitle": "Filter & Export",
+      "hint": "Erfasst ausschließlich administrative Änderungen, Anmeldungen und Sicherheitsereignisse.",
+      "refresh": "Aktualisieren",
+      "exportCsv": "CSV exportieren",
+      "actionFilter": "Aktion",
+      "actionPlaceholder": "z. B. auth.login.local, admin.user.create",
+      "limit": "Einträge",
+      "apply": "Filtern",
+      "reset": "Zurücksetzen",
+      "empty": "Keine Audit-Einträge vorhanden.",
+      "col": {
+        "time": "Zeitpunkt",
+        "actor": "Akteur",
+        "action": "Aktion",
+        "target": "Ziel",
+        "outcome": "Ergebnis",
+        "details": "Details"
+      }
     },
     "loadError": {
       "title": "Die Daten konnten nicht geladen werden.",
@@ -441,7 +513,19 @@
         "description": "Beschreibung",
         "descriptionHint": "Kurze Beschreibung der Instanz für Metadaten.",
         "logo": "Logo-Pfad",
-        "logoHint": "Pfad unter /public (Standard: /logo.svg für das jeweilige Design-Zeichen)."
+        "logoHint": "Pfad unter /public (Standard: /logo.svg für das jeweilige Design-Zeichen).",
+        "favicon": "Favicon-Pfad",
+        "faviconHint": "Optionaler lokaler Pfad unter /public (z. B. /favicon.svg). Leer = Design-Standard.",
+        "supportEmail": "Support-E-Mail",
+        "supportEmailHint": "Optional: Kontaktadresse auf Login-, Zugriffs- und Info-Seiten.",
+        "supportUrl": "Support-URL",
+        "supportUrlHint": "Optional: Link zu Hilfeportal oder Ticketsystem (http/https).",
+        "imprintUrl": "Impressum-URL",
+        "imprintUrlHint": "Optional: Link zum Impressum (http/https).",
+        "privacyUrl": "Datenschutz-URL",
+        "privacyUrlHint": "Optional: Link zur Datenschutzerklärung (http/https).",
+        "copyright": "Copyright-Hinweis",
+        "copyrightHint": "Optional: Fußzeile auf Login-, Fehler- und Info-Seiten (max. 160 Zeichen)."
       },
       "savedHint": "Gespeichert – gilt nach dem Neuladen im ganzen Cockpit."
     },
@@ -492,6 +576,7 @@
       },
       "depLabels": {
         "db": "Datenbank",
+        "clickhouse": "ClickHouse",
         "ai": "KI (LLM)"
       },
       "depStates": {
@@ -504,12 +589,15 @@
         "next": "Next.js",
         "react": "React",
         "node": "Node",
-        "postgres": "PostgreSQL"
+        "postgres": "PostgreSQL",
+        "clickhouse": "ClickHouse"
       },
       "messagesKeys": {
         "dbOk": "Datenbank verbunden.",
         "dbDown": "Datenbank konfiguriert, aber nicht erreichbar.",
         "dbOff": "Kein DATABASE_URL – JSON-Fallback (REPORTS_DIR).",
+        "chOk": "ClickHouse verbunden.",
+        "chDown": "ClickHouse konfiguriert, aber nicht erreichbar.",
         "snapshotsSome": "{n, plural, one {# Snapshot} other {# Snapshots}} in der Datenbank.",
         "snapshotsNone": "Noch keine Snapshots in der Datenbank (npm run reports).",
         "llmOk": "KI konfiguriert ({model}).",
@@ -520,7 +608,7 @@
       }
     },
     "about": {
-      "text": "Internes Analytics-Cockpit für Auswertungen, Berichte, Dashboards, Datenquellen und KI-gestützte Analysen.",
+      "text": "Analytics-Cockpit für Auswertungen, Berichte, Dashboards, Datenquellen und KI-gestützte Analysen.",
       "version": "Version",
       "stack": {
         "next": "Next.js (Node)",
@@ -532,6 +620,10 @@
       "instanceStarted": "Instanz gestartet",
       "source": "Quellcode",
       "docs": "API-Dokumentation",
+      "supportEmail": "Support-E-Mail",
+      "supportUrl": "Support",
+      "imprint": "Impressum",
+      "privacy": "Datenschutz",
       "notConfigured": "nicht konfiguriert",
       "licenseTitle": "Technik & Lizenzen",
       "licenses": {
@@ -598,6 +690,7 @@
         "api": "API",
         "mcp": "MCP",
         "jira": "Jira",
+        "db": "SQL-Datenbank",
         "excel": "Excel",
         "csv": "CSV",
         "sql": "SQL-Dataset"
@@ -712,6 +805,19 @@
         "sqlQuery": "ClickHouse SQL-Abfrage (SELECT / WITH)",
         "sqlPlaceholder": "SELECT\n  toStartOfMonth(eingang) AS monat,\n  team,\n  count() AS tickets\nFROM eingang\nWHERE eingang IS NOT NULL\nGROUP BY monat, team\nORDER BY monat ASC",
         "sqlHint": "Läuft strikt schreibgeschützt in der ClickHouse SQL-Sandbox gegen die kuratierten Views (z. B. eingang, tickets, mitarbeiter). Das Ergebnis wird als eigener Cube materialisiert.",
+        "dbDialect": "Datenbank-Typ",
+        "dbDialectPostgres": "PostgreSQL",
+        "dbDialectClickhouse": "ClickHouse",
+        "dbDatabase": "Datenbank",
+        "dbHost": "Host",
+        "dbPort": "Port",
+        "dbSsl": "TLS / SSL erzwingen",
+        "dbSslHint": "Verschlüsselte Verbindung mit Server-Zertifikatsprüfung (SNI).",
+        "dbSql": "Schreibgeschützte SELECT-Abfrage",
+        "dbSqlHint": "Nur einzelne SELECT- oder WITH-Abfragen erlaubt. Läuft schreibgeschützt (READ ONLY / readonly=1) und per SSRF-/DNS-Pinning abgesichert.",
+        "dbMaxRows": "Max. Zeilen (optional)",
+        "dbMaxRowsHint": "Im Verbindungstest immer auf max. 500 Zeilen begrenzt.",
+        "dbTimeoutHint": "Verbindungs- & Abfrage-Timeout in ms (Standard 15000).",
         "kvName": "Name",
         "kvValue": "Wert",
         "kvAdd": "Zeile hinzufügen"
