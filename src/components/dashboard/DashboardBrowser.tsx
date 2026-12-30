@@ -11,6 +11,7 @@ import { useFormatter, useTranslations } from "next-intl";
 import { ViewSwitch, type View } from "@/components/ViewSwitch";
 import { countLabel, matches, PREVIEW_COOKIE, VIEW_COOKIE } from "@/lib/dashboard/browse";
 import type { PlacedTile } from "@/lib/dashboard/store";
+import { ROLES, type Role } from "@/lib/roles";
 
 /**
  * The Dashboards page: spaces (folders for dashboards) and dashboards, as tiles
@@ -42,7 +43,7 @@ export type BrowserDashboard = {
   placed: PlacedTile[];
 };
 /** `titles`: the titles of the dashboards in the space, for the search. */
-export type BrowserSpace = { id: string; name: string; count: number; titles?: string[] };
+export type BrowserSpace = { id: string; name: string; roles?: Role[]; count: number; titles?: string[] };
 
 const TOP = "";
 
@@ -137,10 +138,93 @@ function MoveDialog({
   );
 }
 
+/** Edit a dashboard space: name + optional RBAC data-access roles (mirrors ReportFolder dialog). */
+function SpaceEditDialog({
+  space,
+  onClose,
+  onSave,
+}: {
+  space: { id: string; name: string; roles?: Role[] };
+  onClose: () => void;
+  onSave: (value: { name: string; roles: Role[] }) => Promise<string | null>;
+}) {
+  const [name, setName] = useState(space.name);
+  const [roles, setRoles] = useState<Role[]>(space.roles ?? []);
+  const t = useTranslations("workspace");
+  const common = useTranslations("common");
+  const roleLabel = useTranslations("settings.profile.roles");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const free = ROLES.filter((r) => !roles.includes(r));
+
+  async function submit() {
+    if (busy || !name.trim()) return;
+    setBusy(true);
+    const err = await onSave({ name: name.trim(), roles });
+    setBusy(false);
+    if (err) setError(err);
+    else onClose();
+  }
+
+  return (
+    <FormDialog title={t("editSpace")} onClose={() => !busy && onClose()} onSubmit={submit}>
+      <label className="eb-field">
+        {t("spaceName")}
+        <input className="dm-input" value={name} maxLength={80} data-autofocus onChange={(e) => setName(e.target.value)} />
+      </label>
+      <div className="rp-roles">
+        <span className="rp-roles-label">{t("roles")}</span>
+        <p className="dm-muted">{t("spaceRolesHint")}</p>
+        <div className="rp-role-chips">
+          {roles.map((r) => (
+            <span key={r} className="rp-role">
+              {roleLabel(r)}
+              <button type="button" aria-label={t("removeRole", { role: roleLabel(r) })} onClick={() => setRoles(roles.filter((x) => x !== r))}>
+                ×
+              </button>
+            </span>
+          ))}
+          {roles.length === 0 && <span className="dm-muted">{t("anyRole")}</span>}
+        </div>
+        {free.length > 0 && (
+          <select
+            className="dm-input"
+            value=""
+            aria-label={t("addRole")}
+            onChange={(e) => {
+              if (e.target.value) setRoles([...roles, e.target.value as Role]);
+            }}
+          >
+            <option value="">{t("addRole")} …</option>
+            {free.map((r) => (
+              <option key={r} value={r}>
+                {roleLabel(r)}
+              </option>
+            ))}
+          </select>
+        )}
+      </div>
+      {error && (
+        <p className="rb-state err" role="alert">
+          {error}
+        </p>
+      )}
+      <div className="rp-dialog-actions">
+        <button type="button" className="btn small quiet" disabled={busy} onClick={onClose}>
+          {common("cancel")}
+        </button>
+        <button type="submit" className="btn small primary" disabled={busy || !name.trim()}>
+          {common("save")}
+        </button>
+      </div>
+    </FormDialog>
+  );
+}
+
 type Dialog =
   | { kind: "rename-dashboard"; dashboard: BrowserDashboard }
   | { kind: "move"; dashboard: BrowserDashboard }
-  | { kind: "rename-space"; space: { id: string; name: string } };
+  | { kind: "edit-space"; space: { id: string; name: string; roles?: Role[] } };
 
 export function DashboardBrowser({
   dashboards,
@@ -156,7 +240,7 @@ export function DashboardBrowser({
   /** All spaces, with the number of their dashboards. */
   spaces: BrowserSpace[];
   /** The space that is open; null = the overview. */
-  current: { id: string; name: string } | null;
+  current: { id: string; name: string; roles?: Role[] } | null;
   view: View;
   /** Whether the tiles show the preview of the dashboard. */
   preview: boolean;
@@ -231,10 +315,10 @@ export function DashboardBrowser({
     ];
   }
 
-  function spaceMenu(s: { id: string; name: string }): ActionMenuItem[] {
+  function spaceMenu(s: { id: string; name: string; roles?: Role[] }): ActionMenuItem[] {
     if (!canEdit) return [];
     return [
-      { label: t("rename"), onSelect: () => setDialog({ kind: "rename-space", space: s }) },
+      { label: t("edit"), onSelect: () => setDialog({ kind: "edit-space", space: s }) },
       {
         label: common("delete"),
         danger: true,
@@ -386,13 +470,11 @@ export function DashboardBrowser({
         onClose={() => setDialog(null)}
         onSave={(title) => (title === dialog.dashboard.title ? Promise.resolve(null) : call(`/api/dashboards/${dialog.dashboard.slug}`, "PUT", { title }))}
       />
-    ) : dialog?.kind === "rename-space" ? (
-      <NameDialog
-        title={t("renameSpace")}
-        label={t("spaceName")}
-        initial={dialog.space.name}
+    ) : dialog?.kind === "edit-space" ? (
+      <SpaceEditDialog
+        space={dialog.space}
         onClose={() => setDialog(null)}
-        onSave={(name) => (name === dialog.space.name ? Promise.resolve(null) : call(`/api/dashboard-spaces/${dialog.space.id}`, "PUT", { name }))}
+        onSave={({ name, roles }) => call(`/api/dashboard-spaces/${dialog.space.id}`, "PUT", { name, roles })}
       />
     ) : dialog?.kind === "move" ? (
       <MoveDialog

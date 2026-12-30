@@ -103,7 +103,7 @@ async function fixture(dir: string) {
     ownerName: "Author",
     updatedBySub: "oidc-author",
   });
-  await json(dir, "dashboard-spaces", [{ id: "space1", name: "Ops", createdAt: now }]);
+  await json(dir, "dashboard-spaces", [{ id: "space1", name: "Ops", roles: ["teamlead"], createdAt: now }]);
   await json(dir, "dashboards/board", {
     slug: "board",
     title: "Board",
@@ -340,6 +340,8 @@ async function integration(dir: string) {
       "oidc-author",
     );
     assert.equal((await b.query("SELECT roles FROM report_folders")).rows[0].roles[0], "teamlead");
+    assert.equal((await b.query("SELECT roles FROM dashboard_spaces")).rows[0].roles[0], "teamlead");
+    assert.equal((await b.query("SELECT sub_hash FROM user_home_layouts")).rows[0].sub_hash, "a".repeat(32));
     assert.equal(
       (await b.query("SELECT payload FROM source_tables WHERE kind='api'")).rows[0].payload.connection.token,
       token,
@@ -374,10 +376,12 @@ async function readback() {
     const { loadReportDefinition } = await import("../src/lib/report/editor/store");
     const { loadDashboard } = await import("../src/lib/dashboard/store");
     const { boardTilesFor } = await import("../src/lib/dashboard/tiles");
-    const { loadSpace } = await import("../src/lib/dashboard/spaces");
+    const { loadSpace, spaceOpenFor } = await import("../src/lib/dashboard/spaces");
     const board = await loadDashboard("board");
     assert.ok(board?.space);
-    assert.equal((await loadSpace(board.space))?.name, "Ops");
+    const loadedSpace = await loadSpace(board.space);
+    assert.equal(loadedSpace?.name, "Ops");
+    assert.deepEqual(loadedSpace?.roles, ["teamlead"]);
     assert.equal((await loadReportDefinition("demo"))?.revisions[0].mdx, "Old");
     assert.equal((await loadReportDefinition("other"))?.team, "cloud-ops");
     const owner: import("../src/lib/session").User = {
@@ -397,6 +401,9 @@ async function readback() {
     assert.equal(privateTile.title, null);
     const [restricted] = await boardTilesFor({ ...owner, role: "employee", memberships: [] }, board.tiles);
     assert.equal(restricted.title, null);
+    assert.equal(spaceOpenFor(owner, loadedSpace), true);
+    assert.equal(spaceOpenFor({ role: "employee", memberships: [] }, loadedSpace), false);
+    assert.equal(spaceOpenFor({ role: "admin", memberships: [] }, loadedSpace), true);
   } finally {
     await closePool();
   }

@@ -11,7 +11,7 @@ import { NewSpaceButton } from "@/components/dashboard/NewSpaceButton";
 import { getUser } from "@/lib/auth";
 import { browse, PREVIEW_COOKIE, spaceOf, VIEW_COOKIE } from "@/lib/dashboard/browse";
 import { tilePreview } from "@/lib/dashboard/previews";
-import { listSpaces } from "@/lib/dashboard/spaces";
+import { listSpaces, spaceOpenFor } from "@/lib/dashboard/spaces";
 import { listDashboards, placeTiles, type PlacedTile } from "@/lib/dashboard/store";
 import { canEditReportsInAny } from "@/lib/roles";
 import type { User } from "@/lib/session";
@@ -40,10 +40,20 @@ export default async function DashboardsPage({ searchParams }: { searchParams: P
   const user = await getUser();
   if (!user) redirect("/api/auth/login");
 
-  const [all, spaces, jar, params, t] = await Promise.all([listDashboards(), listSpaces(), cookies(), searchParams, getTranslations("workspace")]);
+  const [rawDashboards, allSpaces, jar, params, t] = await Promise.all([
+    listDashboards(),
+    listSpaces(),
+    cookies(),
+    searchParams,
+    getTranslations("workspace"),
+  ]);
+  const spaceById = new Map(allSpaces.map((s) => [s.id, s]));
+  const spaces = allSpaces.filter((s) => spaceOpenFor(user, s));
+  // Hide dashboards residing in spaces the viewer does not have role access to
+  const all = rawDashboards.filter((d) => !d.space || spaceOpenFor(user, spaceById.get(d.space)));
   const wanted = typeof params.space === "string" && params.space ? params.space : null;
   const current = wanted ? (spaces.find((s) => s.id === wanted) ?? null) : null;
-  // a space that was deleted meanwhile: back to the overview
+  // a space that was deleted or is restricted: back to the overview
   if (wanted && !current) redirect("/dashboards");
 
   const canEdit = canEditReportsInAny(user, user.teams);
@@ -89,8 +99,12 @@ export default async function DashboardsPage({ searchParams }: { searchParams: P
 
       <DashboardBrowser
         dashboards={shown}
-        spaces={browse(all, spaces, null).spaces.map((s) => ({ ...s, titles: all.filter((d) => spaceOf(d, spaces) === s.id).map((d) => d.title) }))}
-        current={current ? { id: current.id, name: current.name } : null}
+        spaces={browse(all, spaces, null).spaces.map((s) => ({
+          ...s,
+          roles: spaceById.get(s.id)?.roles ?? [],
+          titles: all.filter((d) => spaceOf(d, spaces) === s.id).map((d) => d.title),
+        }))}
+        current={current ? { id: current.id, name: current.name, roles: current.roles } : null}
         view={view}
         preview={preview}
         thumbs={thumbs}

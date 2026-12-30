@@ -1,7 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { z } from "zod";
 import { getUser } from "@/lib/auth";
-import { loadSpace, SPACE_ID } from "@/lib/dashboard/spaces";
+import { loadSpace, SPACE_ID, spaceOpenFor } from "@/lib/dashboard/spaces";
 import { saveDashboard, uniqueDashboardSlug } from "@/lib/dashboard/store";
 import { canEditReportsInAny } from "@/lib/roles";
 
@@ -23,7 +23,11 @@ export async function POST(req: NextRequest) {
   if (!parsed.success) return NextResponse.json({ error: "Das Dashboard braucht einen Titel." }, { status: 400 });
 
   const space = parsed.data.space;
-  if (space && !(await loadSpace(space))) return NextResponse.json({ error: "Diesen Space gibt es nicht mehr." }, { status: 400 });
+  if (space) {
+    const loaded = await loadSpace(space);
+    if (!loaded) return NextResponse.json({ error: "Diesen Space gibt es nicht mehr." }, { status: 400 });
+    if (!spaceOpenFor(user, loaded)) return NextResponse.json({ error: "Keine Berechtigung für diesen Space." }, { status: 403 });
+  }
 
   const now = new Date().toISOString();
   const slug = await uniqueDashboardSlug(parsed.data.title);

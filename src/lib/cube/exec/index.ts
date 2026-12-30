@@ -1,4 +1,5 @@
 export {
+  cubeErrorHttpStatus,
   CubeQueryError,
   isCubeQueryError,
   type CubeErrorCode,

@@ -23,6 +23,39 @@ export interface BoundParam {
   readonly value: string | number | readonly string[];
 }
 
+/** One hierarchy level compiled into ClickHouse SQL for multi-level tree expansion. */
+export interface CompiledTreeLevel {
+  readonly level: string;
+  readonly keyExpr: string;
+  readonly orderExpr: string;
+  readonly alias: string;
+  readonly orderAlias: string;
+  readonly fixedMembers?: readonly string[];
+  readonly memberLabels: Readonly<Record<string, string>>;
+}
+
+/**
+ * Multi-level hierarchy expansion spec (`spec.expanded` / `spec.expandAll` / `spec.hiddenParents`)
+ * compiled for ClickHouse so mixed-depth trees (e.g. `All Time -> 2025, 2026 -> Q1 2026 -> Jan 2026`)
+ * render with 100% parity against the in-memory `axes.ts` hierarchy walker.
+ */
+export interface CompiledTreeSpec {
+  /** Hierarchy levels compiled from coarsest (`depth = 1`) down to `maxDepth`. */
+  readonly levels: readonly CompiledTreeLevel[];
+  /** Starting root depth (`0` = `__ALL__`, `1` = `levels[0]`, etc.). */
+  readonly startDepth: number;
+  /** Total number of levels in the dimension's full hierarchy (for `expandable` flags). */
+  readonly totalLevels: number;
+  readonly expandedPaths: readonly string[];
+  readonly hiddenParents: readonly string[];
+  readonly expandAll: boolean;
+  readonly allMemberLabel: string;
+  /** Optional explicit member roots when `mode: "members"` selects specific nodes without `{ t: "all" }`. */
+  readonly selectedRoots?: readonly { readonly level?: string; readonly key: string }[];
+  /** Optional exact ClickHouse aux query IDs per ancestor depth (`0..levels.length-1`) for `distinctCount` measures. */
+  readonly distinctAuxByDepth?: Record<number, string>;
+}
+
 /** One resolved axis dimension placed on rows or columns. */
 export interface CompiledAxisDim {
   /** Logical dimension key (e.g. `"Queue"`, `"Time"`). */
@@ -53,6 +86,12 @@ export interface CompiledAxisDim {
   readonly allMemberLabel?: string;
   /** True when `"__ALL__"` is expanded (not hidden) so both `"All <Dim>"` and level children render. */
   readonly includeAllParent?: boolean;
+  /** True in native v2 when this level has finer child levels in its hierarchy (so UI shows `+`). */
+  readonly isExpandableLevel?: boolean;
+  /** Depth in the active hierarchy (`0` = `__ALL__` or v1 flat, `1..K` = hierarchy level depth). */
+  readonly levelDepth?: number;
+  /** Present when this dimension uses multi-level hierarchy expansion (`expanded` / `expandAll`). */
+  readonly tree?: CompiledTreeSpec;
   /**
    * Optional parent level key for non-Time multi-level hierarchies (so `parent(expr, Dim)`
    * can resolve each child member's parent key directly from `mainRows`).

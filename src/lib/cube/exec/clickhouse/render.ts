@@ -58,15 +58,33 @@ function paramsMap(plan: ClickHousePlan): Record<string, string | number | reado
 }
 
 /**
- * Renders the primary `GROUP BY` aggregation statement (Spec 5.3.3).
+ * Renders the primary `GROUP BY` aggregation statement (Spec 5.3.3 + Phase 2 multi-level trees).
  */
 export function renderMainQuery(plan: ClickHousePlan): RenderedQuery {
   const { withClause, fromClause, tableRef } = renderFromClause(plan);
   const groupedDims: CompiledAxisDim[] = [...plan.rowDims, ...plan.colDims].filter((d) => !d.isAllOnly);
 
+  const groupSlots = groupedDims.flatMap((d) =>
+    d.tree
+      ? d.tree.levels.map((tl) => ({
+          keyExpr: tl.keyExpr,
+          orderExpr: tl.orderExpr,
+          alias: tl.alias,
+          orderAlias: tl.orderAlias,
+        }))
+      : [
+          {
+            keyExpr: d.keyExpr,
+            orderExpr: d.orderExpr,
+            alias: d.alias,
+            orderAlias: d.orderAlias,
+          },
+        ],
+  );
+
   const selectCols: string[] = [
-    ...groupedDims.map((d) => `${d.keyExpr} AS ${quoteIdent(d.alias)}`),
-    ...groupedDims.map((d) => `${d.orderExpr} AS ${quoteIdent(d.orderAlias)}`),
+    ...groupSlots.map((s) => `${s.keyExpr} AS ${quoteIdent(s.alias)}`),
+    ...groupSlots.map((s) => `${s.orderExpr} AS ${quoteIdent(s.orderAlias)}`),
     ...groupedDims
       .filter((d) => Boolean(d.parentKeyExpr && d.parentAlias))
       .map((d) => `any(${d.parentKeyExpr!}) AS ${quoteIdent(d.parentAlias!)}`),
@@ -75,14 +93,14 @@ export function renderMainQuery(plan: ClickHousePlan): RenderedQuery {
 
   const whereSql = plan.whereClauses.length > 0 ? `\nWHERE ${plan.whereClauses.join("\n  AND ")}` : "";
   const groupBySql =
-    groupedDims.length > 0
-      ? `\nGROUP BY ${groupedDims.map((d) => quoteIdent(d.alias)).join(", ")}`
+    groupSlots.length > 0
+      ? `\nGROUP BY ${groupSlots.map((s) => quoteIdent(s.alias)).join(", ")}`
       : "";
   const orderBySql =
-    groupedDims.length > 0
-      ? `\nORDER BY ${groupedDims.map((d) => `${quoteIdent(d.orderAlias)} ASC, ${quoteIdent(d.alias)} ASC`).join(", ")}`
+    groupSlots.length > 0
+      ? `\nORDER BY ${groupSlots.map((s) => `${quoteIdent(s.orderAlias)} ASC, ${quoteIdent(s.alias)} ASC`).join(", ")}`
       : "";
-  const limitSql = groupedDims.length > 0 ? `\nLIMIT ${plan.maxGridRows}` : "";
+  const limitSql = groupSlots.length > 0 ? `\nLIMIT ${plan.maxGridRows}` : "";
 
   const sql = `${withClause}SELECT\n  ${selectCols.join(",\n  ")}\n${fromClause}${whereSql}${groupBySql}${orderBySql}${limitSql}`;
 

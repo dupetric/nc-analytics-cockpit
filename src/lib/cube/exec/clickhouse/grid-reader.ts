@@ -108,6 +108,21 @@ function compareMemberValues(
   return aKey.localeCompare(bKey, "de", { numeric: true });
 }
 
+function canonicalTimePath(level: string, hierarchy: string, key: string): string {
+  if (!isTimeLevelKey(level)) return `${level}:${key}`;
+  const segs: string[] = [`${level}:${key}`];
+  let curLvl: TimeLevelKey = level;
+  let curKey = key;
+  for (let guard = 0; guard < 6; guard++) {
+    const p = parentTimeMemberKey(curLvl, hierarchy, curKey);
+    if (!p) break;
+    segs.push(`${p.level}:${p.key}`);
+    curLvl = p.level;
+    curKey = p.key;
+  }
+  return segs.reverse().join("/");
+}
+
 function makeAxisMember(dim: CompiledAxisDim, key: string): AxisMember {
   if (key === ALL_MEMBER_KEY) {
     return {
@@ -125,15 +140,20 @@ function makeAxisMember(dim: CompiledAxisDim, key: string): AxisMember {
   }
   const isNone = key === NONE_MEMBER_KEY;
   const label = isNone ? NONE_MEMBER_LABEL : (dim.memberLabels[key] ?? key);
+  const depth = dim.levelDepth ?? (dim.includeAllParent ? 1 : 0);
+  const path =
+    depth > 0 && dim.isTime
+      ? canonicalTimePath(dim.level, dim.hierarchy, key)
+      : `${dim.level}:${key}`;
   return {
     dim: dim.dim,
     hierarchy: dim.hierarchy,
     key,
-    path: `${dim.level}:${key}`,
+    path,
     label,
     level: dim.level,
-    depth: dim.includeAllParent ? 1 : 0,
-    expandable: false,
+    depth,
+    expandable: Boolean(dim.isExpandableLevel),
     expanded: false,
     kind: isNone ? "none" : "regular",
   };
@@ -174,6 +194,10 @@ function makeMeasureMember(cube: CubeDef, mk: string): AxisMember {
 
 interface DimTupleEntry {
   key: string;
+  /** Unique lookup key in `cells` (path-based when multi-level `tree` expansion is active). */
+  spatialKey?: string;
+  /** Finest-level leaf keys covered by this entry (for zero-double-count totals on expanded trees). */
+  treeLeafKeys?: readonly string[];
   keys: string[];
   ords: (number | string)[];
   members: AxisMember[];
@@ -194,16 +218,6 @@ function compareDimTupleEntries(
     if (cmp !== 0) return cmp;
   }
   return 0;
-}
-
-/** Extracts the spatial (non-Measure) key of an `AxisTuple`. */
-function spatialKeyOf(t: AxisTuple | undefined): string {
-  if (!t) return "";
-  const parts: string[] = [];
-  for (const m of t.members) {
-    if (m.kind !== "measure") parts.push(m.key);
-  }
-  return parts.join(AXIS_SEP);
 }
 
 /** Merges multiple `BaseMeasureCell` slots according to the measure's aggregate function. */
@@ -281,6 +295,9 @@ interface FormulaBinding {
 interface EvalState {
   rowKeyByDim: ReadonlyMap<string, string>;
   colKeyByDim: ReadonlyMap<string, string>;
+  /** Exact spatial cell lookup key when reading directly from `cells` (needed for path-keyed tree rows). */
+  rowSpatialKey?: string;
+  colSpatialKey?: string;
   overrides: readonly ContextOverrideKeyPart[];
   shiftedTime: boolean;
   formulaBindings: readonly FormulaBinding[];
@@ -458,12 +475,368 @@ export function createClickHouseGridReader(
   }
 
   // Sort spatial row & col entries in canonical E4 order
-  const sortedRowEntries = [...rowEntryMap.values()].sort((a, b) =>
+  let sortedRowEntries = [...rowEntryMap.values()].sort((a, b) =>
     compareDimTupleEntries(plan.rowDims, a, b),
   );
-  const sortedColEntries = [...colEntryMap.values()].sort((a, b) =>
+  let sortedColEntries = [...colEntryMap.values()].sort((a, b) =>
     compareDimTupleEntries(plan.colDims, a, b),
   );
+
+  // ── 1a. Multi-level hierarchy tree expansion (`spec.expanded` / `spec.expandAll`) ─
+  const hasRowTree = plan.rowDims.some((d) => Boolean(d.tree));
+  const hasColTree = plan.colDims.some((d) => Boolean(d.tree));
+  if ((hasRowTree || hasColTree) && mainRows.length > 0) {
+    interface TreeNode {
+      key: string;
+      path: string;
+      label: string;
+      level: string;
+      depth: number;
+      ord: number | string;
+      children: TreeNode[];
+      childMap: Map<string, TreeNode>;
+      leafPaths: Set<string>;
+    }
+
+    const rowLeafPathOf = (row: ClickHouseRow, d: CompiledAxisDim): string => {
+      if (d.isAllOnly) return ALL_MEMBER_KEY;
+      if (!d.tree) return toStr(row[d.alias]);
+      return d.tree.levels.map((tl) => `${tl.level}:${toStr(row[tl.alias])}`).join("/");
+    };
+
+    // Index raw finest-level cells by leaf-path composite keys
+    const rawLeafCells = new Map<string, Map<string, BaseMeasureCell>>();
+    const rawRowLeafSet = new Set<string>();
+    const rawColLeafSet = new Set<string>();
+
+    for (const row of mainRows) {
+      const rLeaf = plan.rowDims.map((d) => rowLeafPathOf(row, d)).join(AXIS_SEP);
+      const cLeaf = plan.colDims.map((d) => rowLeafPathOf(row, d)).join(AXIS_SEP);
+      const slot = extractSlotMap(row, plan.baseMeasures);
+      const pairKey = `${rLeaf}${CELL_SEP}${cLeaf}`;
+      rawLeafCells.set(pairKey, slot);
+      cells.set(pairKey, slot);
+      rawRowLeafSet.add(rLeaf);
+      rawColLeafSet.add(cLeaf);
+    }
+
+    interface ExpandedDimItem {
+      key: string;
+      spatialPart: string;
+      member: AxisMember;
+      leafParts: readonly string[];
+      ord: number | string;
+      treeDepth?: number;
+      distinctAuxId?: string;
+    }
+
+    const expandSingleDim = (d: CompiledAxisDim): ExpandedDimItem[] => {
+      if (!d.tree) {
+        const seen = new Map<string, { key: string; ord: number | string }>();
+        for (const row of mainRows) {
+          const k = d.isAllOnly ? ALL_MEMBER_KEY : toStr(row[d.alias]);
+          const o = d.isAllOnly ? 0 : readOrd(row, d);
+          if (!seen.has(k)) seen.set(k, { key: k, ord: o });
+        }
+        return [...seen.values()]
+          .sort((a, b) => compareMemberValues(d, a.key, a.ord, b.key, b.ord))
+          .map((item) => ({
+            key: item.key,
+            spatialPart: item.key,
+            member: makeAxisMember(d, item.key),
+            leafParts: [item.key],
+            ord: item.ord,
+          }));
+      }
+
+      const tree = d.tree;
+      const root: TreeNode = {
+        key: ALL_MEMBER_KEY,
+        path: ALL_MEMBER_KEY,
+        label: tree.allMemberLabel,
+        level: ALL_MEMBER_KEY,
+        depth: 0,
+        ord: -Infinity,
+        children: [],
+        childMap: new Map(),
+        leafPaths: new Set(),
+      };
+
+      const readTreeOrd = (row: ClickHouseRow, orderAlias: string): number | string => {
+        const v = row[orderAlias];
+        if (v === null || v === undefined) return 0;
+        if (d.isTime || plan.unpivot) {
+          const n = Number(v);
+          return Number.isFinite(n) ? n : String(v);
+        }
+        return String(v);
+      };
+
+      for (const row of mainRows) {
+        const leafPath = rowLeafPathOf(row, d);
+        root.leafPaths.add(leafPath);
+        let cur = root;
+        for (let li = 0; li < tree.levels.length; li++) {
+          const tl = tree.levels[li]!;
+          const k = toStr(row[tl.alias]);
+          const ord = readTreeOrd(row, tl.orderAlias);
+          const nodePath = li === 0 ? `${tl.level}:${k}` : `${cur.path}/${tl.level}:${k}`;
+          let child = cur.childMap.get(k);
+          if (!child) {
+            const isNone = k === NONE_MEMBER_KEY;
+            const lbl = isNone ? NONE_MEMBER_LABEL : (tl.memberLabels[k] ?? k);
+            child = {
+              key: k,
+              path: nodePath,
+              label: lbl,
+              level: tl.level,
+              depth: li + 1,
+              ord,
+              children: [],
+              childMap: new Map(),
+              leafPaths: new Set(),
+            };
+            cur.childMap.set(k, child);
+            cur.children.push(child);
+          } else if (typeof ord === "number" && typeof child.ord === "number" && ord < child.ord) {
+            child.ord = ord;
+          }
+          child.leafPaths.add(leafPath);
+          cur = child;
+        }
+      }
+
+      // Sort every level's children canonically (fixedMembers -> SQL order -> `__NONE__` last)
+      const sortNode = (node: TreeNode): void => {
+        if (node.children.length === 0) return;
+        const childLvl = tree.levels[node.depth];
+        const synthDim: CompiledAxisDim = childLvl
+          ? {
+              ...d,
+              level: childLvl.level,
+              fixedMembers: childLvl.fixedMembers,
+              memberLabels: childLvl.memberLabels,
+            }
+          : d;
+        node.children.sort((a, b) => compareMemberValues(synthDim, a.key, a.ord, b.key, b.ord));
+        for (const ch of node.children) sortNode(ch);
+      };
+      sortNode(root);
+
+      const expandedSet = new Set(tree.expandedPaths);
+      const hiddenSet = new Set(tree.hiddenParents);
+      const out: ExpandedDimItem[] = [];
+      const emitted = new Set<string>();
+
+      const emitNode = (node: TreeNode): void => {
+        const hasDeeperInHierarchy = node.depth < tree.totalLevels;
+        const expandable = hasDeeperInHierarchy && (node.depth === 0 ? node.children.length > 0 : true);
+        const isExpanded = (tree.expandAll && node.children.length > 0) || expandedSet.has(node.path);
+        const isHidden = hiddenSet.has(node.path);
+        if (!isHidden && !emitted.has(node.path)) {
+          emitted.add(node.path);
+          const isNone = node.key === NONE_MEMBER_KEY;
+          const member: AxisMember = {
+            dim: d.dim,
+            hierarchy: d.hierarchy,
+            key: node.key,
+            path: node.path,
+            label: node.label,
+            level: node.level,
+            depth: node.depth,
+            expandable,
+            expanded: isExpanded && node.children.length > 0,
+            kind: node.key === ALL_MEMBER_KEY ? "all" : isNone ? "none" : "regular",
+          };
+          out.push({
+            key: node.key,
+            spatialPart: node.path,
+            member,
+            leafParts: [...node.leafPaths],
+            ord: node.ord,
+            treeDepth: node.depth,
+            ...(tree.distinctAuxByDepth?.[node.depth] ? { distinctAuxId: tree.distinctAuxByDepth[node.depth] } : {}),
+          });
+        }
+        if (isExpanded) {
+          for (const ch of node.children) emitNode(ch);
+        }
+      };
+
+      // Pick roots matching `axes.ts` (`startDepth === 0` -> root; `selectedRoots` -> matched nodes; else nodes at `startDepth`)
+      if (tree.startDepth === 0) {
+        emitNode(root);
+      } else if (tree.selectedRoots && tree.selectedRoots.length > 0) {
+        const allNodes: TreeNode[] = [];
+        const collectAll = (n: TreeNode): void => {
+          if (n.depth > 0) allNodes.push(n);
+          for (const ch of n.children) collectAll(ch);
+        };
+        collectAll(root);
+        for (const sr of tree.selectedRoots) {
+          const matches = allNodes.filter((n) => n.key === sr.key && (!sr.level || n.level === sr.level));
+          for (const m of matches) emitNode(m);
+        }
+      } else {
+        const collectAtDepth = (n: TreeNode, target: number): void => {
+          if (n.depth === target) {
+            emitNode(n);
+            return;
+          }
+          for (const ch of n.children) collectAtDepth(ch, target);
+        };
+        collectAtDepth(root, tree.startDepth);
+      }
+
+      return out;
+    };
+
+    const buildAxisEntriesFromExpanded = (
+      dims: readonly CompiledAxisDim[],
+      validLeafSet: ReadonlySet<string>,
+    ): { entries: DimTupleEntry[]; itemsBySpatial: Map<string, ExpandedDimItem[]> } => {
+      const itemsBySpatial = new Map<string, ExpandedDimItem[]>();
+      if (dims.length === 0) return { entries: [], itemsBySpatial };
+      const perDim = dims.map(expandSingleDim);
+      if (perDim.some((l) => l.length === 0)) return { entries: [], itemsBySpatial };
+
+      const entries: DimTupleEntry[] = [];
+      const walk = (pos: number, acc: ExpandedDimItem[]): void => {
+        if (pos === dims.length) {
+          // Compute leaf combinations that exist in `validLeafSet`
+          const leafCombos: string[] = [];
+          const buildLeaves = (lPos: number, parts: string[]): void => {
+            if (lPos === acc.length) {
+              const lk = parts.join(AXIS_SEP);
+              if (validLeafSet.has(lk)) leafCombos.push(lk);
+              return;
+            }
+            for (const lp of acc[lPos]!.leafParts) {
+              parts.push(lp);
+              buildLeaves(lPos + 1, parts);
+              parts.pop();
+            }
+          };
+          buildLeaves(0, []);
+          if (leafCombos.length === 0) return;
+
+          const keys = acc.map((it) => it.key);
+          const spatialKey = acc.map((it) => it.spatialPart).join(AXIS_SEP);
+          entries.push({
+            key: keys.join(AXIS_SEP),
+            spatialKey,
+            treeLeafKeys: leafCombos,
+            keys,
+            ords: acc.map((it) => it.ord),
+            members: acc.map((it) => it.member),
+          });
+          itemsBySpatial.set(spatialKey, [...acc]);
+          return;
+        }
+        for (const it of perDim[pos]!) {
+          acc.push(it);
+          walk(pos + 1, acc);
+          acc.pop();
+        }
+      };
+      walk(0, []);
+      return { entries, itemsBySpatial };
+    };
+
+    const expandedRows = hasRowTree
+      ? buildAxisEntriesFromExpanded(plan.rowDims, rawRowLeafSet)
+      : {
+          entries: sortedRowEntries.map((e) => ({ ...e, spatialKey: e.key, treeLeafKeys: [e.key] })),
+          itemsBySpatial: new Map<string, ExpandedDimItem[]>(),
+        };
+    const expandedCols = hasColTree
+      ? buildAxisEntriesFromExpanded(plan.colDims, rawColLeafSet)
+      : {
+          entries: sortedColEntries.map((e) => ({ ...e, spatialKey: e.key, treeLeafKeys: [e.key] })),
+          itemsBySpatial: new Map<string, ExpandedDimItem[]>(),
+        };
+
+    sortedRowEntries = expandedRows.entries;
+    sortedColEntries = expandedCols.entries;
+
+    // Materialize exact aggregated cells for every emitted (row, col) pair
+    const rowTargets: DimTupleEntry[] =
+      sortedRowEntries.length > 0
+        ? sortedRowEntries
+        : [{ key: "", spatialKey: "", treeLeafKeys: [""], keys: [], ords: [], members: [] }];
+    const colTargets: DimTupleEntry[] =
+      sortedColEntries.length > 0
+        ? sortedColEntries
+        : [{ key: "", spatialKey: "", treeLeafKeys: [""], keys: [], ords: [], members: [] }];
+
+    for (const re of rowTargets) {
+      const rSp = re.spatialKey ?? re.key;
+      const rLeaves = re.treeLeafKeys ?? [re.key];
+      const rItems = expandedRows.itemsBySpatial.get(rSp);
+      for (const ce of colTargets) {
+        const cSp = ce.spatialKey ?? ce.key;
+        const cLeaves = ce.treeLeafKeys ?? [ce.key];
+        const cItems = expandedCols.itemsBySpatial.get(cSp);
+
+        // Single-leaf exact match already sits in `rawLeafCells`
+        if (rLeaves.length === 1 && cLeaves.length === 1) {
+          const hit = rawLeafCells.get(`${rLeaves[0]!}${CELL_SEP}${cLeaves[0]!}`);
+          if (hit) cells.set(`${rSp}${CELL_SEP}${cSp}`, hit);
+          continue;
+        }
+
+        const pairSlots: Map<string, BaseMeasureCell>[] = [];
+        for (const rl of rLeaves) {
+          for (const cl of cLeaves) {
+            const s = rawLeafCells.get(`${rl}${CELL_SEP}${cl}`);
+            if (s) pairSlots.push(s);
+          }
+        }
+        if (pairSlots.length === 0) continue;
+
+        const aggMap = new Map<string, BaseMeasureCell>();
+        for (const bm of plan.baseMeasures) {
+          if (bm.aggregate === "distinctCount") {
+            // Look up exact distinctCount from ancestor depth aux query if compiled
+            let exactVal: number | null = null;
+            const treeItem = rItems?.find((it) => it.distinctAuxId) ?? cItems?.find((it) => it.distinctAuxId);
+            if (treeItem?.distinctAuxId) {
+              const auxGrid = auxGrids.get(treeItem.distinctAuxId);
+              if (auxGrid) {
+                const arKey = plan.rowDims
+                  .map((d, i) => (d.isAllOnly ? ALL_MEMBER_KEY : (re.keys[i] ?? ALL_MEMBER_KEY)))
+                  .join(AXIS_SEP);
+                const acKey = plan.colDims
+                  .map((d, i) => (d.isAllOnly ? ALL_MEMBER_KEY : (ce.keys[i] ?? ALL_MEMBER_KEY)))
+                  .join(AXIS_SEP);
+                exactVal = auxGrid.cells.get(`${arKey}${CELL_SEP}${acKey}`)?.get(bm.key)?.value ?? null;
+              }
+            }
+            aggMap.set(bm.key, { value: exactVal });
+          } else if (bm.aggregate === "avg") {
+            let sum = 0;
+            let count = 0;
+            for (const ps of pairSlots) {
+              const cell = ps.get(bm.key);
+              if (cell && cell.count) {
+                sum += cell.sum ?? 0;
+                count += cell.count;
+              }
+            }
+            aggMap.set(bm.key, { value: count > 0 ? sum / count : null, sum, count });
+          } else {
+            aggMap.set(bm.key, {
+              value: aggregateSlots(
+                bm,
+                pairSlots.map((ps) => ps.get(bm.key)),
+              ),
+            });
+          }
+        }
+        cells.set(`${rSp}${CELL_SEP}${cSp}`, aggMap);
+      }
+    }
+  }
 
   // ── 1b. Append Phase 2 calculated dimension members (calc_agg & calc_formula) ─
   const isV1 = query.compat === "v1";
@@ -651,7 +1024,7 @@ export function createClickHouseGridReader(
     axisEntries: readonly { dim: string }[],
     spatialEntries: readonly DimTupleEntry[],
     includeMeasures: boolean,
-  ): AxisTuple[] => {
+  ): { tuples: AxisTuple[]; spatialKeys: string[]; treeLeafKeys: (readonly string[] | undefined)[] } => {
     const measurePos = includeMeasures ? axisEntries.findIndex((e) => e.dim === MEASURES_DIM) : -1;
     const baseSpatial: DimTupleEntry[] =
       spatialEntries.length > 0
@@ -661,23 +1034,29 @@ export function createClickHouseGridReader(
           : [];
 
     if (!includeMeasures || measurePos < 0) {
-      return baseSpatial.map((sp) => ({
-        key: sp.key,
-        members: sp.members,
-        isSynthetic: Boolean(sp.isSynthetic),
-        hasFormulaMember: Boolean(sp.hasFormulaMember),
-        ...(sp.calcDecimals !== undefined ? { calcDecimals: sp.calcDecimals } : {}),
-        ...(sp.calcUnit !== undefined ? { calcUnit: sp.calcUnit } : {}),
-      }));
+      return {
+        tuples: baseSpatial.map((sp) => ({
+          key: sp.key,
+          members: sp.members,
+          isSynthetic: Boolean(sp.isSynthetic),
+          hasFormulaMember: Boolean(sp.hasFormulaMember),
+          ...(sp.calcDecimals !== undefined ? { calcDecimals: sp.calcDecimals } : {}),
+          ...(sp.calcUnit !== undefined ? { calcUnit: sp.calcUnit } : {}),
+        })),
+        spatialKeys: baseSpatial.map((sp) => sp.spatialKey ?? sp.key),
+        treeLeafKeys: baseSpatial.map((sp) => sp.treeLeafKeys),
+      };
     }
 
-    const out: AxisTuple[] = [];
+    const tuples: AxisTuple[] = [];
+    const spatialKeys: string[] = [];
+    const treeLeafKeys: (readonly string[] | undefined)[] = [];
     for (const sp of baseSpatial) {
       for (const mk of plan.activeMeasures) {
         const mm = makeMeasureMember(cube, mk);
         const members = [...sp.members];
         members.splice(measurePos, 0, mm);
-        out.push({
+        tuples.push({
           key: members.map((m) => m.key).join(AXIS_SEP),
           members,
           isSynthetic: Boolean(sp.isSynthetic),
@@ -685,18 +1064,24 @@ export function createClickHouseGridReader(
           ...(sp.calcDecimals !== undefined ? { calcDecimals: sp.calcDecimals } : {}),
           ...(sp.calcUnit !== undefined ? { calcUnit: sp.calcUnit } : {}),
         });
+        spatialKeys.push(sp.spatialKey ?? sp.key);
+        treeLeafKeys.push(sp.treeLeafKeys);
       }
     }
-    return out;
+    return { tuples, spatialKeys, treeLeafKeys };
   };
 
-  const rowTuples = buildAxisTuples(query.rows, sortedRowEntries, plan.measuresAxis === "rows");
-  const colTuples = buildAxisTuples(query.columns, sortedColEntries, plan.measuresAxis === "columns");
+  const builtRows = buildAxisTuples(query.rows, sortedRowEntries, plan.measuresAxis === "rows");
+  const builtCols = buildAxisTuples(query.columns, sortedColEntries, plan.measuresAxis === "columns");
+  const rowTuples = builtRows.tuples;
+  const colTuples = builtCols.tuples;
   const allRegularColTuples = colTuples.filter((t) => !t.isSynthetic);
 
   // Precompute spatial keys & dim->key maps per rowTuple / colTuple
-  const rowSpatialKeys = rowTuples.map(spatialKeyOf);
-  const colSpatialKeys = colTuples.map(spatialKeyOf);
+  const rowSpatialKeys = builtRows.spatialKeys;
+  const colSpatialKeys = builtCols.spatialKeys;
+  const rowTreeLeafKeys = builtRows.treeLeafKeys;
+  const colTreeLeafKeys = builtCols.treeLeafKeys;
 
   const dimMapOfTuple = (t: AxisTuple | undefined): Map<string, string> => {
     const m = new Map<string, string>();
@@ -751,6 +1136,7 @@ export function createClickHouseGridReader(
     spatialKeys: readonly string[],
     dimMaps: readonly ReadonlyMap<string, string>[],
     entryMap: ReadonlyMap<string, DimTupleEntry>,
+    treeLeafKeysList: readonly (readonly string[] | undefined)[],
   ): { keys: string[]; dimMaps: ReadonlyMap<string, string>[] } => {
     const seen = new Set<string>();
     const keys: string[] = [];
@@ -769,6 +1155,12 @@ export function createClickHouseGridReader(
       const dm = dimMaps[idx];
       if (!t || k === undefined || !dm) continue;
       if (t.hasFormulaMember) continue;
+
+      const leafList = treeLeafKeysList[idx];
+      if (leafList && leafList.length > 0) {
+        for (const lk of leafList) addEntry(lk, dm);
+        continue;
+      }
 
       const nonM = t.members.filter((m) => m.kind !== "measure");
       const hasAgg = nonM.some((m) => m.kind === "calc_agg");
@@ -826,22 +1218,23 @@ export function createClickHouseGridReader(
     colSpatialKeys,
     colDimMaps,
     colEntryMap,
+    colTreeLeafKeys,
   );
   const allUniqueColKeys = allRegularColsDeduped.keys;
   const allUniqueColDimMaps: ReadonlyMap<string, string>[] =
     allRegularColsDeduped.dimMaps.length > 0 ? allRegularColsDeduped.dimMaps : [new Map()];
 
   const uniqueColKeysFor = (colTupleIndices: readonly number[]): string[] =>
-    dedupeAxisTuples(colTupleIndices, colTuples, colSpatialKeys, colDimMaps, colEntryMap).keys;
+    dedupeAxisTuples(colTupleIndices, colTuples, colSpatialKeys, colDimMaps, colEntryMap, colTreeLeafKeys).keys;
 
   const uniqueColDimMapsFor = (colTupleIndices: readonly number[]): ReadonlyMap<string, string>[] =>
-    dedupeAxisTuples(colTupleIndices, colTuples, colSpatialKeys, colDimMaps, colEntryMap).dimMaps;
+    dedupeAxisTuples(colTupleIndices, colTuples, colSpatialKeys, colDimMaps, colEntryMap, colTreeLeafKeys).dimMaps;
 
   const uniqueRowKeysFor = (rowIndices: readonly number[]): string[] =>
-    dedupeAxisTuples(rowIndices, rowTuples, rowSpatialKeys, rowDimMaps, rowEntryMap).keys;
+    dedupeAxisTuples(rowIndices, rowTuples, rowSpatialKeys, rowDimMaps, rowEntryMap, rowTreeLeafKeys).keys;
 
   const uniqueRowDimMapsFor = (rowIndices: readonly number[]): ReadonlyMap<string, string>[] =>
-    dedupeAxisTuples(rowIndices, rowTuples, rowSpatialKeys, rowDimMaps, rowEntryMap).dimMaps;
+    dedupeAxisTuples(rowIndices, rowTuples, rowSpatialKeys, rowDimMaps, rowEntryMap, rowTreeLeafKeys).dimMaps;
 
   const lookupCellBase = (rKey: string, cKey: string, mk: string): number | null => {
     return cells.get(`${rKey}${CELL_SEP}${cKey}`)?.get(mk)?.value ?? null;
@@ -893,6 +1286,9 @@ export function createClickHouseGridReader(
       }
       if (state.customLookupBase && !state.shiftedTime) {
         return state.customLookupBase(mk);
+      }
+      if (!state.shiftedTime && state.rowSpatialKey !== undefined && state.colSpatialKey !== undefined) {
+        return lookupCellBase(state.rowSpatialKey, state.colSpatialKey, mk);
       }
       const rKey = plan.rowDims.map((d) => (d.isAllOnly ? ALL_MEMBER_KEY : (state.rowKeyByDim.get(d.dim) ?? ""))).join(AXIS_SEP);
       const cKey = plan.colDims.map((d) => (d.isAllOnly ? ALL_MEMBER_KEY : (state.colKeyByDim.get(d.dim) ?? ""))).join(AXIS_SEP);
@@ -1109,6 +1505,8 @@ export function createClickHouseGridReader(
             ...state,
             rowKeyByDim: rowDimMaps[pos] ?? new Map(),
             colKeyByDim: s.colKeyByDim,
+            rowSpatialKey: rowSpatialKeys[pos] ?? "",
+            colSpatialKey: colSpatialKeys[s.colTupleIdx] ?? "",
             formulaBindings: [
               ...formulaBindingsOf(rt, ct).filter(
                 (fb) => !state.overrides.some((o) => o.dim === fb.dim),
@@ -1153,6 +1551,8 @@ export function createClickHouseGridReader(
             ...state,
             rowKeyByDim: rowDimMaps[p] ?? new Map(),
             colKeyByDim: s.colKeyByDim,
+            rowSpatialKey: rowSpatialKeys[p] ?? "",
+            colSpatialKey: colSpatialKeys[s.colTupleIdx] ?? "",
             formulaBindings: [
               ...formulaBindingsOf(rt, ct).filter(
                 (fb) => !state.overrides.some((o) => o.dim === fb.dim),
@@ -1324,6 +1724,8 @@ export function createClickHouseGridReader(
       const state: EvalState = {
         rowKeyByDim: rMap,
         colKeyByDim: cMap,
+        rowSpatialKey: rowSpatialKeys[rowIdx] ?? "",
+        colSpatialKey: colSpatialKeys[colTupleIdx] ?? "",
         overrides: [],
         shiftedTime: false,
         formulaBindings: formulaBindingsOf(rt, ct),

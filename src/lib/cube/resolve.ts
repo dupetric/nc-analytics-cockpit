@@ -71,7 +71,11 @@ export function cubeScope(user: Viewer, cubeId: string): { teams: string[] | nul
 
 function failed(err: unknown, cubeId: string): CubeAnswer {
   console.error(JSON.stringify({ event: "cube_facts_failed", cube: cubeId, error: String(err) }));
-  return { ok: false, error: "Die Daten sind gerade nicht erreichbar. Bitte später erneut versuchen." };
+  return {
+    ok: false,
+    error: "Die Daten sind gerade nicht erreichbar. Bitte später erneut versuchen.",
+    errorCode: "E_SOURCE_UNAVAILABLE",
+  };
 }
 
 /**
@@ -203,13 +207,22 @@ export async function runMdxForViewer(user: Viewer, cubeId: string, query: strin
 export async function cubeMembersForViewer(user: Viewer, cubeId: string, query?: AnyCubeQuery) {
   await ensureCubes();
   const scope = cubeScope(user, cubeId);
-  if ("error" in scope) return { ok: false as const, error: scope.error };
+  if ("error" in scope) {
+    const unknownCube = !getCube(cubeId);
+    return {
+      ok: false as const,
+      error: scope.error,
+      errorCode: (unknownCube ? "E_UNKNOWN_CUBE" : "E_SCOPE") as CubeErrorCode,
+    };
+  }
   try {
     const cube = getCube(cubeId);
-    if (!cube) return { ok: false as const, error: `Unbekannter Cube „[${cubeId}]“.` };
+    if (!cube) {
+      return { ok: false as const, error: `Unbekannter Cube „[${cubeId}]“.`, errorCode: "E_UNKNOWN_CUBE" as CubeErrorCode };
+    }
     if (query) {
       const qErr = cubeQueryError(cube, query);
-      if (qErr) return { ok: false as const, error: qErr };
+      if (qErr) return { ok: false as const, error: qErr, errorCode: "E_QUERY_LIMIT" as CubeErrorCode };
     }
     if (isClickHouseConfigured()) {
       const def = await loadDefinition(cubeId);
@@ -245,8 +258,15 @@ export async function cubeMembersForViewer(user: Viewer, cubeId: string, query?:
       ...(cascading ? { cascadingPageMembers: cascading } : {}),
     };
   } catch (err) {
+    if (isCubeQueryError(err)) {
+      return { ok: false as const, error: err.message, errorCode: err.code };
+    }
     console.error(JSON.stringify({ event: "cube_facts_failed", cube: cubeId, error: String(err) }));
-    return { ok: false as const, error: "Die Daten sind gerade nicht erreichbar." };
+    return {
+      ok: false as const,
+      error: "Die Daten sind gerade nicht erreichbar.",
+      errorCode: "E_SOURCE_UNAVAILABLE" as CubeErrorCode,
+    };
   }
 }
 
@@ -262,15 +282,25 @@ export async function drillThroughForViewer(
   query: AnyCubeQuery,
   cell: DrillThroughCell,
   limit?: number,
-): Promise<{ ok: true; result: DrillThroughResult; sourceLabel: string } | { ok: false; error: string }> {
+): Promise<
+  | { ok: true; result: DrillThroughResult; sourceLabel: string }
+  | { ok: false; error: string; errorCode?: CubeErrorCode }
+> {
   await ensureCubes();
   const scope = cubeScope(user, cubeId);
-  if ("error" in scope) return { ok: false, error: scope.error };
+  if ("error" in scope) {
+    const unknownCube = !getCube(cubeId);
+    return { ok: false, error: scope.error, errorCode: unknownCube ? "E_UNKNOWN_CUBE" : "E_SCOPE" };
+  }
   try {
     const def = await loadDefinition(cubeId);
     const table = def ? await loadSourceTable(def.source) : null;
     if (!def || !table) {
-      return { ok: false, error: "Die Datenquelle für diesen Cube ist nicht verfügbar." };
+      return {
+        ok: false,
+        error: "Die Datenquelle für diesen Cube ist nicht verfügbar.",
+        errorCode: "E_SOURCE_UNAVAILABLE",
+      };
     }
     const cube = getCube(cubeId);
     if (isClickHouseConfigured() && cube) {
@@ -295,8 +325,11 @@ export async function drillThroughForViewer(
     if (!res.ok) return res;
     return { ok: true, result: res.result, sourceLabel: table.info.label };
   } catch (err) {
+    if (isCubeQueryError(err)) {
+      return { ok: false, error: err.message, errorCode: err.code };
+    }
     console.error(JSON.stringify({ event: "cube_drillthrough_failed", cube: cubeId, error: String(err) }));
-    return { ok: false, error: "Die Detaildaten sind gerade nicht erreichbar." };
+    return { ok: false, error: "Die Detaildaten sind gerade nicht erreichbar.", errorCode: "E_SOURCE_UNAVAILABLE" };
   }
 }
 

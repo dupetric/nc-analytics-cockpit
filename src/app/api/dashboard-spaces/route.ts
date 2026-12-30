@@ -3,11 +3,14 @@ import { z } from "zod";
 import { getUser } from "@/lib/auth";
 import { spaceNameError } from "@/lib/dashboard/browse";
 import { createSpace, listSpaces } from "@/lib/dashboard/spaces";
-import { canEditReportsInAny } from "@/lib/roles";
+import { canEditReportsInAny, ROLES } from "@/lib/roles";
 
 export const runtime = "nodejs";
 
-const bodySchema = z.object({ name: z.string() });
+const bodySchema = z.object({
+  name: z.string(),
+  roles: z.array(z.enum(ROLES)).max(ROLES.length).optional(),
+});
 
 /** POST /api/dashboard-spaces – creates a space (a folder for dashboards). For everyone who may build reports. */
 export async function POST(req: NextRequest) {
@@ -20,7 +23,7 @@ export async function POST(req: NextRequest) {
   const problem = spaceNameError(parsed.data.name, await listSpaces());
   if (problem) return NextResponse.json({ error: problem }, { status: 400 });
 
-  const space = await createSpace(parsed.data.name);
-  console.log(JSON.stringify({ event: "dashboard_space_created", sub: user.sub, id: space.id }));
+  const space = await createSpace(parsed.data.name, parsed.data.roles ?? []);
+  console.log(JSON.stringify({ event: "dashboard_space_created", sub: user.sub, id: space.id, roles: space.roles }));
   return NextResponse.json({ space }, { status: 201 });
 }

@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { z } from "zod";
 import { getUser } from "@/lib/auth";
+import { cubeErrorHttpStatus } from "@/lib/cube/exec";
 import { cubeQueryAnySchema } from "@/lib/cube/query";
 import { runCubeForViewer } from "@/lib/cube/resolve";
 
@@ -31,7 +32,12 @@ export async function POST(req: NextRequest) {
   const { cube, query } = parsed.data;
 
   const answer = await runCubeForViewer(user, cube, query);
-  if (!answer.ok) return NextResponse.json({ error: answer.error }, { status: 400 });
+  if (!answer.ok) {
+    return NextResponse.json(
+      { error: answer.error, ...(answer.errorCode ? { code: answer.errorCode } : {}) },
+      { status: cubeErrorHttpStatus(answer.errorCode) },
+    );
+  }
 
   console.log(JSON.stringify({ event: "cube_query", sub: user.sub, cube, executor: answer.meta?.source ?? "memory", rows: answer.result.rows.length }));
   return NextResponse.json({

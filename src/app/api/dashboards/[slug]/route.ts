@@ -1,7 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { z } from "zod";
 import { getUser } from "@/lib/auth";
-import { loadSpace, SPACE_ID } from "@/lib/dashboard/spaces";
+import { loadSpace, SPACE_ID, spaceOpenFor } from "@/lib/dashboard/spaces";
 import { dashboardTileSchema, deleteDashboard, loadDashboard, saveDashboard } from "@/lib/dashboard/store";
 import { loadViewReport } from "@/lib/report/reader";
 import { canEditReportsInAny } from "@/lib/roles";
@@ -30,6 +30,9 @@ export async function PUT(req: NextRequest, ctx: { params: Promise<{ slug: strin
   const { slug } = await ctx.params;
   const current = await loadDashboard(slug);
   if (!current) return NextResponse.json({ error: "Dashboard nicht gefunden." }, { status: 404 });
+  if (current.space && !spaceOpenFor(auth.user, await loadSpace(current.space))) {
+    return NextResponse.json({ error: "Keine Berechtigung für dieses Dashboard." }, { status: 403 });
+  }
 
   const parsed = updateSchema.safeParse(await req.json().catch(() => null));
   if (!parsed.success) return NextResponse.json({ error: parsed.error.issues[0]?.message ?? "Ungültige Eingabe." }, { status: 400 });
@@ -46,7 +49,13 @@ export async function PUT(req: NextRequest, ctx: { params: Promise<{ slug: strin
   }
 
   const { space, ...content } = parsed.data;
-  if (space && !(await loadSpace(space))) return NextResponse.json({ error: "Diesen Space gibt es nicht mehr." }, { status: 400 });
+  if (space) {
+    const targetSpace = await loadSpace(space);
+    if (!targetSpace) return NextResponse.json({ error: "Diesen Space gibt es nicht mehr." }, { status: 400 });
+    if (!spaceOpenFor(auth.user, targetSpace)) {
+      return NextResponse.json({ error: "Keine Berechtigung für diesen Space." }, { status: 403 });
+    }
+  }
 
   // moving a dashboard is not a change of the dashboard itself: "Updated" stays as it is
   const changed = Object.keys(content).length > 0;
@@ -64,6 +73,10 @@ export async function DELETE(_req: NextRequest, ctx: { params: Promise<{ slug: s
   const auth = await editor();
   if (auth.error) return auth.error;
   const { slug } = await ctx.params;
+  const current = await loadDashboard(slug);
+  if (current?.space && !spaceOpenFor(auth.user, await loadSpace(current.space))) {
+    return NextResponse.json({ error: "Keine Berechtigung für dieses Dashboard." }, { status: 403 });
+  }
   await deleteDashboard(slug);
   console.log(JSON.stringify({ event: "dashboard_deleted", sub: auth.user.sub, slug }));
   return NextResponse.json({ ok: true });

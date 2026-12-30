@@ -5,6 +5,7 @@ import { writeFileAtomic } from "@/lib/atomic-write";
 import path from "node:path";
 import { z } from "zod";
 import { getConfig } from "@/lib/config";
+import { getPool, isDatabaseConfigured, query } from "@/lib/db/pool";
 import { HOME_SECTIONS, HOME_SECTION_KEYS, widgetRef } from "./home-sections";
 import { dashboardTileSchema, GRID, placeTiles, type DashboardTile } from "./store";
 
@@ -44,9 +45,26 @@ export const homeSchema = z.object({
 });
 export type HomeLayout = z.infer<typeof homeSchema>;
 
+/** Deterministic 32-char SHA-256 hash of `sub` (no name or email in DB/FS). */
+export function homeHash(sub: string): string {
+  return createHash("sha256").update(sub).digest("hex").slice(0, 32);
+}
+
 function fileFor(sub: string): string {
-  const id = createHash("sha256").update(sub).digest("hex").slice(0, 32);
-  return path.resolve(process.cwd(), getConfig().DASHBOARDS_DIR, "home", `${id}.json`);
+  return path.resolve(process.cwd(), getConfig().DASHBOARDS_DIR, "home", `${homeHash(sub)}.json`);
+}
+
+function parseHomePayload(raw: unknown): HomeState {
+  const parsed = homeSchema.safeParse(raw);
+  if (!parsed.success) return { tiles: widgetTiles([], 0) };
+  const { v, tiles, hidden } = parsed.data;
+  if (v === 3) return { tiles };
+  // v2: from before the queues widget was split off – add it once
+  if (v === 2) return { tiles: withQueues(tiles) };
+  // before v2: the reports keep their places, the shown sections go below them
+  const placed = placeTiles(tiles as DashboardTile[]);
+  const bottom = placed.reduce((m, t) => Math.max(m, t.y + t.h), 0);
+  return { tiles: [...placed, ...widgetTiles(hidden, bottom)] };
 }
 
 export type HomeState = { tiles: HomeTile[] };
@@ -77,17 +95,21 @@ function withQueues(tiles: HomeTile[]): HomeTile[] {
 
 /** The person's start page layout; all widgets when they never arranged one. */
 export async function loadHome(sub: string): Promise<HomeState> {
+  if (isDatabaseConfigured()) {
+    try {
+      const rows = await query<{ payload: unknown }>(
+        `SELECT payload FROM user_home_layouts WHERE sub_hash = $1 LIMIT 1`,
+        [homeHash(sub)],
+      );
+      if (rows[0]) return parseHomePayload(rows[0].payload);
+      return { tiles: widgetTiles([], 0) };
+    } catch (err) {
+      console.error(JSON.stringify({ event: "home_read_failed", error: String(err) }));
+      return { tiles: widgetTiles([], 0) };
+    }
+  }
   try {
-    const parsed = homeSchema.safeParse(JSON.parse((await readFile(fileFor(sub), "utf8")).replace(/^﻿/, "")));
-    if (!parsed.success) return { tiles: widgetTiles([], 0) };
-    const { v, tiles, hidden } = parsed.data;
-    if (v === 3) return { tiles };
-    // v2: from before the queues widget was split off – add it once
-    if (v === 2) return { tiles: withQueues(tiles) };
-    // before v2: the reports keep their places, the shown sections go below them
-    const placed = placeTiles(tiles as DashboardTile[]);
-    const bottom = placed.reduce((m, t) => Math.max(m, t.y + t.h), 0);
-    return { tiles: [...placed, ...widgetTiles(hidden, bottom)] };
+    return parseHomePayload(JSON.parse((await readFile(fileFor(sub), "utf8")).replace(/^﻿/, "")));
   } catch (err) {
     if ((err as NodeJS.ErrnoException).code !== "ENOENT") console.error(JSON.stringify({ event: "home_read_failed", error: String(err) }));
     return { tiles: widgetTiles([], 0) };
@@ -95,7 +117,18 @@ export async function loadHome(sub: string): Promise<HomeState> {
 }
 
 export async function saveHome(sub: string, { tiles }: HomeState): Promise<void> {
+  const now = new Date().toISOString();
+  const doc: HomeLayout = { v: 3, tiles, hidden: [], updatedAt: now };
+  if (isDatabaseConfigured()) {
+    await getPool().query(
+      `INSERT INTO user_home_layouts (sub_hash, payload, updated_at)
+       VALUES ($1, $2::jsonb, $3)
+       ON CONFLICT (sub_hash) DO UPDATE SET payload = EXCLUDED.payload, updated_at = EXCLUDED.updated_at`,
+      [homeHash(sub), JSON.stringify(doc), now],
+    );
+    return;
+  }
   const file = fileFor(sub);
   await mkdir(path.dirname(file), { recursive: true });
-  await writeFileAtomic(file, JSON.stringify({ v: 3, tiles, hidden: [], updatedAt: new Date().toISOString() } satisfies HomeLayout, null, 2));
+  await writeFileAtomic(file, JSON.stringify(doc, null, 2));
 }

@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { z } from "zod";
 import { getUser } from "@/lib/auth";
+import { cubeErrorHttpStatus } from "@/lib/cube/exec";
 import { cubeQueryAnySchema, parseQuerySpec, type AnyCubeQuery } from "@/lib/cube/query";
 import { cubeMembersForViewer } from "@/lib/cube/resolve";
 
@@ -35,7 +36,12 @@ export async function GET(req: NextRequest, ctx: { params: Promise<{ cubeId: str
 
   const { cubeId } = await ctx.params;
   const answer = await cubeMembersForViewer(user, cubeId, query);
-  if (!answer.ok) return NextResponse.json({ error: answer.error }, { status: 400 });
+  if (!answer.ok) {
+    return NextResponse.json(
+      { error: answer.error, ...(answer.errorCode ? { code: answer.errorCode } : {}) },
+      { status: cubeErrorHttpStatus(answer.errorCode) },
+    );
+  }
   return NextResponse.json({
     members: answer.members,
     hierarchies: answer.hierarchies,
@@ -61,7 +67,12 @@ export async function POST(req: NextRequest, ctx: { params: Promise<{ cubeId: st
 
   const { cubeId } = await ctx.params;
   const answer = await cubeMembersForViewer(user, cubeId, parsed.data.query);
-  if (!answer.ok) return NextResponse.json({ error: answer.error }, { status: 400 });
+  if (!answer.ok) {
+    return NextResponse.json(
+      { error: answer.error, ...(answer.errorCode ? { code: answer.errorCode } : {}) },
+      { status: cubeErrorHttpStatus(answer.errorCode) },
+    );
+  }
   return NextResponse.json({
     members: answer.members,
     hierarchies: answer.hierarchies,

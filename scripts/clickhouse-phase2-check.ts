@@ -66,12 +66,14 @@ function buildMultiYearRows(): SourceRow[] {
           team: teams[(seq + year) % teams.length]!,
           eingang_am: eingangAm,
           geschlossen_am: geschlossenAm,
+          wiedereroeffnet_am: "",
           queue: queues[(seq + month) % queues.length]!,
           kanal: seq % 2 === 0 ? "E-Mail" : "Portal",
           prioritaet: prios[seq % prios.length]!,
+          kundenstatus: seq % 3 === 0 ? "VIP" : "Standard",
           bearbeiter: `Agent ${(seq % 4) + 1}`,
-          erstantwort_std: String(1.5 + (seq % 5)),
-          loesungszeit_std: String(4 + (seq % 10)),
+          erstantwort_stunden: String(1.5 + (seq % 5)),
+          loesungszeit_stunden: String(4 + (seq % 10)),
         });
         seq++;
       }
@@ -196,10 +198,20 @@ function runPlanLocallyOnRows(
       const ords: Record<string, number | string> = {};
       const gKeyParts: string[] = [];
       for (const d of grouped) {
-        const v = evalDimVal(ev, d);
-        keys[d.alias] = v.key;
-        ords[d.orderAlias] = v.ord;
-        gKeyParts.push(v.key);
+        if (d.tree) {
+          for (const tl of d.tree.levels) {
+            const k = d.isTime ? timeMemberAt(ev.evDate, tl.level as TimeLevelKey) : evalDimVal(ev, { ...d, level: tl.level }).key;
+            const ord = Number(ev.evDate.replace(/-/g, ""));
+            keys[tl.alias] = k;
+            ords[tl.orderAlias] = ord;
+            gKeyParts.push(k);
+          }
+        } else {
+          const v = evalDimVal(ev, d);
+          keys[d.alias] = v.key;
+          ords[d.orderAlias] = v.ord;
+          gKeyParts.push(v.key);
+        }
       }
       const gKey = gKeyParts.join("\u0001");
       let b = buckets.get(gKey);
@@ -207,10 +219,10 @@ function runPlanLocallyOnRows(
         b = { keys, ords, evs: [] };
         buckets.set(gKey, b);
       } else {
-        for (const d of grouped) {
-          if (typeof ords[d.orderAlias] === "number" && typeof b.ords[d.orderAlias] === "number") {
-            if ((ords[d.orderAlias] as number) < (b.ords[d.orderAlias] as number)) {
-              b.ords[d.orderAlias] = ords[d.orderAlias]!;
+        for (const ordKey of Object.keys(ords)) {
+          if (typeof ords[ordKey] === "number" && typeof b.ords[ordKey] === "number") {
+            if ((ords[ordKey] as number) < (b.ords[ordKey] as number)) {
+              b.ords[ordKey] = ords[ordKey]!;
             }
           }
         }
@@ -501,6 +513,51 @@ async function main(): Promise<void> {
   assertResultsMatch("calculatedMembers (formula on page filter)", chPf, memPf);
   console.log("  [OK] 5. calculatedMembers (aggregate & formula on rows and page filters)");
 
+  // 5b. Multi-level hierarchy tree expansion (`+` click on Year -> Quarter -> Month, with hiddenParents & zero double-count totals)
+  const qTreeExpand: CubeQueryV2 = {
+    v: 2,
+    measures: ["eingang", "geschlossen"],
+    rows: [{ dim: TIME_DIM_KEY }],
+    columns: [{ dim: "Measures" }],
+    pages: [],
+    dimensions: {
+      [TIME_DIM_KEY]: {
+        mode: "all",
+        hierarchy: "default",
+        expanded: ["__ALL__", "Jahr:2026", "Jahr:2026/Quartal:Q1 2026"],
+      },
+      Measures: { mode: "members", members: [m("eingang"), m("geschlossen")] },
+    },
+    totals: { rows: true },
+  };
+  const memTree = await runMemoryOracle(multiYearRows, eingangDef, eingangCube, qTreeExpand, null);
+  const chTree = runPlanLocallyOnRows(multiYearRows, eingangDef, eingangCube, qTreeExpand, null);
+  assertResultsMatch("Multi-level tree expansion (All -> Years -> 2026 Quarters -> Q1 Months)", chTree, memTree);
+  // Also assert exact hierarchy metadata (depths, paths, expandable, expanded) on every row!
+  for (let i = 0; i < memTree.rows.length; i++) {
+    assert.deepEqual(chTree.rows[i]!.depths, memTree.rows[i]!.depths, `Tree row[${i}] depths mismatch`);
+    assert.deepEqual(chTree.rows[i]!.paths, memTree.rows[i]!.paths, `Tree row[${i}] paths mismatch`);
+    assert.deepEqual(chTree.rows[i]!.expandable, memTree.rows[i]!.expandable, `Tree row[${i}] expandable mismatch`);
+    assert.deepEqual(chTree.rows[i]!.expanded, memTree.rows[i]!.expanded, `Tree row[${i}] expanded mismatch`);
+  }
+
+  const qTreeHiddenAll: CubeQueryV2 = {
+    ...qTreeExpand,
+    dimensions: {
+      ...qTreeExpand.dimensions,
+      [TIME_DIM_KEY]: {
+        mode: "all",
+        hierarchy: "default",
+        expanded: ["__ALL__", "Jahr:2026"],
+        hiddenParents: ["__ALL__"],
+      },
+    },
+  };
+  const memTreeHid = await runMemoryOracle(multiYearRows, eingangDef, eingangCube, qTreeHiddenAll, null);
+  const chTreeHid = runPlanLocallyOnRows(multiYearRows, eingangDef, eingangCube, qTreeHiddenAll, null);
+  assertResultsMatch("Multi-level tree expansion with hiddenParents=[__ALL__]", chTreeHid, memTreeHid);
+  console.log("  [OK] 5b. Multi-level hierarchy tree expansion (+ drill, depth/path/expandable, hiddenParents & zero double-count totals)");
+
   // 6. Optional Live ClickHouse verification (runs automatically when ClickHouse is reachable)
   const chUrl = process.env.CLICKHOUSE_URL || "http://localhost:8123";
   let liveOk = false;
@@ -535,8 +592,9 @@ async function main(): Promise<void> {
         query: `
           CREATE TABLE ${dbName}.tickets (
             id String, team LowCardinality(String), eingang_am String, geschlossen_am String,
-            queue LowCardinality(String), kanal LowCardinality(String), prioritaet LowCardinality(String),
-            bearbeiter String, erstantwort_std String, loesungszeit_std String
+            wiedereroeffnet_am String, queue LowCardinality(String), kanal LowCardinality(String),
+            prioritaet LowCardinality(String), kundenstatus LowCardinality(String),
+            bearbeiter String, erstantwort_stunden String, loesungszeit_stunden String
           ) ENGINE = MergeTree() ORDER BY (team, eingang_am)
         `,
       });
@@ -555,12 +613,14 @@ async function main(): Promise<void> {
         ["Live CH: parent + tuple + cubeScope", qContext, ["technical"]],
         ["Live CH: calcMembers rows", qCalcMembers, null],
         ["Live CH: calcMembers page formula", qPageFormula, null],
+        ["Live CH: Multi-level tree expansion", qTreeExpand, null],
+        ["Live CH: Multi-level tree hiddenParents", qTreeHiddenAll, null],
       ] as const) {
         const mem = await runMemoryOracle(multiYearRows, eingangDef, eingangCube, q, sc);
         const { result: ch } = await executeThroughSeam(eingangCube, q, chExec, { teams: sc, today: TODAY });
         assertResultsMatch(label, ch, mem);
       }
-      console.log("  [OK] 6. Live ClickHouse 24.8 parity PASSED for all 5 Phase 2 suites!");
+      console.log("  [OK] 6. Live ClickHouse 24.8 parity PASSED for all 7 Phase 2 suites!");
     } finally {
       await admin.command({ query: `DROP DATABASE IF EXISTS ${dbName}` }).catch(() => undefined);
       await queryClient.close();
