@@ -37,6 +37,7 @@ jobs:
           CLICKHOUSE_DB: cockpit_recovery_test
           CLICKHOUSE_USER: test
           CLICKHOUSE_PASSWORD: ci-only
+          CLICKHOUSE_DEFAULT_ACCESS_MANAGEMENT: "1"
         ports: ["8123:8123"]
         options: >-
           --health-cmd "clickhouse-client --user test --password ci-only --database cockpit_recovery_test --query 'SELECT 1'"
@@ -56,6 +57,19 @@ jobs:
       - run: npm run db:smoke
       - run: npm run recovery:integration
       - run: npm run pipeline:check
+      - name: ClickHouse OLAP parity, Phase 2 & SQL sandbox (live ClickHouse 24.8)
+        run: |
+          npm run parity:check
+          npm run phase2:check
+          CLICKHOUSE_DATABASE=analytics DATABASE_URL="" npm run sql:check
+      - name: Security, white-label, DB sources, Cube API/MCP & dashboard polish
+        env:
+          DATABASE_URL: ""
+          CLICKHOUSE_URL: ""
+        run: |
+          for suite in audit-fixes whitelabel preflight db-sources api-cubes dashboard-polish; do
+            npm run "$suite:check"
+          done
       - name: Report and dashboard regressions
         run: |
           for suite in cube guard builder engine time olap olap2 table golden builder2 dashboard; do

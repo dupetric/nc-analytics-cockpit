@@ -59,6 +59,8 @@ import {
   type CompiledAxisDim,
   type CompiledBaseMeasure,
   type CompiledCalcMemberAxisItem,
+  type CompiledTreeLevel,
+  type CompiledTreeSpec,
   type ContextOverrideKeyPart,
   type EventUnpivotSpec,
   type PageFormulaSpec,
@@ -567,73 +569,198 @@ export function compileClickHousePlan(
         Boolean(spec?.members?.length) &&
         spec!.members!.every((m) => m.t === "all");
 
+      const allMemberLabel =
+        query.memberLabels?.[entry.dim]?.[ALL_MEMBER_KEY] ??
+        hier?.allMemberLabel ??
+        `All ${ld?.label ?? dimDef?.label ?? entry.dim}`;
+
+      // Multi-level tree expansion detection (native v2, non-fixedLevel, hierarchy with >= 2 levels)
+      const hasMultiLevelHier = !isV1 && !entry.fixedLevel && Boolean(hier && hier.levels.length > 1);
+      const hasDeeperExpand =
+        hasMultiLevelHier &&
+        (Boolean(spec?.expandAll) || [...expandedSet].some((p) => p !== ALL_MEMBER_KEY));
+
+      let compiledTree: CompiledTreeSpec | undefined;
+      let effectiveLevel = resolved.level;
+      let keyExpr = "";
+      let orderExpr = "";
+      let parentLevel: string | undefined;
+      let parentKeyExpr: string | undefined;
+      let parentAlias: string | undefined;
+
+      if (hasDeeperExpand && hier) {
+        if (resolved.isTime && !hasDates) {
+          throw new CubeQueryError(
+            "E_UNKNOWN_DIMENSION",
+            `Zeit-Dimension „${resolved.level}“ erfordert mindestens eine Datumsspalte im Cube.`,
+          );
+        }
+
+        // Determine startDepth (0 = __ALL__, 1..K = hierarchy level depth)
+        let startDepth = 0;
+        let selectedRoots: { level?: string; key: string }[] | undefined;
+        if (spec?.drilledLevel) {
+          const di = hier.levels.findIndex((l) => l.key === spec.drilledLevel);
+          startDepth = di >= 0 ? di + 1 : 1;
+        } else if (effMode === "level") {
+          const li = hier.levels.findIndex((l) => l.key === resolved.level);
+          startDepth = li >= 0 ? li + 1 : 1;
+        } else if (effMode === "members" && !spec?.members?.some((m) => m.t === "all")) {
+          const mRefs = (spec?.members ?? []).filter((m): m is { t: "m"; k: string; l?: string } => m.t === "m");
+          selectedRoots = mRefs.map((m) => ({ ...(m.l ? { level: m.l } : {}), key: m.k }));
+          let minD = hier.levels.length;
+          for (const mr of mRefs) {
+            const li = mr.l ? hier.levels.findIndex((l) => l.key === mr.l) : -1;
+            if (li >= 0) minD = Math.min(minD, li + 1);
+            else if (spec?.level) {
+              const sli = hier.levels.findIndex((l) => l.key === spec.level);
+              if (sli >= 0) minD = Math.min(minD, sli + 1);
+            } else {
+              minD = 1;
+            }
+          }
+          startDepth = mRefs.length > 0 ? Math.max(1, minD) : 1;
+        }
+
+        // Determine deepest level required by `expandAll` or `expandedSet`
+        let maxDepth = Math.max(1, startDepth);
+        if (spec?.expandAll) {
+          maxDepth = hier.levels.length;
+        } else {
+          for (const p of expandedSet) {
+            const pDepth = p === ALL_MEMBER_KEY ? 0 : p.split("/").length;
+            maxDepth = Math.max(maxDepth, Math.min(hier.levels.length, pDepth + 1));
+          }
+        }
+
+        const treeLevels: CompiledTreeLevel[] = [];
+        for (let li = 0; li < maxDepth; li++) {
+          const hLvl = hier.levels[li]!;
+          const lvlDimDef = cubeDimension(cube, hLvl.key);
+          const lvlQueryLabels = query.memberLabels?.[hLvl.key] ?? query.memberLabels?.[entry.dim] ?? {};
+          const lvlMemberLabels: Record<string, string> = {
+            ...(lvlDimDef?.memberLabels ?? {}),
+            ...lvlQueryLabels,
+          };
+          let lkExpr: string;
+          let loExpr: string;
+          if (resolved.isTime && isTimeLevelKey(hLvl.key)) {
+            const tSql = timeLevelSql(hLvl.key, "_ev.1");
+            lkExpr = tSql.keyExpr;
+            loExpr = tSql.orderExpr;
+          } else {
+            const colMap = findDimMapping(def, hLvl.key);
+            if (!colMap) {
+              throw new CubeQueryError(
+                "E_UNKNOWN_DIMENSION",
+                `Keine Quellspalte für Dimension „${hLvl.key}“ gefunden.`,
+              );
+            }
+            lkExpr = dimKeyExpr(colMap, params);
+            loExpr = hasDates ? `min(toInt64(toRelativeDayNum(_ev.1)))` : `min(${lkExpr})`;
+          }
+          const isDeepest = li === maxDepth - 1;
+          treeLevels.push({
+            level: hLvl.key,
+            keyExpr: lkExpr,
+            orderExpr: loExpr,
+            alias: isDeepest ? `${prefix}_${idx}` : `${prefix}_${idx}_t${li}`,
+            orderAlias: isDeepest ? `${prefix}o_${idx}` : `${prefix}o_${idx}_t${li}`,
+            ...(lvlDimDef?.members?.length ? { fixedMembers: lvlDimDef.members } : {}),
+            memberLabels: lvlMemberLabels,
+          });
+        }
+
+        const deepest = treeLevels[treeLevels.length - 1]!;
+        effectiveLevel = deepest.level;
+        keyExpr = deepest.keyExpr;
+        orderExpr = deepest.orderExpr;
+
+        compiledTree = {
+          levels: treeLevels,
+          startDepth,
+          totalLevels: hier.levels.length,
+          expandedPaths: [...expandedSet],
+          hiddenParents: [...hiddenParentSet],
+          expandAll: Boolean(spec?.expandAll),
+          allMemberLabel,
+          ...(selectedRoots ? { selectedRoots } : {}),
+        };
+      }
+
       const isAllOnly =
+        !compiledTree &&
         !isV1 &&
         !entry.fixedLevel &&
         !hasDrilled &&
         ((effMode === "all" && !allExpanded) || (isMembersAllOnly && !allExpanded));
 
       const includeAllParent =
+        !compiledTree &&
         !isV1 &&
         !entry.fixedLevel &&
         !hasDrilled &&
         ((effMode === "all" && allExpanded && !allHidden) || (isMembersAllOnly && allExpanded && !allHidden));
 
-      const allMemberLabel =
-        query.memberLabels?.[entry.dim]?.[ALL_MEMBER_KEY] ??
-        hier?.allMemberLabel ??
-        `All ${ld?.label ?? dimDef?.label ?? entry.dim}`;
+      if (!compiledTree) {
+        if (isAllOnly) {
+          keyExpr = `'${ALL_MEMBER_KEY}'`;
+          orderExpr = "0";
+        } else if (resolved.isTime) {
+          if (!hasDates) {
+            throw new CubeQueryError(
+              "E_UNKNOWN_DIMENSION",
+              `Zeit-Dimension „${resolved.level}“ erfordert mindestens eine Datumsspalte im Cube.`,
+            );
+          }
+          const tSql = timeLevelSql(resolved.level as TimeLevelKey, "_ev.1");
+          keyExpr = tSql.keyExpr;
+          orderExpr = tSql.orderExpr;
+        } else {
+          const colMap = findDimMapping(def, resolved.level);
+          if (!colMap) {
+            throw new CubeQueryError(
+              "E_UNKNOWN_DIMENSION",
+              `Keine Quellspalte für Dimension „${resolved.level}“ gefunden.`,
+            );
+          }
+          keyExpr = dimKeyExpr(colMap, params);
+          orderExpr = hasDates
+            ? `min(toInt64(toRelativeDayNum(_ev.1)))`
+            : `min(${keyExpr})`;
 
-      let keyExpr: string;
-      let orderExpr: string;
-      let parentLevel: string | undefined;
-      let parentKeyExpr: string | undefined;
-      let parentAlias: string | undefined;
-
-      if (isAllOnly) {
-        keyExpr = `'${ALL_MEMBER_KEY}'`;
-        orderExpr = "0";
-      } else if (resolved.isTime) {
-        if (!hasDates) {
-          throw new CubeQueryError(
-            "E_UNKNOWN_DIMENSION",
-            `Zeit-Dimension „${resolved.level}“ erfordert mindestens eine Datumsspalte im Cube.`,
-          );
-        }
-        const tSql = timeLevelSql(resolved.level as TimeLevelKey, "_ev.1");
-        keyExpr = tSql.keyExpr;
-        orderExpr = tSql.orderExpr;
-      } else {
-        const colMap = findDimMapping(def, resolved.level);
-        if (!colMap) {
-          throw new CubeQueryError(
-            "E_UNKNOWN_DIMENSION",
-            `Keine Quellspalte für Dimension „${resolved.level}“ gefunden.`,
-          );
-        }
-        keyExpr = dimKeyExpr(colMap, params);
-        orderExpr = hasDates
-          ? `min(toInt64(toRelativeDayNum(_ev.1)))`
-          : `min(${keyExpr})`;
-
-        // Check if this non-Time level has a parent level inside its hierarchy (e.g. Country -> City)
-        if (hier && hier.levels.length > 1) {
-          const lvlIdx = hier.levels.findIndex((l) => l.key === resolved.level);
-          if (lvlIdx > 0) {
-            const pLvl = hier.levels[lvlIdx - 1]?.key;
-            const pCol = pLvl ? findDimMapping(def, pLvl) : undefined;
-            if (pLvl && pCol) {
-              parentLevel = pLvl;
-              parentKeyExpr = dimKeyExpr(pCol, params);
-              parentAlias = `${prefix}p_${idx}`;
+          // Check if this non-Time level has a parent level inside its hierarchy (e.g. Country -> City)
+          if (hier && hier.levels.length > 1) {
+            const lvlIdx = hier.levels.findIndex((l) => l.key === resolved.level);
+            if (lvlIdx > 0) {
+              const pLvl = hier.levels[lvlIdx - 1]?.key;
+              const pCol = pLvl ? findDimMapping(def, pLvl) : undefined;
+              if (pLvl && pCol) {
+                parentLevel = pLvl;
+                parentKeyExpr = dimKeyExpr(pCol, params);
+                parentAlias = `${prefix}p_${idx}`;
+              }
             }
           }
         }
       }
 
+      const effLvlIdx = hier ? hier.levels.findIndex((l) => l.key === effectiveLevel) : -1;
+      const isExpandableLevel =
+        !isV1 && !entry.fixedLevel && Boolean(hier && effLvlIdx >= 0 && effLvlIdx < hier.levels.length - 1);
+      const levelDepth = isV1
+        ? 0
+        : isAllOnly
+          ? 0
+          : hier && effLvlIdx >= 0
+            ? effLvlIdx + 1
+            : includeAllParent
+              ? 1
+              : 0;
+
       const fieldLabel = fld?.label ?? dimDef?.label ?? resolved.level;
       const field: CubeResultField =
-        !isV1 && (isAllOnly || includeAllParent) && ld
+        !isV1 && (isAllOnly || includeAllParent || (compiledTree && compiledTree.startDepth === 0)) && ld
           ? { key: ld.key, label: ld.label, dimension: ld.label, dim: entry.dim }
           : {
               key: resolved.level,
@@ -645,7 +772,7 @@ export function compileClickHousePlan(
       fields.push(field);
       dims.push({
         dim: entry.dim,
-        level: isAllOnly ? ALL_MEMBER_KEY : resolved.level,
+        level: isAllOnly ? ALL_MEMBER_KEY : effectiveLevel,
         hierarchy: resolved.hierarchy,
         keyExpr,
         orderExpr,
@@ -657,6 +784,9 @@ export function compileClickHousePlan(
         field,
         ...(isAllOnly ? { isAllOnly: true, allMemberLabel } : {}),
         ...(includeAllParent ? { includeAllParent: true, allMemberLabel } : {}),
+        ...(isExpandableLevel ? { isExpandableLevel: true } : {}),
+        ...(levelDepth > 0 ? { levelDepth } : {}),
+        ...(compiledTree ? { tree: compiledTree } : {}),
         ...(parentLevel && parentKeyExpr && parentAlias ? { parentLevel, parentKeyExpr, parentAlias } : {}),
       });
       idx++;
@@ -1352,13 +1482,53 @@ export function compileClickHousePlan(
   registerAxisCalcMembers("rows", rowsCompiled.dims);
   registerAxisCalcMembers("columns", colsCompiled.dims);
 
+  // ── 7b. Exact `distinctCount` auxiliary rollups for expanded tree ancestor depths ─
+  if (hasDistinctCount) {
+    const distinctOnlyMeasures = baseMeasures.filter((m) => m.aggregate === "distinctCount");
+    const addTreeDistinctAux = (axis: "rows" | "columns", dims: readonly CompiledAxisDim[]): void => {
+      dims.forEach((d, dimIdx) => {
+        if (!d.tree || d.tree.levels.length < 2) return;
+        const byDepth: Record<number, string> = {};
+        const minDepth = Math.min(d.tree.startDepth, d.tree.levels.length - 1);
+        for (let depth = minDepth; depth < d.tree.levels.length; depth++) {
+          const auxId = `tree:${axis}:${dimIdx}:d${depth}`;
+          const replaceDim = (list: readonly CompiledAxisDim[]): CompiledAxisDim[] =>
+            list.map((ad, i) => {
+              if (i !== dimIdx) return ad;
+              if (depth === 0) {
+                return { ...ad, level: ALL_MEMBER_KEY, keyExpr: `'${ALL_MEMBER_KEY}'`, orderExpr: "0", isAllOnly: true, tree: undefined };
+              }
+              const tl = d.tree!.levels[depth - 1]!;
+              return { ...ad, level: tl.level, keyExpr: tl.keyExpr, orderExpr: tl.orderExpr, alias: tl.alias, orderAlias: tl.orderAlias, tree: undefined };
+            });
+          const auxRowDims = axis === "rows" ? replaceDim(rowsCompiled.dims) : rowsCompiled.dims.map((x) => ({ ...x, tree: undefined }));
+          const auxColDims = axis === "columns" ? replaceDim(colsCompiled.dims) : colsCompiled.dims.map((x) => ({ ...x, tree: undefined }));
+          registerAux({
+            id: auxId,
+            kind: "context",
+            rowDims: auxRowDims,
+            colDims: auxColDims,
+            whereClauses,
+            baseMeasures: distinctOnlyMeasures,
+            maxRows: budget.maxCells + 1,
+          });
+          byDepth[depth] = auxId;
+        }
+        (d.tree as { distinctAuxByDepth?: Record<number, string> }).distinctAuxByDepth = byDepth;
+      });
+    };
+    addTreeDistinctAux("rows", rowsCompiled.dims);
+    addTreeDistinctAux("columns", colsCompiled.dims);
+  }
+
   // ── 8. `showEmpty` support (single row dimension, Spec 5.3.4) ─────────────
   const showEmpty = query.nonEmpty?.rows === false;
   const showEmptyDim =
     showEmpty &&
     rowsCompiled.dims.length === 1 &&
     colsCompiled.dims.length === 0 &&
-    !rowsCompiled.dims[0]?.isAllOnly
+    !rowsCompiled.dims[0]?.isAllOnly &&
+    !rowsCompiled.dims[0]?.tree
       ? rowsCompiled.dims[0]
       : undefined;
 

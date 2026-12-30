@@ -13,7 +13,7 @@
     "deleteFile": "Datei „{file}“ und Cube „{cube}“ löschen? Reports, die diesen Cube nutzen, funktionieren danach nicht mehr.",
     "moveDashboard": "Dashboard verschieben", "moveTo": "„{name}“ verschieben nach", "noSpace": "Dashboards (kein Space)", "move": "Verschieben",
     "deleteDashboard": "Dashboard „{name}“ löschen? Die Reports bleiben erhalten.", "deleteSpace": "Space „{name}“ löschen? Die enthaltenen Dashboards werden in die Übersicht verschoben.",
-    "renameDashboard": "Dashboard umbenennen", "renameSpace": "Space umbenennen", "spaceDrop": "Dashboard hier ablegen, um es aus dem Space zu verschieben.", "spaceTable": "Dashboards in {name}",
+    "renameDashboard": "Dashboard umbenennen", "renameSpace": "Space umbenennen", "editSpace": "Space bearbeiten", "spaceRolesHint": "Nur die ausgewählten Rollen sehen diesen Space und seine Dashboards. Administratoren haben immer Zugriff.", "spaceDrop": "Dashboard hier ablegen, um es aus dem Space zu verschieben.", "spaceTable": "Dashboards in {name}",
     "newDashboard": "Neues Dashboard", "dashboardName": "Dashboard-Name", "newSpace": "Neuer Space", "spaceName": "Space-Name", "create": "Anlegen",
     "noDashboards": "Noch keine Dashboards", "noDashboardsEdit": "Lege ein Dashboard an und füge die veröffentlichten Reports hinzu, die du zusammen verfolgen möchtest.",
     "noDashboardsRead": "Hier erscheinen die Dashboards deines Teams. Die verfügbaren Reports kannst du schon jetzt durchsuchen.", "browseReports": "Reports ansehen",

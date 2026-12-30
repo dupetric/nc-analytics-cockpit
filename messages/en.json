@@ -13,7 +13,7 @@
     "deleteFile": "Delete file “{file}” and cube “{cube}”? Reports using this cube will no longer work.",
     "moveDashboard": "Move dashboard", "moveTo": "Move “{name}” to", "noSpace": "Dashboards (no space)", "move": "Move",
     "deleteDashboard": "Delete dashboard “{name}”? Its reports will be kept.", "deleteSpace": "Delete space “{name}”? Its dashboards will move to the top level.",
-    "renameDashboard": "Rename dashboard", "renameSpace": "Rename space", "spaceDrop": "Drop here to move a dashboard out of this space.", "spaceTable": "Dashboards in {name}",
+    "renameDashboard": "Rename dashboard", "renameSpace": "Rename space", "editSpace": "Edit space", "spaceRolesHint": "Only the selected roles see this space and its dashboards. Administrators always have access.", "spaceDrop": "Drop here to move a dashboard out of this space.", "spaceTable": "Dashboards in {name}",
     "newDashboard": "New dashboard", "dashboardName": "Dashboard name", "newSpace": "New space", "spaceName": "Space name", "create": "Create",
     "noDashboards": "No dashboards yet", "noDashboardsEdit": "Create a dashboard, then add the published reports you want to follow.",
     "noDashboardsRead": "Dashboards shared by your team will appear here. You can already explore the report library.", "browseReports": "Browse reports",

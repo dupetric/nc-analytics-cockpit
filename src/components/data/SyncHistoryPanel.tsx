@@ -43,6 +43,7 @@ export function SyncHistoryPanel() {
   const f = useFormatter();
   const locale = useLocale();
   const request = useRef<AbortController | null>(null);
+  const lastLoadedAt = useRef<number>(0);
   const [checked, setChecked] = useState<Date | null>(null);
   const [runs, setRuns] = useState<SyncRunItem[]>([]);
   const [jobs, setJobs] = useState<SyncJobItem[]>([]);
@@ -62,7 +63,9 @@ export function SyncHistoryPanel() {
       if (!res.ok) throw new Error();
       const body = (await res.json()) as { runs?: SyncRunItem[]; jobs?: SyncJobItem[] };
       if (ctrl.signal.aborted) return;
-      setChecked(new Date());
+      const now = new Date();
+      lastLoadedAt.current = now.getTime();
+      setChecked(now);
       setError(null);
       setRuns(Array.isArray(body.runs) ? body.runs : []);
       setJobs(Array.isArray(body.jobs) ? body.jobs : []);
@@ -83,16 +86,23 @@ export function SyncHistoryPanel() {
 
   const active = jobs.some((j) => j.status === "queued" || j.status === "running");
   useEffect(() => {
-    const update = () => {
+    const onSyncEvent = () => {
       if (!document.hidden) void load();
     };
-    const timer = setInterval(update, active ? 3000 : 15000);
-    window.addEventListener("cockpit:sync", update);
-    document.addEventListener("visibilitychange", update);
+    const onVisible = () => {
+      if (!document.hidden && (active || Date.now() - lastLoadedAt.current >= 60_000)) {
+        void load();
+      }
+    };
+    // Only poll periodically while a background sync job is actually queued or running.
+    // When idle, refresh on explicit `cockpit:sync` events, manual Refresh, or tab re-focus (>60s).
+    const timer = active ? setInterval(onSyncEvent, 3000) : null;
+    window.addEventListener("cockpit:sync", onSyncEvent);
+    document.addEventListener("visibilitychange", onVisible);
     return () => {
-      clearInterval(timer);
-      window.removeEventListener("cockpit:sync", update);
-      document.removeEventListener("visibilitychange", update);
+      if (timer) clearInterval(timer);
+      window.removeEventListener("cockpit:sync", onSyncEvent);
+      document.removeEventListener("visibilitychange", onVisible);
     };
   }, [active, load]);
 

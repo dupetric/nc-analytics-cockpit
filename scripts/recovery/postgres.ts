@@ -17,6 +17,7 @@ export const tables = {
   cube_definitions: "id",
   dashboard_spaces: "id",
   dashboards: "slug",
+  user_home_layouts: "sub_hash",
   report_folders: "id",
   reports: "id",
   report_runs: "id",

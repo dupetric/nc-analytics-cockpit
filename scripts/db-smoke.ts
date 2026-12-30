@@ -51,11 +51,35 @@ async function main() {
       throw new Error("audit_logs Round-Trip fehlgeschlagen.");
     }
 
+    await pool.query(
+      `INSERT INTO user_home_layouts (sub_hash, payload)
+       VALUES ($1, $2::jsonb)`,
+      ["a".repeat(32), JSON.stringify({ v: 3, tiles: [], hidden: [], updatedAt: new Date().toISOString() })],
+    );
+    const homeRead = (await pool.query(
+      `SELECT sub_hash FROM user_home_layouts WHERE sub_hash = $1`,
+      ["a".repeat(32)],
+    )) as { rows: Array<{ sub_hash: string }> };
+    if (homeRead.rows[0]?.sub_hash !== "a".repeat(32)) {
+      throw new Error("user_home_layouts Round-Trip fehlgeschlagen.");
+    }
+
+    await pool.query(
+      `INSERT INTO dashboard_spaces (id, name, roles) VALUES ($1, $2, $3::jsonb)`,
+      ["smoke1", "Smoke Space", JSON.stringify(["teamlead"])],
+    );
+    const spaceRead = (await pool.query(
+      `SELECT roles FROM dashboard_spaces WHERE id = 'smoke1'`,
+    )) as { rows: Array<{ roles: unknown }> };
+    if (!Array.isArray(spaceRead.rows[0]?.roles) || spaceRead.rows[0]?.roles[0] !== "teamlead") {
+      throw new Error("dashboard_spaces.roles Round-Trip fehlgeschlagen.");
+    }
+
     const appTables = (await pool.query(
       `SELECT tablename FROM pg_tables WHERE schemaname = current_schema() AND tablename <> '_migrations' ORDER BY tablename`,
     )) as { rows: Array<{ tablename: string }> };
-    if (appTables.rows.length !== 19) {
-      throw new Error(`Erwartet 19 Anwendungstabellen, gefunden: ${appTables.rows.length} (${appTables.rows.map((r) => r.tablename).join(", ")})`);
+    if (appTables.rows.length !== 20) {
+      throw new Error(`Erwartet 20 Anwendungstabellen, gefunden: ${appTables.rows.length} (${appTables.rows.map((r) => r.tablename).join(", ")})`);
     }
     console.log(`Round-Trip (write → read) ok, Tabellenumfang (${appTables.rows.length} Tabellen):`);
 
@@ -70,6 +94,7 @@ async function main() {
       "cube_definitions",
       "dashboard_spaces",
       "dashboards",
+      "user_home_layouts",
       "report_folders",
       "reports",
       "report_runs",

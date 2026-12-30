@@ -10,6 +10,7 @@
  *  5. `formatBoardTime` (`de-DE` / `Europe/Berlin`) & `DashboardBoard.tsx` refresh/lastUpdated wiring
  *  6. `package.json` script registrations and `.env.example` `BRAND_*` documentation
  */
+import "./server-runtime";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import path from "node:path";
@@ -233,6 +234,28 @@ async function main(): Promise<void> {
     assert.ok(envExample.includes(envVar), `.env.example must document ${envVar}`);
   }
   check("package.json scripts & .env.example BRAND_* variables registered", true);
+
+  // 7. Cube API HTTP status mapping, Dashboard Space RBAC & stateless Postgres home hash
+  const { cubeErrorHttpStatus } = await import("../src/lib/cube/exec");
+  assert.equal(cubeErrorHttpStatus("E_SOURCE_UNAVAILABLE"), 503);
+  assert.equal(cubeErrorHttpStatus("E_SCOPE"), 403);
+  assert.equal(cubeErrorHttpStatus("E_SQL_TIMEOUT"), 504);
+  assert.equal(cubeErrorHttpStatus("E_QUERY_LIMIT"), 400);
+  assert.equal(cubeErrorHttpStatus(undefined), 400);
+
+  const { spaceOpenFor } = await import("../src/lib/dashboard/spaces");
+  const restrictedSpace = { id: "sp0001", name: "Exec", roles: ["head_of" as const], createdAt: "2026-12-30T00:00:00.000Z" };
+  const openSpace = { id: "sp0002", name: "Public", roles: [], createdAt: "2026-12-30T00:00:00.000Z" };
+  assert.equal(spaceOpenFor({ role: "employee", memberships: [] }, openSpace), true);
+  assert.equal(spaceOpenFor({ role: "employee", memberships: [] }, restrictedSpace), false);
+  assert.equal(spaceOpenFor({ role: "employee", memberships: [{ team: "basic", role: "head_of" }] }, restrictedSpace), true);
+  assert.equal(spaceOpenFor({ role: "admin", memberships: [] }, restrictedSpace), true);
+
+  const { homeHash } = await import("../src/lib/dashboard/home");
+  assert.match(homeHash("user-1"), /^[a-f0-9]{32}$/);
+  assert.equal(homeHash("user-1"), homeHash("user-1"));
+  assert.notEqual(homeHash("user-1"), homeHash("user-2"));
+  check("Cube HTTP error status codes (503/403/504), Dashboard Space RBAC & homeHash", true);
 }
 
 main().catch((err) => {

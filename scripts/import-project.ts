@@ -184,6 +184,7 @@ async function migrate(db: PoolClient) {
           await put("dashboard_spaces", ["id"], {
             id: s.id,
             name: s.name,
+            roles: s.roles,
             created_at: s.createdAt,
           });
         break;
@@ -277,9 +278,16 @@ async function migrate(db: PoolClient) {
             fail("Unsupported settings file: " + name);
         }
         break;
-      case "home":
-        parse(homeSchema); // personal layouts stay file-backed in both modes
+      case "home": {
+        const h = parse(homeSchema);
+        const subHash = file.replace(/\.json$/, "");
+        await put("user_home_layouts", ["sub_hash"], {
+          sub_hash: subHash,
+          payload: raw,
+          updated_at: h.updatedAt,
+        });
         break;
+      }
       case "basic":
       case "technical": {
         const s = parse(snapshotSchema);

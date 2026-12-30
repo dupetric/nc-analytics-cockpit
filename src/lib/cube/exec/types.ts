@@ -75,6 +75,11 @@ export function isCubeQueryError(err: unknown): err is CubeQueryError {
   return err instanceof CubeQueryError;
 }
 
+/** Maps a `CubeErrorCode` to its canonical HTTP status (default `400`). */
+export function cubeErrorHttpStatus(code?: CubeErrorCode): number {
+  return code ? ERROR_HTTP_STATUS[code] : 400;
+}
+
 /** Resolved axis structure handed to `shapeResult` through `GridReader`. */
 export interface GridAxes {
   readonly activeMeasures: readonly string[];

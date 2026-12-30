@@ -2,6 +2,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { z } from "zod";
 import { getUser } from "@/lib/auth";
 import { DRILL_THROUGH_MAX_LIMIT } from "@/lib/cube/drillthrough";
+import { cubeErrorHttpStatus } from "@/lib/cube/exec";
 import { CUBE_LIMITS, cubeQueryAnySchema } from "@/lib/cube/query";
 import { drillThroughForViewer } from "@/lib/cube/resolve";
 
@@ -44,7 +45,12 @@ export async function POST(req: NextRequest) {
   const { cube, query, cell, limit } = parsed.data;
 
   const answer = await drillThroughForViewer(user, cube, query, cell, limit);
-  if (!answer.ok) return NextResponse.json({ error: answer.error }, { status: 400 });
+  if (!answer.ok) {
+    return NextResponse.json(
+      { error: answer.error, ...(answer.errorCode ? { code: answer.errorCode } : {}) },
+      { status: cubeErrorHttpStatus(answer.errorCode) },
+    );
+  }
 
   console.log(JSON.stringify({ event: "cube_drillthrough", sub: user.sub, cube, rows: answer.result.totalRows }));
   return NextResponse.json({ result: answer.result, sourceLabel: answer.sourceLabel });

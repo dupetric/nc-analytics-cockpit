@@ -1,7 +1,7 @@
 import { notFound, redirect } from "next/navigation";
 import { DashboardBoard } from "@/components/dashboard/DashboardBoard";
 import { getUser } from "@/lib/auth";
-import { loadSpace } from "@/lib/dashboard/spaces";
+import { loadSpace, spaceOpenFor } from "@/lib/dashboard/spaces";
 import { loadDashboard } from "@/lib/dashboard/store";
 import { availableReportsFor, boardTilesFor } from "@/lib/dashboard/tiles";
 import { canEditReportsInAny } from "@/lib/roles";
@@ -20,11 +20,12 @@ export default async function DashboardPage({ params }: { params: Promise<{ slug
   const { slug } = await params;
   const dashboard = await loadDashboard(slug);
   if (!dashboard) notFound();
+  const space = dashboard.space ? await loadSpace(dashboard.space) : null;
+  if (space && !spaceOpenFor(user, space)) notFound();
   const canEdit = canEditReportsInAny(user, user.teams);
-  const [tiles, available, space] = await Promise.all([
+  const [tiles, available] = await Promise.all([
     boardTilesFor(user, dashboard.tiles),
     canEdit ? availableReportsFor(user) : Promise.resolve([]),
-    dashboard.space ? loadSpace(dashboard.space) : Promise.resolve(null),
   ]);
 
   return (
