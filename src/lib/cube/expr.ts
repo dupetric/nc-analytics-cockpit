@@ -31,8 +31,8 @@ import type { ShiftUnitLevel } from "./time";
 export const MAX_EXPR_LEN = 500;
 export const MAX_AST_DEPTH = 16;
 export const MAX_TUPLE_OVERRIDES = 6;
-export const MAX_SHIFT_OFFSET = 366;
-export const MAX_MOVING_AVG_WINDOW = 52;
+export const MAX_SHIFT_OFFSET = 3660;
+export const MAX_MOVING_AVG_WINDOW = 366;
 
 /** Pure sandboxed math functions allowed in calculated-measure and calculated-member formulas. */
 export const CALC_FUNC_NAMES = [

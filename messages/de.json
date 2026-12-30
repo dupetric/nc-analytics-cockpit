@@ -1148,6 +1148,7 @@
       "operators": "Operators & logic",
       "mathFunctions": "Functions",
       "timeAndTuples": "Time & tuples",
+      "timeTemplates": "Time comparisons",
       "dimensions": "Dimensions (tuple)",
       "confirmDelete": "Kennzahl „{name}“ wirklich löschen?",
       "confirmDeleteYes": "Ja, löschen",

@@ -42,6 +42,7 @@ import {
   compileClickHousePlan,
   createClickHouseExecutor,
   executeClickHouseDrillThrough,
+  renderAuxQuery,
   renderDistinctRollupQuery,
   renderMainQuery,
 } from "../src/lib/cube/exec/clickhouse";
@@ -498,32 +499,65 @@ function checkClickHouseCompilerAndFuzz(): void {
   );
   assert.ok(renderMainQuery(deniedPlan).sql.includes("1 = 0"), "empty teams scope must force 1 = 0");
 
-  // 3c. Unsupported out-of-grid formula -> loud E_NOT_SUPPORTED
-  const oigPrep = prepareCubeQuery(
+  // 3c. Phase 2: out-of-grid formulas (prevPeriod/shift/parent/tuple/cumulative/movingAvg) & calculatedMembers compile cleanly
+  const phase2Prep = prepareCubeQuery(
     eingangCube,
-    v1({
-      measures: ["eingang", "calc_prev"],
-      rows: ["Monat"],
-      calculated: [{ key: "calc_prev", label: "Prev", expr: "prevPeriod(eingang)" }],
-    }),
-  );
-  assert.ok(oigPrep.ok);
-  assert.throws(
-    () =>
-      compileClickHousePlan(
-        eingangDef,
-        { id: "src-ch", database: "analytics", table: "tidi_tickets", mode: "mergeTree" },
-        {
-          cube: oigPrep.prepared.cube,
-          query: oigPrep.prepared.query,
-          calc: oigPrep.prepared.calc,
-          calcMembers: oigPrep.prepared.calcMembers,
-          teams: null,
-          today: SAMPLE_TODAY,
-          budget: { maxTupleLookups: 50_000, maxCells: CUBE_LIMITS.v2.maxCells, maxRows: CUBE_LIMITS.v2.maxRows },
+    {
+      v: 2,
+      measures: ["eingang", "calc_prev", "calc_yoy5", "calc_parent", "calc_tuple_all"],
+      rows: [{ dim: TIME_DIM_KEY }],
+      columns: [{ dim: "Measures" }],
+      pages: [],
+      dimensions: {
+        [TIME_DIM_KEY]: {
+          mode: "level",
+          level: "Monat",
+          timeFilter: {
+            from: { kind: "exact", day: "2026-01-01" },
+            to: { kind: "exact", day: "2026-12-31" },
+          },
         },
-      ),
-    (err: unknown) => isCubeQueryError(err) && err.code === "E_NOT_SUPPORTED",
+        Measures: { mode: "members", members: [m("eingang"), m("calc_prev"), m("calc_yoy5"), m("calc_parent"), m("calc_tuple_all")] },
+      },
+      calculated: [
+        { key: "calc_prev", label: "Prev", expr: "prevPeriod(eingang)" },
+        { key: "calc_yoy5", label: "5Y Ago", expr: 'shift(eingang, "Jahr", -5)' },
+        { key: "calc_parent", label: "Quarter", expr: "parent(eingang, Time)" },
+        { key: "calc_tuple_all", label: "All Teams", expr: "tuple(eingang, Team=ALL)" },
+      ],
+    } satisfies CubeQueryV2,
+  );
+  assert.ok(phase2Prep.ok);
+  const phase2Plan = compileClickHousePlan(
+    eingangDef,
+    { id: "src-ch", database: "analytics", table: "tidi_tickets", mode: "mergeTree" },
+    {
+      cube: phase2Prep.prepared.cube,
+      query: phase2Prep.prepared.query,
+      calc: phase2Prep.prepared.calc,
+      calcMembers: phase2Prep.prepared.calcMembers,
+      teams: ["technical"],
+      today: SAMPLE_TODAY,
+      budget: { maxTupleLookups: 50_000, maxCells: CUBE_LIMITS.v2.maxCells, maxRows: CUBE_LIMITS.v2.maxRows },
+    },
+  );
+  assert.equal(phase2Plan.shiftAuxId, "shift:base", "time-filtered shift must emit shift:base aux query");
+  assert.ok(phase2Plan.auxQueries.length >= 3, "must compile shift, parent, and tuple aux queries");
+  // Security invariant: EVERY auxiliary SQL (even tuple(..., Team=ALL)) MUST preserve mandatory cubeScope team filter!
+  for (const aux of phase2Plan.auxQueries) {
+    const auxRendered = renderAuxQuery(phase2Plan, aux);
+    assert.ok(
+      auxRendered.sql.includes(" IN {p"),
+      `Aux query ${aux.id} must retain mandatory cubeScope team filter`,
+    );
+  }
+  // Long-range 5-year shift expanded bounds must reach back into 2020/2021
+  const shiftAux = phase2Plan.auxQueries.find((a) => a.id === "shift:base")!;
+  const shiftRendered = renderAuxQuery(phase2Plan, shiftAux);
+  const paramVals = Object.values(shiftRendered.params).map(String);
+  assert.ok(
+    paramVals.some((v) => v.startsWith("2020-12-")),
+    `Expanded 5-year shift bounds must reach 2020-12-*, got params: ${JSON.stringify(paramVals)}`,
   );
 }
 

@@ -43,9 +43,14 @@ export const RELATIVE_TIME_IDS = [
   "current_month",
   "prev_month",
   "last_12_months",
+  "last_24_months",
+  "last_3_years",
+  "last_5_years",
   "last_30_days",
   "current_year",
   "prev_year",
+  "ytd",
+  "prev_year_ytd",
   "current_week",
   "prev_week",
   "last_4_weeks",
@@ -62,9 +67,14 @@ export const RELATIVE_TIME_PRESETS: readonly RelativeTimePreset[] = [
   { id: "current_month", label: "Current month", hierarchy: "default" },
   { id: "prev_month", label: "Previous month", hierarchy: "default" },
   { id: "last_12_months", label: "Last 12 months", hierarchy: "default" },
+  { id: "last_24_months", label: "Last 24 months", hierarchy: "default" },
+  { id: "last_3_years", label: "Last 3 years", hierarchy: "default" },
+  { id: "last_5_years", label: "Last 5 years", hierarchy: "default" },
   { id: "last_30_days", label: "Last 30 days", hierarchy: "default" },
   { id: "current_year", label: "Current year", hierarchy: "default" },
   { id: "prev_year", label: "Previous year", hierarchy: "default" },
+  { id: "ytd", label: "Year to date", hierarchy: "default" },
+  { id: "prev_year_ytd", label: "Previous year to date", hierarchy: "default" },
   { id: "current_week", label: "Current week", hierarchy: "weekly" },
   { id: "prev_week", label: "Previous week", hierarchy: "weekly" },
   { id: "last_4_weeks", label: "Last 4 weeks", hierarchy: "weekly" },
@@ -375,6 +385,26 @@ export function resolveRelativeTime(
         hierarchy: "default",
       };
     }
+    case "last_24_months": {
+      const startFirst = addMonths(formatIsoDay(p.year, p.month, 1), -23);
+      return {
+        from: startFirst,
+        to: formatIsoDay(p.year, p.month, daysInMonth(p.year, p.month)),
+        hierarchy: "default",
+      };
+    }
+    case "last_3_years":
+      return {
+        from: formatIsoDay(p.year - 2, 1, 1),
+        to: formatIsoDay(p.year, 12, 31),
+        hierarchy: "default",
+      };
+    case "last_5_years":
+      return {
+        from: formatIsoDay(p.year - 4, 1, 1),
+        to: formatIsoDay(p.year, 12, 31),
+        hierarchy: "default",
+      };
     case "last_30_days":
       return {
         from: addDays(today, -29),
@@ -391,6 +421,18 @@ export function resolveRelativeTime(
       return {
         from: formatIsoDay(p.year - 1, 1, 1),
         to: formatIsoDay(p.year - 1, 12, 31),
+        hierarchy: "default",
+      };
+    case "ytd":
+      return {
+        from: formatIsoDay(p.year, 1, 1),
+        to: today,
+        hierarchy: "default",
+      };
+    case "prev_year_ytd":
+      return {
+        from: formatIsoDay(p.year - 1, 1, 1),
+        to: addYears(today, -1),
         hierarchy: "default",
       };
     case "current_week": {
@@ -556,4 +598,118 @@ export function shiftTimeMemberByUnit(
     return `${String(ny).padStart(4, "0")}-W${String(iw.isoWeek).padStart(2, "0")}`;
   }
   return null;
+}
+
+/**
+ * Returns the parent Time level within `hierarchy` (or `null` when top-level -> `ALL`).
+ * Used by ClickHouse OLAP Phase 2 `parent(expr, Time)` rollups.
+ */
+export function parentTimeLevel(level: TimeLevelKey, hierarchy: string): TimeLevelKey | null {
+  if (hierarchy === "weekly") {
+    if (level === "Tag") return "IsoWoche";
+    if (level === "IsoWoche") return "IsoJahr";
+    return null;
+  }
+  if (hierarchy === "weekday" || hierarchy === "legacy_week") {
+    return null;
+  }
+  // Default calendar hierarchy: Jahr -> Quartal -> Monat -> Tag
+  if (level === "Tag") return "Monat";
+  if (level === "Monat") return "Quartal";
+  if (level === "Quartal") return "Jahr";
+  return null;
+}
+
+/**
+ * Computes the parent member key for a Time member within `hierarchy` (or `null` when parent is `ALL`).
+ * Examples:
+ *   - `parentTimeMemberKey("Monat", "default", "Feb 2026")` -> `{ level: "Quartal", key: "Q1 2026" }`
+ *   - `parentTimeMemberKey("Tag", "weekly", "30. Dez. 2025")` -> `{ level: "IsoWoche", key: "2026-W01" }`
+ */
+export function parentTimeMemberKey(
+  level: TimeLevelKey,
+  hierarchy: string,
+  memberKey: string,
+): { level: TimeLevelKey; key: string } | null {
+  const pLevel = parentTimeLevel(level, hierarchy);
+  if (!pLevel) return null;
+
+  if (level === "Monat" && pLevel === "Quartal") {
+    const ym = parseMonthKey(memberKey);
+    if (!ym) return null;
+    const q = Math.floor((ym.month - 1) / 3) + 1;
+    return { level: "Quartal", key: `Q${q} ${String(ym.year).padStart(4, "0")}` };
+  }
+  if (level === "Quartal" && pLevel === "Jahr") {
+    const q = parseQuarterKey(memberKey);
+    if (!q) return null;
+    return { level: "Jahr", key: String(q.year).padStart(4, "0") };
+  }
+  if (level === "Tag") {
+    const iso = parseGermanDayLabel(memberKey);
+    if (!iso) return null;
+    if (pLevel === "Monat") return { level: "Monat", key: monthOf(iso) };
+    if (pLevel === "IsoWoche") return { level: "IsoWoche", key: isoWeekOf(iso) };
+  }
+  if (level === "IsoWoche" && pLevel === "IsoJahr") {
+    const iw = parseIsoWeekKey(memberKey);
+    if (!iw) return null;
+    return { level: "IsoJahr", key: String(iw.isoYear).padStart(4, "0") };
+  }
+  return null;
+}
+
+/**
+ * Expands inclusive ISO date bounds `{ from?, to? }` to cover all time shifts
+ * required by `shift(...)`, `prevPeriod(...)`, `monthAgo*`, and `yearAgo*`.
+ * Adds a small calendar safety padding (1 week for ISO weeks / leap years) so
+ * ClickHouse Silver `Date32` partition pruning stays fast and 100% lossless over
+ * multi-year ranges (1–10+ years).
+ */
+export function expandDateBoundsForShifts(
+  bounds: { from?: string; to?: string },
+  shifts: readonly { unit?: ShiftUnitLevel; offset: number }[],
+  axisLevel?: TimeLevelKey,
+): { from?: string; to?: string } {
+  if ((!bounds.from && !bounds.to) || shifts.length === 0) return bounds;
+
+  const shiftIsoDay = (day: string, unit: ShiftUnitLevel | TimeLevelKey | undefined, offset: number): string => {
+    switch (unit) {
+      case "Jahr":
+      case "IsoJahr":
+        return addYears(day, offset);
+      case "Quartal":
+        return addQuarters(day, offset);
+      case "Monat":
+        return addMonths(day, offset);
+      case "IsoWoche":
+      case "Zeit":
+        return addDays(day, offset * 7);
+      case "Tag":
+        return addDays(day, offset);
+      default:
+        return addDays(day, offset * 7);
+    }
+  };
+
+  let minFrom = bounds.from;
+  let maxTo = bounds.to;
+
+  for (const s of shifts) {
+    const effectiveUnit = s.unit ?? axisLevel;
+    if (bounds.from) {
+      // Shift start backward (with 7-day buffer for ISO-week / month-end boundary alignment)
+      const shiftedFrom = addDays(shiftIsoDay(bounds.from, effectiveUnit, s.offset), -7);
+      if (!minFrom || shiftedFrom < minFrom) minFrom = shiftedFrom;
+    }
+    if (bounds.to) {
+      const shiftedTo = addDays(shiftIsoDay(bounds.to, effectiveUnit, s.offset), 7);
+      if (!maxTo || shiftedTo > maxTo) maxTo = shiftedTo;
+    }
+  }
+
+  return {
+    ...(minFrom ? { from: minFrom } : {}),
+    ...(maxTo ? { to: maxTo } : {}),
+  };
 }

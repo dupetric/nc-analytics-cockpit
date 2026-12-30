@@ -11,16 +11,21 @@ export { createClickHouseExecutor, type ClickHouseExecutorOptions } from "./exec
 export { createClickHouseGridReader, type ClickHouseRow } from "./grid-reader";
 export { loadClickHouseMembers, type ClickHouseMembersPayload } from "./members";
 export {
+  renderAuxQuery,
   renderDistinctRollupQuery,
   renderMainQuery,
   renderShowEmptyMembersQuery,
 } from "./render";
 export type {
+  AuxQuerySpec,
   BoundParam,
   ClickHousePlan,
   CompiledAxisDim,
   CompiledBaseMeasure,
+  CompiledCalcMemberAxisItem,
+  ContextOverrideKeyPart,
   EventUnpivotSpec,
+  PageFormulaSpec,
   ParamType,
   RenderedQuery,
 } from "./plan";

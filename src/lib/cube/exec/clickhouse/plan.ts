@@ -1,6 +1,7 @@
 /**
  * Intermediate Representation (IR) for the ClickHouse OLAP SQL compiler
- * (Spec v2.0, Phase 1).
+ * (Spec v2.0, Phase 1 + Phase 2: long-range time shifts, tuple/parent/series
+ * context functions, and aggregate/formula calculated dimension members).
  *
  * Strictly separates pure query planning (`compile.ts`) from SQL text rendering
  * (`render.ts`) and HTTP execution (`execute.ts`), making plans unit-testable
@@ -40,9 +41,9 @@ export interface CompiledAxisDim {
   readonly fixedMembers?: readonly string[];
   /** Schema/query member label map (`key -> display label`). */
   readonly memberLabels: Readonly<Record<string, string>>;
-  /** Alias in the SELECT / GROUP BY result (`r0`, `r1`, `c0`, ...). */
+  /** Alias in the SELECT / GROUP BY result (`r_0`, `r_1`, `c_0`, ...). */
   readonly alias: string;
-  /** Alias for the canonical order tie-breaker (`ro0`, `co0`, ...). */
+  /** Alias for the canonical order tie-breaker (`ro_0`, `co_0`, ...). */
   readonly orderAlias: string;
   /** Result field metadata passed straight through to `GridAxes`. */
   readonly field: CubeResultField;
@@ -52,6 +53,13 @@ export interface CompiledAxisDim {
   readonly allMemberLabel?: string;
   /** True when `"__ALL__"` is expanded (not hidden) so both `"All <Dim>"` and level children render. */
   readonly includeAllParent?: boolean;
+  /**
+   * Optional parent level key for non-Time multi-level hierarchies (so `parent(expr, Dim)`
+   * can resolve each child member's parent key directly from `mainRows`).
+   */
+  readonly parentLevel?: string;
+  readonly parentKeyExpr?: string;
+  readonly parentAlias?: string;
 }
 
 /** One base (non-calculated) measure compiled to ClickHouse aggregate SQL. */
@@ -81,6 +89,52 @@ export interface EventUnpivotSpec {
   }[];
 }
 
+/**
+ * Auxiliary bounded ClickHouse aggregation query compiled statically for Phase 2
+ * context functions (`shift`, `parent`, `tuple`) and `calculatedMembers`.
+ *
+ * Security invariant: `whereClauses` ALWAYS includes `plan.baseScopeClauses`
+ * (`def.rowFilter` + mandatory `cubeScope` team filter) and uses `{pN:Type}` params only.
+ */
+export interface AuxQuerySpec {
+  /** Deterministic lookup identifier shared between `compile.ts` and `grid-reader.ts`. */
+  readonly id: string;
+  readonly kind: "shift" | "context" | "cm_agg" | "cm_ref";
+  /** Row dimensions kept in `GROUP BY` for this auxiliary query (aligned by `dim` name). */
+  readonly rowDims: readonly CompiledAxisDim[];
+  /** Column dimensions kept in `GROUP BY` for this auxiliary query (aligned by `dim` name). */
+  readonly colDims: readonly CompiledAxisDim[];
+  /** Full WHERE clauses (ALWAYS starts with immutable `baseScopeClauses`). */
+  readonly whereClauses: readonly string[];
+  readonly baseMeasures: readonly CompiledBaseMeasure[];
+  readonly maxRows: number;
+}
+
+/** One compiled calculated dimension member placed on rows or columns. */
+export interface CompiledCalcMemberAxisItem {
+  readonly axis: "rows" | "columns";
+  /** Index into `plan.rowDims` or `plan.colDims`. */
+  readonly dimIdx: number;
+  readonly dim: string;
+  readonly hierarchy: string;
+  readonly level: string;
+  readonly key: string;
+  readonly label: string;
+  readonly kind: "calc_agg" | "calc_formula";
+  /** For `calc_agg`: ID of the auxiliary ClickHouse query containing exact aggregated rows for this member. */
+  readonly aggAuxId?: string;
+  readonly calcDecimals?: number;
+  readonly calcUnit?: string;
+}
+
+/** Formula calculated member placed on the page filter axis. */
+export interface PageFormulaSpec {
+  readonly dim: string;
+  readonly hierarchy: string;
+  readonly level: string;
+  readonly key: string;
+}
+
 /** Complete compiled ClickHouse plan for a `CubeQueryV2`. */
 export interface ClickHousePlan {
   readonly cubeId: string;
@@ -96,7 +150,7 @@ export interface ClickHousePlan {
   readonly unpivot: EventUnpivotSpec | null;
   /** Base WHERE predicates (cube `rowFilter`, `cubeScope` teams, page/dim filters, `timeFilter`). */
   readonly whereClauses: readonly string[];
-  /** Scope + cube `rowFilter` predicates only (used by `showEmpty` member enumeration). */
+  /** Scope + cube `rowFilter` predicates only (IMMUTABLE — never removed by any context override). */
   readonly baseScopeClauses: readonly string[];
   /** All bound `{pN:Type}` parameters referenced across expressions and predicates. */
   readonly params: readonly BoundParam[];
@@ -108,6 +162,14 @@ export interface ClickHousePlan {
   readonly showEmptyDim?: CompiledAxisDim;
   /** Whether query uses `query.totals` requiring exact `distinctCount` rollup totals. */
   readonly needsDistinctRollups: boolean;
+  /** Phase 2: Parallel auxiliary queries for `shift`, `parent`, `tuple`, and `calculatedMembers`. */
+  readonly auxQueries: readonly AuxQuerySpec[];
+  /** Phase 2: AuxQuery ID for shifted time lookups when `mainQuery` has a Time filter. */
+  readonly shiftAuxId?: string;
+  /** Phase 2: Calculated dimension members rendered on rows/columns. */
+  readonly calcMemberAxisItems: readonly CompiledCalcMemberAxisItem[];
+  /** Phase 2: Formula calculated dimension members placed on page filters. */
+  readonly pageFormulas: readonly PageFormulaSpec[];
 }
 
 /** Rendered SQL statement + bound parameter map ready for `@clickhouse/client`. */
@@ -124,4 +186,24 @@ export interface RenderedQuery {
     readonly hasFinal: boolean;
     readonly paramCount: number;
   };
+}
+
+/** Canonical deterministic key for a context-override auxiliary query (shared by `compile.ts` & `grid-reader.ts`). */
+export type ContextOverrideKeyPart =
+  | { dim: string; kind: "all" }
+  | { dim: string; kind: "member"; level?: string; member: string }
+  | { dim: string; kind: "parentLevel"; level: string };
+
+export function buildContextAuxId(
+  overrides: readonly ContextOverrideKeyPart[],
+  shiftedTime: boolean,
+): string {
+  const parts = [...overrides]
+    .sort((a, b) => a.dim.localeCompare(b.dim))
+    .map((o) => {
+      if (o.kind === "all") return `${o.dim}=*`;
+      if (o.kind === "parentLevel") return `${o.dim}=^${o.level}`;
+      return `${o.dim}=${o.level ? `${o.level}:` : ""}${o.member}`;
+    });
+  return `ctx:${shiftedTime ? "S|" : ""}${parts.join("&")}`;
 }
