@@ -1,6 +1,8 @@
 import "server-only";
 import { loadBrand } from "@/lib/brand";
 import { getConfig } from "@/lib/config";
+import { loadDesign } from "@/lib/design";
+import { loadTheme } from "@/lib/theme-config";
 import { getCube } from "@/lib/cube/cubes";
 import { ensureCubes } from "@/lib/cube/definition-store";
 import { runCubeForViewer } from "@/lib/cube/resolve";
@@ -259,10 +261,13 @@ export async function executeAlertRule(
           ? evaluateThreshold(extracted.value, rule.condition.op, rule.condition.value)
           : false;
 
-    const brand = await loadBrand();
+    const [brand, design] = await Promise.all([loadBrand(), loadDesign()]);
+    const theme = await loadTheme(design);
     const cfg = getConfig();
     const formatted = formatAlertPayload({
       brandName: brand.name,
+      accentColor: rule.kind === "threshold" ? "#d93025" : theme.light.link,
+      copyright: brand.copyright,
       appUrl: cfg.APP_URL,
       rule,
       reportTitle: eligible.title,

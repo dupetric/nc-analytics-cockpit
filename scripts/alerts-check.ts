@@ -586,8 +586,26 @@ async function main() {
     assert.ok(emailData.includes("Subject: =?UTF-8?B?"));
     assert.ok(emailData.includes("\r\n..Dot-stuffed line\r\n"), "Leading dot must be RFC 5321 dot-stuffed");
     assert.ok(!emailData.includes("\r\nInjected"), "CR/LF header injection must be stripped");
+
+    // Also test RFC 2046 multipart/alternative (plain text + branded HTML) delivery
+    await deliverEmail(
+      { type: "email", to: ["ops@example.test"], subjectPrefix: "[Digest]" },
+      {
+        summary: "Multipart Digest",
+        subject: "[Digest] Daily Support Brief",
+        textBody: "Plain text digest body",
+        htmlBody: "<html><body><h1>Branded Digest</h1></body></html>",
+        webhookJson: {},
+      },
+    );
+    assert.equal(smtpSrv.rawData.length, 2);
+    const multipartData = smtpSrv.rawData[1]!;
+    assert.ok(multipartData.includes("Content-Type: multipart/alternative; boundary="));
+    assert.ok(multipartData.includes("Content-Type: text/plain; charset=UTF-8"));
+    assert.ok(multipartData.includes("Content-Type: text/html; charset=UTF-8"));
+    assert.ok(multipartData.includes(Buffer.from("<html><body><h1>Branded Digest</h1></body></html>").toString("base64")));
     passed++;
-    console.log("  ✓ Native SMTP client delivered UTF-8 Base64 subject + dot-stuffed body with CR/LF safety");
+    console.log("  ✓ Native SMTP client delivered UTF-8 Base64 subject, dot-stuffed text & multipart/alternative HTML");
 
     console.log(`\nALL ${passed} ALERTS & DIGESTS CHECKS PASSED!`);
   } finally {

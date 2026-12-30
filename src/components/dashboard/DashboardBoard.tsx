@@ -3,11 +3,12 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 import { PageHead } from "@/components/PageHead";
 import { RELATIVE_TIME_PRESETS, type RelativeTimeId } from "@/lib/cube/time";
 import {
   DASHBOARD_PERIOD_GROUPS,
+  dashboardFilterQueryString,
   type DashboardFilterConfig,
   type DashboardFilterMeta,
   type DashboardFilterOptionTeam,
@@ -68,6 +69,7 @@ export function DashboardBoard({
 }) {
   const t = useTranslations("dashboard.board");
   const tf = useTranslations("dashboard.filters");
+  const locale = useLocale();
   const router = useRouter();
   const [editing, setEditing] = useState(canEdit && tiles.length === 0);
   const [busy, setBusy] = useState(false);
@@ -84,6 +86,13 @@ export function DashboardBoard({
   const refreshTimerRef = useRef<number | null>(null);
 
   const effectiveBack = back ?? { href: "/dashboards", label: t("allDashboards") };
+  const briefHref = (() => {
+    const rawQs = filterState ? dashboardFilterQueryString(filterState, filterConfig).replace(/^\?/, "") : "";
+    const sp = new URLSearchParams(rawQs);
+    sp.set("download", "1");
+    sp.set("locale", locale === "en" ? "en" : "de");
+    return `/api/dashboards/${encodeURIComponent(slug)}/brief?${sp.toString()}`;
+  })();
 
   // Sync `lastUpdated` on mount and whenever refreshed `tiles` props arrive after `router.refresh()`.
   useEffect(() => {
@@ -225,6 +234,49 @@ export function DashboardBoard({
               <polyline points="21 3 21 9 15 9" />
             </svg>
             {refreshing ? t("refreshing") : t("refresh")}
+          </button>
+          <a
+            className="btn small"
+            href={briefHref}
+            download
+            title={t("exportBriefTitle")}
+          >
+            <svg
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              aria-hidden="true"
+            >
+              <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
+              <polyline points="14 2 14 8 20 8" />
+              <line x1="12" y1="18" x2="12" y2="12" />
+              <polyline points="9 15 12 18 15 15" />
+            </svg>
+            {t("exportBrief")}
+          </a>
+          <button
+            type="button"
+            className="btn small"
+            title={t("printPdfTitle")}
+            onClick={() => window.print()}
+          >
+            <svg
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              aria-hidden="true"
+            >
+              <polyline points="6 9 6 2 18 2 18 9" />
+              <path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2" />
+              <rect x="6" y="14" width="12" height="8" />
+            </svg>
+            {t("printPdf")}
           </button>
           {canEdit && (
             <button type="button" className="btn" onClick={() => setEditing(true)}>
