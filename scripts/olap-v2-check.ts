@@ -345,13 +345,18 @@ eq("fixture.definition_valid", definitionError(FIXTURE_DEF, Object.keys(FIXTURE_
     const ids = filterFactsByTimeRange(FIXTURE_INDEX, range.from, range.to);
     presetCounts[id] = aggregateMeasure(FIXTURE_INDEX, "eingang", ids).value;
   }
-  const expectedPresets: Record<RelativeTimeId, number> = {
+  const expectedPresets: Record<RelativeTimeId, number | null> = {
     current_month: 3,
     prev_month: 4,
     last_30_days: 5,
     last_12_months: 8,
+    last_24_months: 8,
+    last_3_years: 8,
+    last_5_years: 8,
     current_year: 7,
     prev_year: 1,
+    ytd: 7,
+    prev_year_ytd: null,
     current_week: 1,
     prev_week: 2,
     last_4_weeks: 5,
@@ -2712,9 +2717,9 @@ console.log("\n9. Schnittstellen & Audit-Luecken (15b-3)");
     },
     {
       metaHasLogical: true,
-      metaRelCount: 9,
+      metaRelCount: 14,
       timeAllLabel: "All Time",
-      timeRelCount: 9,
+      timeRelCount: 14,
       queueCount: 4,
       assigneeCount: 5,
       assigneeHasNone: true,

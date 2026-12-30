@@ -1148,6 +1148,7 @@
       "operators": "Operators & logic",
       "mathFunctions": "Functions",
       "timeAndTuples": "Time & tuples",
+      "timeTemplates": "Time comparisons",
       "dimensions": "Dimensions (tuple)",
       "confirmDelete": "Really delete measure \"{name}\"?",
       "confirmDeleteYes": "Yes, delete",

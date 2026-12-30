@@ -1,10 +1,12 @@
 /**
- * ClickHouse `CubeExecutor` implementation behind the Grid Seam (Spec v2.0, Phase 1).
+ * ClickHouse `CubeExecutor` implementation behind the Grid Seam (Spec v2.0, Phase 1 + Phase 2).
  *
- * Compiles `CubeQueryV2` -> parameterized ClickHouse SQL, executes read-only
- * (`readonly = 1`, `max_execution_time`, `max_memory_usage`), enforces `maxCells`,
- * logs structured `event: "cube.clickhouse.execute"` telemetry (identifiers & timings
- * only — never parameter values), and wraps results in `createClickHouseGridReader`.
+ * Compiles `CubeQueryV2` -> parameterized ClickHouse SQL (main + optional distinct rollups,
+ * showEmpty members, and Phase 2 parallel auxiliary queries for `shift`/`parent`/`tuple` and
+ * `calculatedMembers`), executes read-only (`readonly = 1`, `max_execution_time`,
+ * `max_memory_usage`), enforces `maxCells`, logs structured `event: "cube.clickhouse.execute"`
+ * telemetry (identifiers & timings only — never parameter values), and wraps results in
+ * `createClickHouseGridReader`.
  */
 
 import type { ClickHouseRunner } from "../../../db/clickhouse";
@@ -20,6 +22,7 @@ import {
 import { compileClickHousePlan, type TypedColumnsMap } from "./compile";
 import { createClickHouseGridReader, type ClickHouseRow } from "./grid-reader";
 import {
+  renderAuxQuery,
   renderDistinctRollupQuery,
   renderMainQuery,
   renderShowEmptyMembersQuery,
@@ -58,13 +61,18 @@ export function createClickHouseExecutor(
       const mainQuery = renderMainQuery(plan);
       const distinctQuery = renderDistinctRollupQuery(plan);
       const showEmptyQuery = renderShowEmptyMembersQuery(plan, CUBE_LIMITS.filterMembers);
+      const auxRendered = plan.auxQueries.map((aux) => ({
+        id: aux.id,
+        maxRows: aux.maxRows,
+        rendered: renderAuxQuery(plan, aux),
+      }));
 
       const queryOpts = {
         ...(opts?.timeoutMs ? { timeoutMs: opts.timeoutMs } : {}),
         ...(opts?.useQueryCache ? { useQueryCache: true } : {}),
       };
 
-      const [mainRows, distinctRows, showEmptyRows] = await Promise.all([
+      const [mainRows, distinctRows, showEmptyRows, ...auxRowLists] = await Promise.all([
         runner.queryRows<ClickHouseRow>(mainQuery.sql, mainQuery.params, queryOpts),
         distinctQuery
           ? runner.queryRows<ClickHouseRow>(distinctQuery.sql, distinctQuery.params, queryOpts)
@@ -72,6 +80,7 @@ export function createClickHouseExecutor(
         showEmptyQuery
           ? runner.queryRows<ClickHouseRow>(showEmptyQuery.sql, showEmptyQuery.params, queryOpts)
           : Promise.resolve<ClickHouseRow[]>([]),
+        ...auxRendered.map((a) => runner.queryRows<ClickHouseRow>(a.rendered.sql, a.rendered.params, queryOpts)),
       ]);
 
       if (mainRows.length >= plan.maxGridRows) {
@@ -79,6 +88,19 @@ export function createClickHouseExecutor(
           "E_CELLS_EXCEEDED",
           `Die Abfrage überschreitet das Limit von ${input.budget.maxCells.toLocaleString("de-DE")} Zellen. Bitte Filter setzen oder gröbere Dimensionen wählen.`,
         );
+      }
+
+      const auxResults = new Map<string, readonly ClickHouseRow[]>();
+      for (let i = 0; i < auxRendered.length; i++) {
+        const entry = auxRendered[i]!;
+        const rows = auxRowLists[i] ?? [];
+        if (rows.length >= entry.maxRows) {
+          throw new CubeQueryError(
+            "E_CELLS_EXCEEDED",
+            `Eine Kontext-Berechnung (shift/tuple/parent) überschreitet das Limit von ${input.budget.maxCells.toLocaleString("de-DE")} Zellen. Bitte Filter setzen oder gröbere Dimensionen wählen.`,
+          );
+        }
+        auxResults.set(entry.id, rows);
       }
 
       const reader = createClickHouseGridReader(
@@ -89,6 +111,8 @@ export function createClickHouseExecutor(
         mainRows,
         distinctRows,
         showEmptyRows,
+        auxResults,
+        input.calcMembers,
       );
 
       const elapsedMs = Math.round((performance.now() - t0) * 100) / 100;
@@ -105,6 +129,7 @@ export function createClickHouseExecutor(
             hasUnpivot: mainQuery.debugSummary.hasUnpivot,
             hasFinal: mainQuery.debugSummary.hasFinal,
             distinctRollup: Boolean(distinctQuery),
+            auxQueries: auxRendered.length,
             rowsReturned: mainRows.length,
             elapsedMs,
           }),

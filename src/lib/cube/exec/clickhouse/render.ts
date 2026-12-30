@@ -10,7 +10,7 @@
  */
 
 import { quoteIdent } from "./compile";
-import type { ClickHousePlan, CompiledAxisDim, CompiledBaseMeasure, RenderedQuery } from "./plan";
+import type { AuxQuerySpec, ClickHousePlan, CompiledAxisDim, CompiledBaseMeasure, RenderedQuery } from "./plan";
 
 function renderFromClause(plan: ClickHousePlan): { withClause: string; fromClause: string; tableRef: string } {
   const tableRef = plan.source.database
@@ -67,6 +67,9 @@ export function renderMainQuery(plan: ClickHousePlan): RenderedQuery {
   const selectCols: string[] = [
     ...groupedDims.map((d) => `${d.keyExpr} AS ${quoteIdent(d.alias)}`),
     ...groupedDims.map((d) => `${d.orderExpr} AS ${quoteIdent(d.orderAlias)}`),
+    ...groupedDims
+      .filter((d) => Boolean(d.parentKeyExpr && d.parentAlias))
+      .map((d) => `any(${d.parentKeyExpr!}) AS ${quoteIdent(d.parentAlias!)}`),
     ...renderMeasureSelects(plan.baseMeasures),
   ];
 
@@ -99,17 +102,45 @@ export function renderMainQuery(plan: ClickHousePlan): RenderedQuery {
 }
 
 /**
+ * Renders a Phase 2 bounded auxiliary ClickHouse query (`shift`, `parent`, `tuple`, `calculatedMembers`).
+ * Shares the exact same `FROM` / `ARRAY JOIN` / `{pN:Type}` parameterization as `renderMainQuery`.
+ */
+export function renderAuxQuery(plan: ClickHousePlan, aux: AuxQuerySpec): RenderedQuery {
+  const { withClause, fromClause, tableRef } = renderFromClause(plan);
+  const groupedDims: CompiledAxisDim[] = [...aux.rowDims, ...aux.colDims].filter((d) => !d.isAllOnly);
+
+  const selectCols: string[] = [
+    ...groupedDims.map((d) => `${d.keyExpr} AS ${quoteIdent(d.alias)}`),
+    ...renderMeasureSelects(aux.baseMeasures),
+  ];
+
+  const whereSql = aux.whereClauses.length > 0 ? `\nWHERE ${aux.whereClauses.join("\n  AND ")}` : "";
+  const groupBySql =
+    groupedDims.length > 0
+      ? `\nGROUP BY ${groupedDims.map((d) => quoteIdent(d.alias)).join(", ")}`
+      : "";
+  const limitSql = groupedDims.length > 0 ? `\nLIMIT ${aux.maxRows}` : "";
+
+  const sql = `${withClause}SELECT\n  ${selectCols.join(",\n  ")}\n${fromClause}${whereSql}${groupBySql}${limitSql}`;
+
+  return {
+    sql,
+    params: paramsMap(plan),
+    debugSummary: {
+      table: tableRef,
+      rowDims: aux.rowDims.map((d) => d.level),
+      colDims: aux.colDims.map((d) => d.level),
+      measures: aux.baseMeasures.map((m) => m.key),
+      hasUnpivot: Boolean(plan.unpivot),
+      hasFinal: plan.source.mode === "replacing",
+      paramCount: plan.params.length,
+    },
+  };
+}
+
+/**
  * Renders a `GROUPING SETS` rollup statement for exact deduplicated `distinctCount`
  * column totals, row totals, and grand total (Spec D6).
- *
- * Emits `_grp_mask` via ClickHouse's `grouping(...)` bitmask (standard SQL: 1 = aggregated):
- *   - grand total (`()`)
- *   - column totals (grouping over non-all colDims only, all rows aggregated)
- *   - row totals (grouping over non-all rowDims only, all cols aggregated — cross tables)
- *
- * When only the grand total is needed (no grouped colDims), emits a direct ungrouped
- * aggregate instead of `GROUP BY GROUPING SETS (())` (ClickHouse rejects `grouping(x)`
- * when `x` appears in no grouping set).
  */
 export function renderDistinctRollupQuery(plan: ClickHousePlan): RenderedQuery | null {
   if (!plan.needsDistinctRollups) return null;
@@ -132,7 +163,6 @@ export function renderDistinctRollupQuery(plan: ClickHousePlan): RenderedQuery |
 
   let sql: string;
   if (sets.length === 1) {
-    // Only grand total needed: plain ungrouped aggregate with constant `_grp_mask`.
     const grandMask = groupedAllDims.length === 0 ? 0 : (1 << groupedAllDims.length) - 1;
     const selectCols: string[] = [
       `${grandMask} AS \`_grp_mask\``,
@@ -175,7 +205,6 @@ export function renderShowEmptyMembersQuery(
   if (!dim) return null;
 
   const { withClause, fromClause, tableRef } = renderFromClause(plan);
-  // Use baseScopeClauses (cube rowFilter + cubeScope teams) so empty members under other filters still appear.
   const whereSql = plan.baseScopeClauses.length > 0 ? `\nWHERE ${plan.baseScopeClauses.join("\n  AND ")}` : "";
 
   const sql =

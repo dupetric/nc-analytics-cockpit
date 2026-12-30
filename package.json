@@ -20,6 +20,7 @@
     "olap2:check": "tsx scripts/olap-v2-check.ts",
     "golden:check": "tsx scripts/golden-v1.ts",
     "parity:check": "tsx scripts/parity-check.ts",
+    "phase2:check": "tsx scripts/clickhouse-phase2-check.ts",
     "cube:bench": "tsx scripts/cube-bench.ts",
     "ch:sync": "tsx scripts/ch-sync.ts",
     "table:check": "tsx scripts/table-check.ts",

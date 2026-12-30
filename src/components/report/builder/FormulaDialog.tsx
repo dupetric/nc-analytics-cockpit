@@ -132,6 +132,18 @@ export function FormulaDialog({
   const pristine = !editing && !name && !expr;
   const lines = Math.max(1, expr.split("\n").length);
   const dims = cubeLogicalDimensions(cube);
+  const baseMeasure = cube.measures.find((m) => !m.hidden);
+  const hasTimeDim = dims.some((d) => d.key === "Time");
+
+  function applyTimeTemplate(tpl: { label: string; expr: string; format?: MeasureFormatKind; unit?: string; decimals?: string }) {
+    if (!name.trim()) setName(tpl.label);
+    setExpr(tpl.expr.slice(0, MAX_LEN));
+    if (tpl.format) {
+      setFormatKind(tpl.format);
+      setUnit(tpl.unit ?? "");
+      setDecimals(tpl.decimals ?? "");
+    }
+  }
 
   function handleFormatChange(nextKind: MeasureFormatKind) {
     setFormatKind(nextKind);
@@ -239,7 +251,7 @@ export function FormulaDialog({
           </p>
         </div>
 
-        <aside className="eb-formula-side" aria-label={t("measures")}>
+        <aside className="eb-formula-side" style={{ maxHeight: "58vh", overflowY: "auto" }} aria-label={t("measures")}>
           <h4>{t("measures")}</h4>
           <div className="eb-chips">
             {cube.measures
@@ -285,6 +297,113 @@ export function FormulaDialog({
               </button>
             ))}
           </div>
+
+          {hasTimeDim && baseMeasure && (
+            <>
+              <h4>{t("timeTemplates")}</h4>
+              <div className="eb-chips">
+                <button
+                  type="button"
+                  className="eb-chip"
+                  title={`shift(${baseMeasure.key}, "Jahr", -1)`}
+                  onClick={() =>
+                    applyTimeTemplate({
+                      label: `${baseMeasure.label} (Year ago)`,
+                      expr: `shift(${baseMeasure.key}, "Jahr", -1)`,
+                    })
+                  }
+                >
+                  Year ago (-1Y)
+                </button>
+                <button
+                  type="button"
+                  className="eb-chip"
+                  title={`YoY % change for ${baseMeasure.key}`}
+                  onClick={() =>
+                    applyTimeTemplate({
+                      label: `${baseMeasure.label} YoY %`,
+                      expr: `if(shift(${baseMeasure.key}, "Jahr", -1) > 0, (${baseMeasure.key} - shift(${baseMeasure.key}, "Jahr", -1)) / shift(${baseMeasure.key}, "Jahr", -1) * 100, 0)`,
+                      format: "decPercent",
+                      unit: "%",
+                      decimals: "1",
+                    })
+                  }
+                >
+                  YoY %
+                </button>
+                <button
+                  type="button"
+                  className="eb-chip"
+                  title={`shift(${baseMeasure.key}, "Jahr", -2)`}
+                  onClick={() =>
+                    applyTimeTemplate({
+                      label: `${baseMeasure.label} (-2Y)`,
+                      expr: `shift(${baseMeasure.key}, "Jahr", -2)`,
+                    })
+                  }
+                >
+                  2 years ago
+                </button>
+                <button
+                  type="button"
+                  className="eb-chip"
+                  title={`shift(${baseMeasure.key}, "Jahr", -5)`}
+                  onClick={() =>
+                    applyTimeTemplate({
+                      label: `${baseMeasure.label} (-5Y)`,
+                      expr: `shift(${baseMeasure.key}, "Jahr", -5)`,
+                    })
+                  }
+                >
+                  5 years ago
+                </button>
+                <button
+                  type="button"
+                  className="eb-chip"
+                  title={`cumulative(${baseMeasure.key})`}
+                  onClick={() =>
+                    applyTimeTemplate({
+                      label: `Cumulative ${baseMeasure.label}`,
+                      expr: `cumulative(${baseMeasure.key})`,
+                    })
+                  }
+                >
+                  Cumulative
+                </button>
+                <button
+                  type="button"
+                  className="eb-chip"
+                  title={`movingAvg(${baseMeasure.key}, 12)`}
+                  onClick={() =>
+                    applyTimeTemplate({
+                      label: `${baseMeasure.label} (12-period avg)`,
+                      expr: `movingAvg(${baseMeasure.key}, 12)`,
+                      format: "decimal",
+                      decimals: "1",
+                    })
+                  }
+                >
+                  Rolling 12
+                </button>
+                <button
+                  type="button"
+                  className="eb-chip"
+                  title={`% share of parent Time period for ${baseMeasure.key}`}
+                  onClick={() =>
+                    applyTimeTemplate({
+                      label: `${baseMeasure.label} (% of parent)`,
+                      expr: `if(parent(${baseMeasure.key}, Time) > 0, ${baseMeasure.key} / parent(${baseMeasure.key}, Time) * 100, 0)`,
+                      format: "decPercent",
+                      unit: "%",
+                      decimals: "1",
+                    })
+                  }
+                >
+                  % of parent
+                </button>
+              </div>
+            </>
+          )}
 
           {dims.length > 0 && (
             <>
