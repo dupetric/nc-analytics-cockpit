@@ -382,7 +382,7 @@ async function integration(dir: string) {
       token,
     );
     assert.equal((await b.query("SELECT job_id FROM sync_runs")).rows[0].job_id, "20");
-    assert.equal((await b.query("SELECT rule_id FROM alert_deliveries")).rows[0].rule_id, "10");
+    assert.equal((await b.query("SELECT rule_id FROM alert_deliveries")).rows[0].rule_id, 10);
     assert.equal((await b.query("SELECT * FROM user_teams")).rowCount, 2);
     const exact = await b.query(
       "SELECT value::text AS value FROM metric_hourly WHERE captured_at='2026-01-01T10:00:00.123456Z'",
