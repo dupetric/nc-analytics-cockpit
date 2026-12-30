@@ -5,7 +5,20 @@ import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { useTranslations } from "next-intl";
 import { PageHead } from "@/components/PageHead";
+import { RELATIVE_TIME_PRESETS, type RelativeTimeId } from "@/lib/cube/time";
+import {
+  DASHBOARD_PERIOD_GROUPS,
+  type DashboardFilterConfig,
+  type DashboardFilterMeta,
+  type DashboardFilterOptionTeam,
+  type DashboardFilterState,
+} from "@/lib/dashboard/filters";
+import { DashboardFilterBar } from "./DashboardFilterBar";
 import { NEW_TILE, TileGrid, bottomOf, newTileId, useBoardLayout, type AvailableReport, type BoardTile, type Placed } from "./TileGrid";
+
+const PRESET_LABEL_MAP = new Map<RelativeTimeId, string>(
+  RELATIVE_TIME_PRESETS.map((p) => [p.id, p.label]),
+);
 
 export type { AvailableReport, BoardTile } from "./TileGrid";
 
@@ -35,6 +48,10 @@ export function DashboardBoard({
   available,
   canEdit,
   back,
+  filterConfig,
+  filterState,
+  filterMeta,
+  teamOptions,
 }: {
   slug: string;
   title: string;
@@ -44,8 +61,13 @@ export function DashboardBoard({
   canEdit: boolean;
   /** Where "back" leads: the space the dashboard is in, or the overview. */
   back?: { href: string; label: string };
+  filterConfig?: DashboardFilterConfig;
+  filterState?: DashboardFilterState;
+  filterMeta?: DashboardFilterMeta;
+  teamOptions?: readonly DashboardFilterOptionTeam[];
 }) {
   const t = useTranslations("dashboard.board");
+  const tf = useTranslations("dashboard.filters");
   const router = useRouter();
   const [editing, setEditing] = useState(canEdit && tiles.length === 0);
   const [busy, setBusy] = useState(false);
@@ -55,6 +77,9 @@ export function DashboardBoard({
   const [name, setName] = useState(title);
   const [text, setText] = useState(description);
   const [pick, setPick] = useState("");
+  const [fltEnabled, setFltEnabled] = useState(filterConfig?.enabled !== false);
+  const [fltDefaultPeriod, setFltDefaultPeriod] = useState<string>(filterConfig?.defaultPeriod ?? "");
+  const [fltDefaultTeam, setFltDefaultTeam] = useState<string>(filterConfig?.defaultTeam ?? "");
   const [layout, setLayout] = useBoardLayout(tiles);
   const refreshTimerRef = useRef<number | null>(null);
 
@@ -89,7 +114,10 @@ export function DashboardBoard({
     router.refresh();
   }
 
-  async function put(patch: { title?: string; description?: string; tiles?: Placed[] }, refresh: boolean) {
+  async function put(
+    patch: { title?: string; description?: string; tiles?: Placed[]; filters?: DashboardFilterConfig },
+    refresh: boolean,
+  ) {
     setBusy(true);
     setError(null);
     try {
@@ -105,6 +133,22 @@ export function DashboardBoard({
     } finally {
       setBusy(false);
     }
+  }
+
+  function saveFilterDefaults(next: { enabled: boolean; defaultPeriod: string; defaultTeam: string }) {
+    setFltEnabled(next.enabled);
+    setFltDefaultPeriod(next.defaultPeriod);
+    setFltDefaultTeam(next.defaultTeam);
+    void put(
+      {
+        filters: {
+          enabled: next.enabled,
+          defaultPeriod: (next.defaultPeriod || null) as RelativeTimeId | null,
+          defaultTeam: next.defaultTeam || null,
+        },
+      },
+      true,
+    );
   }
 
   function arrange(next: Placed[], refresh: boolean) {
@@ -195,6 +239,15 @@ export function DashboardBoard({
   return (
     <div className="db" data-busy={busy || undefined}>
       {head}
+      {!editing && fltEnabled && filterMeta && filterState && (
+        <DashboardFilterBar
+          slug={slug}
+          state={filterState}
+          defaults={filterConfig}
+          meta={filterMeta}
+          teams={teamOptions ?? []}
+        />
+      )}
       {canEdit && (editing || error) && (
         <div className="db-bar">
           {editing && (
@@ -222,6 +275,77 @@ export function DashboardBoard({
                 <button type="button" className="btn" disabled={!pick || busy} onClick={add}>
                   {t("addReport")}
                 </button>
+              </div>
+              <div className="db-filter-config">
+                <label className="db-filter-check">
+                  <input
+                    type="checkbox"
+                    checked={fltEnabled}
+                    disabled={busy}
+                    onChange={(e) =>
+                      saveFilterDefaults({
+                        enabled: e.target.checked,
+                        defaultPeriod: fltDefaultPeriod,
+                        defaultTeam: fltDefaultTeam,
+                      })
+                    }
+                  />
+                  <span>{tf("enableBar")}</span>
+                </label>
+                {fltEnabled && (
+                  <>
+                    <label className="db-filter-field">
+                      <span className="db-filter-lbl">{tf("defaultPeriod")}</span>
+                      <select
+                        className="select db-filter-select"
+                        value={fltDefaultPeriod}
+                        disabled={busy}
+                        onChange={(e) =>
+                          saveFilterDefaults({
+                            enabled: fltEnabled,
+                            defaultPeriod: e.target.value,
+                            defaultTeam: fltDefaultTeam,
+                          })
+                        }
+                      >
+                        <option value="">{tf("periodDefault")}</option>
+                        {DASHBOARD_PERIOD_GROUPS.map((grp) => (
+                          <optgroup key={grp.groupKey} label={tf(`group_${grp.groupKey}`)}>
+                            {grp.ids.map((id) => (
+                              <option key={id} value={id}>
+                                {PRESET_LABEL_MAP.get(id) ?? id}
+                              </option>
+                            ))}
+                          </optgroup>
+                        ))}
+                      </select>
+                    </label>
+                    {(teamOptions?.length ?? 0) > 0 && (
+                      <label className="db-filter-field">
+                        <span className="db-filter-lbl">{tf("defaultTeam")}</span>
+                        <select
+                          className="select db-filter-select"
+                          value={fltDefaultTeam}
+                          disabled={busy}
+                          onChange={(e) =>
+                            saveFilterDefaults({
+                              enabled: fltEnabled,
+                              defaultPeriod: fltDefaultPeriod,
+                              defaultTeam: e.target.value,
+                            })
+                          }
+                        >
+                          <option value="">{tf("teamAll")}</option>
+                          {(teamOptions ?? []).map((tm) => (
+                            <option key={tm.key} value={tm.key}>
+                              {tm.label}
+                            </option>
+                          ))}
+                        </select>
+                      </label>
+                    )}
+                  </>
+                )}
               </div>
               {available.length === 0 && (
                 <p className="dm-muted">

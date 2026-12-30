@@ -11,6 +11,30 @@
 .db-add .select { border-radius: var(--r-ctl); min-width: 260px; }
 .db-spacer { flex: 1; }
 
+/* Global Dashboard Filter Bar */
+.db-filters { background: var(--panel); border: 1px solid var(--line); border-radius: var(--r-card); padding: 10px 14px; box-shadow: var(--shadow); }
+.db-filters.active { border-color: color-mix(in srgb, var(--link) 42%, var(--line)); }
+.db-filters-controls { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.db-filters-title { display: inline-flex; align-items: center; gap: 6px; font-size: 12.5px; font-weight: 600; color: var(--ink-2); white-space: nowrap; }
+.db-filters-title svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.db-filter-field { display: inline-flex; align-items: center; gap: 6px; font-size: 12.5px; color: var(--ink-2); }
+.db-filter-lbl { font-weight: 500; color: var(--ink-3); white-space: nowrap; }
+.db-filter-select { border-radius: var(--r-ctl); min-width: 170px; height: 32px; font-size: 13px; padding: 0 26px 0 10px; }
+.db-filter-dates { display: inline-flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.db-filter-date { height: 32px; padding: 0 8px; font-size: 12.5px; width: auto; }
+.db-filter-dash { color: var(--ink-3); }
+.db-filter-err { font-size: 12px; color: var(--bad, #c9372c); font-weight: 500; }
+.db-filters-meta { display: inline-flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.db-filter-badge { display: inline-flex; align-items: center; padding: 3px 9px; border-radius: 999px; font-size: 12px; font-weight: 600; color: var(--link); background: color-mix(in srgb, var(--link) 12%, transparent); white-space: nowrap; }
+.db-filters-print { display: none; font-size: 12px; color: var(--ink-2); }
+.db-filter-config { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--line); }
+.db-filter-check { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 500; color: var(--ink-2); cursor: pointer; }
+
+@media print {
+  .db-filters-controls { display: none; }
+  .db-filters-print { display: block; }
+}
+
 .db-grid { position: relative; }
 .db-cell { position: absolute; border-radius: 8px; background: var(--surface-2); border: 1px dashed var(--line); pointer-events: none; }
 .db-target { position: absolute; left: 0; top: 0; border-radius: var(--r-card); border: 2px dashed var(--link); background: color-mix(in srgb, var(--link) 12%, transparent); pointer-events: none; z-index: 1; transition: transform var(--dur-fast) var(--ease-out); }

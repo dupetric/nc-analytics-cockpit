@@ -281,6 +281,27 @@
       "networkError": "Network error while saving.",
       "deleteError": "Failed to delete."
     },
+    "filters": {
+      "barAria": "Global dashboard filters",
+      "label": "Filters",
+      "period": "Time range",
+      "periodDefault": "Report default",
+      "periodCustom": "Custom date range…",
+      "group_recent": "Recent & short-term",
+      "group_multiYear": "Multi-year & YTD",
+      "from": "From",
+      "to": "To",
+      "invalidRange": "Start date must be before end date.",
+      "team": "Team",
+      "teamAll": "All teams",
+      "appliedCount": "Active · {applied}/{total} tiles",
+      "copyLink": "Copy link",
+      "copied": "Copied",
+      "reset": "Reset",
+      "enableBar": "Show global filter bar",
+      "defaultPeriod": "Default time range",
+      "defaultTeam": "Default team"
+    },
     "tileGrid": {
       "resizeTile": "Resize tile",
       "resizeWidth": "Change width",

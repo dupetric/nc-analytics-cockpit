@@ -51,6 +51,7 @@
     "db-sources:check": "tsx scripts/sources-db-check.ts",
     "api-cubes:check": "tsx scripts/api-cubes-audit-check.ts",
     "dashboard-polish:check": "tsx scripts/dashboard-polish-check.ts",
+    "dashboard-filters:check": "tsx scripts/dashboard-filters-check.ts",
     "tidi:check": "tsx scripts/tidi-check.ts"
   },
   "engines": {

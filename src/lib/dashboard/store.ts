@@ -5,6 +5,9 @@ import path from "node:path";
 import { z } from "zod";
 import { getConfig } from "@/lib/config";
 import { getPool, isDatabaseConfigured, query } from "@/lib/db/pool";
+import { dashboardFilterConfigSchema, type DashboardFilterConfig } from "./filters";
+
+export type { DashboardFilterConfig };
 
 /**
  * Dashboards: saved reports arranged on one page (the third step after Source
@@ -69,6 +72,8 @@ export const dashboardSchema = z.object({
   tiles: z.array(dashboardTileSchema).max(24).default([]),
   /** Id of the space (folder) the dashboard is in; without it the dashboard is at the top level. */
   space: z.string().regex(/^[a-z0-9]{6,16}$/).optional(),
+  /** Optional global dashboard filter bar config & defaults (period / team). */
+  filters: dashboardFilterConfigSchema.optional(),
   ownerSub: z.string().default(""),
   ownerName: z.string().default("–"),
   createdAt: z.string(),

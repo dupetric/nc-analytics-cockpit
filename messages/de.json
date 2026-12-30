@@ -281,6 +281,27 @@
       "networkError": "Netzwerkfehler beim Speichern.",
       "deleteError": "Löschen fehlgeschlagen."
     },
+    "filters": {
+      "barAria": "Globale Dashboard-Filter",
+      "label": "Filter",
+      "period": "Zeitraum",
+      "periodDefault": "Report-Standard",
+      "periodCustom": "Benutzerdefinierter Zeitraum …",
+      "group_recent": "Aktuell & kurzfristig",
+      "group_multiYear": "Mehrjährig & Jahresvergleich",
+      "from": "Von",
+      "to": "Bis",
+      "invalidRange": "Startdatum muss vor dem Enddatum liegen.",
+      "team": "Team",
+      "teamAll": "Alle Teams",
+      "appliedCount": "Aktiv · {applied}/{total} Kacheln",
+      "copyLink": "Link kopieren",
+      "copied": "Kopiert",
+      "reset": "Zurücksetzen",
+      "enableBar": "Globale Filterleiste anzeigen",
+      "defaultPeriod": "Standard-Zeitraum",
+      "defaultTeam": "Standard-Team"
+    },
     "tileGrid": {
       "resizeTile": "Größe ändern",
       "resizeWidth": "Breite ändern",
