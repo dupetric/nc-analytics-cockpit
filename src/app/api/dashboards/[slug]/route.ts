@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { z } from "zod";
 import { getUser } from "@/lib/auth";
+import { dashboardFilterConfigSchema } from "@/lib/dashboard/filters";
 import { loadSpace, SPACE_ID, spaceOpenFor } from "@/lib/dashboard/spaces";
 import { dashboardTileSchema, deleteDashboard, loadDashboard, saveDashboard } from "@/lib/dashboard/store";
 import { loadViewReport } from "@/lib/report/reader";
@@ -14,6 +15,8 @@ const updateSchema = z.object({
   tiles: z.array(dashboardTileSchema).max(24).optional(),
   /** Moves the dashboard into a space; null takes it out (top level). */
   space: z.string().regex(SPACE_ID).nullable().optional(),
+  /** Global dashboard filter bar settings & defaults. */
+  filters: dashboardFilterConfigSchema.optional(),
 });
 
 async function editor() {

@@ -1,31 +1,59 @@
 import { notFound, redirect } from "next/navigation";
 import { DashboardBoard } from "@/components/dashboard/DashboardBoard";
 import { getUser } from "@/lib/auth";
+import { parseDashboardFilterParams, type DashboardFilterOptionTeam } from "@/lib/dashboard/filters";
 import { loadSpace, spaceOpenFor } from "@/lib/dashboard/spaces";
 import { loadDashboard } from "@/lib/dashboard/store";
-import { availableReportsFor, boardTilesFor } from "@/lib/dashboard/tiles";
+import { availableReportsFor, boardTilesWithMetaFor } from "@/lib/dashboard/tiles";
+import { isDatabaseConfigured, query } from "@/lib/db/pool";
 import { canEditReportsInAny } from "@/lib/roles";
+import { TEAMS, teamDisplayLabel } from "@/lib/teams";
 
 export const dynamic = "force-dynamic";
 
+async function loadTeamOptions(userTeams: readonly string[]): Promise<DashboardFilterOptionTeam[]> {
+  if (isDatabaseConfigured()) {
+    try {
+      const rows = await query<{ key: string; name: string }>(`SELECT key, name FROM teams ORDER BY name ASC, key ASC`);
+      if (rows.length > 0) {
+        return rows.map((r) => ({ key: r.key, label: r.name || teamDisplayLabel(r.key) }));
+      }
+    } catch {
+      // fall through to default seeded/session teams
+    }
+  }
+  const keys = [...new Set<string>([...TEAMS, ...userTeams])];
+  return keys.map((key) => ({ key, label: teamDisplayLabel(key) }));
+}
+
 /**
  * One dashboard. Every tile is a saved report; its query runs here on the server
- * with the viewer's rights, exactly as on the report's own page. A report the
- * viewer may not see (or that was withdrawn) shows as "nicht verfügbar".
+ * with the viewer's rights, exactly as on the report's own page. Optional URL
+ * query params (`?period=...&from=...&to=...&team=...`) non-destructively filter
+ * all compatible cube tiles without mutating saved reports or weakening `cubeScope`.
  */
-export default async function DashboardPage({ params }: { params: Promise<{ slug: string }> }) {
+export default async function DashboardPage({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ slug: string }>;
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}) {
   const user = await getUser();
   if (!user) redirect("/api/auth/login");
 
-  const { slug } = await params;
+  const [{ slug }, rawSearch] = await Promise.all([params, searchParams]);
   const dashboard = await loadDashboard(slug);
   if (!dashboard) notFound();
   const space = dashboard.space ? await loadSpace(dashboard.space) : null;
   if (space && !spaceOpenFor(user, space)) notFound();
   const canEdit = canEditReportsInAny(user, user.teams);
-  const [tiles, available] = await Promise.all([
-    boardTilesFor(user, dashboard.tiles),
+  const filterState = parseDashboardFilterParams(rawSearch, dashboard.filters);
+
+  const [{ tiles, filterMeta }, available, teamOptions] = await Promise.all([
+    boardTilesWithMetaFor(user, dashboard.tiles, filterState),
     canEdit ? availableReportsFor(user) : Promise.resolve([]),
+    loadTeamOptions(user.teams),
   ]);
 
   return (
@@ -38,6 +66,10 @@ export default async function DashboardPage({ params }: { params: Promise<{ slug
       available={available}
       canEdit={canEdit}
       back={space ? { href: `/dashboards?space=${space.id}`, label: space.name } : undefined}
+      filterConfig={dashboard.filters}
+      filterState={filterState}
+      filterMeta={filterMeta}
+      teamOptions={teamOptions}
     />
   );
 }
