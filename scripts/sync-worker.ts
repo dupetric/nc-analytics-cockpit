@@ -24,11 +24,13 @@ const stop = new AbortController();
 let stopping = false;
 
 async function main(): Promise<void> {
-  const [{ getConfig }, { closePool }, { enqueueDueScheduledSyncs, processNextSyncJob }] = await Promise.all([
-    import("../src/lib/config"),
-    import("../src/lib/db/pool"),
-    import("../src/lib/sync/runner"),
-  ]);
+  const [{ getConfig }, { closePool }, { enqueueDueScheduledSyncs, processNextSyncJob }, { runDueAlerts }] =
+    await Promise.all([
+      import("../src/lib/config"),
+      import("../src/lib/db/pool"),
+      import("../src/lib/sync/runner"),
+      import("../src/lib/alerts/runner"),
+    ]);
 
   const { closeClickHouseClient } = await import("../src/lib/db/clickhouse");
   const cfg = getConfig();
@@ -69,6 +71,18 @@ async function main(): Promise<void> {
           durationMs: res.run.durationMs,
         }),
       );
+    }
+
+    if (!stopping) {
+      await runDueAlerts(workerId).catch((err) => {
+        console.error(
+          JSON.stringify({
+            event: "worker.alerts.failed",
+            workerId,
+            error: err instanceof Error ? err.message : String(err),
+          }),
+        );
+      });
     }
   };
 

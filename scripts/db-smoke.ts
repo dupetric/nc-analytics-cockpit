@@ -75,11 +75,21 @@ async function main() {
       throw new Error("dashboard_spaces.roles Round-Trip fehlgeschlagen.");
     }
 
+    await pool.query(
+      `INSERT INTO alert_rules (name, kind, report_slug, schedule, channel, owner_sub, owner_name)
+       VALUES ($1, 'digest', 'demo', $2::jsonb, $3::jsonb, 'smoke-admin', 'Smoke Admin')`,
+      ["Smoke Digest", JSON.stringify({ mode: "daily", time: "08:00" }), JSON.stringify({ type: "webhook", format: "generic", url: "https://example.invalid/hook" })],
+    );
+    await pool.query(
+      `INSERT INTO alert_deliveries (rule_id, rule_name, kind, trigger_kind, status, measured_value, summary, duration_ms)
+       VALUES (1, 'Smoke Digest', 'digest', 'test', 'sent', 42, 'ok', 15)`,
+    );
+
     const appTables = (await pool.query(
       `SELECT tablename FROM pg_tables WHERE schemaname = current_schema() AND tablename <> '_migrations' ORDER BY tablename`,
     )) as { rows: Array<{ tablename: string }> };
-    if (appTables.rows.length !== 20) {
-      throw new Error(`Erwartet 20 Anwendungstabellen, gefunden: ${appTables.rows.length} (${appTables.rows.map((r) => r.tablename).join(", ")})`);
+    if (appTables.rows.length !== 22) {
+      throw new Error(`Erwartet 22 Anwendungstabellen, gefunden: ${appTables.rows.length} (${appTables.rows.map((r) => r.tablename).join(", ")})`);
     }
     console.log(`Round-Trip (write → read) ok, Tabellenumfang (${appTables.rows.length} Tabellen):`);
 
@@ -104,6 +114,8 @@ async function main() {
       "sync_jobs",
       "sync_runs",
       "audit_logs",
+      "alert_rules",
+      "alert_deliveries",
     ]) {
       const r = (await pool.query(`SELECT count(*)::text AS n FROM ${table}`)) as {
         rows: Array<{ n: string }>;

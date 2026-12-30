@@ -403,6 +403,7 @@
       "teams": "Teams",
       "tokens": "API & Zugriffstokens",
       "sources": "Datenquellen",
+      "alerts": "Digests & Alarme",
       "ai": "KI & Modelle"
     },
     "descriptions": {
@@ -416,7 +417,105 @@
       "teams": "Organisationsstruktur aus Hauptteams und Subteams pflegen.",
       "tokens": "Persönliche Zugriffstokens (PAT) sowie OpenAPI- und MCP-Schnittstellen für externe Clients.",
       "sources": "Angebundene Quellsysteme verwalten, testen und manuell importieren.",
+      "alerts": "Zeitgesteuerte Report-Digests und Schwellwert-Alarme per Slack, MS Teams, Webhook oder E-Mail.",
       "ai": "LLM-Anbieter, verschlüsselte API-Keys und Modell-Zuordnung für das Fragefeld."
+    },
+    "alerts": {
+      "rulesTitle": "Benachrichtigungsregeln",
+      "rulesHint": "Wertet veröffentlichte, nicht personenbezogene Reports im Hintergrund-Worker aus. Webhook-URLs werden verschlüsselt gespeichert und gegen SSRF geschützt.",
+      "refresh": "Aktualisieren",
+      "newRule": "Neue Regel",
+      "noEligibleReports": "Noch keine veröffentlichten, nicht personenbezogenen Reports vorhanden.",
+      "emptyRules": "Noch keine Digest- oder Alarm-Regeln angelegt.",
+      "kindDigest": "Report-Digest",
+      "kindThreshold": "Schwellwert-Alarm",
+      "scheduleDaily": "Täglich",
+      "scheduleHourly": "Stündlich",
+      "scheduleCron": "Cron (UTC)",
+      "channelWebhook": "Webhook (Slack / Teams / JSON)",
+      "channelEmail": "E-Mail (SMTP)",
+      "enabled": "Aktiv",
+      "paused": "Pausiert",
+      "testBtn": "Test",
+      "testHint": "Sendet sofort eine Test-Benachrichtigung unabhängig von Schwellwert und Cooldown.",
+      "runBtn": "Prüfen",
+      "pauseBtn": "Pausieren",
+      "enableBtn": "Aktivieren",
+      "editBtn": "Bearbeiten",
+      "deleteBtn": "Löschen",
+      "deleteConfirm": "Regel „{name}“ wirklich löschen?",
+      "savedCreated": "Benachrichtigungsregel angelegt.",
+      "savedUpdated": "Benachrichtigungsregel aktualisiert.",
+      "deleted": "Benachrichtigungsregel gelöscht.",
+      "runFailed": "Ausführung fehlgeschlagen.",
+      "createTitle": "Neue Regel anlegen",
+      "editTitle": "Regel bearbeiten",
+      "betrvgHint": "BetrVG-Schutz: Personenbezogene Cubes, private Reports und rollenbeschränkte Ordner sind für automatische Benachrichtigungen gesperrt.",
+      "smtpNotConfigured": "SMTP ist serverseitig nicht konfiguriert (SMTP_HOST und SMTP_FROM erforderlich). E-Mail-Regeln können gespeichert werden, schlagen beim Versand jedoch fehl bis SMTP aktiv ist.",
+      "historyTitle": "Zustellungsprotokoll",
+      "historyHint": "Letzte 50 Auswertungen und Versandversuche aller Regeln.",
+      "emptyHistory": "Noch keine Ausführungen protokolliert.",
+      "col": {
+        "rule": "Regel & Report",
+        "type": "Typ",
+        "schedule": "Zeitplan",
+        "channel": "Kanal",
+        "status": "Status",
+        "actions": "Aktionen"
+      },
+      "historyCol": {
+        "time": "Zeitpunkt",
+        "rule": "Regel",
+        "trigger": "Auslöser",
+        "status": "Status",
+        "value": "Messwert",
+        "details": "Zusammenfassung / Fehler"
+      },
+      "field": {
+        "name": "Regelname",
+        "namePlaceholder": "z. B. Montagmorgen-Digest oder SLA-Eskalation",
+        "kind": "Regeltyp",
+        "report": "Report",
+        "enabled": "Status",
+        "measure": "Kennzahl",
+        "measureAuto": "Automatisch (erste Kennzahl)",
+        "aggregate": "Aggregation",
+        "operator": "Operator",
+        "thresholdValue": "Schwellwert",
+        "cooldown": "Cooldown (Minuten)",
+        "scheduleMode": "Intervall",
+        "timeUtc": "Uhrzeit (UTC, HH:MM)",
+        "cron": "Cron-Ausdruck (5 Felder, UTC)",
+        "channelType": "Zustellkanal",
+        "webhookFormat": "Webhook-Format",
+        "webhookUrl": "Webhook-URL",
+        "authHeader": "Authorization-Header (optional)",
+        "authHeaderPlaceholder": "z. B. Bearer …",
+        "emailTo": "Empfänger (kommagetrennt)",
+        "subjectPrefix": "Betreff-Präfix (optional)"
+      },
+      "agg": {
+        "total": "Gesamtwert (Summe)",
+        "latest": "Letzte Zeile",
+        "max": "Maximum",
+        "min": "Minimum"
+      },
+      "format": {
+        "slack": "Slack (Block Kit)",
+        "teams": "Microsoft Teams (MessageCard)",
+        "generic": "Generisches JSON"
+      },
+      "trigger": {
+        "schedule": "Zeitplan",
+        "manual": "Manuell",
+        "test": "Test"
+      },
+      "status": {
+        "sent": "Gesendet",
+        "ok_no_trigger": "Kein Alarm",
+        "cooldown_skipped": "Cooldown",
+        "failed": "Fehlgeschlagen"
+      }
     },
     "audit": {
       "filterTitle": "Filter & Export",

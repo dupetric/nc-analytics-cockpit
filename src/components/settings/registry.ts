@@ -26,6 +26,7 @@ export type SettingsSectionId =
   | "teams"
   | "tokens"
   | "sources"
+  | "alerts"
   | "ai";
 
 export type SettingsGroupDef = {
@@ -63,6 +64,7 @@ export const SETTINGS_SECTIONS: readonly SettingsSectionDef[] = [
   { id: "tokens", group: "adminAccess", adminOnly: true },
 
   { id: "sources", group: "adminDataAi", adminOnly: true },
+  { id: "alerts", group: "adminDataAi", adminOnly: true },
   { id: "ai", group: "adminDataAi", adminOnly: true },
 ];
 
@@ -79,9 +81,9 @@ export const LEGACY_SECTION_ALIASES: Readonly<Record<string, SettingsSectionId>>
   basics: "branding",
   theme: "branding",
   auth: "users",
-  automations: "sources",
+  automations: "alerts",
   versionRetention: "overview",
-  notifications: "overview",
+  notifications: "alerts",
   search: "overview",
   backup: "overview",
   backupExport: "overview",
