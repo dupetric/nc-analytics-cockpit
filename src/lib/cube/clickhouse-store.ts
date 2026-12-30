@@ -1,7 +1,12 @@
 import "server-only";
 import { createHash } from "node:crypto";
 import { getConfig } from "@/lib/config";
-import { getClickHouseClient, getClickHouseRunner, isClickHouseConfigured } from "@/lib/db/clickhouse";
+import {
+  createClickHouseClient,
+  getClickHouseClient,
+  getClickHouseRunner,
+  isClickHouseConfigured,
+} from "@/lib/db/clickhouse";
 import type { CubeDefinition, DateFormat, SourceRow } from "./definition";
 import { dateParseExpr, quoteColumn, quoteIdent, type TypedColumnsMap } from "./exec/clickhouse/compile";
 import type { StoredClickHouseSource } from "./exec/source-schema";
@@ -65,10 +70,23 @@ export function clickHouseSilverTableForCube(cubeId: string): string {
 
 /** Ensures `CLICKHOUSE_DATABASE` exists (idempotent, once per process). */
 export async function ensureClickHouseDatabase(): Promise<string> {
-  const db = getConfig().CLICKHOUSE_DATABASE;
+  const cfg = getConfig();
+  const db = cfg.CLICKHOUSE_DATABASE;
   if (databaseReady) return db;
-  const client = getClickHouseClient();
-  await client.command({ query: `CREATE DATABASE IF NOT EXISTS ${quoteIdent(db)}` });
+  if (!cfg.CLICKHOUSE_URL) return db;
+  // Connect to `default` so bootstrapping a fresh `CLICKHOUSE_DATABASE` never fails with UNKNOWN_DATABASE.
+  const bootstrap = createClickHouseClient({
+    url: cfg.CLICKHOUSE_URL,
+    database: "default",
+    username: cfg.CLICKHOUSE_USER,
+    password: cfg.CLICKHOUSE_PASSWORD,
+    timeoutMs: cfg.CUBE_SQL_TIMEOUT_MS,
+  });
+  try {
+    await bootstrap.command({ query: `CREATE DATABASE IF NOT EXISTS ${quoteIdent(db)}` });
+  } finally {
+    await bootstrap.close();
+  }
   databaseReady = true;
   return db;
 }
